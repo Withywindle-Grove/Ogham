@@ -1,1 +1,0 @@
-- 2026-12-28 — [items] An item's details say "Appearance", not "Appears as", and so does the GM's form for what players see; the only property of an item stands beside "Properties" without its own name, two or more keep theirs; "Starts unidentified" has no row — A second heading for one line says nothing, and the switch is the app's own (F26, F27, F29) — Francis, big test — #2359

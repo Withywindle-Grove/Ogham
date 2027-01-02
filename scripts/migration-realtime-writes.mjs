@@ -147,7 +147,7 @@ export function hasRef(ref, cwd) {
 /**
  * The migrations on disk: { texts, fresh }. `texts` maps every file name to its SQL; `fresh` lists the new ones (newer
  * than main's newest, on no remote branch, not excepted), sorted. Null when there is no origin/main to compare with.
- * Shared with scripts/migration-btrim.mjs.
+ * Shared with scripts/migration-btrim.mjs and scripts/migration-list-order.mjs.
  */
 export function newMigrations({ cwd = process.cwd(), exceptions = APPLIED_EXCEPTIONS } = {}) {
   if (!hasRef(MAIN, cwd)) return null;

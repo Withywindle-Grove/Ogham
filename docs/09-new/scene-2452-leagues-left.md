@@ -1,1 +1,0 @@
-- 2026-12-29 — [ui] The Travel card says what is left in plain words, "7 of 12 leagues left", and Spend the day looking with nothing left says "0 of 12 leagues left today." (Francis, on pictures; #2452) — the road colors what is walked, so "Leagues 7 of 12" could be read as walked. A pack that gives its budget no name gets "travel points".

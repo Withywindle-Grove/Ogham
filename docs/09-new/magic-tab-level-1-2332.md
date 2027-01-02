@@ -1,1 +1,0 @@
-- 2026-12-27 — [sheet] A class with powers and no slots has the Magic tab from creation when its `firstSpells` gives, offers or rolls a power there (#2332) — the class decides, not the character's list, so one whose power is not there yet has the tab with "Nothing ready", as a caster with an empty book has. Builder's call, on the ticket's word to decide.

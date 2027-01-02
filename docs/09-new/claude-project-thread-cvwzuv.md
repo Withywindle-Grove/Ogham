@@ -1,2 +1,0 @@
-- 2026-12-29 — [ui] The Player tab's Light tile always stands; with nothing to light, a tap says so (Francis: "yes the tile should always show"; page 99, 99-P3) — the build had left the tile out.
-- 2026-12-29 — [ui] With nothing to light the ring is the one every unlit light has (page 91: 8 px grey track, no wash, muted flame), in place of 99-P3's thin blue ring with a pale wash — one look for one meaning — the coordinator's; a departure from 99-P3.

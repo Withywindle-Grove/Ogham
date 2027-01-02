@@ -24,6 +24,8 @@
 //      test files; the same commands on other files, and a search for a verb's name, still go through.
 //  12. With real git, `rm` of a moved test is blocked once the old name's deletion is committed (#1580), and while an
 //      exact copy under a name no runner reads hides that deletion (#1611).
+//  13. `git apply` and `git am` of a patch that holds a test file, or that the guard cannot read, are blocked; a patch
+//      of other files, and the forms that only read or end an `am`, go through (#2054).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -69,6 +71,100 @@ function fakeWorld({ files = [], tracked = files, committed = tracked, ignored =
 
 // Review of PR 1572, nit 9: the older cases ask a made-up, empty world, not the real disk and git.
 const run = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, fakeWorld());
+
+// Purpose 13 (#2054): four commits changed test files through `git apply`, which named none of them.
+describe('a patch', () => {
+  const diffOf = (from, to = from) => `diff --git a/${from} b/${to}\n--- a/${from}\n+++ b/${to}\n@@ -1 +1 @@\n-a\n+b\n`;
+  const patches = {
+    '/w/app.patch': diffOf('src/app/BogPicker.tsx'),
+    '/w/tests.patch': diffOf('src/app/BogPicker.tsx') + diffOf('src/app/BogPicker.test.tsx'),
+    '/w/renamed.patch': 'diff --git a/src/a.ts b/src/a.test.ts\nsimilarity index 100%\nrename from src/a.ts\nrename to src/a.test.ts\n',
+    '/w/new.patch': '--- /dev/null\n+++ b/tests/layout/bog.spec.ts\t2026-12-29\n@@ -0,0 +1 @@\n+b\n',
+    '/w/bare.patch': diffOf('layout/helpers.ts'),
+    '/w/sub/inner.patch': diffOf('src/app/BogPicker.test.tsx'),
+    '/w/sub/plain.patch': diffOf('src/app/BogPicker.tsx'),
+  };
+  const read = (path) => {
+    const at = path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '');
+    if (!(at in patches)) throw new Error('no such file');
+    return patches[at];
+  };
+  const apply = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, { ...fakeWorld(), read });
+
+  it.each([
+    'git apply tests.patch',
+    'git apply --index -p1 tests.patch',
+    'git apply app.patch tests.patch',
+    'git apply -R renamed.patch',
+    'git apply new.patch',
+    'git apply --directory=tests bare.patch',
+    'git apply --directory tests bare.patch',
+    'git apply --stat --apply tests.patch',
+    'git am tests.patch',
+    'git am -3 /w/tests.patch',
+    'git -C sub apply inner.patch',
+    'cd sub && git apply inner.patch',
+    'npm run lint; git apply --check tests.patch && git apply tests.patch',
+    'if git apply tests.patch; then echo ok; fi',
+    'while ! git am tests.patch; do git am --abort; done',
+    'timeout 60 git -C sub apply inner.patch',
+    'git apply tests.patch > /dev/null 2>&1',
+    '(git apply tests.patch)',
+    'git apply \\\n  tests.patch',
+    'bash <<EOF\ngit apply tests.patch\nEOF',
+    "cat > note.txt <<'EOF'\nthe guard's rule\nEOF\ngit apply tests.patch",
+    'echo "a <<b"\ngit apply tests.patch',
+    'git apply --directory="tests" bare.patch',
+    'git apply tests.patch # the "second" part',
+    'OUT="$(git apply tests.patch)"',
+    'OUT="`git apply tests.patch`"',
+  ])('blocks %s, whose patch holds a test file', (command) => expect(apply(command)).toBe(MESSAGE));
+
+  it.each([
+    'git apply',
+    'git apply -',
+    'git apply < app.patch',
+    'git diff HEAD~1 | git apply -R',
+    'git apply not-there.patch',
+    'git diff HEAD~1 > app.patch && git apply app.patch',
+    'git diff HEAD~1 --output=app.patch; git apply app.patch',
+    'git apply --stat tests.patch > app.patch && git apply app.patch',
+    'git format-patch -1 --stdout | git am',
+    'git am not-there.patch',
+    // An older app.patch is on disk, and the first part writes it again.
+    'git format-patch -1 -o /w && git am app.patch',
+  ])('blocks %s, whose patch it cannot read', (command) => expect(apply(command)).toBe(MESSAGE));
+
+  it.each([
+    'git apply app.patch',
+    'git apply --check app.patch && git apply --index app.patch',
+    'git apply -p 1 --whitespace nowarn app.patch',
+    'git am --3way app.patch',
+    'git apply app.patch 2>&1 | tail -5',
+    'git apply app.patch > /dev/null 2>&1 && rm app.patch',
+    'git apply app.patch && git commit -am "apply app.patch"',
+    'cat other-app.patch; git apply app.patch',
+    'timeout 60 git apply app.patch',
+    'cd sub && git apply plain.patch',
+    'git apply --stat tests.patch',
+    'git apply --check tests.patch',
+    'git am --abort',
+    'git am --continue',
+    'git am --show-current-patch=diff',
+    'echo git apply tests.patch',
+    'git commit -m "git apply is read now"',
+    // A commit message, as this very change wrote it: a here-document that no shell reads is a note.
+    "cat > msg <<'E'\n- git apply and git am of a patch are refused\nE\ngit add -A",
+    "scripts/check-slot.sh git commit -F - <<'E'\n- git apply and git am of a patch are refused\nE",
+    'git apply --check app.patch 2>&1 && git apply app.patch',
+    // Words in quotes joined to a key, and a comment, run nothing.
+    'gh api repos/x/y/issues/1/comments -f body="Gap 2 is closed: git apply and git am of a test patch are refused."',
+    "gh api repos/x/y/issues -f title='Guard: git am of a mailbox' -f body=ok",
+    'git commit --message="The guard reads git apply now"',
+    'NOTE="then git apply the patch"; echo "$NOTE"',
+    'git apply app.patch  # only the app part',
+  ])('lets %s through', (command) => expect(apply(command)).toBeNull());
+});
 
 describe('the test files by shell guard', () => {
   // Purpose 1.

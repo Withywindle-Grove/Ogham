@@ -24,6 +24,6 @@ At most five nits per review; summarise the rest as a count.
 Most serious first: `file:line — the problem — why it matters — a suggested fix`, each tagged Important or nit and with its pass. Then one line: what you couldn't check. If it's clean, say so in one line. End with the tally `Important: N · nits: N` on its own line (machine-readable).
 
 ## Feeding back
-A mistake flagged for the second time across reviews goes into `CLAUDE.md` → "Things Claude gets wrong" in the same pull request, as one line.
+A mistake flagged for the second time across reviews gets a check if a machine can find it. If not, it gets one line, in the same pull request, in the nearest file (`CLAUDE.md`, Things Claude gets wrong, names them).
 
 A fault traced to the test stand-in database (`src/testing/fakeDb.ts`) acting differently from the real one gets one line in `docs/health/fakedb-drift.md`, in the same pull request (ap5-15). The next architecture pass decides on that count.

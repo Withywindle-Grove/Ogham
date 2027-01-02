@@ -1,1 +1,0 @@
-- 2026-12-28 — [ui] Under a rule's name, its only lead-in is left out when it says the name again (any case, any end mark), on the Region sheet, the players' place card and the rule's own pop-up; the pack's text is not changed — The same words stood twice, one over the other (F47) — Francis, big test — #2361

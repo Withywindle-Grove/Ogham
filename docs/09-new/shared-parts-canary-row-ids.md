@@ -1,1 +1,0 @@
-- 2026-12-27 — [testing] [perm] The hidden-values canary skips a number mark that lies inside a whole row id, and only there (`sceneSecretsIn`, `supabase/tests/hiddenCanaryScene.ts`); a mark anywhere else still fails — technical (Claude): a random row id that ended in "d990004410" failed S1 on GitHub with no leak. `hidden-canary-marks.test.ts` holds both sides.

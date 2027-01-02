@@ -1,1 +1,0 @@
-- 2026-12-30 — [expedition] Of two lines that name one person at a place, the GM's taps take the one players see, else the first (`shownLineFirst`, #2468): "Edit the piece's words" and who can be met — technical (Claude): an Update may leave the book's new line, hidden, before the shown one. What an Update stores does not change

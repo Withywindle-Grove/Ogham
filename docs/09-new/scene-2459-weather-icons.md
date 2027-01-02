@@ -1,3 +1,0 @@
-- 2026-12-29 — [ui] A weather icon is filled and takes the color of its weather, and each row of a weather table names its icon; amber stays for time (Francis; std-29, #2459, #2460) — the icon illustrates the weather.
-- 2026-12-29 — [packs] A weather's icon is the rolled row's own, else the first of its tags' that names one, else the cloud, never guessed from the words; `cold` and `heat` join the words (#2459) — one effect stands on fog, rain and storm alike, and many rows have no effect.
-- 2026-12-29 — [data] The database reads the rolled row's icon and keeps it on the roll, `weather_rolls.icon` (#2459, technical, Claude's) — the weather table is the GM's, so a player's device never reads the row.

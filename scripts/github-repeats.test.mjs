@@ -1,8 +1,8 @@
 // Tests for the five repeat test runs on GitHub (scripts/github-repeats.mjs; #1913). The commit hook's side of it,
-// through real git, is in scripts/checked-tree.test.mjs.
+// through real git, is in scripts/checked-tree.test.mjs; which branches they cover, in scripts/github-check.test.mjs.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { REPEAT_JOBS, REPEATS_LOOPS, repeatPlan, repeatsRole, repeatsVerdict } from './github-repeats.mjs';
+import { REPEAT_JOBS, repeatPlan, repeatsVerdict } from './github-repeats.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -15,38 +15,6 @@ const byHand = (more = {}) => ({ id: 1, head_sha: SHA, event: 'workflow_dispatch
 const github = (runs, jobs) => (path) =>
   path.startsWith('actions/workflows/repeats.yml/') ? { workflow_runs: runs } : { jobs: jobs[/^actions\/runs\/(\d+)\/jobs\?filter=all/.exec(path)[1]] };
 const verdictFor = (jobs, run = {}) => repeatsVerdict(SHA, github([byHand(run)], { 1: jobs })).state;
-
-describe('where the five runs on GitHub apply', () => {
-  // Purpose: only a loop's integration branch and its numbered ticket branches are covered; every other loop keeps its
-  // repeats on the machine that merges.
-  it('covers a loop and its numbered ticket branches, and no other branch', () => {
-    const loops = { 'bog-loop': /^bog-loop-\d+(-|$)/ };
-    expect(repeatsRole('bog-loop', loops)).toBe('loop');
-    expect(repeatsRole('bog-loop-1742', loops)).toBe('ticket');
-    expect(repeatsRole('bog-loop-1742-tiles', loops)).toBe('ticket');
-    for (const branch of ['main', 'bog-loop-fixes', 'bog-loop-1742b', 'fix-bog-loop-1742', 'scene-build', 'claude/bog-loop-1742', '', null])
-      expect(repeatsRole(branch, loops), String(branch)).toBeNull();
-  });
-
-  // Purpose: a switch that names no loop turns it off everywhere.
-  it('covers nothing when the switch is off', () => {
-    for (const branch of ['scene-build', 'scene-1742', 'magic-tab-1002', 'null']) expect(repeatsRole(branch, {})).toBeNull();
-  });
-
-  // Purpose: the switch covers the Scene, its speed, the Magic, Player and Pack tabs, the town and the two repair loops
-  // of the big test at most, the loops Francis said yes to, each with its ticket branches. Every other loop repeats its
-  // tests on the machine that merges.
-  it('names the Scene, its speed, the Magic, Player and Pack tabs, the town and the two repair loops at most', () => {
-    const tickets = { 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses', 'player-tab': 'player-tab-1833-page', 'pack-tab': 'pack-tab-1873-page', town: 'town-2241-pack-fields', 'scene-repairs': 'scene-2355-links-open', 'text-marks': 'scene-2365-text-marks' };
-    for (const loop of Object.keys(REPEATS_LOOPS)) {
-      expect(Object.keys(tickets)).toContain(loop);
-      expect(repeatsRole(loop)).toBe('loop');
-      expect(repeatsRole(tickets[loop])).toBe('ticket');
-    }
-    for (const branch of ['main', 'player-tab-page', 'player-tab-1833b', 'fix-player-tab-1833', 'pack-tab-page', 'pack-tab-1873b', 'shared-parts', 'shared-parts-2321-foot', 'scene-advance', 'scene-build-1742', 'scene-1742b', 'magic-tab-page', 'magic-tab-1002b', 'fix-magic-tab-1002', 'town-settlement', 'town-2241b', 'fix-town-2241'])
-      expect(repeatsRole(branch), branch).toBeNull();
-  });
-});
 
 describe('the verdict on a commit', () => {
   // Purpose: five green runs prove a commit; four green and one missing, cancelled or skipped do not.
@@ -124,10 +92,10 @@ describe('how a merge repeats its tests', () => {
     throw new Error('asked');
   };
 
-  // Purpose: a merge into scene-build goes without repeats only for a known tree with five green runs. With no proof, a
+  // Purpose: a merge into an integration branch goes without repeats only for a known tree with five green runs. With no proof, a
   // branch that owes its repeats runs the related tests here. One that owes none repeats its changed test files, as
   // before, and GitHub is not asked.
-  it('takes scene-build without repeats only on proof', () => {
+  it('merges into an integration branch without repeats only on proof', () => {
     expect(plan()).toBe('proved');
     expect(plan({ known: false })).toBe('related');
     for (const state of ['red', 'running', 'none', 'unread']) expect(plan({ verdict: () => state }), state).toBe('related');
@@ -138,12 +106,14 @@ describe('how a merge repeats its tests', () => {
   it('leaves the repeats to GitHub on a cloud ticket branch only', () => {
     expect(plan({ role: 'ticket', known: false })).toBe('github');
     expect(plan({ role: 'ticket', known: false, cloud: false })).toBe('related');
-    expect(plan({ role: 'ticket', cloud: false })).toBe('staged');
+    expect(plan({ role: 'ticket', cloud: false, owed: () => false })).toBe('staged');
   });
 
-  // Purpose: every other branch repeats as before, whatever GitHub says, and GitHub is not asked.
-  it('changes nothing on another branch', () => {
-    expect(plan({ role: null, verdict: never, owed: never })).toBe('staged');
+  // Purpose: on every other branch, and with the switch off, GitHub is not asked; the runs a branch owes run here.
+  it('repeats here on another branch, the runs that are owed too', () => {
+    expect(plan({ role: null, verdict: never, owed: () => false })).toBe('staged');
+    expect(plan({ role: null, verdict: never, owed: () => true })).toBe('related');
+    expect(plan({ role: 'ticket', cloud: false, verdict: never })).toBe('related');
     expect(plan({ role: null, known: false, verdict: never, owed: never })).toBe('related');
   });
 });

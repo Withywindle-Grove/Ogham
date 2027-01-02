@@ -1,1 +1,0 @@
-- 2026-12-28 — [ui] Reverse on a spell's pop-up has the two-faced mask, one half light and one half dark, in place of Undo's arrow (Francis, from three drawings; tsr-38, #2430) — one sign must not mean two things; the icon is `duality-mask` by Lorc, from game-icons.net
