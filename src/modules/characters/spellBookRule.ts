@@ -26,6 +26,8 @@ export interface SpellBookRule {
   ability: string | null;
   /** Advanced: the copy chance and the cap for each range of the score, in the table's order; empty otherwise. */
   rows: SpellBookRow[];
+  /** Advanced: this device has the named table. A player's has none of a table kept for the GM, so there `rows` say nothing. */
+  tableHere: boolean;
 }
 
 /** One row of the advanced table: a range of the score, its copy chance (a percent), its cap a level and its first spells. */
@@ -47,7 +49,7 @@ interface SettingParts {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
-const NONE: SpellBookRule = { kind: 'none', name: null, words: null, ability: null, rows: [] };
+const NONE: SpellBookRule = { kind: 'none', name: null, words: null, ability: null, rows: [], tableHere: false };
 
 /** The kind that a choice id's own words say: `standard` or `advanced` as one of its hyphenated parts. */
 function worded(choiceId: string): SpellBookRuleKind {
@@ -75,12 +77,12 @@ export function spellBookRuleOf(setting: SettingParts): SpellBookRule {
   const kind = spellBookKindOf(chosen.choiceId, option?.data.choices);
   if (kind === 'none') return NONE;
   const choice = (Array.isArray(option?.data.choices) ? option.data.choices : []).filter(isRecord).find((c) => c.id === chosen.choiceId) ?? {};
-  const base = { kind, name: text(choice.name) ?? chosen.choiceId, words: text(choice.notes), ability: null, rows: [] };
+  const base = { kind, name: text(choice.name) ?? chosen.choiceId, words: text(choice.notes), ability: null, rows: [], tableHere: false };
   if (kind !== 'advanced') return base;
   const tables = setting.all.filter((e) => e.kind === 'table' && e.packId === chosen.packId);
   const entry = ofKindByRef(tables, 'table', choice.tableId);
   const table = entry ? readTable(entry.packEntryId, entry.packEntryId, entry.data) : null;
-  return { ...base, ability: text(choice.ability), rows: table ? rowsOf(table, text(choice.chanceColumn), text(choice.capColumn), text(choice.firstSpellsColumn)) : [] };
+  return { ...base, ability: text(choice.ability), rows: table ? rowsOf(table, text(choice.chanceColumn), text(choice.capColumn), text(choice.firstSpellsColumn)) : [], tableHere: entry !== undefined };
 }
 
 /** The advanced table's row for the caster's score (the rule's `ability`); null under any other rule, or with no row. */
@@ -94,6 +96,15 @@ function rowFor(rule: SpellBookRule, scores: Readonly<Record<string, number>>): 
 /** The copy chance (a percent) for the caster's scores: advanced books only; null means no roll. */
 export function copyChanceOf(rule: SpellBookRule, scores: Readonly<Record<string, number>>): number | null {
   return rowFor(rule, scores)?.chance ?? null;
+}
+
+/**
+ * Whether a copy can fail, as the database answers it (`private.copy_rules`, #2225): under the advanced rule, where the
+ * table gives these scores a chance, or where this device lacks the table and so can't tell. A table that gives the
+ * score no chance has no roll, and the database refuses a failure there.
+ */
+export function copyCanFail(rule: SpellBookRule, scores: Readonly<Record<string, number>>): boolean {
+  return rule.kind === 'advanced' && (!rule.tableHere || copyChanceOf(rule, scores) !== null);
 }
 
 /**

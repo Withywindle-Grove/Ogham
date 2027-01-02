@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { readOptions } from '../library/options.ts';
 import type { PackEntry } from '../library/packFile.ts';
 import { ruleGroupsOf, type RuleSource } from '../library/ruleGroups.ts';
-import { bookCapAt, copyChanceOf, spellBookRuleOf, withFirstSpells } from './spellBookRule.ts';
+import { bookCapAt, copyCanFail, copyChanceOf, spellBookRuleOf, withFirstSpells } from './spellBookRule.ts';
 
 const STANDARD = { id: 'standard', name: 'Standard books', notes: 'A book holds as many spells as you can memorise.' };
 const ADVANCED = { id: 'advanced-books', name: 'Advanced books', notes: 'Copying can fail; the table says how many a level.', tableId: 'fen-book-learning', ability: 'INT', chanceColumn: 'Copy chance', capColumn: 'Spells a level' };
@@ -191,6 +191,19 @@ describe('the copy chance', () => {
     expect(copyChanceOf(advanced, {})).toBeNull();
     const gappy = spellBookRuleOf(setting('advanced-books', { table: { ...LEARNING_TABLE, rows: [{ key: '9-12', values: ['50%', '5'] }] } }));
     expect(copyChanceOf(gappy, { INT: 14 })).toBeNull();
+  });
+
+  // Purpose: a copy can fail only where the database keeps a failure (#2225): with a chance to read, or with no table on
+  // this device, which then can't tell; never where the open table gives the score no chance.
+  it('lets a copy fail with a chance or an absent table, and not where the table gives the score none', () => {
+    const rows = (row: object) => spellBookRuleOf(setting('advanced-books', { table: { ...LEARNING_TABLE, rows: [row] } }));
+    expect(copyCanFail(advanced, { INT: 14 })).toBe(true);
+    expect(copyCanFail(rows({ key: '9-12', values: ['50%', '5'] }), { INT: 14 })).toBe(false);
+    expect(copyCanFail(rows({ key: '13-15', values: ['—', '6'] }), { INT: 14 })).toBe(false);
+    expect(copyCanFail(advanced, {})).toBe(false);
+    const all = setting('advanced-books');
+    expect(copyCanFail(spellBookRuleOf({ ...all, all: all.all.filter((e) => e.kind !== 'table') }), { INT: 14 })).toBe(true);
+    for (const choice of ['standard', 'off', null]) expect(copyCanFail(spellBookRuleOf(setting(choice)), { INT: 14 })).toBe(false);
   });
 
   // Purpose: an unreadable value gives nothing, never a guess.

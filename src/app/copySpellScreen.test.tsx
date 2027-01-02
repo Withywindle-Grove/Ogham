@@ -56,7 +56,10 @@ async function wenna({
   asGm = false,
   openTable = true,
   asSwitch = false,
+  learning = [{ key: '≤12', values: ['30%', '1'] }, { key: '13+', values: ['65%', '2'] }],
 }: {
+  /** The copy table's rows; Wenna has INT 14. */
+  learning?: { key: string; values: string[] }[];
   /** The book rule's choices are `off` and `on`, in place of the words standard and advanced. */
   asSwitch?: boolean;
   /** The copy table is marked open to players. */
@@ -87,7 +90,7 @@ async function wenna({
   if (asSwitch) choice.id = roll ? 'on' : 'off';
   entry('option', 'fen-books', 'Book learning', { ruleKey: 'spell-books', default: choice.id, choices: asSwitch ? [choice, { id: roll ? 'off' : 'on', name: 'The other' }] : [choice] });
   // Open to players, as a pack marks it: without the mark the table is the GM's, and no chance shows.
-  entry('table', 'book-learning', 'Book learning', { ...(openTable ? { gmOnly: false } : {}), columns: ['Copy chance', 'Spells a level'], rows: [{ key: '≤12', values: ['30%', '1'] }, { key: '13+', values: ['65%', '2'] }] });
+  entry('table', 'book-learning', 'Book learning', { ...(openTable ? { gmOnly: false } : {}), columns: ['Copy chance', 'Spells a level'], rows: learning });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
   const actor = world.addCharacter(campaign, 'Wenna Rook', { ownerId: me });
   const inHand = [...new Set(books.filter((b) => b.state === null).flatMap((b) => b.spells))];
@@ -278,6 +281,20 @@ describe('Copy a spell: the roll (104-D7, 104-D10)', () => {
     await user.click(roll.getByRole('button', { name: 'Failed' }));
     expect(await (await dialog('Copy a spell')).findByText('Can never learn')).toBeTruthy();
     expect(bookOf(1)).toEqual(['glimmer']);
+  });
+
+  // Purpose: an open table that gives the score no chance has no roll, and the database refuses a failure there (#2225):
+  // Failed is not offered, and Copied works.
+  it.each([
+    ['no row', [{ key: '≤12', values: ['30%', '1'] }]],
+    ['a cell with no figure', [{ key: '13+', values: ['—', '2'] }]],
+  ])('has Copied alone where the open table has %s for the score', async (_, learning) => {
+    const user = await wenna({ learning });
+    const roll = await openRoll(user);
+    expect(roll.queryByText('or lower')).toBeNull();
+    expect(roll.queryByRole('button', { name: 'Failed' })).toBeNull();
+    await user.click(roll.getByRole('button', { name: 'Copied' }));
+    await waitFor(() => expect(bookOf(1)).toEqual(['glimmer', 'reed-hum']));
   });
 
   // Purpose: a rule with no roll can't fail, so there is no chance and no Failed.

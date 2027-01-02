@@ -3,7 +3,8 @@
 // nothing: copying a spell then has no roll, a book has no cap, and creation asks for the class's own number of first spells.
 //   an error  a choice whose `tableId` names no table of the pack, or whose `chanceColumn`, `capColumn` or `firstSpellsColumn` is
 //             no column of it; a `firstSpellsColumn` in a table that players can't read
-//   a note    an advanced choice with no `tableId`, `ability` or `chanceColumn`: the app shows no copy chance
+//   a note    an advanced choice with no `tableId`, `ability` or `chanceColumn`: the app shows no copy chance; its table
+//             kept for the GM (no `"gmOnly": false`): a player sees no copy chance, and no cap is kept (#2225)
 //
 // Used by scripts/pack-ruled-fields.mjs; tested in scripts/pack-spell-books.test.mjs with invented packs.
 import { SPELL_BOOKS_RULE_KEY, spellBookKindOf } from '../src/modules/characters/spellBookRule.ts';
@@ -37,7 +38,9 @@ export function spellBookFindings(file) {
         if (columns.some((c) => c.toLowerCase() === choice[key].trim().toLowerCase())) continue;
         found.push({ level: 'error', text: `${at}: ${key} "${choice[key]}" is no column of table "${table.packEntryId}" (${columns.join(', ') || 'it has none'}), so the app shows no ${lost} (07, Spell books).` });
       }
-      if (isText(choice.firstSpellsColumn) && table.data.gmOnly !== false) found.push({ level: 'error', text: `${at}: firstSpellsColumn is in table "${table.packEntryId}", which is the GM's alone (no "gmOnly": false), so a player is asked for the class's own number of first spells (07, Spell books).` });
+      if (table.data.gmOnly === false) return found;
+      if (!isText(choice.firstSpellsColumn)) found.push({ level: 'note', text: `${at}: table "${table.packEntryId}" is the GM's alone (no "gmOnly": false), so a player sees no copy chance and a book has no cap (07, Spell books).` });
+      else found.push({ level: 'error', text: `${at}: firstSpellsColumn is in table "${table.packEntryId}", which is the GM's alone (no "gmOnly": false), so a player is asked for the class's own number of first spells (07, Spell books).` });
       return found;
     }));
 }

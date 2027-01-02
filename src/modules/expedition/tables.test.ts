@@ -167,6 +167,50 @@ describe("a row's next table by terrain (ga-2)", () => {
   });
 });
 
+describe("a row's next table by the party's region and by the column rolled (fi-8, fi-8b; #1997)", () => {
+  const met = readTable('met', 'Met on the way', {
+    die: 'd6',
+    columns: ['Day', 'Night', 'Fog'],
+    rows: [
+      { min: 1, max: 3, results: ['Local folk', 'Lamplighters', 'Shapes'], next: { byColumn: { day: { regional: true }, Night: 'Night-Folk' }, default: 'any-folk' } },
+      { min: 4, max: 6, results: ['Bog lurkers', 'Bog lurkers', 'Bog lurkers'] },
+    ],
+  })!;
+  const local = readTable('kinds', 'Kinds', { die: 'd6', rows: [{ min: 1, max: 6, result: 'Local folk', next: { regional: true } }] })!;
+  const known = tableLookup(['met', 'kinds', 'enc-low-fen', 'night-folk', 'any-folk']);
+  const fen = { id: null, classId: null, regionTable: 'enc-low-fen' };
+  const row = met.rows[0]!;
+
+  // Purpose: "roll on the region's table" opens the table of the region the party is in, with or without a terrain.
+  it("a regional row opens the table of the party's region", () => {
+    expect(rowLeadsTo(local, local.rows[0]!, null, known, fen)).toBe('enc-low-fen');
+    expect(rowLeadsTo(local, local.rows[0]!, null, known, { id: 'mire', classId: 'wild', regionTable: 'enc-low-fen' })).toBe('enc-low-fen');
+  });
+
+  // Purpose: with no region known, or a region whose table is not there, no other table is guessed in its place.
+  it('a regional row opens nothing where the region or its table is not known', () => {
+    for (const ground of [null, { id: 'mire', classId: 'wild' }, { ...fen, regionTable: null }, { ...fen, regionTable: 'lost-table' }]) {
+      expect(rowLeadsTo(local, local.rows[0]!, null, known, ground)).toBeNull();
+      expect(rowLeadsTo(met, row, 'Day', known, ground)).toBeNull();
+    }
+  });
+
+  // Purpose: in a matrix the column rolled picks the table, whatever its case; a column not named goes to the default.
+  it('a row by column follows the column rolled, with its default for the rest', () => {
+    expect(rowLeadsTo(met, row, 'Day', known, fen)).toBe('enc-low-fen');
+    expect(rowLeadsTo(met, row, 'Night', known, fen)).toBe('night-folk');
+    expect(rowLeadsTo(met, row, 'Fog', known, fen)).toBe('any-folk');
+  });
+
+  // Purpose: the roll has picked the table, so the header offers no other; the reading list still names each.
+  it('offers no other table in the header, and lists each one for reading', () => {
+    expect(rowNextChoices(row, fen, known)).toEqual([]);
+    expect(rowNextChoices(local.rows[0]!, fen, known)).toEqual([]);
+    expect(linkedTables(met, known, fen)).toEqual(['enc-low-fen', 'night-folk', 'any-folk']);
+    expect(linkedTables(met, known)).toEqual(['night-folk', 'any-folk']);
+  });
+});
+
 // A name table says how its columns join (ct-7, G-192): in the GM's Tables a row reads as one name.
 describe("a name table's join in the GM's Tables (ct-7)", () => {
   const halves = (extra: Record<string, unknown>) => readTable('fen-names', 'Fen names', { die: 'd4', columns: ['First half', 'Second half'], rows: [{ min: 1, max: 4, cells: ['Adder', 'ley'] }], ...extra })!;
