@@ -18,7 +18,8 @@ import { allFails, formatReport, MOVED_SCREENS, REQUEST_DELAY_MS, sizes, tally, 
 import { doorsFails } from './perf-doors.mjs';
 import { dungeonLines, dungeonResult, dungeonTaps } from './perf-dungeon.mjs';
 import { othersFails, othersLines, othersResult, othersTap } from './perf-others.mjs';
-import { timeGmEncounter } from './perf-encounter.mjs';
+import { saveUntimed, timeGmEncounter } from './perf-encounter.mjs';
+import { timeGroupTaps } from './perf-taps.mjs';
 import { delayed, menu, openStep, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, envFromStatus, QUIET_MS, startApp as serveApp } from './perf-app.mjs';
 import { readyToGive } from './perf-give.mjs';
@@ -290,6 +291,8 @@ async function drive({ devices, quiet }, home, world) {
   const others = world ? await othersTap(devices, quiet, world) : null; // counted apart (scripts/perf-others.mjs)
   // The GM's encounter taps (ST4, #1204), timed only (scripts/perf-encounter.mjs).
   if (world) shown.push(...(await timeGmEncounter(gm, world, quiet, resolve(STOPPED_DIR))));
+  // One tap of each group the device copy shows at once (#916), timed only (scripts/perf-taps.mjs).
+  if (world) shown.push(...(await timeGroupTaps(devices, quiet, world, CAMPAIGN, { untimed: (page, step) => saveUntimed(page, step, resolve(STOPPED_DIR)) })));
   const dungeon = world ? await dungeonTaps(devices, quiet, world, CAMPAIGN) : null; // last (scripts/perf-dungeon.mjs)
   return { openAt, setupAt, turnAt, moveAt, reopenAt, shown, dungeon, others };
 }

@@ -147,7 +147,7 @@ The table's taps, each predicted in its command once (hard rule 3, pa-4), mapped
 | Next day under 0.1 s | The GM clock slice's prediction | A timed step: the GM's tap to the new heading |
 | Start-up to the last campaign under 1 s | App from cache 0.46 s plus the open; needs the speed batch's item 8 | A timed step: cold start to the Player tab |
 
-Each screen ticket adds its line to `scripts/perf-count.mjs` and its timed step to the kit; the kit runs in WebKit on the PC (Home One). No tablet is measured yet: the first kit run after the copy lands includes a real tablet if one is to hand, and says so if not.
+Each screen ticket adds its line to `scripts/perf-count.mjs` and its timed step to the kit; the kit runs in WebKit on the PC (Home One). (Built: one tap of each group, #916, `scripts/perf-taps.mjs`; DC4's is the GM's Next turn.) No tablet is measured yet: the first kit run after the copy lands includes a real tablet if one is to hand, and says so if not.
 
 ## Testing Decisions
 

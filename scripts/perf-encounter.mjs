@@ -111,11 +111,15 @@ export async function encounterWaiting(world) {
   const hit = must(
     await admin
       .from('check_results')
-      .insert({ campaign_id: campaignId, expedition_id: trip.id, check_key: 'perf:encounter', name: 'Encounter check', source: 'mode', outcome: 'hit', row_text: ENCOUNTER_ROW, created_by: gm })
+      .insert({ campaign_id: campaignId, expedition_id: trip.id, check_key: 'perf:encounter', name: 'Encounter check', source: 'mode', outcome: 'hit', created_by: gm })
       .select()
       .single(),
     'record a hit',
   );
+  // The database empties a new record's row (private.check_result_rules): the row is picked after it, as in play. Sent
+  // with the insert, its words were lost and the card read "No row picked yet.", so the run never found it (#1270).
+  const picked = must(await admin.from('check_results').update({ row_text: ENCOUNTER_ROW }).eq('id', hit.id).select('row_text').single(), 'pick the hit’s row');
+  if (picked.row_text !== ENCOUNTER_ROW) throw new Error(`The hit's row reads "${picked.row_text}", not "${ENCOUNTER_ROW}": the card would not be found.`);
   must(await admin.from('waiting_encounters').insert({ campaign_id: campaignId, expedition_id: trip.id, check_result_id: hit.id, created_by: gm }), 'queue its encounter card');
 }
 
@@ -156,8 +160,8 @@ export async function openEncounter(page, limit = 30_000) {
 /**
  * Puts the hit's card on the GM's Scene (his Next turn brings the read that shows it; the run opens its row under
  * "Waiting for you"), then times his taps on it, then a timer started (#1687). A card that never shows leaves its two
- * steps not timed, said why; both are owed under #1270, so the gate reports them and does not fail on them
- * (scripts/perf-count.mjs, `OWED_STEPS`, `timeGate`); the run's counted phases are over by then.
+ * steps not timed, said why, and fails the gate (scripts/perf-count.mjs, `timeGate`); the run's counted phases are over
+ * by then.
  */
 export async function timeGmEncounter(gm, world, quiet, dir) {
   await encounterWaiting(world);

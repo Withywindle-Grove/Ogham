@@ -6,7 +6,7 @@
 //
 // It never runs against the main project (checkPerfProject refuses it). It reuses scripts/perf-run.mjs's invented
 // campaign (a GM and six players, hard rule 2), its production build and its seven browsers (WebKit by default), then
-// times each of eleven steps a person feels, from the tap to the result on screen ("shown"), and to the device's last
+// times each of sixteen steps a person feels, from the tap to the result on screen ("shown"), and to the device's last
 // request answered ("settled"). For each step it also counts the device's requests and their chain depth
 // (scripts/perf-count.mjs: round trips in a row, which a slower network multiplies). Reported, never gated: the
 // counter's counts and depths are the gate (npm run perf:count). Each speed batch row gives its step's before and
@@ -23,6 +23,7 @@ import { openTab } from '../tests/layout/playerTabs.ts';
 import { readyToGive } from './perf-give.mjs';
 import { CAMPAIGN, checkPerfProject, envFromStatus, GIVEN_ITEM, perfRunSteps, PLACE, PerfStop } from './perf-run.mjs';
 import { openStep, seenAt, turnTwo } from './perf-shown.mjs';
+import { GROUP_TAPS, timeGroupTaps } from './perf-taps.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -227,6 +228,14 @@ try {
       const copyMs = await timeShown((x) => x.getByRole('region', { name: 'Vitals' }), packer, copyAt);
       await quiet('open from the copy', 'pack-1');
       stepOf(records, '11 open from the device copy (Player tab content)', 'pack-1', copyAt, copyMs, Date.now());
+
+      // 12 to 16. One tap of each group the device copy shows at once (#916; scripts/perf-taps.mjs; target under 0.1 s).
+      const order = Object.values(GROUP_TAPS).map(({ step }) => step);
+      const taps = await timeGroupTaps(devices, quiet, world, CAMPAIGN, {
+        noted: async (m, at) => void stepOf(records, `${12 + order.indexOf(m.step)} ${m.words}`, m.device, at, m.ms, Date.now()),
+        untimed: (p, step) => p.screenshot({ path: join(out, `untimed-${step}.png`) }).catch(() => undefined),
+      });
+      for (const m of taps) if (m.untimed) console.log(`${m.device}: ${m.words}`);
     } catch (error) {
       const lines = await b.snapshot(join(out, 'stopped')).catch(() => []);
       console.log(`Stopped: ${error?.message ?? error}\n${lines.join('\n')}`);
