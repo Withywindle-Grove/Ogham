@@ -12,17 +12,17 @@ import { retireCampaign } from '../../core/campaignCommands.ts';
 import { RETIRED } from '../../core/commands.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames, type LogNames } from '../../core/events.ts';
 import { CAST_AGAIN_CASES } from '../castAgainCases.ts';
-import { CAST_SECRETS, castPack, conditionFor, spellFor } from './castPack.ts';
+import { CAST_SECRETS, castPack, conditionFor, spellFor, type CastPackParts } from './castPack.ts';
 import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import type { CharacterHandle, Row } from './sceneBuilder.ts';
 
 const mirrors = {
-  rule: 'public.cast_spell (newest: supabase/migrations/20270102000130_magic_2386_log_cast_way.sql), private.cast_statuses, private.power_of and private.status_rules (supabase/migrations/20261228000020_mgt3_1002_cast_statuses.sql), and private.entry_forms (20261230000110_mgt_2182_closed_patches_and_tables.sql)',
+  rule: 'public.cast_spell (newest: supabase/migrations/20270102000130_magic_2386_log_cast_way.sql), private.power_of and private.status_rules (supabase/migrations/20261228000020_mgt3_1002_cast_statuses.sql), and private.cast_statuses and private.entry_forms (20270102002340_fix_2668_cast_reads_patches_as_app.sql)',
   test: 'supabase/tests/mgt3-1002-cast-statuses.test.ts',
 };
 
 const TWO_TURNS = { timer: { seconds: 1200, unit: 'turn' }, untilRest: false, figures: { level: 3 } };
-const on = (targets: string[], conditionId: string | null, more: Partial<CastEffect> = {}): CastEffect => ({ targets, conditionId, length: TWO_TURNS, cumulative: null, concentration: false, ...more });
+export const on = (targets: string[], conditionId: string | null, more: Partial<CastEffect> = {}): CastEffect => ({ targets, conditionId, length: TWO_TURNS, cumulative: null, concentration: false, ...more });
 
 interface Party {
   campaignId: string;
@@ -34,11 +34,11 @@ interface Party {
 
 const refOf = (who: CharacterHandle) => ({ id: who.id, campaignId: who.campaignId, ownerUserId: who.ownerId });
 
-async function party(ctx: ScenarioContext): Promise<Party> {
+export async function party(ctx: ScenarioContext, more: CastPackParts = {}): Promise<Party> {
   const campaign = await ctx.build.campaign();
   const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens', level: 1, classes: [{ classRef: 'mere-walker', level: 1, xp: 0 }], spell_book: ['glimmer', 'crow-step', 'heron-step', 'eel-grip'] });
   const ash = await ctx.build.character(campaign, { owner: 'playerB', name: 'Ash Fenwick' });
-  const pack = castPack();
+  const pack = castPack(more);
   const packId = await ctx.as('gm', importPack, { pack });
   await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
   const ids = ['fen-ward', 'moth-call', 'own-shell', 'rook-mark', 'rust-word', 'steady-flame', 'long-gaze', 'plain-spark'];
@@ -46,14 +46,14 @@ async function party(ctx: ScenarioContext): Promise<Party> {
   return { campaignId: campaign.id, wren, ash };
 }
 
-const ready = (ctx: ScenarioContext, wren: CharacterHandle, spells: string[], times = 2) =>
+export const ready = (ctx: ScenarioContext, wren: CharacterHandle, spells: string[], times = 2) =>
   ctx.as('gm', setSpells, { character: refOf(wren), ready: spells.flatMap((spell) => Array.from({ length: times }, () => ({ spell, level: 1 }))), spellsCast: {} });
 
-const cast = (ctx: ScenarioContext, wren: CharacterHandle, spell: string, effect: CastEffect | null = null, who: Who = 'playerA') =>
+export const cast = (ctx: ScenarioContext, wren: CharacterHandle, spell: string, effect: CastEffect | null = null, who: Who = 'playerA') =>
   ctx.as(who, castSpell, { character: refOf(wren), spell, level: 1, effect });
 
 /** The words a refused cast answers; fails when the cast goes through. */
-async function whyNot(ctx: ScenarioContext, wren: CharacterHandle, spell: string, effect: CastEffect | null = null): Promise<string> {
+export async function whyNot(ctx: ScenarioContext, wren: CharacterHandle, spell: string, effect: CastEffect | null = null): Promise<string> {
   const said = await cast(ctx, wren, spell, effect).then(() => null, (error: Error) => error.message);
   if (said === null) throw new Error(`The cast of ${spell} went through (${ctx.side})`);
   return said.replace(/^.*\([^)]*\): \S+, /, '');
@@ -62,7 +62,7 @@ async function whyNot(ctx: ScenarioContext, wren: CharacterHandle, spell: string
 /** A person's statuses that are on, oldest first. */
 const statuses = async (ctx: ScenarioContext, who: { id: string }): Promise<Row[]> =>
   (await ctx.stored('character_statuses', { actor_id: who.id, undone: false })).filter((s) => s.ended_at === null).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-const names = async (ctx: ScenarioContext, who: { id: string }) => (await statuses(ctx, who)).map((s) => s.name).sort();
+export const names = async (ctx: ScenarioContext, who: { id: string }) => (await statuses(ctx, who)).map((s) => s.name).sort();
 const spent = async (ctx: ScenarioContext, wren: CharacterHandle) => (await ctx.stored('character_play', { actor_id: wren.id }))[0]!.spells_cast;
 const castLine = (ctx: ScenarioContext, wren: CharacterHandle) => newestLine(ctx, { campaignId: wren.campaignId, table: 'character_play', id: wren.id }, 'character.castSpell');
 const undoCast = async (ctx: ScenarioContext, wren: CharacterHandle, who: Who = 'playerA') => ctx.undo(who, { campaignId: wren.campaignId, eventId: await castLine(ctx, wren) });
@@ -74,7 +74,7 @@ const lines = (ctx: ScenarioContext, who: Who, campaignId: string, more: Partial
     return groupEntries(log?.events ?? []).map((entry) => describeEntry(entry, logNames, createAppRegistry()));
   });
 
-const REFUSED = "That spell doesn't put that status on anyone.";
+export const REFUSED ="That spell doesn't put that status on anyone.";
 const NOT_HERE = "Someone you chose isn't in your party now. Choose again.";
 
 export const scenarios: Scenario[] = [

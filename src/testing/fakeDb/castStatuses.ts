@@ -4,13 +4,13 @@
 // src/testing/scenarios/castStatuses.scenario.ts. The copies, checked by the function-lineage check (#1546):
 // mirrors: private.entry_of_ref from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.forms_at from 20261228000020_mgt3_1002_cast_statuses.sql
-// mirrors: private.entry_forms from 20261230000110_mgt_2182_closed_patches_and_tables.sql
+// mirrors: private.entry_forms from 20270102002340_fix_2668_cast_reads_patches_as_app.sql
 // mirrors: private.for_class_keys from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.spell_says from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.caster_keys from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.power_of from 20261230000110_mgt_2182_closed_patches_and_tables.sql
-// mirrors: private.cast_statuses from 20270102001990_town_middle_repairs.sql
-import { patchHeads, patchIds } from '../../modules/library/packFile.ts';
+// mirrors: private.cast_statuses from 20270102002340_fix_2668_cast_reads_patches_as_app.sql
+import { patchHeads, patchNamesNoId } from '../../modules/library/packFile.ts';
 import { powerStarted } from '../../modules/library/magicTabFields.ts';
 import { playerFacingIn } from './library.ts';
 
@@ -78,15 +78,15 @@ export function castStatusesIn(host: CastHost) {
     linksOf(campaign)
       .flatMap((cp) => tables.library_entries.filter((e) => e.pack_id === cp.pack_id && e.kind === 'patch'))
       .map((row) => ({ row, patch: (row.data ?? {}) as Row }))
-      .filter(({ patch: p }) => isObject(p.match) && p.match.kind === kind && (patchIds(p.match).length === 0 || patchIds(p.match).includes(String(ref))));
+      .filter(({ patch: p }) => isObject(p.match) && p.match.kind === kind && (patchNamesNoId(p.match) || listOf(p.match.ids).some((id) => words(id) === String(ref))));
 
   const entryForms = (campaign: unknown, kind: string, ref: unknown, path: string[]): Form[] => {
     const entry = entryInPlay(campaign, kind, ref);
     if (!entry) return [];
     const forms = formsAt(entry, path, true);
     for (const { row, patch } of patchesOn(campaign, kind, ref)) {
-      const category = (patch.match as Row).category;
-      if ((category !== undefined && category !== null && category !== entry.category) || !playerFacingIn(tables, row, (c) => c === campaign)) continue;
+      const category = words((patch.match as Row).category);
+      if ((category !== null && category !== words(entry.category)) || !playerFacingIn(tables, row, (c) => c === campaign)) continue;
       for (const [key, to] of Object.entries(isObject(patch.change) ? patch.change : {})) {
         if (isObject(to) && ['delta', 'times', 'append', 'remove'].some((k) => k in to)) continue;
         const steps = key.split('.');
