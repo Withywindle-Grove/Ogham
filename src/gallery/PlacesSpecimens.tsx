@@ -114,10 +114,10 @@ export function PlacesSpecimens({ Specimen }: { Specimen: (props: { name: string
         <PlacePickerBody places={PLACES} recent={[]} current={null} allowUnnamed onPick={none} />
       </Specimen>
       <Specimen name="Place picker: where to start: the level of the place picked, ticked; the hex first, what each place is at the end of its row">
-        <PlacePickerBody places={PLACES} recent={[]} current={null} start picked={PLACES[8]!} onPick={none} />
+        <PlacePickerBody places={PLACES} recent={[]} current={null} start picked={PLACES[3]!} onPick={none} />
       </Specimen>
       <Specimen name="Place picker: a Region of many hexes by map number, Show N more">
-        <PlacePickerBody places={MANY} recent={[]} current={null} start picked={PLACES[1]!} onPick={none} />
+        <PlacePickerBody places={MANY} recent={[]} current={null} start picked={MANY[11]!} onPick={none} />
       </Specimen>
       <Specimen name="Place picker: an Area with Arrive on its row">
         <PlacePickerBody places={ARRIVE} recent={[]} current={null} start picked={ARRIVE[1]!} onPick={none} />

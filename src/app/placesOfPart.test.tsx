@@ -120,6 +120,22 @@ describe('the places of a switched-off part', () => {
     expect(sheet.queryByRole('button', { name: /Flooded Mill/ })).toBeNull();
   });
 
+  // Purpose (the review of #2503): Arrive never leads to a place that is off; with its choice made, the Area has Arrive again.
+  it('and an Area whose arrival place is off has no Arrive', async () => {
+    const road = world.tables.library_entries.find((row) => row.pack_entry_id === 'fen-road')!;
+    road.data = { ...(road.data as object), arrivalId: 'flooded-mill' };
+    const sheet = await openList();
+    await userEvent.click(sheet.getByRole('button', { name: /^The Long Fen/ }));
+    expect(sheet.getByRole('button', { name: 'The Fen Road Area' })).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: /arrive at/ })).toBeNull();
+    choose({ floods: 'on' });
+    forgetCampaignSetting();
+    forgetPackPlaces();
+    const again = await openList();
+    await userEvent.click(again.getByRole('button', { name: /^The Long Fen/ }));
+    expect(again.getByRole('button', { name: 'The Fen Road: arrive at 2. Flooded Mill' })).toBeTruthy();
+  });
+
   // Purpose: a place the pack's newest version left out (#316) is kept for who has it, and is in no list to pick from.
   it('and one the newest version of the pack left out is not offered', async () => {
     world.tables.library_entries.find((row) => row.pack_entry_id === 'heron-isle')!.removed = true;

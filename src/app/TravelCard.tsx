@@ -614,6 +614,7 @@ export function MoveDialog({
   const pickPlace = (p: PickedPlace) => {
     setPicked(p.kind === 'unnamed' ? null : p);
     setPicking(false);
+    picker.reset();
     // A pack's place pre-fills the terrain it names, when the mode has it.
     if (p.kind === 'pack' && p.place.terrain && mode.terrain.some((t) => t.id === p.place.terrain)) setTerrainId(p.place.terrain);
     if (p.kind === 'place' && p.place.terrainId && mode.terrain.some((t) => t.id === p.place.terrainId)) setTerrainId(p.place.terrainId);
@@ -714,7 +715,7 @@ export function MoveDialog({
         picking
           ? () => {
               setPicking(false);
-              picker.toList();
+              picker.reset();
             }
           : undefined
       } backTo="the move" wide>

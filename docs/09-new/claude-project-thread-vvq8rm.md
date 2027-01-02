@@ -3,3 +3,4 @@
 - 2027-01-02 — [expedition] A Region that holds no Location can be picked in these pickers, first in its own level, as the older list allowed; End expedition still never offers a Region — Claude, at build (#2503).
 - 2027-01-02 — [ui] The type word shows on every GM screen that uses the tree (also End expedition and Start expedition from a town), not on a player's Suggest a place: there the app marks each known place as a settlement, so the word would be wrong — Claude, at build (#2503).
 - 2027-01-02 — [adventure] The tree does not list a place of an adventure part that is switched off, in End expedition too — Claude, at build (#2503): the older list hid them, the tree did not.
+- 2027-01-02 — [expedition] In these pickers a town that holds Locations is no pick, as any Area that holds them (p2p-2); in End expedition a town stays one — Claude, from the review of PR 2856 (#2503).

@@ -15,7 +15,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import type { Db } from '../core/supabase.ts';
 import { loadPackPlaces, type Place } from '../modules/expedition/placePlay.ts';
 import { PLACE_NAME_MAX } from '../modules/expedition/play.ts';
-import { holdersOfLocations, keyedName, listedPlaces, nearHere, placeLine, placeOf, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { countUnder, holdersOfLocations, keyedName, listedPlaces, nearHere, placeLine, placeOf, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFacesScope, Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -61,10 +61,10 @@ export interface PlacePickerProps {
 const NONE: readonly PackPlace[] = [];
 
 /**
- * The picker's two parts: `path` stands in the pop-up's first row or under its title, `body` under it. `toList` leaves New
- * place's step, for a pop-up that stays when the picker goes.
+ * The picker's two parts: `path` stands in the pop-up's first row or under its title, `body` under it. `reset` puts
+ * the picker back as it opens, for a pop-up that stays when the picker goes.
  */
-export function usePlacePicker({ places, recent, current, start = false, picked = null, offline = false, allowUnnamed = false, onPick }: PlacePickerProps): { path: ReactNode; body: ReactNode; toList: () => void } {
+export function usePlacePicker({ places, recent, current, start = false, picked = null, offline = false, allowUnnamed = false, onPick }: PlacePickerProps): { path: ReactNode; body: ReactNode; reset: () => void } {
   const [typing, setTyping] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const long = useLongList(list);
@@ -74,7 +74,10 @@ export function usePlacePicker({ places, recent, current, start = false, picked 
   const packOf = (p: Place | null | undefined) => (p?.pack ? placeOf(all, p.pack.packId, p.pack.entryId) : undefined);
   const here = start ? null : (packOf(current) ?? null);
   const last = picked ?? recent.map(packOf).find((p) => p) ?? null;
-  const none = read && listedPlaces(all).length === 0;
+  const listed = useMemo(() => listedPlaces(all), [all]);
+  const none = read && listed.length === 0;
+  /** The place picked holds places (a hex, a town): its row is the first of its own level. */
+  const holdsItself = !!picked && !holders.has(picked) && countUnder(listed, picked) > 0;
   const pickPack = (place: PackPlace) => onPick({ kind: 'pack', place });
   const isPicked = (one: TreePlace) => {
     const pack = one.kind === 'pack' ? one.place : packOf(one.place);
@@ -84,24 +87,27 @@ export function usePlacePicker({ places, recent, current, start = false, picked 
     places: all,
     known: none ? [] : recent,
     here: { pack: here, id: start ? null : (current?.id ?? null) },
-    opensAt: !read || none || here ? null : start ? levelOf(all, last) : 'world',
+    opensAt: !read || none || here ? null : start ? (holdsItself ? picked : levelOf(listed, last)) : 'world',
     ...(start ? { isPicked } : {}),
     onPick,
     onArrive: pickPack,
-    emptyRegions: true,
+    locationsOnly: true,
   });
 
-  // Opened again, the ticked row is in view: the least scroll that shows it, once.
+  // Opened again, the ticked row is in the middle of the list, so that the list is seen to go on. Once.
   useEffect(() => {
-    if (read) list.current?.querySelector('.place-tree [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest' });
+    if (read) list.current?.querySelector('.place-tree [aria-pressed="true"]')?.scrollIntoView?.({ block: 'center' });
   }, [read]);
 
-  const toList = () => setTyping(false);
   const pickTyped = (typed: PickedPlace) => {
-    toList();
+    setTyping(false);
     onPick(typed);
   };
-  if (typing) return { path: start ? <span /> : null, body: <NewPlace allowUnnamed={allowUnnamed} onPick={pickTyped} onBack={toList} />, toList };
+  const reset = () => {
+    setTyping(false);
+    tree.close();
+  };
+  if (typing) return { path: start ? <span /> : null, body: <NewPlace allowUnnamed={allowUnnamed} onPick={pickTyped} onBack={() => setTyping(false)} />, reset };
 
   const near = start ? [] : nearHere(all, here).filter((p) => !holders.has(p));
   // Never an Area or a Region that the party stood at before, where its pack gives Locations.
@@ -109,8 +115,13 @@ export function usePlacePicker({ places, recent, current, start = false, picked 
     const pack = packOf(p);
     return p.id !== current?.id && !(pack && holders.has(pack));
   });
+  const visitedPacks = visited.flatMap((p) => packOf(p) ?? []);
+  /** A tile's name; with its map number where another tile of its list reads the same. */
+  const named = (tiles: readonly PackPlace[], p: PackPlace) => (tiles.some((one) => one !== p && bareName(one) === bareName(p) && placeLine(all, one, true) === placeLine(all, p, true)) ? keyedName(p.key, p.name) : bareName(p));
+  // On Start the rows alone stand there until the packs' places are read: nothing moves under a tap.
+  const waiting = start && places === null && !offline;
   return {
-    toList,
+    reset,
     path: start ? <TreeHead path={tree.path} level={tree.level} /> : tree.path,
     body: (
       <div className={`place-list book-faces${long ? ' place-list--long' : ''}${start && !tree.path ? ' place-list--world' : ''}`} ref={list}>
@@ -129,12 +140,12 @@ export function usePlacePicker({ places, recent, current, start = false, picked 
             <SectionHeading level={3}>Near here</SectionHeading>
             <div className="end-list__tiles">
               {near.map((p) => (
-                <PlaceTile key={`${p.packId} ${p.entryId}`} name={bareName(p)} line={placeLine(all, p, true)} onPick={() => pickPack(p)} />
+                <PlaceTile key={`${p.packId} ${p.entryId}`} name={named(near, p)} line={placeLine(all, p, true)} onPick={() => pickPack(p)} />
               ))}
             </div>
           </section>
         )}
-        {visited.length > 0 && (
+        {!waiting && visited.length > 0 && (
           <section aria-label="Recently visited">
             <SectionHeading level={3}>Recently visited</SectionHeading>
             <div className="end-list__tiles">
@@ -144,7 +155,7 @@ export function usePlacePicker({ places, recent, current, start = false, picked 
                 return (
                   <PlaceTile
                     key={p.id}
-                    name={pack ? (start ? keyedName(pack.key, pack.name) : bareName(pack)) : p.name}
+                    name={pack ? (start ? keyedName(pack.key, pack.name) : named(visitedPacks, pack)) : p.name}
                     line={pack ? placeLine(all, pack, !start) : p.pack ? '' : ADDED_BY_YOU}
                     picked={start ? isPicked(one) : undefined}
                     onPick={() => onPick(one)}
@@ -154,10 +165,12 @@ export function usePlacePicker({ places, recent, current, start = false, picked 
             </div>
           </section>
         )}
-        <button type="button" className="end-place tile-surface" onClick={() => setTyping(true)}>
-          <span className="end-place__words end-place__name">New place</span>
-          <Icon name="plus" size={24} />
-        </button>
+        {!waiting && (
+          <button type="button" className="end-place tile-surface" onClick={() => setTyping(true)}>
+            <span className="end-place__words end-place__name">New place</span>
+            <Icon name="plus" size={24} />
+          </button>
+        )}
       </div>
     ),
   };

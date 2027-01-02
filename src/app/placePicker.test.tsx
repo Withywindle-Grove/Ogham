@@ -22,7 +22,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { pickInTree, rowNamed } from '../testing/pickPlace.ts';
 import { ScenePlace } from '../testing/scenePlace.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { PlacePickerBody, PLACES_HOW } from './PlacePicker.tsx';
+import { PlacePickerBody, PLACES_HOW, usePlacePicker } from './PlacePicker.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { PlacesSpecimens } from '../gallery/PlacesSpecimens.tsx';
 
@@ -112,6 +112,44 @@ describe('the picker', () => {
     ]);
     await userEvent.click(screen.getByRole('button', { name: 'The Long Fen' }));
     expect(rows('The Long Fen')[1]).toBe('0412 Heron Isle Hex Party here');
+  });
+
+  // Purpose (the review of #2503): the Travel card's sheet stays when its picker goes, so it puts the picker back as it opens:
+  // the party's path alone, and not New place's step or the level a tap opened before.
+  it('opens as new after a reset, in a sheet that stays', async () => {
+    const here = visited('p-hex', PLACES[1]!);
+    function Sheet() {
+      const { path, body, reset } = usePlacePicker({ places: PLACES, recent: [], current: here, onPick: () => undefined });
+      return (
+        <>
+          {path}
+          {body}
+          <button type="button" onClick={reset}>
+            Put back
+          </button>
+        </>
+      );
+    }
+    render(<Sheet />);
+    await userEvent.click(screen.getByRole('button', { name: 'The Long Fen' }));
+    expect(screen.getByRole('region', { name: 'The Long Fen' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'New place' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Put back' }));
+    expect(screen.getAllByRole('region').map((one) => one.getAttribute('aria-label'))).toEqual(['Near here']);
+  });
+
+  // Purpose (the review of #2503): two rooms of one name in one place are told apart by their map numbers, in Near here and in
+  // Recently visited; a name that stands once has none.
+  it('gives two tiles that read the same their map numbers', () => {
+    const rooms = [fen('deep', 'The Deep', 'floor', null), fen('r7', 'Well Room', 'room', 'deep', { key: '7' }), fen('r8', 'Store', 'room', 'deep', { key: '8' }), fen('r9', 'Store', 'room', 'deep', { key: '9' })];
+    const here = visited('p-7', rooms[1]!);
+    render(<PlacePickerBody places={rooms} recent={[here, visited('p-8', rooms[2]!), visited('p-9', rooms[3]!)]} current={here} onPick={() => undefined} />);
+    const names = (list: string) => tiles(list).map(([name]) => name);
+    expect(names('Near here')).toEqual(['8. Store', '9. Store']);
+    expect(names('Recently visited')).toEqual(['8. Store', '9. Store']);
+    cleanup();
+    render(<PlacePickerBody places={rooms} recent={[]} current={visited('p-8', rooms[2]!)} onPick={() => undefined} />);
+    expect(names('Near here')).toEqual(['Well Room', 'Store']);
   });
 
   it('with no packs listing places it says so (how to get them behind an ⓘ) and offers New place; loading, offline and an error say so; Move on, unnamed when allowed', async () => {
@@ -254,7 +292,9 @@ describe('no marker comment becomes words on the screen', () => {
   it('the gallery specimens and the picker show no "//"', () => {
     render(<PlacesSpecimens Specimen={({ name, children }) => <figure aria-label={name}>{children}</figure>} />);
     expect(document.body.textContent).not.toContain('//');
-    expect(screen.getAllByRole('button', { name: 'New place' }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: '0412 Heron Isle Hex', pressed: false })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'The Sunken Chapel Area', pressed: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show 6 more hexes, by map number' })).toBeTruthy();
   });
 });
 

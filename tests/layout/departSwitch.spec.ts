@@ -77,6 +77,9 @@ for (const [width, height] of [[375, 667], [1180, 820]] as const) {
         const again = page.getByRole('dialog', { name: /Where\?$/ });
         await expect(again.getByRole('region', { name: 'Thornwater', exact: true }).getByRole('button', { name: '1044 Thornwater reach 45 Hex', pressed: true })).toBeInViewport();
         await expect(again.getByRole('button', { name: /^Show \d+ more/ })).toHaveCount(0);
+        // More stands under the ticked row, in view or cut: the list never ends just under it.
+        const [list, ticked] = [(await again.locator('.place-list').boundingBox())!, (await again.locator('.place-row--picked').boundingBox())!];
+        expect(list.y + list.height - (ticked.y + ticked.height)).toBeGreaterThanOrEqual(24);
         await page.screenshot({ path: `test-results/layout-screens/where-again-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
       });

@@ -33,6 +33,8 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }, {
       const card = page.getByRole('region', { name: 'Start the campaign' });
       await card.getByRole('button', { name: 'Where: Pick a Location' }).click();
       const picker = page.getByRole('dialog', { name: /Where\?$/ });
+      await expect(picker.getByRole('button', { name: 'New place' })).toBeVisible();
+      await shoot(page, 'where');
       await picker.getByRole('button', { name: 'New place' }).click();
       await picker.getByRole('textbox', { name: "A place that isn't listed" }).fill(LONG_PLACE);
       await picker.getByRole('button', { name: 'Set place' }).click();

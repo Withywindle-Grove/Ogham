@@ -1,7 +1,7 @@
 // The attached packs' places as the picker and the place card read them (M8b slice 0, pull request 2; docs/plans/
 // m8b-0-places-from-packs.md "The mockup", ⚑ 1 and ⚑ 10; docs/07 §2 `locations`). Pure: the tree by `parentId`, the
-// words for a place (its name with its type; the parent when name and type both match; a hex's map number), search by
-// name or map number, and "Near here" (the current place's own places and its neighbours). The pack's full entries
+// words for a place (its name with its type; the parent when name and type both match; a hex's map number)
+// and "Near here" (the current place's own places and its neighbours). The pack's full entries
 // stay in the library: the picker holds only these few fields per place, so 900 places fit on a phone.
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
 import type { AreaMode } from './areas.ts';

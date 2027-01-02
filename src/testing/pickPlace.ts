@@ -6,8 +6,8 @@ import { screen, within } from '@testing-library/react';
 /** What a test's user needs here (a user-event instance, or the module itself). */
 type Clicker = { click: (element: Element) => Promise<unknown>; type: (element: Element, text: string) => Promise<unknown> };
 
-/** A row of the tree by its place's name alone, whatever its map number and its type word. */
-export const rowNamed = (name: string): RegExp => new RegExp(`^(\\S+ )?${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`);
+/** A row of the tree by its place's name alone, whatever its map number (no small letter in it, but "4a") and its type word. */
+export const rowNamed = (name: string): RegExp => new RegExp(`^([A-Z]*\\d*[a-z]? )?${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`);
 
 /**
  * Opens the picker from `opener` (a button's accessible name, found in `scope` or the whole screen), types `name`

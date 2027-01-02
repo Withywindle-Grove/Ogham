@@ -131,6 +131,38 @@ describe('the rows of a level (#2503)', () => {
   });
 });
 
+describe('a place that holds places (the review of #2503)', () => {
+  // Purpose (p2p-2): a town that holds Locations is no pick, as any other Area that does: the party stands at one of them.
+  it('a town that holds Locations is not in its own level; one that holds buildings is', async () => {
+    const town = isle('quay', 'Quay Town', 'area', 'island', { settlement: true, size: 'Small town' });
+    show([...ISLE, town, isle('inn', 'The Eel Inn', 'location', 'quay')]);
+    await pickInTree(userEvent, 'Saltwick Island', 'Quay Town');
+    expect(rows('Quay Town')).toEqual(['The Eel Inn Location']);
+    cleanup();
+    show([...ISLE, town, isle('inn', 'The Eel Inn', 'building', 'quay')]);
+    await pickInTree(userEvent, 'Saltwick Island', 'Quay Town');
+    expect(rows('Quay Town')).toEqual(['Quay Town Small town', 'The Eel Inn Building']);
+  });
+
+  // Purpose: a hex that holds its town, picked before, is ticked when Where opens again: its own level is open, it is first.
+  it('opens the level of a hex picked before, with the hex ticked', () => {
+    const seen = scrolled();
+    show(MARCHES, [], at('thorn-0'));
+    const hex = level('Thorn hex 0').getByRole('button', { name: 'TAA Thorn hex 0 Hex', pressed: true });
+    expect(seen).toEqual([hex]);
+  });
+
+  // Purpose: nothing on Start moves under a tap while the packs' places are read; offline, what works stays.
+  it('shows the loading rows alone until the places are read', () => {
+    render(<PlacePickerBody start places={null} recent={[visited(at('wrack'))]} current={null} onPick={() => undefined} />);
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    cleanup();
+    render(<PlacePickerBody start offline places={null} recent={[visited(at('wrack'))]} current={null} onPick={() => undefined} />);
+    expect(screen.getByRole('button', { name: 'New place' })).toBeTruthy();
+    expect(level('Recently visited').getAllByRole('button')).toHaveLength(1);
+  });
+});
+
 /** Records the elements scrolled into view (jsdom has no scrolling of its own). */
 function scrolled(): Element[] {
   const seen: Element[] = [];
