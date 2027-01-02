@@ -11,6 +11,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { CLEAR, topIsEmpty } from './emptyTop.ts';
 import { wrapProblems } from './wrapChecks.ts';
 
 const VIEWS = [
@@ -267,11 +268,13 @@ for (const { width, height, scheme } of VIEWS.filter((v) => v.width !== 820)) {
 
     await openShop(page, /^Adventuring gear/);
     // While the list scrolls, the search and the coin stay at the top on the page's own ground: the list starts 12 px
-    // under the coin's line, and nothing of it is drawn beside them or under them (#2402).
+    // under the coin's line, and nothing of it is drawn beside them or under them (#2402). They stop under the window's
+    // empty top, where nothing shows (#2161).
     await page.evaluate(() => window.scrollTo(0, 260));
     const pinned = page.locator('.add-item__search');
     const [bar, coins] = [await box(pinned), await box(page.locator('.gear-tally__money'))];
-    expect(bar.y).toBeCloseTo(0, 0);
+    expect(bar.y).toBeCloseTo(CLEAR, 0);
+    expect(await topIsEmpty(page)).toBe(true);
     expect(bar.y + bar.height - coins.y - coins.height).toBeGreaterThanOrEqual(11.5);
     const over = await pinned.evaluate((el) => {
       const r = el.getBoundingClientRect();

@@ -56,5 +56,6 @@ export function useBeside(card: RefObject<HTMLElement | null>, spot: Element | u
       moved();
     };
   }, [card, spot, sheetUnder]);
-  return at ? { top: `${at.top}px`, left: `${at.left}px` } : undefined;
+  // Never in the window's empty top (#2161; `--top-clear`).
+  return at ? { top: `max(${at.top}px, var(--top-clear))`, left: `${at.left}px` } : undefined;
 }

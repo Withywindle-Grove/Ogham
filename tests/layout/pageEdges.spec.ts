@@ -4,16 +4,18 @@
 //      Scene, the Rules tab, a player's tabs, Your campaigns, signing in and a step of character creation, at the top of the page,
 //      a little down it and at its end.
 //   2. A device that reports a larger inset gets that much, not 24 px more, and what sticks under the row follows.
-//   3. On a phone the ≡ drawer and the Log, which fill the window's height, keep the same space at their top.
+//      (The shop of a new character's gear, whose search sticks to the top: creationGear.spec.ts.)
+//   3. On a phone the ≡ drawer and the Log, which fill the window's height, keep the same space at their top, also while
+//      the drawer scrolls. A pop-up that fits is in the middle of the window.
 //   4. A toast at a page's end covers no target, and the page is as long with it as without it.
 // Named pictures go to test-results/layout-screens (edges-…). Every name is invented (hard rule 2).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
 import { allOf, layoutProblems } from './checks.ts';
+import { CLEAR, topIsEmpty } from './emptyTop.ts';
 
 const HARBOUR = /The Drowned Marches/;
-const CLEAR = 24;
 
 async function open(page: Page, query: string, tab?: string) {
   await page.goto(`/layout.html?${query}`);
@@ -29,16 +31,6 @@ async function scrollTo(page: Page, y: number) {
     window.scrollTo(0, to);
     for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(() => r(null)));
   }, y);
-}
-
-/** Whether the window's top `height` px look the same with the page's words and parts hidden: only the ground is there. */
-async function topIsEmpty(page: Page, height = CLEAR): Promise<boolean> {
-  const clip = { x: 0, y: 0, width: page.viewportSize()!.width, height };
-  const drawn = await page.screenshot({ clip });
-  const hide = await page.addStyleTag({ content: '#root { visibility: hidden !important; } #root * { visibility: hidden !important; }' });
-  const bare = await page.screenshot({ clip });
-  await hide.evaluate((el) => (el as unknown as { remove: () => void }).remove());
-  return drawn.equals(bare);
 }
 
 const SCREENS: { name: string; go: (page: Page) => Promise<void> }[] = [
@@ -138,6 +130,57 @@ test('the drawer and the Log keep the space on a phone', async ({ page }) => {
   expect(await highest('.log-panel')).toBeGreaterThanOrEqual(CLEAR);
 });
 
+for (const scheme of ['light', 'dark'] as const) {
+  // Purpose (#2161): the drawer's head stays while its rows scroll, and covers the empty top: no row shows over it.
+  test(`the drawer's rows scroll under its head, never over it (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(page, 'as=gm', 'Rules');
+    await page.getByRole('button', { name: 'Menu' }).first().click();
+    const drawer = page.locator('.dialog--drawer');
+    await expect(drawer).toBeVisible();
+    await page.screenshot({ path: `test-results/layout-screens/edges-drawer-phone-${scheme}.png` });
+    await page.setViewportSize({ width: 375, height: 320 });
+    const scrolled = await drawer.evaluate((el) => {
+      el.scrollTop = 1e6;
+      const head = el.querySelector('.dialog__head')!;
+      const { left, width } = head.getBoundingClientRect();
+      const over = [1, 6, 12, 18, 23].flatMap((y) => [0.1, 0.3, 0.5, 0.7, 0.9].map((x) => document.elementFromPoint(left + width * x, y)));
+      return { by: el.scrollTop, covered: over.every((at) => at !== null && head.contains(at)) };
+    });
+    expect(scrolled.by).toBeGreaterThan(40);
+    expect(scrolled.covered).toBe(true);
+  });
+
+  // The picture the pull request names for a pop-up's place in the window.
+  test(`a pop-up's place on a tablet, pictured (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.goto('/layout.html?moveOn=obstacle');
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Yes' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `test-results/layout-screens/edges-pop-up-tablet-${scheme}.png` });
+    expect(await layoutProblems(page)).toEqual([]);
+  });
+}
+
+// Purpose (#2161): a pop-up that fits stands in the middle of the window; one too tall for that starts under the empty top
+// and still ends inside the window.
+test('a pop-up is in the middle, and a tall one starts under the empty top', async ({ page }) => {
+  const at = async (height: number) => {
+    await page.setViewportSize({ width: 1024, height });
+    const card = page.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
+    await expect(card.getByRole('button', { name: 'Yes' })).toBeVisible();
+    return (await card.boundingBox())!;
+  };
+  await page.goto('/layout.html?moveOn=obstacle');
+  const short = await at(768);
+  expect(Math.abs(short.y + short.height / 2 - 768 / 2)).toBeLessThanOrEqual(1);
+  const tall = await at(260);
+  expect(Math.round(tall.y)).toBe(CLEAR + 16);
+  expect(Math.round(tall.y + tall.height)).toBe(260 - 16);
+});
+
 // Node's own bytes, as Playwright takes a picked file. (Declared here so the project needn't add Node's type definitions.)
 declare const Buffer: { from(text: string): never };
 const newer = JSON.stringify({
@@ -164,6 +207,21 @@ const ENDS: { name: string; go: (page: Page) => Promise<void>; toast: (page: Pag
     },
     toast: (page) => page.getByRole('button', { name: /^Update( in \d+ campaigns?)?$/ }).click(),
   },
+  {
+    // On a phone its foot is a bar of its own, Import a file, taller than the tab bar.
+    name: 'library',
+    go: async (page) => {
+      await open(page, 'as=gm&library=1');
+      await page.getByRole('button', { name: 'Account and device options' }).click();
+      // The Rules library in the menu, a page of its own, not the Rules tab.
+      // eslint-disable-next-line tome/layout-open-tab
+      await page.getByRole('button', { name: 'Rules library' }).click();
+      await page.getByLabel('Update River Rules from a file').setInputFiles({ name: 'river-rules.json', mimeType: 'application/json', buffer: Buffer.from(newer) });
+      await page.getByRole('button', { name: /^Update( in \d+ campaigns?)?$/ }).click();
+    },
+    // The result's card, closed, hands its Undo to a toast.
+    toast: (page) => page.getByRole('button', { name: /^Close/ }).first().click(),
+  },
   { name: 'player', go: (page) => open(page, 'as=player&finds=none', 'Player'), toast: gift },
   { name: 'pack', go: (page) => open(page, 'as=player&finds=none', 'Pack'), toast: gift },
 ];
@@ -182,6 +240,13 @@ for (const scheme of ['light', 'dark'] as const) {
           await expect(toast).toBeVisible();
           // Held, so it stays while it is measured (tr-15).
           await toast.hover();
+          // At the top of the page a phone's foot bar stands at the window's foot: the toast stands over it, never on it.
+          await scrollTo(page, 0);
+          const feet = await page.locator('.section-nav, .shell .action-bar').evaluateAll((bars) => {
+            const t = document.querySelector('.toast')!.getBoundingClientRect();
+            return bars.map((bar) => bar.getBoundingClientRect()).filter((b) => b.height > 2 && b.top < t.bottom && b.bottom > t.top).length;
+          });
+          expect(feet, 'foot bars under the toast').toBe(0);
           await scrollTo(page, 1e6);
           const read = () =>
             page.evaluate(() => {
@@ -201,6 +266,13 @@ for (const scheme of ['light', 'dark'] as const) {
           expect(during.targets).toBeGreaterThan(3);
           expect(during.atEnd).toBe(true);
           expect(during.covered).toBe(0);
+          // A page's own foot bar stays at the window's foot there too, never over an empty strip.
+          if (end.name === 'library' && size.width < 600) {
+            const bar = (await page.locator('.shell .action-bar').boundingBox())!;
+            expect(Math.abs(bar.y + bar.height - size.height)).toBeLessThanOrEqual(1);
+            const over = (await toast.boundingBox())!;
+            expect(bar.y - (over.y + over.height)).toBeGreaterThanOrEqual(8);
+          }
           await page.screenshot({ path: `test-results/layout-screens/edges-toast-${end.name}-${size.width}-${scheme}.png` });
           await page.mouse.move(2, 400);
           await expect(toast).toHaveCount(0);

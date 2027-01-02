@@ -247,7 +247,7 @@
 
   .dialog--picture:not(.dialog--preview):has(> .map-popup__body--whole) {
     height: 90dvh;
-    padding-top: var(--dialog-pad);
+    --dialog-pad-top: var(--dialog-pad);
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }
 

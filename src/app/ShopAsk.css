@@ -145,7 +145,7 @@
 
 .dialog:not(.dialog--preview):has(> .gm-answer--service) > .dialog__head:has(> .dialog__first-row > .gm-answer__who) {
   align-items: center;
-  padding-block-start: var(--dialog-pad);
+  padding-block-start: var(--dialog-pad-top);
 }
 
 .gm-answer__words {

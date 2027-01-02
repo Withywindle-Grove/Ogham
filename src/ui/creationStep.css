@@ -234,8 +234,8 @@ body:has(.creation-step__bar--app) .top-row {
 
   .creation-step__side {
     position: sticky;
-    top: calc(var(--top-row-h, var(--top-clear)) + var(--pad));
-    max-height: calc(100dvh - var(--top-row-h, var(--top-clear)) - 2 * var(--pad));
+    top: calc(max(var(--top-row-h, 0px), var(--top-clear)) + var(--pad));
+    max-height: calc(100dvh - max(var(--top-row-h, 0px), var(--top-clear)) - 2 * var(--pad));
     overflow-y: auto;
     /* Room inside the scrolling box for the raised entry's shadow, taken back from the space round it; at the top 4 px
        less, as the list beside it starts 4 px down: the two tiles start level. */

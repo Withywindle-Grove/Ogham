@@ -84,7 +84,15 @@ describe('pop-ups fit the screen (FX2-7)', () => {
     const head = css.slice(at, css.indexOf('}', at));
     expect(head).toContain('position: sticky');
     expect(head).toContain('background: var(--dialog-ground)');
-    expect(rule('.dialog')).toContain('padding: var(--dialog-pad) var(--dialog-pad-side) var(--dialog-pad-end)');
+    expect(head).toContain('top: calc(0px - var(--dialog-pad-top))');
+    expect(rule('.dialog')).toContain('padding: var(--dialog-pad-top) var(--dialog-pad-side) var(--dialog-pad-end)');
     expect(css).toMatch(/> :last-child > \.dialog__actions:last-child \{[^}]*position: sticky;[^}]*bottom: calc\(0px - var\(--dialog-pad-end\)\)/);
+  });
+
+  // Purpose (#2161): a form that fills the window's height (a picture, a wide pop-up, the drawer) has the empty top in
+  // the token its sticky head reaches through, so no row that scrolls shows over the head.
+  it('the empty top of a form that fills the height is the head’s too', () => {
+    expect(css.match(/--dialog-pad-top: calc\(var\(--dialog-pad\) \+ var\(--top-clear\)\);/g)).toHaveLength(3);
+    expect(css).not.toMatch(/padding-top: calc\(var\(--dialog-pad\)/);
   });
 });
