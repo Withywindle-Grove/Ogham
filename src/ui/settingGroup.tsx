@@ -14,6 +14,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { usedByWords } from '../modules/library/pieceUsers.ts';
 import type { ChoiceRow, CoreRow, PickRow, SettingRow, SettingTree, ToolkitRow as Toolkit } from '../modules/library/settingChapters.ts';
+import { pickAgainWords } from '../modules/library/goneChoices.ts';
 import type { PickMember, SupplementItem } from '../modules/library/supplementList.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { Dialog } from './Dialog.tsx';
@@ -125,6 +126,7 @@ export function SettingGroup({
   onAllowPart,
   partUsers,
   top,
+  gone,
 }: {
   title: string;
   tree: SettingTree;
@@ -146,10 +148,14 @@ export function SettingGroup({
   partUsers?: (part: SupplementPart) => readonly string[];
   /** Under the head: the pack's presets (`RulePresets`). */
   top?: ReactNode;
+  /** The rules whose stored choice the pack no longer has, by id (#2634; 134-4): each fold with one says "1 to pick again". */
+  gone?: ReadonlySet<string>;
 }) {
   const id = useId();
   const [open, setOpen] = useState<readonly string[]>(() => (startOpen ? [...tree.chapters.slice(0, 1).map((chapter) => chapter.key), ADVENTURES] : []));
   const toggle = (key: string) => () => setOpen((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
+  const againIn = (rows: readonly SettingRow[]) =>
+    pickAgainWords(rows.flatMap((row) => (row.kind === 'fold' ? row.rows : row.kind === 'rule' || row.kind === 'pickOne' ? [row] : [])).map((row) => row.rule), gone);
   const drawn = (chapter: string) => (row: SettingRow): ReactNode => {
     switch (row.kind) {
       case 'core':
@@ -168,7 +174,7 @@ export function SettingGroup({
         const isOpen = open.includes(key);
         return (
           <div key={`fold:${row.key}`} className="supplement__topic" role="group" aria-label={`${row.name}, ${row.count}`}>
-            <GroupToggle topic name={row.name} count={row.count} open={isOpen} onToggle={toggle(key)} />
+            <GroupToggle topic name={row.name} count={row.count} open={isOpen} onToggle={toggle(key)} again={againIn(row.rows)} />
             {isOpen && row.rows.map(ruleRow)}
           </div>
         );
@@ -181,13 +187,13 @@ export function SettingGroup({
       {tree.loose.map(drawn(''))}
       {tree.chapters.map((chapter) => (
         <div key={chapter.key} className="supplement__kind" role="group" aria-label={chapter.name}>
-          <GroupToggle name={chapter.name} count={phone ? chapter.shortCount : chapter.count} open={open.includes(chapter.key)} onToggle={toggle(chapter.key)} />
+          <GroupToggle name={chapter.name} count={phone ? chapter.shortCount : chapter.count} open={open.includes(chapter.key)} onToggle={toggle(chapter.key)} again={againIn(chapter.rows)} />
           {open.includes(chapter.key) && <div className="supplement__rows">{chapter.rows.map(drawn(chapter.key))}</div>}
         </div>
       ))}
       {tree.adventures && (
         <div className="supplement__kind">
-          <GroupToggle name="Adventures" count={tree.adventures.count} open={open.includes(ADVENTURES)} onToggle={toggle(ADVENTURES)} />
+          <GroupToggle name="Adventures" count={tree.adventures.count} open={open.includes(ADVENTURES)} onToggle={toggle(ADVENTURES)} again={pickAgainWords(tree.adventures.rows.flatMap((r) => (r.allowed ? r.rules.map((item) => item.rule) : [])), gone)} />
           {open.includes(ADVENTURES) && <PartRows rows={tree.adventures.rows} onAllow={onAllowPart} users={partUsers} ruleRow={adventureRule} />}
         </div>
       )}

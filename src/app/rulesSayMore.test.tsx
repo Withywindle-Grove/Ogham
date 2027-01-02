@@ -4,12 +4,15 @@
 // What it checks:
 //   * #595: the ⓘ of a toolkit part and of a pick list says the pack's own words first, then what Off does; where the
 //     pack has none, what Off does stands alone.
-import { cleanup, render, screen, within } from '@testing-library/react';
+//   * #2634 (rsm-4, rsm-5, rsm-9): a rule whose stored choice its pack no longer has says so, marks nothing as chosen and
+//     names the choice that really counts; its folds count it, open or closed; a pick is saved, also of that same choice;
+//     the app never changes the stored choice by itself. Load's own rule: loadQuestion.test.tsx.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
-import { forgetCampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
@@ -106,5 +109,146 @@ describe('the ⓘ says the rule first, then what Off does (#595)', () => {
     ['Far kindreds', PICK_OFF],
   ])('says what Off does alone for %s', async (name, off) => {
     expect(await behind(name)).toEqual([off]);
+  });
+});
+
+describe('a choice that the pack no longer has (#2634)', () => {
+  const gone = (until: string) => `Your choice is no longer in the pack. Pick again. Until then: ${until}.`;
+  const ways = { default: 'light', choices: [{ id: 'light', name: 'Light' }, { id: 'detailed', name: 'Detailed' }] };
+  const stored = (pack = 'fen') => world.tables.campaign_packs.find((l) => l.id === `link-${pack}`)!.option_choices as Record<string, string>;
+  const row = (name: string) => within(screen.getByRole('group', { name: new RegExp(`^${name}(, nothing picked yet)?$`) }));
+  const pressed = (name: string) => row(name).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+
+  /** A setting in chapters: a pick-one, and a fold of two switches, one on by default. */
+  function fen(choices: Record<string, string>, more: Record<string, unknown> = {}) {
+    attach(
+      'fen',
+      'Fen Rules',
+      'setting',
+      { $groups: [{ id: 'road', name: 'Adventuring' }, { id: 'fights', name: 'Other fights', parentId: 'road' }], $parts: [{ id: 'moving', name: 'Moving', kind: 'rules', group: 'road' }] },
+      [
+        option('carrying', 'Carrying', { part: 'moving', ...ways, ...more }),
+        option('charging', 'Charging in', { group: 'fights', default: 'on' }),
+        option('mud', 'Fighting in mud', { group: 'fights' }),
+      ],
+      choices,
+    );
+  }
+
+  // Purpose: the rule says so and marks nothing, a switch as its two choices; the chapter says how many while it is closed
+  // and open, and so does the fold; the choice it names is the one in force; nothing stored has moved.
+  it('says so on the rule and on its closed folds, and names the choice in force', async () => {
+    const before = { carrying: 'bulk', charging: 'lifted', mud: 'off' };
+    fen(before);
+    const { user, rules } = await openRules();
+    const chapter = () => rules.getByRole('button', { name: /^Adventuring, / });
+    await rules.findByRole('button', { name: /^Adventuring, / });
+    expect(chapter().getAttribute('aria-expanded')).toBe('false');
+    expect(within(chapter()).getByText('2 to pick again')).toBeTruthy();
+    await user.click(chapter());
+    expect(within(chapter()).getByText('2 to pick again')).toBeTruthy();
+    const fold = rules.getByRole('button', { name: /^Other fights, / });
+    expect(within(fold).getByText('1 to pick again')).toBeTruthy();
+    await user.click(fold);
+    expect(row('Carrying').getByText(gone('Light'))).toBeTruthy();
+    expect(row('Charging in').getByText(gone('On'))).toBeTruthy();
+    expect(row('Charging in').queryByRole('switch')).toBeNull();
+    expect([pressed('Carrying'), pressed('Charging in')]).toEqual([[], []]);
+    expect(row('Fighting in mud').queryByText(/no longer in the pack/)).toBeNull();
+    const setting = (await loadCampaignSetting(world.db, gm, campaignId))!;
+    expect([setting.choices.carrying, setting.choices.charging]).toEqual(['light', 'on']);
+    expect(stored()).toEqual(before);
+  });
+
+  // Purpose: a pick takes the line and the count away, also where the GM picks the choice that counted until then.
+  it('saves the pick, also of the choice that counted until then', async () => {
+    fen({ carrying: 'bulk' });
+    const { user, rules } = await openRules();
+    await user.click(await rules.findByRole('button', { name: /^Adventuring, / }));
+    await user.click(row('Carrying').getByRole('button', { name: 'Light' }));
+    await waitFor(() => expect(stored().carrying).toBe('light'));
+    await waitFor(() => expect(row('Carrying').queryByText(/no longer in the pack/)).toBeNull());
+    expect(pressed('Carrying')).toEqual(['Light']);
+    expect(rules.queryByText(/to pick again/)).toBeNull();
+  });
+
+  // Purpose: a rule that can't change once the campaign starts still takes the one pick it asks for, then is locked again.
+  it('lets a locked rule be picked again, once', async () => {
+    fen({ carrying: 'bulk' }, { changeLater: 'lock' });
+    const { user, rules } = await openRules();
+    await user.click(await rules.findByRole('button', { name: /^Adventuring, / }));
+    await user.click(row('Carrying').getByRole('button', { name: 'Detailed' }));
+    await waitFor(() => expect(pressed('Carrying')).toEqual(['Detailed']));
+    await user.click(row('Carrying').getByRole('button', { name: 'Light' }));
+    expect(await screen.findByText(/Carrying can't change once the campaign has started\./)).toBeTruthy();
+    expect(stored().carrying).toBe('detailed');
+  });
+
+  // Purpose: a choice kept under the rule's old id counts the same, and the pick goes under its new one.
+  it('reads a lost choice under the rule’s old id', async () => {
+    fen({ loads: 'bulk' }, { replaces: ['loads'] });
+    const { user, rules } = await openRules();
+    await user.click(await rules.findByRole('button', { name: /^Adventuring, / }));
+    await user.click(row('Carrying').getByRole('button', { name: 'Light' }));
+    await waitFor(() => expect(stored().carrying).toBe('light'));
+    await waitFor(() => expect(row('Carrying').queryByText(/no longer in the pack/)).toBeNull());
+  });
+
+  // Purpose: a pack without parts says it on its one fold, and the row does not also say that it was changed.
+  it('says so for a pack without parts', async () => {
+    attach('moss', 'Moss Rules', 'setting', {}, [option('beds', 'Moss beds', ways)], { beds: 'bulk' });
+    const { user, rules } = await openRules();
+    const fold = await rules.findByRole('button', { name: /^Optional rules: Moss Rules, 1 rule, none changed/ });
+    expect(within(fold).getByText('1 to pick again')).toBeTruthy();
+    await user.click(fold);
+    expect(row('Moss beds').getByText(gone('Light'))).toBeTruthy();
+    expect(row('Moss beds').queryByText(/changed/)).toBeNull();
+  });
+
+  // Purpose: a supplement says it on its Optional rules fold and on the heading the rule is under; an adventure's own rule
+  // counts on the Adventures fold only while its adventure is allowed, when its row shows.
+  it('says so for a supplement and for an adventure’s own rule', async () => {
+    const meta = {
+      $groups: [{ id: 'water', name: 'Water' }],
+      $parts: [{ id: 'reed-1', name: 'Reed Zine 1', kind: 'rules' }, { id: 'river', name: 'Up the Slow River', kind: 'adventure' }, { id: 'abbey', name: 'The Drowned Abbey', kind: 'adventure' }],
+    };
+    attach('zine', 'The Reed Zine', 'homebrew', meta, [
+      option('sharp-reeds', 'Sharp reeds', { part: 'reed-1', group: 'water' }),
+      option('rising', 'Rising water', { part: 'river' }),
+      option('bells', 'Drowned bells', { part: 'abbey' }),
+    ], { 'sharp-reeds': 'sometimes', '$part:river': 'on', rising: 'sometimes', bells: 'sometimes' });
+    const { user, rules } = await openRules();
+    const fold = await rules.findByRole('button', { name: /^Optional rules, 1/ });
+    expect(within(fold).getByText('1 to pick again')).toBeTruthy();
+    expect(within(rules.getByRole('button', { name: /^Adventures, 2/ })).getByText('1 to pick again')).toBeTruthy();
+    await user.click(fold);
+    expect(within(rules.getByRole('heading', { name: /^Water/ })).getByText('1 to pick again')).toBeTruthy();
+  });
+
+  // Purpose: where two packs offer one topic, its card says it for the pack that decides, ticks nothing, and the other
+  // pack's rule asks nothing.
+  it('says so on the card of a shared topic', async () => {
+    attach('moss', 'Moss Rules', 'setting', {}, [option('moss-ties', 'Ties', { ...ways, ruleKey: 'ties' })], { 'moss-ties': 'bulk' });
+    attach('silt', 'Silt Rules', 'setting', {}, [option('silt-ties', 'Ties', { ...ways, ruleKey: 'ties' })], { 'silt-ties': 'bulk' });
+    const { user, rules } = await openRules();
+    const head = await rules.findByRole('button', { name: /^Ties, nothing picked yet/ });
+    expect(within(head).getByText(gone('Light'))).toBeTruthy();
+    expect(rules.getAllByText('1 to pick again')).toHaveLength(1);
+    const card = within(rules.getByRole('group', { name: 'Choice for ties' }));
+    expect(card.getAllByRole('button', { pressed: false })).toHaveLength(4);
+    await user.click(card.getByRole('button', { name: 'Silt Rules, Light' }));
+    await waitFor(() => expect(stored('silt')['silt-ties']).toBe('light'));
+    await waitFor(() => expect(rules.queryByText(/to pick again|no longer in the pack/)).toBeNull());
+    expect(stored('moss')['moss-ties']).toBe('bulk');
+  });
+
+  // Purpose: Reset to the books' defaults is the GM's own act, so it settles a lost choice too.
+  it('takes the line away on Reset to the books’ defaults', async () => {
+    fen({ carrying: 'bulk' });
+    const { user, rules } = await openRules();
+    await rules.findByText('1 to pick again');
+    await user.click(screen.getByRole('button', { name: "Reset to the books' defaults" }));
+    await waitFor(() => expect(stored().carrying).toBe('light'));
+    await waitFor(() => expect(rules.queryByText('1 to pick again')).toBeNull());
   });
 });

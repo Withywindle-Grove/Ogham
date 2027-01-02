@@ -22,7 +22,7 @@
 import { keepingHidden, keptKey, withKeptBack, withoutKept } from './campaignAllowed.ts';
 import type { OptionalRule, Choices, OptionPreset } from './options.ts';
 import { requiresOn } from './optionGate.ts';
-import { atDefault, extendsOption, isChanged, ownChoice, pickedChoice } from './renamedChoices.ts';
+import { atDefault, extendsOption, isChanged, isGone, ownChoice, pickedChoice } from './renamedChoices.ts';
 import type { PackKind } from './packFile.ts';
 import type { RuleWords } from './ruleWords.ts';
 import { stackOrder } from './stack.ts';
@@ -328,14 +328,14 @@ export interface ChoicesChange {
  * Every pack's choices a change makes (A1): the edits given (by pack id), then each add-on they hide set back to its
  * default, in whatever pack it is; a pack in chapters (`inChapters`) keeps what it hides for its parent's return (campaignAllowed.ts).
  * Only the packs whose choices move, each with what it had before (for Undo). A first pick of a rule its book leaves
- * open (`noDefault`) moves it, also when it is the default.
+ * open (`noDefault`) moves it, also when it is the default; so does a pick in place of a choice the pack no longer has.
  */
 export function changesWith(sources: readonly RuleSource[], edits: Readonly<Record<string, Choices>>): ChoicesChange[] {
   const keeps = inChapters;
   const edited = sources.map((s) => ({ ...s, choices: keeps(s) ? withKeptBack(edits[s.packId] ?? s.choices) : (edits[s.packId] ?? s.choices) }));
   const settled = settleRequires(edited);
   const moves = (r: OptionalRule, from: Choices, to: Choices) =>
-    choiceOf(r, to) !== choiceOf(r, from) || to[keptKey(r.id)] !== from[keptKey(r.id)] || (r.noDefault === true && pickedChoice(r, to) !== pickedChoice(r, from));
+    choiceOf(r, to) !== choiceOf(r, from) || isGone(r, to) !== isGone(r, from) || to[keptKey(r.id)] !== from[keptKey(r.id)] || (r.noDefault === true && pickedChoice(r, to) !== pickedChoice(r, from));
   return sources.flatMap((source, i) => {
     const next = keeps(source) ? keepingHidden(edited[i]!.choices, settled[i]!.choices) : settled[i]!.choices;
     return source.rules.some((r) => moves(r, source.choices, next)) ? [{ packId: source.packId, previous: source.choices, next }] : [];

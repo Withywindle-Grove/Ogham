@@ -43,6 +43,7 @@ import { partFold, type PartRow } from '../modules/library/partRows.ts';
 import { offAndUsedWords, usedByWords } from '../modules/library/pieceUsers.ts';
 import { fromSeveralPacks, switchChoices, type RuleChoice } from '../modules/library/ruleChoices.ts';
 import { moreUsedWords, pickCountWords, pickVisit, USED_SHOWN, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
+import { pickAgainWords } from '../modules/library/goneChoices.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
 import { ButtonRow, InfoButton, Switch, WarningLine, WarningSign } from './parts.tsx';
@@ -169,6 +170,7 @@ export function RuleRow({
   pageAndWhen,
   gives = [],
   asked = false,
+  gone,
 }: {
   name: string;
   /** What it does, in the pack's words (its `notes`). */
@@ -205,6 +207,11 @@ export function RuleRow({
    * `current` empty nothing is picked, and the row says so aloud.
    */
   asked?: boolean;
+  /**
+   * The Warning line of a rule whose stored choice its pack no longer has (`goneWords`, #2634; 134-4), with `current` empty:
+   * nothing is marked as chosen, a Switch draws as its two choices, and the row does not count as changed.
+   */
+  gone?: string;
   /** In a setting's chapter: its page and when it can change, said in its ⓘ, not on the row (sitting C of #459). */
   pageAndWhen?: string;
   /**
@@ -230,7 +237,7 @@ export function RuleRow({
   const unpicked = !currentChoice && (asked || current === '');
   const currentName = unpicked ? 'Pick one' : currentChoice ? (fromOther ? `${currentChoice.name}, ${fromOther}` : currentChoice.name) : current;
   const bookName = choices.find((c) => c.id === defaultChoice)?.name ?? defaultChoice;
-  const changed = !decided && !chapter && defaultChoice !== undefined && current !== defaultChoice;
+  const changed = !decided && !chapter && !gone && defaultChoice !== undefined && current !== defaultChoice;
   // A two-state rule is the bare Switch beside its ⓘ (sp-14, tg-1); up to 3 short choices are segments (tf-3).
   // None of its choices in use (#2100): a Switch would read as off, so a two-state rule draws segments, none chosen.
   const pair = decided || asked || !currentChoice ? null : switchChoices(choices);
@@ -295,6 +302,11 @@ export function RuleRow({
           {aboutBehindInfo && <InfoButton label={name} onOpen={() => setInfo(true)} />}
         </span>
         {oneLine ? <span className="rule-row__lines">{lines}</span> : lines}
+        {gone && (
+          <span className="rule-row__used">
+            <WarningLine>{gone}</WarningLine>
+          </span>
+        )}
         {gives.map((line, index) => (
           // The kindreds' names bold, a colon after each (ka-9, C1); a cut line ends in the quiet link (ka-3, fl-1).
           <span key={index} className="rule-row__gives">
@@ -430,6 +442,7 @@ export function RuleSourceGroup({
   onToggle,
   rows,
   top,
+  again,
 }: {
   title: string;
   /** "23 rules · 2 changed", or "none". */
@@ -439,6 +452,8 @@ export function RuleSourceGroup({
   rows: readonly RuleSourceRow[];
   /** Shown first while it's open, before the rows: the pack's presets (`RulePresets`, A8). */
   top?: ReactNode;
+  /** "2 to pick again" (`PickAgain`), open or folded. */
+  again?: string;
 }) {
   const id = useId();
   // The order as the group opened (null while folded): set during render when it opens, cleared when it folds.
@@ -467,6 +482,7 @@ export function RuleSourceGroup({
           </span>
           <span className="rule-group__label">
             <span className="rule-group__title">{title}</span><span className="rule-group__count">, {count}</span>
+            <PickAgain words={again} />
           </span>
         </button>
       </h2>
@@ -481,6 +497,19 @@ export function RuleSourceGroup({
 }
 
 /**
+ * "2 to pick again" under a fold's name, open or closed (#2634; rsm-5; 134-4): `pickAgainWords` of the rules in it. A screen
+ * reader hears it as a sentence after the count.
+ */
+function PickAgain({ words }: { words: string | undefined }) {
+  return words ? (
+    <span className="rule-pick-again">
+      <span className="visually-hidden">. </span>
+      <WarningLine>{words}</WarningLine>
+    </span>
+  ) : null;
+}
+
+/**
  * A group's fold line (lr-7): the chevron, the name, then the quiet words after a comma ("Time and calendar, 4
  * settings, none changed"). The topic groups of Rules for this campaign and the rule cards (rc-fold) share it.
  */
@@ -492,6 +521,7 @@ export function GroupToggle({
   when,
   topic = false,
   info,
+  again,
 }: {
   name: string;
   count: string;
@@ -506,6 +536,8 @@ export function GroupToggle({
    * drawn beside the button, which still says it.
    */
   info?: ReactNode;
+  /** "2 to pick again" (`PickAgain`), under the name; the card of a shared topic says its winner's own line here. */
+  again?: string;
 }) {
   if (info)
     return (
@@ -534,6 +566,7 @@ export function GroupToggle({
       <span className="campaign-rules__label">
         <span className="campaign-rules__name">{name}</span>
         <span className="campaign-rules__count">, {count}</span>
+        <PickAgain words={again} />
         {when && open && (
           <span className="campaign-rules__when">
             <span className="visually-hidden">.</span>{' '}
@@ -565,6 +598,7 @@ export function SupplementGroup({
   onAllowPart,
   partUsers,
   top,
+  gone,
 }: {
   title: string;
   layout: SupplementLayout;
@@ -579,9 +613,12 @@ export function SupplementGroup({
   partUsers?: (part: SupplementPart) => readonly string[];
   /** Under the head: the pack's presets (`RulePresets`, A8). */
   top?: ReactNode;
+  /** The rules whose stored choice the pack no longer has, by id (#2634): each fold with one says "1 to pick again". */
+  gone?: ReadonlySet<string>;
 }) {
   const id = useId();
   const rules = layout.rules;
+  const againIn = (items: readonly SupplementItem[]) => pickAgainWords(items.flatMap((i) => (i.kind === 'rule' ? [i.rule] : [])), gone);
   const [openKinds, setOpenKinds] = useState<string[]>(startOpen ? ['rules', 'toolkit', 'adventure'] : []);
   const kindToggle = (kind: string) => () => setOpenKinds((kinds) => (kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind]));
   const kindOpen = openKinds.includes('rules');
@@ -612,7 +649,7 @@ export function SupplementGroup({
     <>
       {rules && (
         <div className="supplement__kind">
-          <GroupToggle name="Optional rules" count={rules.count} open={kindOpen} onToggle={kindToggle('rules')} />
+          <GroupToggle name="Optional rules" count={rules.count} open={kindOpen} onToggle={kindToggle('rules')} again={againIn([...rules.loose, ...rules.topics.flatMap((t) => t.items)])} />
           {kindOpen && (
             <>
               {rules.loose.length > 0 && <div className="supplement__rows">{rows(rules.loose)}</div>}
@@ -626,6 +663,7 @@ export function SupplementGroup({
                         name={topic.name}
                         count={topic.count}
                         when={topic.when}
+                        again={againIn(topic.items)}
                         open={open}
                         onToggle={() => setOpenTopics((keys) => (keys.includes(topic.key) ? keys.filter((k) => k !== topic.key) : [...keys, topic.key]))}
                       />
@@ -633,6 +671,7 @@ export function SupplementGroup({
                       <h3 className="supplement__topic-head">
                         <span className="campaign-rules__name">{topic.name}</span>
                         <span className="campaign-rules__count">, {topic.count}</span>
+                        <PickAgain words={againIn(topic.items)} />
                         {topic.when && (
                           <span className="campaign-rules__when">
                             <span className="visually-hidden">.</span>{' '}
@@ -655,7 +694,7 @@ export function SupplementGroup({
         const open = openKinds.includes(kind);
         return (
           <div key={kind} className="supplement__kind">
-            <GroupToggle name={kind === 'toolkit' ? 'GM toolkit' : 'Adventures'} count={parts.count} open={open} onToggle={kindToggle(kind)} />
+            <GroupToggle name={kind === 'toolkit' ? 'GM toolkit' : 'Adventures'} count={parts.count} open={open} onToggle={kindToggle(kind)} again={againIn(parts.rows.flatMap((r) => (r.allowed ? r.rules : [])))} />
             {open && <PartRows rows={parts.rows} onAllow={onAllowPart} users={partUsers} ruleRow={ruleRow} />}
           </div>
         );
@@ -1018,7 +1057,7 @@ export const countingWords = (choice: string, pack: string): string => `${choice
  * from the start where the GM is meant to pick (`startOpen`, the new campaign's step). Plain component state, nothing
  * stored: a pick inside never folds it shut.
  */
-export function RuleKeyCard({ topic, packs, startOpen = false }: { topic: string; packs: readonly RuleKeyPack[]; startOpen?: boolean }) {
+export function RuleKeyCard({ topic, packs, startOpen = false, gone }: { topic: string; packs: readonly RuleKeyPack[]; startOpen?: boolean; /** The line of a counting rule whose stored choice its pack no longer has (#2634). */ gone?: string }) {
   const many = COUNT_WORDS[packs.length] ?? String(packs.length);
   const counting = packs.flatMap((pack) => pack.choices.filter((c) => c.id === pack.ticked).map((choice) => ({ pack: pack.label, choice: choice.name })))[0];
   const [open, setOpen] = useState(startOpen || !counting);
@@ -1027,7 +1066,7 @@ export function RuleKeyCard({ topic, packs, startOpen = false }: { topic: string
       {/* #1133 C, R4-30 (Francis, 2026-12-19: "take your advice"): "Two packs offer it; one choice counts." moved behind
           the ⓘ beside the rule's name. */}
       <div className="rule-card__head">
-        <GroupToggle name={capital(topic)} count={counting ? countingWords(counting.choice, counting.pack) : 'nothing picked yet'} open={open} onToggle={() => setOpen((o) => !o)} />
+        <GroupToggle name={capital(topic)} count={counting ? countingWords(counting.choice, counting.pack) : 'nothing picked yet'} open={open} onToggle={() => setOpen((o) => !o)} again={gone} />
         <InfoWords title={capital(topic)} words={`${many} packs offer it; one choice counts.`} />
       </div>
       {open && (
