@@ -16,7 +16,7 @@ import './ButtonRow.css';
  */
 type Shape = 'row' | 'tight' | 'words' | 'two' | 'list';
 
-/** Whether every part shows its words whole. By more than a pixel: WebKit rounds the two widths apart by one. */
+/** Whether every part shows its words whole, and clear of its end: read under `data-measure` (ButtonRow.css). By more than a pixel: WebKit rounds the two widths apart by one. */
 const wordsFit = (row: HTMLElement) => [...row.children].every((part) => part.scrollWidth <= part.clientWidth + 1);
 
 /** Gives the row the first shape its words fit. */
@@ -27,10 +27,12 @@ function shapeRow(row: HTMLElement): void {
   // on a pop-up's first line, which stay on the line of its ✕ (97-G11, 97-H6).
   const byWords = (count !== 3 && count !== 4) || row.parentElement?.classList.contains('dialog__first-row');
   const shapes: Shape[] = ['row', 'tight', ...(byWords ? (['words'] as const) : []), ...(count >= 3 && count <= 5 ? (['two'] as const) : []), 'list'];
+  row.toggleAttribute('data-measure', true);
   for (const shape of shapes) {
     row.dataset.shape = shape;
-    if (shape === 'list' || wordsFit(row)) return;
+    if (shape === 'list' || wordsFit(row)) break;
   }
+  row.removeAttribute('data-measure');
 }
 
 /**

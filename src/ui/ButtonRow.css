@@ -76,6 +76,11 @@
   background: none;
 }
 
+/* While the row is measured its parts cut: only then does a part's scroll width hold the room after its words. */
+.button-row--choice[data-measure] > button {
+  overflow: hidden;
+}
+
 .button-row--choice[data-picked] > button {
   color: var(--muted);
 }

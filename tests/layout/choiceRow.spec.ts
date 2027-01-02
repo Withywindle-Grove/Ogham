@@ -10,6 +10,7 @@
 //   8. With movement on, the pill glides to the tapped part, in every shape, and ends where the still one is; a tap on the
 //      way acts at once. With Reduce Motion on, nothing runs.
 //   9. A state's own colour tints the pill; a choice that players do not see has the closed eye before its word.
+//  10. At any width of its box, a part's words keep the room beside them, so none runs past the pill.
 //   5. At the Larger text size too: no word cut, no control under 44 px, no accessibility problem.
 //   6. The five units of the time row: one line on a tablet, three and then two on a phone (97-H32).
 //   7. A text size picked while the row is on the screen: it is measured again, and no word is cut.
@@ -183,6 +184,29 @@ for (const size of SIZES) {
         await round();
         await box(700);
         await expect.poll(() => linesOf(page, 'Way of exploring')).toEqual([4]);
+      });
+
+      // Purpose 10: the trap's "Disarmed" and "Spell book: 3" ran past their pill on a phone (#2820, its own pictures).
+      test('at any width of its box, the words keep their room inside the pill', async ({ page }) => {
+        await openGallery(page, scheme);
+        const near = await page.locator('#choice-row').evaluate(async (section) => {
+          const rows = [...section.querySelectorAll<HTMLElement>('.button-row--choice:not(.button-row--slide):not(.level-tabs)')];
+          const found: string[] = [];
+          for (let width = 420; width >= 200; width -= 20) {
+            for (const el of rows) el.parentElement!.style.inlineSize = `${width}px`;
+            // The row is shaped in the frame after its box's change.
+            for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+            for (const el of rows) {
+              for (const part of el.children) {
+                const words = part.querySelector('.button-row__words')!.getBoundingClientRect();
+                const box = part.getBoundingClientRect();
+                if (words.left - box.left < 7 || box.right - words.right < 7) found.push(`${width}: ${part.textContent}`);
+              }
+            }
+          }
+          return { rows: rows.length > 5, found };
+        });
+        expect(near).toEqual({ rows: true, found: [] });
       });
 
       // Purpose 9.

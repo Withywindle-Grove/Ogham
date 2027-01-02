@@ -38,7 +38,9 @@ export function LevelTabs({ levels, onLevel }: { levels: readonly { name: string
     const place = () => {
       endGlide(el);
       el.toggleAttribute('data-share', levels.length <= SHARE_MOST);
+      el.toggleAttribute('data-measure', true);
       if (levels.length <= SHARE_MOST && !fitsWrapped(el)) el.removeAttribute('data-share');
+      el.removeAttribute('data-measure');
       const tab = el.children[current] as HTMLElement | undefined;
       // In the middle; a name too long to stand whole there starts clear of the faded edge.
       if (tab) el.scrollLeft = tab.offsetLeft - Math.max(FADE, (el.clientWidth - tab.offsetWidth) / 2);

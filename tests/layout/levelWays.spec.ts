@@ -24,8 +24,8 @@ const SCHEMES = ['light', 'dark'] as const;
 /** The stair's square on the ground floor, and a way to it from the corridor through the door of room 4. */
 const TO_STAIR = [[18, 8], [21, 8], [21, 10]] as const;
 
-// Purpose (std-42, #2820): with movement on, the pill of a dungeon's levels glides to the tapped level, in the 3rd frame
-// still, and no level moves; a picture of the levels in each size and scheme.
+// Purpose (std-42, #2820): with movement on, the pill of a dungeon's levels glides to the tapped level, once and to
+// its end, and no level moves; a picture of the levels in each size and scheme.
 for (const size of SIZES) {
   for (const scheme of SCHEMES) {
     test.describe(`the levels' pill (${size.name}, ${scheme})`, () => {
@@ -35,12 +35,21 @@ for (const size of SIZES) {
         await page.evaluate(() => document.fonts.ready);
         const widths = () => levels.getByRole('button').evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().width)));
         const before = await widths();
-        const running = await levels.evaluate(async (row) => {
+        // Not "still running in some frame": drawing the other level's map can take a slow machine longer than the glide.
+        const glides = await levels.evaluate(async (row) => {
+          const ends: Promise<string>[] = [];
+          for (const part of row.children as HTMLCollectionOf<HTMLElement>) {
+            part.animate = (...how) => {
+              const move = Element.prototype.animate.apply(part, how);
+              ends.push(move.finished.then(() => 'to its end', () => 'stopped'));
+              return move;
+            };
+          }
           [...row.children].find((b) => b.getAttribute('aria-pressed') === 'false')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
           for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
-          return row.getAnimations({ subtree: true }).length;
+          return Promise.all(ends);
         });
-        expect(running).toBe(1);
+        expect(glides).toEqual(['to its end']);
         expect(await widths()).toEqual(before);
         await levels.screenshot({ path: `test-results/layout-screens/levels-${size.width}-${scheme}.png`, animations: 'disabled' });
       });
