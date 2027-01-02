@@ -35,7 +35,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Line between rows | Thin, solid, `--rule` (lighter in dark, std-30). No line under the last row. The dotted line under words that open something stays (pw-5, ff-9) |
 | Error, empty | Error: the grey band with a line at the left. Empty: muted words, 16 px |
 | Must be done first | The card has the red edge and the glow (std-28). It locks nothing |
-| Motion ◻ | Only page 125's nine moves (std-41 to 50; glide built): short, from the thing tapped. None holds a tap back. With Reduce Motion on, the change is at once |
+| Motion ◻ | Only page 125's nine moves (std-41 to 50; glide, wipe built): short, from the thing tapped. None holds a tap back. With Reduce Motion, the change is at once |
 | Search ◻ | An icon that opens into the field on a tap, everywhere (std-44) |
 | Toasts ◻ | A stack of up to three; a tap spreads it (std-49) |
 | Cannot be used now | The inactive look, only where Francis approved it (std-31). A tap says why. Never `disabled` |
