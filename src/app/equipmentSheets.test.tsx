@@ -194,7 +194,7 @@ describe('the gear’s rules a reader may read', () => {
     rulesSets: [],
     all: [panel('open', 'Open rules', false), panel('secret', 'Secret rules', true)],
     ruleSources: [{ packId: 'fen', name: 'Fen Rules', shortName: 'Fen', kind: 'setting', rules: [], choices: {} }],
-  } as unknown as Pick<CampaignSetting, 'packs' | 'all' | 'ownEntries' | 'ruleSources' | 'items' | 'rulesSets'>;
+  } as unknown as Pick<CampaignSetting, 'packs' | 'all' | 'ownEntries' | 'ruleSources' | 'items' | 'rulesSets' | 'ruleGroups'>;
 
   // Purpose: the GM reads a panel the pack keeps for the GM, marked as such; a player never does (hard rule 5, B7).
   it('gives the GM the GM’s panel, marked, and a player none', () => {

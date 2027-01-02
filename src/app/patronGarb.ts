@@ -3,11 +3,12 @@
 // the garb its pack is given free and the marks its sheet shows. One place, so the Gear step, the sheet and the
 // Player screen agree.
 import type { FieldDefinition } from '../modules/characters/fields.ts';
-import { garbItemIds, garbWordsById, patronKept, patronOf, topSpellLevel, type ClassListOf, type Patron } from '../modules/characters/patrons.ts';
+import { garbItemIds, garbWordsById, patronKept, patronOf, swappedOut, topSpellLevel, type ClassListOf, type Patron } from '../modules/characters/patrons.ts';
 import { slotsOf } from '../modules/characters/playState.ts';
 import { characterListId, listChoicesOf } from '../modules/characters/spellListPick.ts';
 import { patronWordsOf, type PatronWords } from '../modules/library/magicTabFields.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { settingFills } from './fromSetting.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
@@ -81,6 +82,12 @@ export function classListOf(setting: Pick<CampaignSetting, 'all'>, character: { 
     return choices.includes(own) ? own : undefined;
   };
 }
+
+/** The spells of the character's class that its patron's own take the place of (`swappedOut`, pcp-6). */
+export const replacedSpells = (setting: Pick<CampaignSetting, 'all'>, character: { classRef: string | null; creation: unknown }): ReadonlySet<string> => {
+  const inPlay = entriesInPlay(setting.all);
+  return swappedOut(patronInSetting(setting, character.creation), character.classRef ?? '', (id) => !!entryByRef(inPlay, 'spell', id), classListOf(setting, character));
+};
 
 /** The patron's garb already put in the pack, as the creation record keeps it (`patronGarb: { patron, lines }`); null when none was. */
 export function patronGarbGiven(record: unknown): { patron: string; lines: { id: string; qty: number }[]; items: string[] } | null {

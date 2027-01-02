@@ -92,6 +92,44 @@
   --map-wave: #4c6c77;
   --map-pit: #5b5348;
   --map-pit-edge: #e9e1cf;
+  /* the skyline of a town with no picture (#2253; M105, M109): a picture's own colours, so the same in light and dark, and
+     no icon takes one */
+  --skyline-sky-high: #2f5a55;
+  --skyline-sky-mid: #7f9a72;
+  --skyline-sky-low: #e3b566; /* and the flag */
+  --skyline-sun: #f6dfa0;
+  --skyline-cloud: rgb(243 226 180 / 38%);
+  --skyline-hill-far: #6d8a63;
+  --skyline-hill-near: #4d6c4d;
+  --skyline-ground: #2c2a1e;
+  --skyline-tree-far-1: #5a7a57;
+  --skyline-tree-far-2: #648259;
+  --skyline-tree-mid-1: #35553f;
+  --skyline-tree-mid-2: #8a4a2a;
+  --skyline-tree-mid-3: #3f6146;
+  --skyline-tree-mid-4: #b0722e;
+  --skyline-tree-near-1: #22382b;
+  --skyline-tree-near-2: #4a281a;
+  --skyline-tree-near-3: #2a4232;
+  --skyline-wall-far: #d9b36c;
+  --skyline-wall-mid: #b8824c;
+  --skyline-wall-near: #5b3423;
+  --skyline-wall-tower: #c98f63;
+  --skyline-roof-far: #a33a2e;
+  --skyline-roof-mid: #7c2b26;
+  --skyline-roof-near: #3a1a16;
+  --skyline-window-dark: #5e2a20; /* and the flag's pole */
+  --skyline-window-lit: #f3cf7a;
+  /* the arrival in a town (#2252; M103 to M105): words and buttons on a picture, so the same in light and dark */
+  --arrival-ground: #17100c;
+  --arrival-shade-top: rgb(23 14 10 / 18%);
+  --arrival-shade-words: rgb(23 14 10 / 78%); /* gold words hold 4.5:1 on it over white */
+  --arrival-shade-foot: rgb(23 14 10 / 97%);
+  --arrival-ink: #fbf1dc;
+  --arrival-gold: #e2c58c;
+  --arrival-line: rgb(251 241 220 / 60%);
+  --arrival-main: #6e2a1f;
+  --arrival-glow: 0 2px 24px rgb(0 0 0 / 60%);
   --glow-favoured: #e6ba66; /* the favoured switch's track and its glow (84-N2b), the same in light and dark */
   /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */
   --accent-1: #e9e1dd;
@@ -249,6 +287,11 @@
   /* The Scene's drawn sizes between the steps (#1952; page 97): a phone's tile words (97-H1) and place's name (97-H1), and
      the Weather sheet's lines (97-G8). Role tokens, each for the one thing it names. */
   --text-tile-phone: calc(19px * var(--text-scale, 1));
+  /* the arrival in a town (#2252; M103): the name's largest, and the lines over and under it, on a tablet and a phone */
+  --text-arrival-name: calc(148px * var(--text-scale, 1));
+  --text-arrival-line: calc(27px * var(--text-scale, 1));
+  --text-arrival-date: calc(23px * var(--text-scale, 1));
+  --text-arrival-line-phone: calc(17px * var(--text-scale, 1));
   --text-place-phone: calc(26px * var(--text-scale, 1));
   --text-weather-line: calc(18px * var(--text-scale, 1));
   --line-body: 1.5;
@@ -275,11 +318,13 @@
   /* A pop-up's card on a tablet (fb7-3, fb7-4, 2026-11-20): the least, a pop-up's own card; the most, the Wide pop-up.
      On the Player tab a pop-up fits its content between the two. */
   --popup-width-min: 440px;
+  --popup-width-answer: 540px; /* the GM's answer to a player at a service: one width, however long its words (#2682) */
   --popup-width-max: 720px;
   --who-goes-on-width: 592px; /* the party that a spell goes on (104-H1): the pop-up is 640 px */
   --popup-width-list: 800px; /* the GM's list of statuses (97-G77): its time row on one line */
   --popup-width-purse: 760px; /* the Purse, up to three coins across (100-P14) */
   --popup-width-purse-four: 900px; /* four coins across (100-P15) */
+  --popup-width-shop: 1000px; /* a town's shop with its place at the left (#2259, sw-2259) */
   /* The Open book (page 104, 104-G1 to G3; MGT13): its size, and where the fold between its two pages lies. */
   --open-book-width: 1000px;
   --open-book-height: 640px;
@@ -330,6 +375,10 @@
   --weather-name: calc(120px * var(--text-scale, 1));
   --weather-effect-floor: calc(64px * var(--text-scale, 1));
   --press-flash: 150ms;
+  /* The arrival in a town (#2252): its name and picture fade in, and the picture comes slowly closer. */
+  --arrival-shade-over: min(240px, 30vh); /* how far over the words its shade begins */
+  --arrival-fade: 900ms;
+  --arrival-closer: 14s;
   --toast-time: 3s;
   /* The pop-up from the button's width on a tablet (page 92 part 2, 92-8), scaled with the device's text size; on a
      phone it takes the width between the margins (92-P3). */
@@ -1176,6 +1225,11 @@ textarea {
   background: var(--selected);
   box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
   font-weight: var(--weight-book-name);
+}
+
+/* A choice that players do not see (M50). */
+.button-row > button[data-quiet] {
+  color: var(--muted);
 }
 
 /* A state's own colour (Francis, 2026-12-28: "the wash should match the color of the state"): the wash and its edge. */
@@ -2161,15 +2215,67 @@ body[data-mode='still'] .drag li.up { scale: none; }
 .num b { font-weight: 700; }
 .num .stat-tile__label { font-family: var(--font-book-descriptor); font-size: var(--text-16); }
 .num .stat-tile__label { flex: 0 0 100%; margin-bottom: calc(-1 * var(--space-2)); }
+
+/* 10. The row from the picture: a quiet track, one raised pill. In dark a hair of --rule shows the track on the bare page. */
+:root { --track: #f6ebe8; --seg-pill: var(--popup); --seg-shadow: 0 1px 2px rgb(0 0 0 / 22%), 0 2px 6px rgb(0 0 0 / 14%); }
+:root[data-theme='dark'] { --track: #1d1914; --seg-pill: #574b3a; --seg-shadow: 0 1px 3px rgb(0 0 0 / 55%), inset 0 1px 0 rgb(255 255 255 / 8%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --track: #1d1914; --seg-pill: #574b3a; --seg-shadow: 0 1px 3px rgb(0 0 0 / 55%), inset 0 1px 0 rgb(255 255 255 / 8%); } }
+.looks { gap: var(--space-3); }
+.tag { margin: var(--space-2) 0 0; font-size: var(--text-16); color: var(--muted); }
+.tag:first-child { margin: 0; }
+.seg { position: relative; isolation: isolate; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-radius: 24px; background: var(--track); }
+.seg > button { display: flex; align-items: center; justify-content: safe center; min-width: 0; min-height: var(--tap-step); padding: 0 var(--space-4); overflow: hidden; border: 0; border-radius: 28px; background: none; color: var(--muted); font-family: var(--font-book-text); font-size: var(--text-20); white-space: nowrap; cursor: pointer; transition: color var(--glide); -webkit-tap-highlight-color: transparent; }
+:root[data-theme='dark'] .seg { box-shadow: inset 0 0 0 1px var(--rule); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .seg { box-shadow: inset 0 0 0 1px var(--rule); } }
+.seg[data-tight] > button { padding: 0 var(--space-2); }
+.seg > button[aria-pressed='true'] { color: var(--ink); font-weight: 700; }
+.seg[data-none] > button { color: var(--ink); }
+.seg > button[aria-disabled="true"] { opacity: .62; }
+.seg > button:focus-visible { outline-offset: -4px; }
+.seg__pill { position: absolute; z-index: -1; top: 0; left: 0; transition: transform var(--glide) var(--ease), width var(--glide) var(--ease), height var(--glide) var(--ease); }
+.seg__pill::before { content: ''; position: absolute; inset: 4px; border-radius: 24px; background: var(--seg-pill); box-shadow: var(--seg-shadow); transition: background-color var(--glide); }
+.seg[data-none] .seg__pill { display: none; }
+.seg__pill[data-tone='danger'] { --tone: var(--danger); } .seg__pill[data-tone='safe'] { --tone: var(--safe); } .seg__pill[data-tone='spent'] { --tone: var(--spent); }
+.seg__pill:is([data-tone='danger'], [data-tone='safe'], [data-tone='spent'])::before { background: color-mix(in srgb, var(--tone) 22%, var(--seg-pill)); }
+.seg[data-two] { display: flex; flex-wrap: wrap; }
+.seg[data-two] > button { flex: 1 1 40%; }
+.seg[data-two] > button:nth-last-of-type(5), .seg[data-two] > button:nth-last-of-type(5) ~ button:nth-of-type(-n + 3) { flex-basis: 30%; }
+@media (max-width: 599px) { .seg > button { font-size: var(--text-16); } }
+@media (forced-colors: active) { .seg { border: 1px solid; } .seg__pill::before { border: 2px solid Highlight; } }
+body[data-mode='still'] :is(.seg__pill, .seg__pill::before, .seg > button) { transition: none; }
+
+/* The pale track needs a stronger shadow under the pill; light only. */
+@media (prefers-color-scheme: light) { :root:not([data-theme='dark']) { --seg-shadow: 0 0 1px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 24%), 0 3px 8px rgb(0 0 0 / 12%); } }
+:root[data-theme='light'] { --seg-shadow: 0 0 1px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 24%), 0 3px 8px rgb(0 0 0 / 12%); }
 </style>
 </head>
 <body class="book-faces">
 <main>
   <div class="top">
     <h1>Motion effects</h1>
-    <div class="button-row glide" id="mode" role="group" aria-label="Motion"></div>
+    <div class="seg" id="mode" role="group" aria-label="Motion"></div>
     <p class="muted" id="modeNote" role="status"></p>
   </div>
+
+  <section data-frame="125-10">
+    <h2 class="section-heading">The row of choices: a soft track, a raised pill</h2>
+    <p class="muted">One soft track. The chosen part is a raised pill with bold words, and it glides to your tap.</p>
+    <div class="tile-surface pad looks">
+      <p class="tag">Before</p>
+      <div class="button-row glide" id="was" role="group" aria-label="How long, today's look"></div>
+      <p class="tag">New</p>
+      <div class="seg" id="new4" role="group" aria-label="How long"></div>
+      <div class="seg" id="new2" role="group" aria-label="Who reads it"></div>
+      <div class="seg" id="new3" role="group" aria-label="Which way"></div>
+      <div class="seg" id="new5" role="group" aria-label="Kind of thing"></div>
+      <p class="tag">Nothing chosen yet: no word is quiet</p>
+      <div class="seg" id="new0" role="group" aria-label="Pace"></div>
+      <p class="tag">A part that can’t be used now (no row has one today)</p>
+      <div class="seg" id="newX" role="group" aria-label="Rest"></div>
+      <p class="tag">A trap’s state keeps its color</p>
+      <div class="seg" id="newT" role="group" aria-label="The trap"></div>
+    </div>
+  </section>
 
   <section data-frame="125-1">
     <h2 class="section-heading">1. The mark glides to your tap</h2>
@@ -2304,7 +2410,7 @@ const setMode = name => {
   $('modeNote').textContent = name === 'Still' ? 'No movement: what a person with Reduce Motion on gets.' : name === 'Slow' ? 'Five times slower, to see how it moves.' : 'The real speed.';
 };
 setMode(less ? 'Still' : 'Moving');
-choiceRow('mode', ['Moving', 'Slow', 'Still'], less ? 'Still' : 'Moving', setMode);
+
 choiceRow('choices', ['1 turn', '1 hour', 'Dusk', 'Dawn'], '1 turn');
 let answer = 'Slow';
 choiceRow('answer', ['Quick', 'Slow', 'Failed'], 'Slow', name => { answer = name; });
@@ -2321,6 +2427,48 @@ navMark.className = 'demo-nav__mark';
 });
 nav.append(navMark);
 new ResizeObserver(() => place(nav, navMark, .25)).observe(nav);
+
+// 10. The row from Francis's picture. The pill takes the picked part's own box, so it also moves between two lines.
+function seg(id, names, first, { off, tones, onPick = () => {} } = {}) {
+  const row = $(id), pill = document.createElement('span');
+  pill.className = 'seg__pill';
+  row.append(pill);
+  const put = () => {
+    const on = row.querySelector('[aria-pressed="true"]');
+    row.toggleAttribute('data-none', !on);
+    if (!on) return;
+    pill.style.cssText = `width:${on.offsetWidth}px;height:${on.offsetHeight}px;transform:translate(${on.offsetLeft}px,${on.offsetTop}px)`;
+    pill.dataset.tone = on.dataset.tone ?? '';
+  };
+  names.forEach((name, i) => {
+    const b = document.createElement('button'), w = document.createElement('span');
+    b.type = 'button'; w.className = 'button-row__words'; w.dataset.words = w.textContent = name;
+    if (tones) b.dataset.tone = tones[i];
+    b.setAttribute('aria-pressed', name === first);
+    if (name === off) b.setAttribute('aria-disabled', 'true');
+    b.append(w);
+    b.onclick = () => { if (name === off) return; row.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)); onPick(name); put(); };
+    row.append(b);
+  });
+  // One line while the words fit; else two lines for three to five parts.
+  const shape = () => {
+    delete row.dataset.two; delete row.dataset.tight;
+    const fit = () => [...row.querySelectorAll('button')].every(b => b.scrollWidth <= b.clientWidth + 1);
+    if (!fit()) row.dataset.tight = '';
+    if (!fit()) row.dataset.two = '';
+    put();
+  };
+  new ResizeObserver(shape).observe(row); document.fonts.ready.then(shape);
+}
+seg('mode', ['Moving', 'Slow', 'Still'], less ? 'Still' : 'Moving', { onPick: setMode });
+choiceRow('was', ['1 turn', '1 hour', 'Dusk', 'Dawn'], '1 hour');
+seg('new4', ['1 turn', '1 hour', 'Dusk', 'Dawn'], '1 hour');
+seg('new2', ['Only me', 'Everybody'], 'Only me');
+seg('new3', ['Point to point', 'Wilderness', 'Somewhere else'], 'Wilderness');
+seg('new5', ['All', 'Weapons', 'Armour', 'Gear', 'Treasure'], 'All');
+seg('new0', ['Slow', 'Normal', 'Fast'], null);
+seg('newX', ['Short rest', 'Night’s rest', 'Camp'], 'Short rest', { off: 'Camp' });
+seg('newT', ['Armed', 'Safe', 'Sprung'], 'Armed', { tones: ['danger', 'safe', 'spent'] });
 
 // 2. The ring comes only after a wait of 200 ms; the tick only after a yes.
 const save = $('save'), words = save.querySelector('.morph__words');

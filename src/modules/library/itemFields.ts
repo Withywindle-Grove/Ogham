@@ -35,6 +35,8 @@ export interface ItemFields {
 export interface ItemFieldsOptions {
   /** The setting's rules sets, lowest in the stack first: the quality words, the category words, the coins, AC's direction. */
   rulesSets?: readonly Record<string, unknown>[];
+  /** The campaign's choice of armour class style (`acStyleOf`), read where no rules set states one (#2036). */
+  acStyle?: string | null;
   /** The line's category where the data carries none. */
   category?: string;
   /** The category's word as the caller has it (the Pack's `categorySingular`); else the rules sets'. */
@@ -176,9 +178,9 @@ function damageOf(weapon: Record<string, unknown>, rule: DamageRule | null): str
   return modes.map((m) => text(m.damage)).find(Boolean) ?? '';
 }
 
-/** The armour's class in the setting's direction (`aac` ascending, `ac` descending, else `base`); a shield's `acBonus` signed. */
-function armourClass(armour: Record<string, unknown>, rulesSets: readonly Record<string, unknown>[]): string {
-  const ascending = acDirection(rulesSets) === 'ascending';
+/** The armour's class in the direction of the setting or of the campaign's choice (`aac` ascending, `ac` descending, else `base`); a shield's `acBonus` signed. */
+function armourClass(armour: Record<string, unknown>, rulesSets: readonly Record<string, unknown>[], acStyle: string | null): string {
+  const ascending = acDirection(rulesSets, acStyle) === 'ascending';
   const figure = [ascending ? armour.aac : armour.ac, ascending ? armour.ac : armour.aac, armour.base].find(whole);
   if (figure !== undefined) return String(figure);
   return whole(armour.acBonus) ? signed(armour.acBonus) : '';
@@ -201,7 +203,7 @@ const ARMOUR_BONUS = 'Armour bonus';
 
 /** The item's fields as the pop-ups read them (the table in the spec's Solution, "An item's pop-up"). */
 export function itemFields(item: { name: string; data: Record<string, unknown> }, options: ItemFieldsOptions = {}): ItemFields {
-  const { rulesSets = [], damageRule = null, told = [], unidentified = false } = options;
+  const { rulesSets = [], acStyle = null, damageRule = null, told = [], unidentified = false } = options;
   const d = item.data;
   const category = text(d.category) || text(options.category);
   const kind = kindOf(category, d, rulesSets);
@@ -226,7 +228,7 @@ export function itemFields(item: { name: string; data: Record<string, unknown> }
     const type = text(armour?.type) || (text(d.armourType) !== 'chosen' ? text(d.armourType) : '');
     const word = type ? capital(tidiedCategory(type)) : d.slot === 'shield' ? 'Shield' : '';
     if (word) lines.push({ label: 'Armour', value: word });
-    const ac = armour ? armourClass(armour, rulesSets) : '';
+    const ac = armour ? armourClass(armour, rulesSets, acStyle) : '';
     if (ac) lines.push({ label: 'Armour class', value: ac });
     // One "Armour bonus" row (F-038, ruled 17 Dec: "Fold into the Attack line"; armour keeps one row, named for what it
     // adds to): the block's magic bonus, else the item's own bonus words below.

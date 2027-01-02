@@ -48,10 +48,10 @@ it('puts each hex under its Region, and opens each step of the path', async () =
   expect(names(screen.getByRole('navigation'))).toEqual(['World', 'The Mere', 'The North Fen', 'Hex 0412']);
 
   await user.click(screen.getByRole('button', { name: 'World' }));
-  expect(names(level('World'))).toEqual(['The Mere Party here']);
+  expect(names(level('World'))).toEqual(['The Mere Region Party here']);
   await user.click(within(level('World')).getByRole('button'));
-  expect(names(level('The Mere'))).toEqual(['The North Fen Party here', 'The South Fen']);
-  await user.click(within(level('The Mere')).getByRole('button', { name: 'The South Fen' }));
+  expect(names(level('The Mere'))).toEqual(['The North Fen Region Party here', 'The South Fen Region']);
+  await user.click(within(level('The Mere')).getByRole('button', { name: 'The South Fen Region' }));
   expect(names(level('The South Fen'))).toHaveLength(1);
   expect(document.activeElement).toBe(level('The South Fen'));
   expect(onPick).not.toHaveBeenCalled();
@@ -81,8 +81,22 @@ it('opens on a level when it is told one', async () => {
   expect(names(level('The Mere'))).toHaveLength(2);
   unmount();
   render(<Opened of={null} />);
-  expect(names(level('World'))).toEqual(['The Mere']);
+  expect(names(level('World'))).toEqual(['The Mere Region']);
   expect(screen.queryByRole('navigation')).toBeNull();
+});
+
+// Purpose (#2503): two packs can each have an outermost place of one name and kind, so World then says whose each is;
+// with `kinds` off (a player's sheet, whose places come without it) no row says what it is.
+it('names the pack of two places alike under World, and leaves the kinds out when told to', () => {
+  const twins = [at('fen', 'The Reed Fen', 'region', null), at('fen', 'The Reed Fen', 'region', null, { packId: 'pack-old', packName: 'The Old Mere' }), at('isle', 'Heron Isle', 'area', null)];
+  function World({ kinds }: { kinds?: boolean }) {
+    return usePlaceTree({ places: twins, known: [], here: { pack: null, id: null }, opensAt: 'world', kinds, onPick: () => undefined }).level;
+  }
+  const { unmount } = render(<World />);
+  expect(names(level('World'))).toEqual(['Heron Isle Area', 'The Reed Fen Region, The Mere', 'The Reed Fen Region, The Old Mere']);
+  unmount();
+  render(<World kinds={false} />);
+  expect(names(level('World'))).toEqual(['Heron Isle', 'The Reed Fen', 'The Reed Fen']);
 });
 
 // Purpose: a Region with many hexes shows forty, and the rest on a tap.

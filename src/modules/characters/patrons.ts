@@ -469,6 +469,22 @@ export function withSwaps(
   return { list: out, from };
 }
 
+/**
+ * The spells the patron's swaps take off this class's list (`withSwaps` skips the same swaps): one still ready stays so
+ * until the next rest, and no rest brings it back (pcp-6).
+ */
+export function swappedOut(patron: Patron | null, classId: string, known: (spellId: string) => boolean, listOf: ClassListOf = () => undefined): ReadonlySet<string> {
+  if (!patron || !swapsApplyTo(patron, classId, listOf)) return new Set();
+  // In the swaps' own order, as `withSwaps` does them: a later swap may take off what an earlier one gave.
+  const gone = new Set<string>();
+  for (const swap of patron.swaps) {
+    if (!known(swap.with)) continue;
+    if (swap.replaces) gone.add(swap.replaces);
+    gone.delete(swap.with);
+  }
+  return gone;
+}
+
 /** What the entry and the sheet need from the setting to put names to a patron's ids; an id nobody has reads undefined. */
 export interface PatronNames {
   spell: (id: string) => string | undefined;

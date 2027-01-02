@@ -65,6 +65,26 @@ button.place-row:active,
   color: var(--muted);
 }
 
+/* A button before the arrow: the row's tap lies over the whole row, the button over the tap. */
+.place-row--beside {
+  position: relative;
+}
+
+.place-row--beside > .place-row__tap {
+  margin: 0;
+  padding: 0;
+}
+
+.place-row--beside > .place-row__tap::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.place-row--beside > :not(.place-row__tap, .icon) {
+  position: relative;
+}
+
 /* The disc: wider than high for a long number, never cut. */
 .place-row__number {
   display: inline-flex;
@@ -98,10 +118,41 @@ button.place-row:active,
   inline-size: var(--space-6);
 }
 
+.place-row__words {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  column-gap: var(--space-4);
+  min-inline-size: 0;
+}
+
 .place-row__name {
   flex: 1;
   min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+
+/* What the place is: quiet, at the end of the row; on a phone under the name. */
+.place-row__kind {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+/* A row with no arrow or tick keeps its room, so the words end in one line, also when a tick comes. */
+.place-row:not(.place-row--beside) .place-row__words:last-child > .place-row__kind {
+  margin-inline-end: calc(var(--space-3) + var(--space-4) + var(--space-1));
+}
+
+@media (max-width: 599px) {
+  .place-row__words {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .place-row__name {
+    flex: none;
+  }
 }
 
 /* The party's row: the wash and the disc in the light's colour, the words in ink (4.5:1 in both modes). */
@@ -115,6 +166,10 @@ button.place-row:active,
   background: var(--light-glow);
   box-shadow: 0 0 0 var(--line-selected) color-mix(in srgb, var(--light-glow) 45%, transparent);
   color: var(--on-glow);
+}
+
+.place-row--here .place-row__kind {
+  color: var(--ink);
 }
 
 .place-row__here {

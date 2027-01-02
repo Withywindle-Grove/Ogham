@@ -48,7 +48,7 @@ export async function wayOfExploring(user: Pick<Clicker, 'click'>): Promise<Scop
 
 /**
  * Start expedition: the sheet's Start (opening the sheet first if it isn't open). Where nothing is picked yet, `where`
- * is typed under Other… first (`ANY_PLACE` unless given). `way` is the way of exploring tapped before Start: Dungeon
+ * is typed under New place first (`ANY_PLACE` unless given). `way` is the way of exploring tapped before Start: Dungeon
  * unless given, so a test's expedition steps by turns; null taps none (the row as the sheet has it, or a marked place).
  */
 export async function startExpedition(user: Clicker, where: string = ANY_PLACE, way: 'Dungeon' | 'Wilderness' | 'Waterborne' | null = 'Dungeon'): Promise<void> {

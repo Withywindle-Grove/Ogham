@@ -12,7 +12,7 @@ import { SpreadReader } from '../ui/SpreadReader.tsx';
 import { entryByRef, stackOrder } from '../modules/library/stack.ts';
 import { alphabetical } from '../modules/characters/creationOrder.ts';
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { abilityDescription, abilityKeys, abilityNote, cappedLine, classesFor, classKindredId, creationMethods, defaultRace, kindredOf, methodHides, methodsToPick, offeredToKindred, raceAsPlayed, raceScores, raceStep, readScore, withRace, type CappedScore, type CreationMethod, type ScoreLimits } from '../modules/characters/creation.ts';
+import { abilityDescription, abilityKeys, abilityNote, cappedLine, classesFor, classKindredId, creationMethods, defaultRace, kindredOf, methodHides, methodsToPick, offeredToKindred, raceAsPlayed, raceScores, raceStep, readScore, withRace, type CappedScore, type CreationMethod, type ScoreLimits, unaskedKindred } from '../modules/characters/creation.ts';
 import { adjustmentRule, scoreLimitsOf, scoresRule, startOverTriggered } from '../modules/characters/creationRules.ts';
 import {
   adjustLead,
@@ -119,6 +119,13 @@ function methodsOf(setting: CampaignSetting): CreationMethod[] {
     (optionId) => (winner && optionId === winner.optionId ? winner.choiceId : settledChoices(setting)[optionId]),
   );
   return methodsToPick(methods);
+}
+
+/** Whether the method this character was made by asks for a kindred: without the step, the review offers no Change of it (#2636). */
+export function kindredAsked(setting: CampaignSetting, methodId: string | null): boolean {
+  const picks = methodsOf(setting);
+  const method = picks.find((m) => m.id === methodId) ?? (picks.length === 1 ? picks[0]! : null);
+  return raceStep(method, entriesInPlay(setting.all).filter((e) => e.kind === 'race')) !== 'none';
 }
 
 /**
@@ -320,7 +327,7 @@ export function GuidedCreation({
   const [klass, setKlass] = useState<ResolvedEntry | null>(restored ? restored.klass : resume && !resume.unpick ? resume.choice.klass : null);
   // A class opened from a race's Open classes chip (ct-2): its entry, to read only.
   const [chipClass, setChipClass] = useState<string | null>(null);
-  const [trades, setTrades] = useState<Trade[]>(() => (restored ? restored.trades : resume && adjust ? tradesFrom(resume.choice, adjust, race !== null, limits) : []));
+  const [trades, setTrades] = useState<Trade[]>(() => (restored ? restored.trades : resume && adjust ? tradesFrom(resume.choice, adjust, race !== null || !classKindredId(resume.choice.klass.data), limits) : []));
   // The patron (pt-10): picked on its own step after Class, by id; put off with Decide later; the class it was picked
   // under (a change of class clears it, mockup 14-07); the one whose entry is open; the pop-up of Next with none (14-05).
   const [patronId, setPatronId] = useState<string | null>(restored ? (restored.patron?.id ?? null) : (resume?.choice.patron?.id ?? null));
@@ -450,10 +457,15 @@ export function GuidedCreation({
     return !named || classes.some((c) => c.packEntryId === named.packEntryId && !hiddenHere(c));
   };
   // The scores after the kindred's changes, as the class plays the kindred (a kindred-class replaces them, cs-4).
-  const afterRace = withRace(rolled, raceAsPlayed(race, klass), limits);
-  const scoresWith = (c: ResolvedEntry) => withRace(rolled, raceAsPlayed(race, c), limits);
+  // With no Kindred step, a class that is no kindred itself may play the setting's default one (#2636).
+  // A draft saved without one, its class kept, stays without: another kindred would clear its later picks (creation.redo).
+  const savedWithout = (c: ResolvedEntry) => !!resume && !resume.choice.race && c.packEntryId === resume.choice.klass.packEntryId;
+  const pickedFor = (c: ResolvedEntry | null) => race ?? (raceMode === 'none' && c && !savedWithout(c) ? unaskedKindred(c, usual) : null);
+  const played = raceAsPlayed(pickedFor(klass), klass);
+  const afterRace = withRace(rolled, played, limits);
+  const scoresWith = (c: ResolvedEntry) => withRace(rolled, raceAsPlayed(pickedFor(c), c), limits);
   // The kindred the character has (cs-4): a kindred-class sets its own.
-  const kindredWith = (c: ResolvedEntry) => kindredOf(c.data, race, races);
+  const kindredWith = (c: ResolvedEntry) => kindredOf(c.data, pickedFor(c), races);
   const scores = adjust ? tradedScores(afterRace, trades, adjust) : afterRace;
   // A redo from the review (cw-11): the step it opened on and what was chosen then. Back there with nothing changed
   // goes back to the review (Kindred and Class each have their own Change, Design 2026-11-06); anything changed, or
@@ -857,7 +869,7 @@ export function GuidedCreation({
     const listed = classes.filter((c) => offeredToKindred(c, race) && !hiddenHere(c));
     const open = classesFor(listed, method, race, afterRace).map((o) => o.entry);
     const closed = listed.filter((c) => !open.some((o) => o.packEntryId === c.packEntryId));
-    const fitOf = (c: ResolvedEntry) => classFit(c, race, method, afterRace, setting.rulesSets, fullName);
+    const fitOf = (c: ResolvedEntry) => classFit(c, race, method, raceMode === 'none' ? scoresWith(c) : afterRace, setting.rulesSets, fullName);
     // Open rows first; the ones needing the GM's special approval (closed, or open with an unmet need) fold after them
     // (Francis, retest 2, 2026-11-07).
     // Alphabetical within each place, the closed ones still last (cs-38).
@@ -909,7 +921,7 @@ export function GuidedCreation({
     };
     // With no row there is no entry to open (fxb-1).
     // One reading of a class's headings for its row and its pop-up, so the two never disagree (the row's ⓘ, cef-9).
-    const headingsOf = (c: ResolvedEntry) => classHeadings(c, race, afterRace, setting.rulesSets, fullName, races, raceTitle, spellLists);
+    const headingsOf = (c: ResolvedEntry) => classHeadings(c, race, raceMode === 'none' ? scoresWith(c) : afterRace, setting.rulesSets, fullName, races, raceTitle, spellLists);
     const openEntry = classes.find((c) => c.packEntryId === opened && !hiddenHere(c)) ?? null;
     const openPicked = !!openEntry && klass?.packEntryId === openEntry.packEntryId;
     // Closed and not yet asked for: the sign and why, the rule in words, and Ask the GM to allow it (final drafts C).
@@ -974,7 +986,7 @@ export function GuidedCreation({
         // The prime experience table (R3-7), marked for the class picked; the rows' fit lines keep the experience now.
         helpExtra={<PrimeXpTable bands={primeXpBands(setting.rulesSets, klass, afterRace)} prime={primesOf(klass).length === 1 ? fullName(primesOf(klass)[0]!) : undefined} />}
         onBack={back(() => (raceMode === 'none' ? toScores() : setStep('race')))}
-        strip={<ScoresStrip lead={race?.name} scores={stripScores(raceAsPlayed(race, klass))} />}
+        strip={<ScoresStrip lead={race?.name} scores={stripScores(played)} />}
         panel={wide ? panel : undefined}
         hint={klass ? `${klass.name} picked${pickedFit?.fit.problem ? ': needs the GM’s special approval' : ''}` : (problem ?? '')}
         stop={!klass && !!problem && nextRefused}
@@ -1000,7 +1012,7 @@ export function GuidedCreation({
           </ApprovalFold>
         </div>
         {!wide && panel}
-        {stripExplained(raceAsPlayed(race, klass))}
+        {stripExplained(played)}
       </CreationStep>
     );
   }
@@ -1260,7 +1272,7 @@ export function GuidedCreation({
           note={abilityNote(setting.rulesSets, explained)}
           value={scores[explained] ?? null}
           words={modifierWords(setting.rulesSets, explained, scores[explained] ?? null)}
-          capped={raceScores(rolled, raceAsPlayed(race, klass), limits).capped[explained]}
+          capped={raceScores(rolled, played, limits).capped[explained]}
           onClose={() => setExplained(null)}
         />
       )}
@@ -1329,9 +1341,9 @@ function resumedStep(resume: { choice: GuidedChoice; step: GuidedStep }, setting
 }
 
 /** The trades a resumed character's scores imply, so Back to the adjustments shows them (lowerings first, then raises). */
-function tradesFrom(choice: GuidedChoice, rule: { lowerBy: number; raiseBy: number }, kindredPicked: boolean, limits: ScoreLimits): Trade[] {
-  // The race's changes only when it was picked on the Kindred step (the kindred-as-class path sets it from the class).
-  const base = withRace(choice.rolled, kindredPicked ? raceAsPlayed(choice.race, choice.klass) : null, limits);
+function tradesFrom(choice: GuidedChoice, rule: { lowerBy: number; raiseBy: number }, kindredCounts: boolean, limits: ScoreLimits): Trade[] {
+  // The race's changes unless the class set the race on a path with no Kindred step (the kindred-as-class path).
+  const base = withRace(choice.rolled, kindredCounts ? raceAsPlayed(choice.race, choice.klass) : null, limits);
   const trades: Trade[] = [];
   for (const [key, after] of Object.entries(choice.scores)) {
     const before = base[key];

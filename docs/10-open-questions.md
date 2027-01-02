@@ -2,6 +2,9 @@
 
 Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` and take the question out here.
 
+**The new row of choices** (`specs/motion.md`, MOT1; std-51)
+- ⚑ In the GM's pop-up of a shop, how does a make that players do not see look, when every part that is not chosen has muted words? Claude's proposal: the closed eye before its word. A picture comes before the build.
+
 **Before M10**
 3. ⚑ Symbol family details: small-icon version of the main mark; ogham strokes checked against a scholarly chart; finalised in the style release.
 5. ⚑ Inscription-style display face for the wordmark and loading screen (yes or no).

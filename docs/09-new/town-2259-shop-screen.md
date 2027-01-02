@@ -1,3 +1,0 @@
-- 2026-12-30 — [ui] A town's shop with more than one trade has one table for each, named by the trade; with one trade the band says "For sale today" (ours) — Why: a make belongs to one trade, and the pictures show one trade alone — Claude — #2259
-- 2026-12-30 — [ui] A price in the book's words, or with two ends, stands in a common shop alone; at a merchant's the row has its stock and no price (ours, until the read sends the words) — Why: a merchant may have a price of its own, and the read does not say it; a wrong price is worse than none — Claude — #2259
-- 2026-12-30 — [ui] A thing of a shop that costs nothing has "Free" in its button (ours) — Why: a price of no coins has no coin words, and an empty button says nothing — Claude — #2259

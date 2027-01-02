@@ -215,9 +215,11 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       await page.getByRole('button', { name: 'Place (optional)' }).click();
       // The picker's Back is the shared one, in the head (prt-7), so a typed place has one foot, its main button last (std-6).
       const back = page.locator('.dialog__head').getByRole('button', { name: 'Back to the move' });
+      await expect(page.getByRole('button', { name: 'New place' })).toBeVisible();
+      await page.screenshot({ path: `test-results/layout-screens/1133c-e-move-where-${page.viewportSize()!.width}-light.png` });
       await back.click();
       await page.getByRole('button', { name: 'Place (optional)' }).click();
-      await page.getByRole('button', { name: /^Other: / }).first().click();
+      await page.getByRole('button', { name: 'New place' }).click();
       await expect(back).toBeVisible();
       // The step has a spoken name and draws no title (Francis, 2026-12-28).
       await expect(page.getByRole('dialog', { name: 'Move the party where?' }).locator('.dialog__title')).toHaveCount(0);

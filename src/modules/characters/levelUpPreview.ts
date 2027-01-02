@@ -24,7 +24,7 @@ import { topSpellLevel, type Patron } from './patrons.ts';
 import { runeRollOf } from './levelRoll.ts';
 import { optionSpecOn } from './traitLists.ts';
 import { possessive } from '../../core/nameWords.ts';
-import type { HpRoll } from './whoTheyAre.ts';
+import { rollsTwice, type HpRoll } from './whoTheyAre.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isRecord) : []);
@@ -149,7 +149,8 @@ function hpOf(input: LevelUpPreviewInput): PreviewHp {
   const average = die ? diceAverage(die) : null;
   if (!die || average === null) return { kind: 'none' };
   const modifier = mod && modifierCounts(input.klass, input.to) ? { value: mod.value, ability: input.abilityName(mod.ability) } : null;
-  return { kind: 'roll', rule: { dice: die, modifier, minimum: null }, average, before: input.hpMax };
+  const twice = rollsTwice(input.race, input.to);
+  return { kind: 'roll', rule: { dice: die, modifier, minimum: null, ...(twice ? { twice } : {}) }, average, before: input.hpMax };
 }
 
 /** The figures that differ, old → new, in the new level's order; each spell level's spells a day its own row. */

@@ -61,11 +61,18 @@ const buttonLines = (page: Page) =>
     return words.getClientRects().length;
   });
 
-/** On a phone, a list that goes on ends inside a row or a tile, never just under one: its last one runs past the edge. */
+/**
+ * On a phone, a list that goes on is seen to go on: it ends inside a row or a tile, or at a heading whose own rows are
+ * all past the edge. It never ends just under a row with nothing after it.
+ */
 async function cutsARow(sheet: Locator) {
   const cut = await sheet.locator('.end-list').evaluate((list) => {
     const edge = list.getBoundingClientRect().bottom;
-    return [...list.querySelectorAll('.place-row, .end-place')].some((row) => {
+    const headed = [...list.querySelectorAll('section')].some((part) => {
+      const [heading, row] = [part.querySelector('h3'), part.querySelector('.place-row, .end-place')];
+      return !!heading && !!row && heading.getBoundingClientRect().top + 12 <= edge && row.getBoundingClientRect().top >= edge;
+    });
+    return headed || [...list.querySelectorAll('.place-row, .end-place')].some((row) => {
       const { top, bottom } = row.getBoundingClientRect();
       return top + 12 <= edge && bottom - 12 >= edge;
     });
@@ -103,7 +110,7 @@ for (const size of SIZES) {
 
         await sheet.getByRole('button', { name: 'The Sallow Banks' }).click();
         const area = sheet.getByRole('region', { name: 'The Sallow Banks' });
-        await expect(area.getByRole('button')).toHaveText(['1 Mossford', '2 Thornwick Ferry Inn', '3 Low Sallow', '4 The Drowned Chapel Party here']);
+        await expect(area.getByRole('button')).toHaveText(['1 Mossford Small town', '2 Thornwick Ferry Inn Wayside inn', /^3 Low Sallow \w/, '4 The Drowned Chapel Location Party here']);
         await expect(sheet.getByRole('button', { pressed: true })).toHaveCount(2);
         // The level stands over Near here, at the list's top.
         expect((await box(area)).y).toBeLessThan((await box(sheet.getByRole('region', { name: 'Near here' }))).y);
@@ -111,7 +118,7 @@ for (const size of SIZES) {
         await shoot(page, `near-tree-area-${frame}`);
 
         await sheet.getByRole('navigation').getByRole('button', { name: 'World' }).click();
-        await expect(sheet.getByRole('region', { name: 'World' }).getByRole('button')).toHaveText(['Saltmere Fen Party here', 'The Long Shore', 'Camp by the Weir']);
+        await expect(sheet.getByRole('region', { name: 'World' }).getByRole('button')).toHaveText(['Saltmere Fen Region Party here', 'The Long Shore Region', 'Camp by the Weir Added by you']);
         await expect(sheet.getByRole('navigation')).toHaveCount(0);
         await shoot(page, `near-tree-world-${frame}`);
       });
@@ -128,7 +135,7 @@ for (const size of SIZES) {
         // near-tree-hexes: the Region's hexes by map number, forty of its 59, and "Show 19 more" brings the rest.
         await sheet.getByRole('navigation').getByRole('button', { name: 'Saltmere Fen' }).click();
         const fen = sheet.getByRole('region', { name: 'Saltmere Fen' });
-        await expect(fen.getByRole('button').first()).toHaveText('0312 Gallows Rise');
+        await expect(fen.getByRole('button').first()).toHaveText('0312 Gallows Rise Hex');
         await expect(fen.locator('.place-row')).toHaveCount(40);
         const more = fen.getByRole('button', { name: 'Show 19 more hexes, by map number' });
         await more.scrollIntoViewIfNeeded();

@@ -134,8 +134,11 @@ export interface PatchTargets {
    * custom field is its dotted path ("fields.Where", G-70).
    */
   hiddenKeys: (match: { kind: string; category: string; ids: string[] }) => string[];
-  /** Whether an id names no entry of the kind in any pack the patch may reach, old ids included (private.patch_names_unknown_target). */
-  namesUnknownTarget: (match: { kind: string; ids: string[] }) => boolean;
+  /**
+   * Whether the patch has nothing left to change in a campaign that reads it (private.patch_names_unknown_target): an id
+   * names no entry of the kind, old ids included (#1788); or, with no ids, no entry has the kind and category (#1777).
+   */
+  namesUnknownTarget: (match: { kind: string; category: string; ids: string[] }) => boolean;
 }
 
 const isRecordValue = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -145,6 +148,9 @@ export function patchIds(match: unknown): string[] {
   const ids = isRecordValue(match) && Array.isArray(match.ids) ? match.ids : [];
   return ids.flatMap((id) => (id === null || id === undefined ? [] : [(typeof id === 'string' ? id : JSON.stringify(id)).trim()])).filter(Boolean);
 }
+
+/** Whether a patch's match is on every entry of its kind: it names no id that is words (private.patch_names_no_id, #1267). */
+export const patchNamesNoId = (match: unknown): boolean => !(isRecordValue(match) && Array.isArray(match.ids) && match.ids.some((id) => typeof id === 'string' && id.trim() !== ''));
 
 /**
  * The first key of each path a patch changes ("armour.ac" -> "armour"), trimmed (private.patch_heads). A step that names
@@ -178,13 +184,14 @@ export function playerFacingEntry(kind: string, data: unknown, targets?: PatchTa
   if (!targets) return true;
   const ids = patchIds(match);
   if (matchKind === 'item' && ids.some((id) => !targets.itemReadable(id))) return false;
-  // An item too: one the reader knows still counts as readable once its entry is gone (review of PR 1629, E2).
-  if (ids.length > 0 && targets.namesUnknownTarget({ kind: matchKind, ids })) return false;
   const category = typeof match.category === 'string' ? match.category.trim() : '';
   // A path touches a hidden field when it changes a hidden key or something under it ("curse.words" under "curse"),
   // or a block holding one ("fields" holds "fields.Where", G-70); private.patch_hides_target_field in the database.
   // The app reads only the ids that are words: with none of those, the patch is on every entry of the kind (#1267).
-  const wholeKind = !(Array.isArray(match.ids) && match.ids.some((id) => typeof id === 'string' && id.trim() !== ''));
+  const wholeKind = patchNamesNoId(match);
+  // An item too: one the reader knows still counts as readable once its entry is gone (review of PR 1629, E2).
+  if (ids.length > 0 && targets.namesUnknownTarget({ kind: matchKind, category, ids })) return false;
+  if (wholeKind && targets.namesUnknownTarget({ kind: matchKind, category, ids: [] })) return false;
   const hidden = targets.hiddenKeys({ kind: matchKind, category, ids: wholeKind ? [] : ids }).flatMap(pathForms);
   return !patchPaths(patch.change).some((path) => hidden.some((key) => startsWithSteps(path, key) || startsWithSteps(key, path)));
 }

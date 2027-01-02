@@ -2,8 +2,10 @@
 // the Scene's state read from the database as the GM's screen reads it, and handed to `advanceStep` with no screen.
 // Worlds: stepWorlds.ts. It keeps the card and the night asked from one step to the next, as the Scene does.
 import { createAppRegistry } from '../app/commandRegistry.ts';
+import { campMorning } from '../app/campMorning.ts';
 import { campInfo } from '../app/campView.ts';
 import { loadCampaignSetting } from '../app/campaignSetting.ts';
+import { nightRuleFor } from '../app/nightView.ts';
 import { countTreasureOnArrival } from '../app/partyXpFeed.ts';
 import { loadTravelMorning } from '../app/travelView.ts';
 import { runCommand, type CommandResult } from '../core/commands.ts';
@@ -153,6 +155,8 @@ export function stepAsker(world: FakeWorld, table: StepTable): StepAsker {
         travelMorning: (at) => loadTravelMorning(db, campaignId, { ...scene, clock: { ...clock!, seconds: at } }, setting, settings, members, marchers, { userId: user.id, gm: true }),
           count: countTreasureOnArrival,
         stepUnread: 'The step is not read yet.',
+        campMorning: async (camps) => (setting ? campMorning(db, campaignId, { setting, info: camp, rule: nightRuleFor({ setting, mode, modes: exploration.modes, choices: {} }), now: clock!.seconds }, camps) : null),
+        campUnread: 'The camp is not read yet.',
       },
       sending: () => {
         did.push('sending');

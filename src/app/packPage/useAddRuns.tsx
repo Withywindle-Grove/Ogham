@@ -12,7 +12,8 @@ import { addItem, equipItem, takeBackItem, type InventoryLine, type NamedCarrier
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { ResolvedEntry } from '../../modules/library/stack.ts';
 import { useErrorToast, useToast } from '../../ui/ToastHost.tsx';
-import { equipCheckWith, goesOnUnasked, loadEquipContext, type EquipContext, type EquipLine } from '../EquipWarning.tsx';
+import type { EquipContext, EquipLine } from '../equipAsItem.ts';
+import { equipCheckWith, goesOnUnasked, loadEquipContext } from '../EquipWarning.tsx';
 import { bundleOf, copyOf } from '../itemCopy.ts';
 import { registry } from '../services.ts';
 

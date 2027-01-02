@@ -8,10 +8,14 @@
 //                        opens at 30; after Neither at 65
 //   ?encounterRun=noroll Distance with no roll the app reads: the pack's own words, the field empty
 //   ?encounterRun=b      no caller, two sharing the highest with long names, a three-row reaction table
+//   ?encounterRun=bonuses  what kindreds and classes change (#2599), as drawn: a box on Surprise, Initiative and Reaction
+//   ?encounterRun=bonusesmessy  the same with long words, several who share a line, and a setting that rolls for each character
+//   ?encounterRun=unread  the characters can't be read: the error line with Try again, which reads them
 //   ?encounterRun=wordy  Reaction with long words, so its modifiers' pop-up scrolls on a phone
 import { useState } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import type { Bonus } from '../modules/characters/bonusList.ts';
 import type { Filled } from '../modules/library/fills.ts';
 import type { EncounterStep, ReactionRow } from '../modules/expedition/encounterSequence.ts';
 import { EncounterRun, type EncounterRunProps } from '../app/EncounterRun.tsx';
@@ -43,31 +47,60 @@ const WORDY = [
   { kind: 'p' as const, text: 'A gift offered with the first words adds to the roll as the GM judges; a threat may take from it, or turn a wary side hostile.' },
 ];
 
-const score = (charm: number): Filled => ({ 'abilityModifiers.CHARM': { parley: charm } });
+const score = (charm: number): { filled: Filled; bonuses: Bonus[] } => ({ filled: { 'abilityModifiers.CHARM': { parley: charm } }, bonuses: [] });
+const bonus = (source: string, when: string | null, change: Partial<Bonus>): Bonus => ({ source, from: 'kindred', when, with: null, ...change });
 
 /** The column's table and the ability's name, as the setting has them. */
 const WORDS = {
   tables: [{ ability: 'CHARM', rows: [{ range: '3–5', words: '−1' }, { range: '6–12', words: '0' }, { range: '13–16', words: '+1' }, { range: '17–18', words: '+2' }] }],
   abilityName: () => 'Charm',
+  initiativeForEach: false,
 };
 
 const PARTY_A: NonNullable<EncounterRunProps['party']> = {
   characters: [
-    { id: 'wren', name: 'Wren', filled: score(1) },
-    { id: 'ash', name: 'Ash', filled: score(2) },
-    { id: 'moss', name: 'Moss', filled: score(0) },
+    { id: 'wren', name: 'Wren', ...score(1) },
+    { id: 'ash', name: 'Ash', ...score(2) },
+    { id: 'moss', name: 'Moss', ...score(0) },
   ],
   caller: 'wren',
   ...WORDS,
 };
 const PARTY_B: NonNullable<EncounterRunProps['party']> = {
   characters: [
-    { id: 'wren', name: 'Wren', filled: score(1) },
-    { id: 'bart', name: 'Bartholomew Underhill', filled: score(2) }, // words: names
-    { id: 'moss', name: 'Moss', filled: score(2) },
+    { id: 'wren', name: 'Wren', ...score(1) },
+    { id: 'bart', name: 'Bartholomew of the long reeds', ...score(2) }, // words: names
+    { id: 'moss', name: 'Moss', ...score(2) },
   ],
   caller: null,
   ...WORDS,
+};
+
+// words: names
+const WITH_BONUSES: NonNullable<EncounterRunProps['party']> = {
+  characters: [
+    { id: 'wren', name: 'Wren', ...score(1), bonuses: [bonus('Bog folk', 'with herons', { reaction: 1 }), bonus('Bog folk', null, { initiative: 'winsTies' })] },
+    { id: 'ash', name: 'Ash', ...score(2), bonuses: [bonus('Reed folk', 'with eels', { reaction: 1 }), bonus('Reed folk', null, { surprisedOn: 1 })] },
+    { id: 'moss', name: 'Moss', ...score(0) },
+  ],
+  caller: 'wren',
+  ...WORDS,
+};
+const MARSH = 'Wandering folk of the Outer Saltmarshes';
+const marsh = [
+  bonus(MARSH, 'with anyone who has lived on the salt marsh or traded along its banks', { reaction: -1 }),
+  bonus(MARSH, 'in fog, rain or the dark of the moon', { surprisedOn: 4 }),
+  bonus(MARSH, null, { initiative: 2 }),
+  bonus(MARSH, null, { surprisedOn: 2 }),
+];
+const WITH_BONUSES_MESSY: NonNullable<EncounterRunProps['party']> = {
+  characters: [
+    ...['Wren', 'Bartholomew of the long reeds', 'Ash', 'Moss', 'Wilhelmina', 'Tam', 'Sedge', 'Briar'].map((name) => ({ id: name, name, ...score(1), bonuses: marsh })),
+    { id: 'odd', name: 'Oddny', ...score(2), bonuses: [bonus('Lantern folk', null, { reaction: 1, initiative: 'winsTies', surprisedOn: 0 })] },
+  ],
+  caller: 'Wren',
+  ...WORDS,
+  initiativeForEach: true,
 };
 
 const INITIATIVE_WORDS = {
@@ -124,9 +157,12 @@ function stepsOf(state: string): EncounterStep[] {
   });
 }
 
+const PARTIES: Record<string, EncounterRunProps['party']> = { b: PARTY_B, bonuses: WITH_BONUSES, bonusesmessy: WITH_BONUSES_MESSY };
+
 export function EncounterRunLayoutPage({ state, db, gm, campaignId }: { state: string; db: Db; gm: string; campaignId: string }) {
   const user: CurrentUser = { id: gm, roles: { [campaignId]: 'gm' } };
   const [open, setOpen] = useState(true);
+  const [unread, setUnread] = useState(state === 'unread');
   return (
     <ToastHost>
       <main className="gallery">
@@ -140,7 +176,8 @@ export function EncounterRunLayoutPage({ state, db, gm, campaignId }: { state: s
             run={1}
             steps={stepsOf(state)}
             otherName="Lurkers"
-            party={state === 'b' ? PARTY_B : PARTY_A}
+            party={unread ? 'unread' : (PARTIES[state] ?? PARTY_A)}
+            onReadParty={() => setUnread(false)}
             onEnd={() => setOpen(false)}
           />
         ) : (

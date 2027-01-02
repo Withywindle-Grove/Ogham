@@ -75,6 +75,7 @@
 }
 
 .optional-rules__notes p {
+  white-space: pre-line;
   margin: 0 0 var(--space-1);
 }
 
