@@ -85,6 +85,7 @@ describe('the lint in groups', () => {
   // by folder, so the order decides it; a test file of src/app is not code.
   it('puts each path in the first group that has it', () => {
     expect(groupOf('src/app/Lantern.tsx').name).toBe("src/app's code");
+    expect(groupOf('src/app/SceneTime.tsx').name).toBe("src/app's largest screen");
     expect(groupOf('src/app/Lantern.test.tsx').name).toBe("src/app's tests");
     expect(groupOf('src/app/player/Bog.test.ts').name).toBe("src/app's tests");
     expect(groupOf('src/modules/bog/lurker.test.ts').name).toBe('src/modules');
