@@ -20,7 +20,7 @@ describe('Prepare with nothing chosen (72-P6, as built)', () => {
   // Purpose: a caster choosing from the whole list, with nothing chosen yet, reads "Level 1, 3 a day. None chosen",
   // never "0 of 3 prepared", and sees every spell as its own row at 0 with no name marked chosen.
   it('says "None chosen" and lists every spell at 0, none marked chosen', () => {
-    const view = prepareView({ prepared: [], chosen: [] }, [3], new Map([[1, ['hands', 'ward', 'lamp']]]), undefined, { wholeList: true });
+    const view = prepareView({ prepared: [], chosen: [] }, [3], new Map([[1, ['hands', 'ward', 'lamp']]]));
     render(
       <PrepareSheet who="Brother Alder" view={view} nameOf={(spell) => NAMES.get(spell) ?? spell} lineOf={() => ''} levelTitle={(level) => `Level ${level}`} emptyBook={false} onMore={nothing} onFewer={nothing} onPick={nothing} onOpen={nothing} onClose={nothing} />,
     );

@@ -60,7 +60,7 @@ export function standingCut(standing: PatronStanding | null | undefined): LevelC
 export type AddRefusal = 'full' | 'duplicate' | 'withheld';
 
 /** One spell's row on Memorise or Pray: Prepare's stepper, with its way and why + may refuse. */
-export interface SpellSheetStep extends Omit<PrepareStep, 'folded'> {
+export interface SpellSheetStep extends PrepareStep {
   /**
    * A reversible spell whose way is chosen here (`reverseAt: "memorise"`): its reversed name ('' where the pack writes
    * none), for the row's two-way choice. Null otherwise.
@@ -73,7 +73,7 @@ export interface SpellSheetStep extends Omit<PrepareStep, 'folded'> {
 }
 
 /** One level's tile and its rows: Prepare's level, with the count after the penalty. */
-export interface SpellSheetLevel extends Omit<PrepareLevel, 'steps' | 'folded'> {
+export interface SpellSheetLevel extends Omit<PrepareLevel, 'steps'> {
   /** The penalty withholds the level: its rows greyed, + refused, and what was chosen there not counted. */
   withheld: boolean;
   /** By name, so a spell keeps its place as it is chosen (104-C4, C5). */

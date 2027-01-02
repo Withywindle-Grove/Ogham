@@ -108,7 +108,7 @@ export function prepareSource(setting: CampaignSetting, figures: Figures, charac
   const known = spellsKnown(character.spellBook);
   const powers = powersOf(powersFrom(setting, figures, character), known);
   const cantrips = powers ?? cantripsOf(casting, swapped.list, known, character.level, settledChoices(setting));
-  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips, replaced: replacedSpells(setting, character), kindred: kindredMagic(setting, figures, character) };
+  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, cantrips, replaced: replacedSpells(setting, character), kindred: kindredMagic(setting, figures, character) };
 }
 
 /**
@@ -169,7 +169,7 @@ export function PrepareScreen({
   const choiceOwner = { db, userId: user.id, campaignId: character.campaignId, characterId: character.id };
   const play = usePlayNow(choiceOwner, row);
   const slots = slotsOf(figures.filled);
-  const { facts, swapped, candidates, emptyBook, wholeList, cantrips, replaced } = prepareSource(setting, figures, character);
+  const { facts, swapped, candidates, emptyBook, cantrips, replaced } = prepareSource(setting, figures, character);
   // A prepared cantrip group's room (MG1, SB-3): its level-0 choices fit up to its size; none for an always-ready one.
   const group = cantrips?.group.ready === 'prepared' ? cantrips.group : null;
   const glimmers = group ? { level: group.level, size: group.size, title: facts.levelTitle(group.level) } : null;
@@ -178,7 +178,7 @@ export function PrepareScreen({
   // Without the spells the patron replaced (pcp-6): the rest takes them away, so they hold no place.
   const stays = (list: PreparedSpell[]) => list.filter((p) => !replaced.has(p.spell));
   const state = { prepared: stays(play.prepared), chosen: play.chosen && stays(play.chosen) };
-  const view = prepareView(state, slots, candidates, facts.packSpells, { wholeList, cantrips: group });
+  const view = prepareView(state, slots, candidates, facts.packSpells, { cantrips: group });
   const choiceOf = (spell: string, level: number, inPack = true) => facts.choiceOf(spell, level, inPack);
   const nameOf = (spell: string, level: number, inPack = facts.packSpells.has(spell)) => {
     const name = choiceOf(spell, level, inPack).name;
