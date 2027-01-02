@@ -759,7 +759,7 @@ export function GmCampaign({
         ) : (
           // The GM's approval card in the book's type (cs-47), its buttons both plain (cs-25).
           <BookType>
-            <ApprovalRow db={db} user={user} player={item.player} character={item.character} campaignName={campaign.name} fieldDefs={fieldDefs} fieldsLoaded={fieldsLoaded} first={!inviting && item.character.id === waiting[0]?.character.id} onReviewed={done} />
+            <ApprovalRow db={db} user={user} player={item.player} character={item.character} campaignName={campaign.name} fieldDefs={fieldDefs} fieldsLoaded={fieldsLoaded} first={!inviting && item.character.id === waiting[0]?.character.id} onReviewed={done} switchedOff={(onChanged) => <SwitchedOffLines db={db} user={user} campaign={campaign} characterId={item.character.id} flags={flags} onChanged={() => (flagged(), onChanged())} top />} />
           </BookType>
         )
       }
@@ -1350,6 +1350,7 @@ function ApprovalRow({
   fieldsLoaded,
   first,
   onReviewed,
+  switchedOff,
 }: {
   db: Db;
   user: CurrentUser;
@@ -1363,6 +1364,8 @@ function ApprovalRow({
   first: boolean;
   /** The line the Players tab says (a toast), or null when the screen shows the change itself. */
   onReviewed: (message: string | null) => void;
+  /** The rows of the switched-off pieces it uses (#537; 62-6); `onChanged` has the card read the campaign's rules again. */
+  switchedOff: (onChanged: () => void) => ReactNode;
 }) {
   const [sendingBack, setSendingBack] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -1522,6 +1525,7 @@ function ApprovalRow({
           </p>
         </div>
       </div>
+      {switchedOff(() => setSettingVersion((v) => v + 1))}
       <CastingStatus db={db} userId={user.id} campaignId={character.campaignId} actorId={character.id} />
       {exceptions.map((e) => (
         <GmException

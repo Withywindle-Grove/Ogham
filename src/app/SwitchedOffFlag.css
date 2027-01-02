@@ -48,3 +48,26 @@
 .switched-off__words {
   margin: 0;
 }
+
+/* On the approval card (#537; 62-6): under whose it is, 8 px between two rows so that two targets never touch. A thin
+   line in the middle of that gap, the same room over and under it; none under the last (the page's look). */
+.gm__approval > .switched-off--top {
+  display: grid;
+  flex: none;
+  gap: var(--space-2);
+  margin-block: calc(-1 * var(--space-2)); /* the card's own gap less this is 4 px, as from a row to the line between two */
+}
+
+.gm__approval > .switched-off--top .switched-off__row {
+  position: relative;
+  padding-block: var(--space-2);
+  border-block-end: 0;
+}
+
+.gm__approval > .switched-off--top .switched-off__row + .switched-off__row::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(-1 * var(--space-1));
+  border-block-start: var(--line-hair) solid var(--rule);
+}

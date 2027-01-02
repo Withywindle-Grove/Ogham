@@ -17,6 +17,13 @@ const ROW = /^(Main|Campaign sections)$/;
 const tabName = (name: string) => new RegExp(`^(\\d+\\+?)?${name}([,:]|$)`);
 
 /**
+ * How long a campaign may take to show its bar after it was opened, in ms. The dev server sends its code as about 1,000
+ * files: 4 to 5.7 s on a cloud machine on 2 Jan 2027, where `expect` gives 5 s (#537; the built app took 1.1 s at most,
+ * #2866). The wait ends as soon as the bar shows. This is no measure of the app's speed (docs/testing.md, perf-feel).
+ */
+const OPENING = { timeout: 20_000 };
+
+/**
  * Opens the tab `name` (the player's "Player", "Scene", "Pack", "Magic", "Log"; the GM's "Scene", "Players", "Rules",
  * "Log") the way this width offers it.
  */
@@ -24,7 +31,7 @@ export async function openTab(page: Page, name: string): Promise<void> {
   const nav = page.getByRole('navigation', { name: ROW });
   const bar = page.locator('.top-row--menu-bar');
   const named = tabName(name);
-  await expect(nav.or(bar).first()).toBeVisible();
+  await expect(nav.or(bar).first()).toBeVisible(OPENING);
   if (await nav.isVisible()) {
     await nav.getByRole('button', { name: named }).click();
     // The bar's mark moves before the page is drawn (std-42): until then the old tab's page still stands.
@@ -46,7 +53,7 @@ export async function openBarItem(page: Page, name: string): Promise<void> {
   const top = page.locator('.top-row').first();
   const row = top.getByRole('button', { name, exact: true });
   const menu = top.getByRole('button', { name: 'Menu' });
-  await expect(row.or(menu).first()).toBeVisible();
+  await expect(row.or(menu).first()).toBeVisible(OPENING);
   if (await row.isVisible()) {
     await row.click();
     return;
@@ -65,7 +72,7 @@ export async function expectTab(page: Page, name: string): Promise<void> {
   const nav = page.getByRole('navigation', { name: ROW });
   const bar = page.locator('.top-row--menu-bar');
   const named = tabName(name);
-  await expect(nav.or(bar).first()).toBeVisible();
+  await expect(nav.or(bar).first()).toBeVisible(OPENING);
   if (await nav.isVisible()) {
     await expect(nav.getByRole('button', { name: named })).toHaveAttribute('aria-current', 'page');
     return;

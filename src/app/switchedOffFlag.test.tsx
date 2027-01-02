@@ -10,6 +10,7 @@
 //     the toast "Allowed Ash-kin." and Undo; the lines go, and Undo brings them back;
 //   * the same line tops the GM's view of Wren's sheet, and opens the same pop-up;
 //   * it tops the full sheet View sheet opens for a character sent back or waiting (#450; frame 60-8), one row a piece;
+//   * it stands on the Players page's card of a character waiting for approval, one row a piece (#537; frame 62-6);
 //   * when the read throws, the toast says nothing changed and the button works again (cs-22);
 //   * when the save and the reads fail together, the line, the pop-up and the message stay; after a save that worked the
 //     lines go, though the characters can't be read again; a piece never allowed is turned on too;
@@ -371,6 +372,62 @@ describe('the full sheet of a character with no Player tab yet (#450; frame 60-8
     expect(await screen.findByText('Full sheet')).toBeTruthy();
     expect(await screen.findByText(/Waiting for your GM:/)).toBeTruthy();
     expect(screen.queryByText(/off in this campaign/)).toBeNull();
+  });
+});
+
+describe('the approval card of a waiting character (#537; frame 62-6)', () => {
+  const OFF = /off in this campaign$/;
+
+  /** Ola's Pim, of this kindred and these classes, waiting for approval on the GM's Players page. */
+  async function openWaiting(race: string, classes: Record<string, unknown>[] = []) {
+    const pim = world.addCharacter(campaignId, 'Pim', { ownerId: ola, approval: 'pending' });
+    Object.assign(world.tables.actors.find((a) => a.id === pim)!, { race_ref: race, classes, created_at: '2026-12-01T13:00:00Z' });
+    const user = await openPlayers();
+    // Wren's own line first: the flags have been read.
+    await within(rowOf('Wren')).findByRole('button', { name: LINE });
+    return { user, pim, card: () => within(screen.getByRole('group', { name: 'New character waiting: Pim' })) };
+  }
+
+  // Purpose: one row for each switched-off piece, under whose the character is and above the review.
+  it('carries one row for each piece, above the review', async () => {
+    await campaignWithAshKinOff();
+    const meta = world.tables.packs.find((p) => p.id === 'pack-zine')!.extra_meta as { $groups: Record<string, unknown>[] };
+    meta.$groups.push({ id: 'new-classes', name: 'New classes', parentId: 'characters', mode: 'pickMany', of: 'classes' });
+    world.tables.library_entries.push({ id: 'pack-zine-reed-witch', pack_id: 'pack-zine', kind: 'class', pack_entry_id: 'reed-witch', name: 'Reed-witch', data: { id: 'reed-witch', name: 'Reed-witch', part: 'reed-1', group: 'new-classes' } });
+    forgetCampaignSetting();
+    const { card } = await openWaiting('ash-kin', [{ classRef: 'reed-witch', level: 1, xp: 0 }]);
+    const rows = card().getAllByRole('button', { name: OFF });
+    expect(rows).toHaveLength(2);
+    const after = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after(card().getByText(/^From Ola/), rows[0]!)).toBe(true);
+    expect(after(rows[1]!, card().getByRole('region', { name: 'Pim, as made' }))).toBe(true);
+  });
+
+  // Purpose: a character with nothing switched off has no row.
+  it('has no row when nothing it uses is off', async () => {
+    await campaignWithAshKinOff();
+    const { card } = await openWaiting('heron-folk');
+    expect(card().queryByRole('button', { name: OFF })).toBeNull();
+  });
+
+  // Purpose: the row opens the same pop-up, whose button turns the piece back on; the row goes and the card stays.
+  it('opens the pop-up, which turns the piece back on', async () => {
+    await campaignWithAshKinOff();
+    const { user, card } = await openWaiting('ash-kin');
+    await user.click(card().getByRole('button', { name: LINE }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Ash-kin is off in this campaign' })).getByRole('button', { name: 'Turn Ash-kin back on' }));
+    await waitFor(() => expect(stored()['$pick:ash-kin']).toBe('on'));
+    await waitFor(() => expect(card().queryByRole('button', { name: LINE })).toBeNull());
+  });
+
+  // Purpose: Approve is not blocked by a row, and its toast says nothing of it.
+  it('approves with a row showing', async () => {
+    await campaignWithAshKinOff();
+    const { user, pim, card } = await openWaiting('ash-kin');
+    expect(card().getByRole('button', { name: LINE })).toBeTruthy();
+    await user.click(card().getByRole('button', { name: /^Approve/ }));
+    await waitFor(() => expect(world.tables.actors.find((a) => a.id === pim)!.approval).toBe('approved'));
+    expect((await screen.findByText(/^Pim approved at level/)).textContent).not.toMatch(/off in this campaign/);
   });
 });
 

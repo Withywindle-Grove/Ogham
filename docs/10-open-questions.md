@@ -23,7 +23,7 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 
 **The design sitting of 4 December** (`design/rulings/design-sitting-2026-12-04.md`, Left open)
 - ⚑ **What makes a part "a players' part"** (ds4-Fd, Francis, 2026-12-04: "F-d to c", a table in a players' part is readable unless marked GM-only). A part's `kind` is `rules`, `toolkit` or `adventure`; nothing says "players'". Lean: a table in a `rules` part, unless it says `"gmOnly": true`; a table in a toolkit or adventure part, or in no part, stays the GM's. Also to say: a rumours table, and a table in a section marked GM-only. Needed before the ticket is built (it changes who reads what, in the database).
-- ⚑ **Two Warning rows one over the other touch** (frame 62-6, and 60-8's rows as built on the sheet): 8 px between them, or an exception like two fold lines stacked? Phone frame 62-6 is not approved until it is said.
+- ⚑ **Two Warning rows one over the other touch** (60-8's rows as built on the sheet): 8 px between them, as the approval card has them (#537), or an exception like two fold lines stacked?
 - ⚑ **Creation's two-sided switch** (a name table's parts, ds-1d: joined, no tick): does it take the ✓ and the 8 px of ds4-5 and ds4-6, or stay as it is? Not drawn on page 62; left as it is until asked.
 - **#540 needs its own design sitting and spec** (ds4-10, ds4-10b: a rules area a campaign can switch off or replace with another pack's). To carry in: how entries that are not options name their rules area.
 

@@ -90,6 +90,7 @@ import { addPatronPage } from './layoutPatronPage.ts';
 import { addKindredPowers } from './layoutKindredPowers.ts';
 import { addPowers } from './layoutPowers.ts';
 import { addSpellLevels } from './layoutSpellLevels.ts';
+import { BEACON_BLOCKS } from './layoutBeaconBlocks.ts';
 import { addLevelLists, addMagicLists } from './layoutSpellLists.ts';
 import { addPatronPick } from './layoutPatronPick.ts';
 import { addSetting } from './layoutSetting.ts';
@@ -445,10 +446,15 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
   const inUse = new URLSearchParams(window.location.search).get('inuse') === '1';
   // The GM's flag (#329; 56-4), only with &flag=1 instead: the same characters take the long-named kin-class, which the
   // GM switched off on 2 December (a logged rules.setOptions line), so their rows and sheets carry its Warning line.
-  // &flag=2 (#450; 60-8): the same, and Moss is of a kindred that is off too, a second piece.
+  // &flag=2 (#450; 60-8): the same, and Moss is of a kindred that is off too, a second piece. &flag=3 (#537; 62-6): the
+  // same for Hollis, who waits for approval, under a 43-letter name and from a player with a long one.
   const flagged = new URLSearchParams(window.location.search).get('flag');
-  const flag = flagged === '1' || flagged === '2';
+  const flag = flagged === '1' || flagged === '2' || flagged === '3';
   if (flagged === '2') world.tables.actors.find((a) => a.id === moss)!.race_ref = 'kindred-001';
+  if (flagged === '3') {
+    Object.assign(world.tables.actors.find((a) => a.name === 'Hollis')!, { name: 'Hollis Ashgrove-Underhill of the Long Roads', race_ref: 'kindred-001' });
+    world.tables.profiles.find((p) => p.id === sam)!.display_name = 'Aoife Ní Bhraonáin-Castellanos';
+  }
   if (inUse || flag) {
     for (const actor of world.tables.actors.filter((a) => a.campaign_id === campaign && a.kind === 'pc').slice(0, 4)) actor.classes = [{ classRef: 'kin-01', level: 1, xp: 0 }];
     world.tables.inventory_lines.push({ id: 'line-fen-herb', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Fen herb', category: 'gear', qty: 1, stack: 1, approval: 'approved', item_data: {}, source_pack_id: 'pack-reed-zine', source_entry_id: 'fen-herb-1', version: 1 });
@@ -3060,10 +3066,13 @@ if (p1Page && p1Head) {
   // row that opens a second table, where Wren has one of the four) and one more language. Invented names and figures.
   // `previewsignslack`: the same, one of its second tables not on this device. `previewsignsnone`: the first table missing,
   // and every language of the list on the sheet.
+  // `previewblocks` (#2021): Beacon call written in blocks (sub-headings, a list, labelled lines, a table of its own of
+  // 20 rows and the setting's own table) with a link that opens and one that does not.
   // `previewtwice` (#2675): the knacks with no result twice, but for Bane, and Wren has Eel grip and Bane (toads).
   const signs = !!levelUpFlag?.startsWith('previewsigns');
   const twice = levelUpFlag === 'previewtwice';
-  if (levelUpFlag === 'preview' || levelUpFlag === 'previewmany' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb' || levelUpFlag === 'previewroll' || twice || signs) {
+  const inBlocks = levelUpFlag === 'previewblocks';
+  if (levelUpFlag === 'preview' || levelUpFlag === 'previewmany' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb' || levelUpFlag === 'previewroll' || twice || inBlocks || signs) {
     const messy = levelUpFlag === 'previewmessy';
     const many = levelUpFlag === 'previewmany';
     const rolled = levelUpFlag === 'previewroll';
@@ -3091,7 +3100,7 @@ if (p1Page && p1Head) {
         : {}),
       abilities: [
         ...(data.abilities as unknown[]),
-        { name: messy ? longName : 'Beacon call', fromLevel: 4, uses: { count: 1, per: 'day' }, notes: 'Your lantern’s light reaches twice as far for a turn.' },
+        { name: messy ? longName : 'Beacon call', fromLevel: 4, uses: { count: 1, per: 'day' }, notes: 'Your lantern’s light reaches twice as far for a turn.', ...(inBlocks ? { note: BEACON_BLOCKS } : {}) },
         { name: 'Hark', notes: many ? 'When wading, and only while the lantern is hooded.' : 'When wading.', byLevel: [{ level: 1, chance: '6+ on d6' }, { level: 4, chance: '5+ on d6' }] },
         ...(many
           ? [
@@ -3101,6 +3110,11 @@ if (p1Page && p1Head) {
           : []),
       ],
     };
+    if (inBlocks) {
+      const add = (kind: string, found: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-pack-p1-fen-${kind}-${String(found.id)}`, pack_id: 'pack-p1-fen', kind, pack_entry_id: String(found.id), name: String(found.name), data: found });
+      add('item', { id: 'beacon-oil', name: 'Beacon oil', category: 'gear', weight: 10, notes: 'Burns white, and smells of the sea.' });
+      add('table', { id: 'who-answers', name: 'Who answers', die: 'd4', gmOnly: false, rows: [{ min: 1, max: 2, result: 'Nobody' }, { min: 3, max: 3, result: 'A ferryman' }, { min: 4, max: 4, result: 'Another warden' }] });
+    }
     if (levelUpFlag === 'previewgarb') {
       const fill = world.tables.library_entries.find((e) => e.pack_id === 'pack-p1-fen' && e.pack_entry_id === 'fen-fill-level')!;
       const hook = fill.data as Record<string, unknown>;

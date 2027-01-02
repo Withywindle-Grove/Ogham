@@ -104,6 +104,26 @@ describe('Abilities and traits', () => {
     expect(p.abilities[0]).toMatchObject({ uses: { count: 1, per: 'day' }, note: 'Your lantern’s light reaches twice as far for a turn.', from: 'class' });
   });
 
+  // Purpose (#2021): a note in blocks goes to Read whole; a plain one keeps its links and styles there, and its row has
+  // them as plain words; a level's own new words stand in place of the blocks; a note whose blocks have no words falls back.
+  it('gives Read the blocks of a note, and a plain note as written', () => {
+    const blocks = [{ h: 'The call' }, { p: 'Raise it.' }];
+    const abilities = [
+      { name: 'In blocks', fromLevel: 4, note: { blocks }, blurb: 'A light far off.' },
+      { name: 'Plain', fromLevel: 4, note: 'Burn [[item:beacon-oil|beacon oil]].' },
+      { name: 'New words', note: { blocks }, byLevel: [{ level: 1, far: '1' }, { level: 4, far: '1', note: 'Raise two.' }] },
+      { name: 'No words', fromLevel: 4, note: { blocks: [{ tableRef: 'lost' }] }, notes: 'Plainly so.' },
+    ];
+    const read = levelUpPreviewOf(base({ klass: { ...warden, abilities } })).abilities;
+    expect(read.map((a) => a.note)).toEqual(['A light far off.', 'Burn beacon oil.', 'Raise two.', 'Plainly so.']);
+    expect(read.map((a) => a.words)).toEqual([
+      { blocks: [{ kind: 'h', text: 'The call' }, { kind: 'p', text: 'Raise it.' }] },
+      'Burn [[item:beacon-oil|beacon oil]].',
+      'Raise two.',
+      'Plainly so.',
+    ]);
+  });
+
   // Purpose (spec, "the kindred's too"): a kindred's ability that comes at the new level is New, marked as the kindred's.
   it('lists the kindred’s new ability too', () => {
     const p = levelUpPreviewOf(base({ race: { id: 'bog-folk', name: 'Bog folk', abilities: [{ name: 'Marsh sight', fromLevel: 4, notes: 'Sees through fen mist.' }] } }));

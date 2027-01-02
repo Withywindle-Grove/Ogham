@@ -1,15 +1,24 @@
 // The level-up preview's smaller parts (split from LevelUpPreview.tsx for cs-10): a made choice's words and its
 // description line (75-E2), what changes at the level, and Read on an ability (75-E1).
+import { useState } from 'react';
 import { levelRolled } from '../modules/characters/levelRoll.ts';
 import type { LevelUpPreview, PreviewAbility, PreviewChange, PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import { traitPickWords } from '../modules/characters/traitLists.ts';
+import { tablesOf } from '../modules/expedition/placeRules.ts';
+import type { LinkMark } from '../modules/library/linkMarks.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { BookBlocks, BookWords } from '../ui/BookBlocks.tsx';
 import { BookTable } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { DiceWords } from '../ui/dice.tsx';
+import { Embers } from '../ui/Embers.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { WithInfo } from '../ui/WithInfo.tsx';
+import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import type { LevelUpPickers, LevelUpPicks } from './levelUpPickers.tsx';
+import type { LinkDetails } from './placeLinesAtHand.ts';
 
 /** Whether a choice is made, and its words once it is ("Fen knack: Reed-step"). */
 export function madeWords(choice: PreviewChoice, picks: LevelUpPicks, pickers: LevelUpPickers, names: (id: string) => string): string | null {
@@ -100,16 +109,68 @@ export function WhatChanges({ changes, to, source }: { changes: readonly Preview
   );
 }
 
-/** Read on an ability (75-E1): its words, its uses, its source; a garb tier's words and that it goes into the pack. */
-export function ReadAbility({ ability, source, onClose }: { ability: PreviewAbility; source: string | null; onClose: () => void }) {
-  // Where the words come from, after their last word; after the name where the pack has none (std-21, #2456).
+/** An ability or trait of the level (75-E1): its name with New or Changed, its uses or what changes, and Read. */
+export function AbilityRow({ ability: a, onRead }: { ability: PreviewAbility; onRead: (ability: PreviewAbility) => void }) {
+  const usesWords = a.uses ? `${a.uses.count} of ${a.uses.count}${a.uses.per ? `, back each ${a.uses.per}` : ''}` : '';
+  const sub = a.sub || [usesWords, a.note].filter(Boolean).join('. ');
+  return (
+    <ListRow
+      title={
+        <span>
+          {a.name} <span className="level-up__tag">{a.tag}</span>
+        </span>
+      }
+      // At the row's right where it fits, else on a line of its own under the words (#2514); each roll with its die.
+      value={a.change ? <DiceWords>{a.change}</DiceWords> : undefined}
+      sub={
+        a.uses && !a.sub ? (
+          <>
+            <Embers left={a.uses.count} spent={0} kind="plain" /> {sub}
+          </>
+        ) : (
+          sub
+        )
+      }
+      onOpen={() => onRead(a)}
+      openLabel={`${a.name}, ${a.tag.toLowerCase()}${a.change ? `, ${a.change}` : ''}`}
+      action="Read"
+      actionLabel={`Read ${a.name}`}
+      onAction={() => onRead(a)}
+    />
+  );
+}
+
+/** What an ability's tables and links are read with (#2021): the setting, the pack its words are from, and the entries this person can open. */
+export interface AbilityBook {
+  setting: Pick<CampaignSetting, 'all'>;
+  packId: string | null;
+  links: LinkDetails | null;
+}
+
+/**
+ * Read on an ability (75-E1): its words, its uses, its source; a garb tier's words and that it goes into the pack. Words
+ * in blocks are set out as the book prints them (#2021; 72-B2), plain ones are one paragraph; a link opens its entry
+ * over this pop-up, or is its label where `book` can't open it.
+ */
+export function ReadAbility({ ability, source, book, onClose }: { ability: PreviewAbility; source: string | null; book?: AbilityBook | undefined; onClose: () => void }) {
+  const [linked, setLinked] = useState<BookDetail | null>(null);
+  const entryOf = (link: LinkMark) => book?.links?.(link, book.packId) ?? null;
+  const links = { canOpen: (link: LinkMark) => entryOf(link) !== null, onOpen: (link: LinkMark) => setLinked(entryOf(link)) };
+  const words = ability.words ?? ability.note;
+  const plain = typeof words === 'string' ? words : null;
+  // Where the words come from, after their last word; after the name where there are none, or they are in blocks (std-21, #2456).
   const sourceInfo = source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} />;
   return (
-    <Dialog label={ability.name} titleInfo={ability.note ? null : sourceInfo} reading onClose={onClose}>
-      {ability.from === 'garb' ? <p className="reading">{ability.sub}.</p> : null}
-      {ability.note ? <p className="reading"><WithInfo info={sourceInfo}>{ability.note}</WithInfo></p> : <p className="reading level-up__quiet">Your setting doesn't describe this ability.</p>}
-      {ability.change && <p className="reading">{`From this level: ${ability.change}.`}</p>}
-      {ability.uses && <p className="reading">{`${ability.uses.count === 1 ? '1 use' : `${ability.uses.count} uses`}${ability.uses.per ? `, back each ${ability.uses.per}.` : '. Your GM says when they come back.'}`}</p>}
-    </Dialog>
+    <>
+      <Dialog label={ability.name} titleInfo={plain ? null : sourceInfo} reading onClose={onClose}>
+        {ability.from === 'garb' ? <p className="reading">{ability.sub}.</p> : null}
+        {typeof words !== 'string' && <BookBlocks text={words} tableOf={tablesOf(book?.setting.all ?? [], book?.packId ?? null)} links={links} />}
+        {plain && <p className="reading"><WithInfo info={sourceInfo}><BookWords text={plain} links={links} /></WithInfo></p>}
+        {plain === '' && <p className="reading level-up__quiet">Your setting doesn't describe this ability.</p>}
+        {ability.change && <p className="reading">{`From this level: ${ability.change}.`}</p>}
+        {ability.uses && <p className="reading">{`${ability.uses.count === 1 ? '1 use' : `${ability.uses.count} uses`}${ability.uses.per ? `, back each ${ability.uses.per}.` : '. Your GM says when they come back.'}`}</p>}
+      </Dialog>
+      {linked && <BookDetailPopUp detail={linked} onClose={() => setLinked(null)} />}
+    </>
   );
 }

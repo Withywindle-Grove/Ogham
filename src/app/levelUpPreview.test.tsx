@@ -8,6 +8,7 @@
 //      keeps the pick and reads Change, the foot says Ready, and Confirm says from itself that it comes next.
 //   3. 75-E3: a set gain (no roll, and why), the score's modifier stopping as a What changes row, nothing to choose.
 //   4. Read on an ability opens its words in a pop-up of its own; the open book beside ✕ opens the class.
+//      An ability written in blocks is set out as the book prints it, a link opening its entry over it (#2021).
 //   5. Two levels waiting give two previews in turn; closing keeps the level waiting (nothing is handed on).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,7 +19,11 @@ import { ruleGroupsOf } from '../modules/library/ruleGroups.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { tipSays } from '../testing/buttonTip.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
+import { readTraitNote } from '../modules/library/ruleText.ts';
+import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
+import type { BookDetail } from './BookDetail.tsx';
 import { LevelUpPreview, type LevelUpCharacter } from './LevelUpPreview.tsx';
+import { ReadAbility } from './levelUpPreviewParts.tsx';
 
 afterEach(cleanup);
 
@@ -156,6 +161,55 @@ describe('the level-up preview (75-E1 to E3)', () => {
     await user.click(within(read).getByRole('button', { name: /Close/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Your class’s level rules' }));
     expect(await screen.findByRole('dialog', { name: 'Lantern Warden' })).toBeTruthy();
+  });
+
+  // Purpose (#2021): Read sets an ability in blocks out as the book does (sub-heading, labelled line, list, its table and
+  // the setting's own), with the preview's own lines after it, and no roll control.
+  it('sets out an ability written in blocks in Read', async () => {
+    const user = userEvent.setup();
+    const blocks = [
+      { p: 'Feed it with [[item:beacon-oil|beacon oil]].' },
+      { h: 'Who sees it' },
+      { lead: 'By night', text: 'Everybody.' },
+      { list: ['Hood it.', 'Lift the hood.'] },
+      { table: { title: 'How far', columns: ['Level', 'Feet'], rows: [['4', '200']] } },
+      { tableRef: 'who-answers' },
+    ];
+    const setting = settingWith({ ...WARDEN, abilities: [{ name: 'Beacon call', fromLevel: 4, uses: { count: 1, per: 'day' }, note: { blocks } }] });
+    (setting.all as unknown[]).push(entry('table', { id: 'who-answers', name: 'Who answers', die: 'd4', rows: [{ min: 1, max: 4, result: 'A ferryman' }] }));
+    open({ setting });
+    await user.click(screen.getByRole('button', { name: 'Read Beacon call' }));
+    const read = within(screen.getByRole('dialog', { name: 'Beacon call' }));
+    expect(read.getByRole('heading', { name: 'Who sees it' })).toBeTruthy();
+    expect(read.getByText('By night').className).toContain('book-label');
+    expect(read.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Hood it.', 'Lift the hood.']);
+    expect(read.getByRole('table', { name: 'How far' })).toBeTruthy();
+    expect(read.getByText('A ferryman')).toBeTruthy();
+    expect(read.getByText('1 use, back each day.')).toBeTruthy();
+    expect(read.queryByText(/doesn't describe/)).toBeNull();
+    // With nothing to open it, the link is its label.
+    expect(read.getByText(/Feed it with beacon oil\./)).toBeTruthy();
+    expect(read.queryByRole('button', { name: /roll/i })).toBeNull();
+  });
+
+  // Purpose (#2021): a link whose entry this person can open is a tap that opens it over Read, in blocks and in plain
+  // words; one that finds nothing stays its label. Closing the entry leaves Read open.
+  it.each([
+    ['blocks', { blocks: [{ p: 'Feed it with [[item:beacon-oil|beacon oil]], never [[item:whale-fat|whale fat]].' }] }],
+    ['plain words', 'Feed it with [[item:beacon-oil|beacon oil]], never [[item:whale-fat|whale fat]].'],
+  ])('opens a link’s entry over Read: %s', async (_, note) => {
+    const user = userEvent.setup();
+    const ability = { key: 'a', name: 'Beacon call', tag: 'New' as const, from: 'class' as const, sub: '', note: '', words: readTraitNote(note).blocks ?? (note as string), uses: null, change: null };
+    const oil: BookDetail = { name: 'Beacon oil', shown: layOutStatBlock({}, null), source: null };
+    const links = (link: { id: string }) => (link.id === 'beacon-oil' ? oil : null);
+    render(<ReadAbility ability={ability} source={null} book={{ setting: { all: [] }, packId: 'fen', links }} onClose={() => undefined} />);
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['beacon oil']);
+    expect(screen.getByText(/whale fat/)).toBeTruthy();
+    await user.click(screen.getByRole('link', { name: 'beacon oil' }));
+    const over = screen.getByRole('dialog', { name: 'Beacon oil' });
+    await user.click(within(over).getByRole('button', { name: /Close/ }));
+    expect(screen.queryByRole('dialog', { name: 'Beacon oil' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Beacon call' })).toBeTruthy();
   });
 
   // Purpose (#2664): the class's rules opened here know the character's scores: one that meets the class's requirement
