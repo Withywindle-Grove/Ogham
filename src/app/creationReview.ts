@@ -3,6 +3,7 @@
 // lands on the first failing step"). Pure: the review screen (CreationReview.tsx) and CreateCharacter supply the data.
 import { SPECIAL_NOTE } from '../modules/characters/creationSteps.ts';
 import { entryMoneyOf, showMoney, type Coin } from '../modules/characters/startingGear.ts';
+import { amountText } from '../modules/inventory/coinWords.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import type { TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { treasureWhy } from './packHelpers.ts';
@@ -153,10 +154,10 @@ export function moneyOf(creation: unknown, coins: readonly Coin[], pickName: (li
   const spent = typeof record.spentBase === 'number' ? record.spentBase : 0;
   const left = (typed + extra) * unit.valueInBase - spent;
   // cs-45 (one form everywhere, Gear's, cs-22): the rolled figure alone, the coins on what was spent and what is left.
-  const start = typeof record.startingMoney === 'number' ? (coinRolled(record) ? `${typed} rolled` : `${typed}, the average (not rolled)`) : '';
+  const start = typeof record.startingMoney === 'number' ? (coinRolled(record) ? `${amountText(typed)} rolled` : `${amountText(typed)}, the average (not rolled)`) : '';
   // rc-2: each pick's coins, named ("+10 gp from Reed cutter"); the first part has no "+" when nothing was typed.
   const byPick = isRecord(record.traitMoney) ? Object.entries(record.traitMoney).filter((e): e is [string, number] => typeof e[1] === 'number' && Number.isInteger(e[1]) && e[1] > 0) : [];
-  const from = byPick.map(([listId, n], i) => `${start || i > 0 ? '+' : ''}${n} ${unit.key} from ${pickName(listId) ?? 'your picks'}`);
+  const from = byPick.map(([listId, n], i) => `${start || i > 0 ? '+' : ''}${amountText(n)} ${unit.key} from ${pickName(listId) ?? 'your picks'}`);
   const parts = [start, ...from, spent > 0 ? `${showMoney(spent, coins, unit)} spent` : ''].filter(Boolean);
   // Over the coin (cs-44): "…: 2 gp over." in the same line; no separate "Over by" (it would say it twice, cs-45).
   if (left < 0) return { text: `${parts.join(', ')}: ${showMoney(-left, coins, unit)} over.`, problem: `${showMoney(-left, coins, unit)} short: put something back.` };
@@ -288,22 +289,6 @@ export function gearLoadWords(load: CarriedLoad, gmSwitch: TreasureSwitch): stri
   if (load.mode !== 'armour' || gmSwitch === null || load.over || !load.movement) return tier;
   const why = treasureWhy(load.treasureSuggested ?? load.carriesTreasure, gmSwitch);
   return `${tier}, ${load.carriesTreasure ? 'carrying treasure' : 'not carrying treasure'} (${why})`;
-}
-
-/**
- * The spells on the review's Magic card by source (cw-11): "From your kindred" for a kindred's grant (cs-2: its given
- * spells and the rows of its rolls), "From your class" for the rest.
- */
-export function spellSources(book: readonly string[], kindred: { given: readonly { id: string }[]; rolled: readonly { id: string }[] } | null): { id: string; from: string }[] {
-  const ids = new Set([...(kindred?.given ?? []), ...(kindred?.rolled ?? [])].map((s) => s.id));
-  return book.map((id) => ({ id, from: ids.has(id) ? 'From your kindred' : 'From your class' }));
-}
-
-/** The spells of one source in one line, the source once under it (106-5), in the order the sources first come. */
-export function spellLines(spells: readonly { name: string; from: string }[]): { text: string; sub: string }[] {
-  const bySource = new Map<string, string[]>();
-  for (const { name, from } of spells) bySource.set(from, [...(bySource.get(from) ?? []), name]);
-  return [...bySource].map(([from, names]) => ({ text: names.join(', '), sub: from }));
 }
 
 /**

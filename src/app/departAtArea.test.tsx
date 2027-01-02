@@ -2,10 +2,9 @@
 // Depart at an Area (EB2, ticket #799; spec encounter-loop-b, "Depart at an Area" and "The method from the Area";
 // page 69, frames 69-1, 69-2 C and D, 69-3, 69-9 A to C, 69-16 A to D, approved 2026-12-07). Invented packs and
 // places. What it checks, in plain words:
-//   * "Where?" carries Arrive on the heading of an Area that names an arrival place, folded or open, and none on an
-//     Area without one; a tap picks the arrival place at once;
-//   * a search for the Area's name finds one row, "Arrive at 0. Arrival", counted with the places found;
-//   * the place picker of the party's place ("Where now?") carries Arrive and the search row too;
+//   * every place picker carries Arrive on the row of an Area that names an arrival place, and beside its heading when it
+//     is open (the tree of places, #2503), and none on an Area without one; a tap picks the arrival place at once;
+//   * the rest of the Area's row goes into the Area;
 //   * messy data: a 44-letter Area name and an Area of 999 places keep their Arrive;
 //   * on Start expedition's sheet, Arrive puts "0. Arrival" in Where with its Area under it; the Area's `mode` gives the
 //     way of exploring the row starts on, and the mode Start stores (SB2, #1695).
@@ -17,9 +16,10 @@ import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
 import type { PackPlace } from '../modules/expedition/placeTree.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openDepart, wayOfExploring, WHERE } from '../testing/depart.ts';
+import { pickInTree, pickListedPlace, rowNamed } from '../testing/pickPlace.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { LocationsPickerBody, PlacePickerBody, type PickedPlace } from './PlacePicker.tsx';
+import { PlacePickerBody, type PickedPlace } from './PlacePicker.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -72,90 +72,40 @@ const PLACES: PackPlace[] = [
   ...Array.from({ length: 999 }, (_, n) => place(`long-${n}`, n === 0 ? 'Arrival' : `Berth ${n}`, 'location', 'long', { key: String(n) })),
 ];
 
-function showList(initialOpen?: string[]) {
-  const picked: PickedPlace[] = [];
-  render(<LocationsPickerBody places={PLACES} recent={[]} picked={null} initialOpen={initialOpen} onPick={(p) => picked.push(p)} />);
-  return picked;
-}
-const pickedWords = (picked: PickedPlace[]) => picked.map((p) => (p.kind === 'pack' ? `${p.place.key}. ${p.place.name}` : p.kind));
+const arriveAtArrival = (area: string) => `${area}: arrive at 0. Arrival`;
+const level = (name: string) => within(screen.getByRole('region', { name }));
 
-describe('Arrive on an Area heading in "Where?" (EB2, 69-3 A)', () => {
-  // Purpose: an Area that names an arrival place has Arrive on its heading, open or folded, and a tap picks that place at once.
-  it('is on an open and a folded heading, and picks the arrival place', async () => {
+// Start expedition's Where, and the picker of the party's place ("Where now?"): one tree, so one rule.
+describe.each([true, false])('Arrive in the tree of places (EB2, 69-3; #2503), start: %s', (start) => {
+  async function showIsle() {
     const user = userEvent.setup();
-    const picked = showList(['area:pack-isle:mill']);
-    const mill = within(screen.getByRole('region', { name: 'The Sunken Mill' }));
-    expect(mill.getByRole('button', { name: 'Fold The Sunken Mill' })).toBeTruthy();
-    await user.click(mill.getByRole('button', { name: 'The Sunken Mill: arrive at 0. Arrival' }));
-    const long = within(screen.getByRole('region', { name: LONG }));
-    expect(long.getByRole('button', { name: `Show ${LONG}` })).toBeTruthy();
-    await user.click(long.getByRole('button', { name: `${LONG}: arrive at 0. Arrival` }));
-    expect(pickedWords(picked)).toEqual(['0. Arrival', '0. Arrival']);
-    expect(picked.map((p) => (p.kind === 'pack' ? p.place.entryId : ''))).toEqual(['mill-0', 'long-0']);
+    const picked: PickedPlace[] = [];
+    render(<PlacePickerBody start={start} places={PLACES} recent={[]} current={null} onPick={(p) => picked.push(p)} />);
+    await pickInTree(user, 'Saltwick Island');
+    return { user, ids: () => picked.map((p) => (p.kind === 'pack' ? p.place.entryId : p.kind)) };
+  }
+
+  // Purpose: an Area that names an arrival place has Arrive on its row and beside its heading, a long name of 44 letters
+  // and 999 places too; a tap picks that place at once, and the rest of the row goes into the Area.
+  it('is on the Area’s row and beside its heading, and picks the arrival place', async () => {
+    expect(LONG.length).toBe(44);
+    const { user, ids } = await showIsle();
+    await user.click(level('Saltwick Island').getByRole('button', { name: arriveAtArrival('The Sunken Mill') }));
+    expect(ids()).toEqual(['mill-0']);
+    expect(level('Saltwick Island').getByRole('button', { name: arriveAtArrival(LONG) }).textContent).toBe('Arrive');
+    await user.click(level('Saltwick Island').getByRole('button', { name: `${LONG} Area` }));
+    expect(ids()).toEqual(['mill-0']);
+    await user.click(level(LONG).getByRole('button', { name: arriveAtArrival(LONG) }));
+    expect(ids()).toEqual(['mill-0', 'long-0']);
   });
 
   // Purpose: an Area that names no arrival place has no Arrive, so the button never leads nowhere.
-  it('is not on an Area with no arrival place, folded or open', async () => {
-    const user = userEvent.setup();
-    showList();
-    // The first Area by name, so it starts open (#821).
-    const fen = within(screen.getByRole('region', { name: 'Fenwick Hole' }));
-    expect(fen.getByRole('button', { name: 'The Ford' })).toBeTruthy();
-    expect(fen.queryByRole('button', { name: /arrive/i })).toBeNull();
-    await user.click(fen.getByRole('button', { name: 'Fold Fenwick Hole' }));
-    expect(fen.getByRole('button', { name: 'Show Fenwick Hole' })).toBeTruthy();
-    expect(fen.queryByRole('button', { name: /arrive/i })).toBeNull();
-  });
-
-  // Purpose: a long Area name keeps its count, Arrive and fold mark on its heading (messy data: 44 letters, 999 places).
-  it('keeps the count, Arrive and the fold on a long-named Area of 999 places', () => {
-    showList();
-    const head = screen.getByRole('region', { name: LONG }).querySelector('.depart-pick__head')!;
-    expect(LONG.length).toBe(44);
-    expect(head.classList.contains('depart-pick__head--arrive')).toBe(true);
-    expect([...head.children].map((c) => c.getAttribute('aria-label') ?? c.textContent)).toEqual([LONG, '999 places', `${LONG}: arrive at 0. Arrival`, `Show ${LONG}`]);
-    expect(within(head as HTMLElement).getByRole('button', { name: `${LONG}: arrive at 0. Arrival` }).textContent).toBe('Arrive');
-  });
-});
-
-describe("a search for an Area's name (EB2, 69-3 B)", () => {
-  // Purpose: typing an Area's name finds one row, "Arrive at 0. Arrival", first and counted, which picks the arrival place.
-  it('finds the Area as one Arrive row, counted with the places', async () => {
-    const user = userEvent.setup();
-    const picked = showList();
-    await user.type(screen.getByRole('textbox', { name: 'Search places by name or map number' }), 'mill');
-    const found = within(screen.getByRole('region', { name: 'Places found' }));
-    expect(found.getByText('3 places.')).toBeTruthy();
-    const rows = found.getAllByRole('button');
-    expect(rows.map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['The Sunken Mill: arrive at 0. Arrival', '3. The Miller’s RoomsThe Sunken Mill', '5. The Mill RaceThe Sunken Mill']);
-    expect(rows[0]!.textContent).toBe('The Sunken MillArrive at 0. ArrivalArea');
-    await user.click(rows[0]!);
-    expect(pickedWords(picked)).toEqual(['0. Arrival']);
-  });
-
-  // Purpose: an Area that names no arrival place is never a search row, and nothing found still says so.
-  it('finds no row for an Area with no arrival place', async () => {
-    const user = userEvent.setup();
-    showList();
-    await user.type(screen.getByRole('textbox', { name: 'Search places by name or map number' }), 'fenwick');
-    expect(screen.getByText('No place matches “fenwick”.')).toBeTruthy();
-  });
-});
-
-describe('the picker of the party’s place (EB2, 69-3)', () => {
-  // Purpose: the place picker that sets the party's place ("Where now?") carries Arrive on the Area's row and the search's Arrive row.
-  it('carries Arrive and the search row', async () => {
-    const user = userEvent.setup();
-    const picked: PickedPlace[] = [];
-    render(<PlacePickerBody places={PLACES} recent={[]} current={null} allowUnnamed initialOpen={['pack:pack-isle', 'pack-isle:isle']} onPick={(p) => picked.push(p)} />);
+  it('is not on an Area with no arrival place, nor beside its heading', async () => {
+    const { user } = await showIsle();
     expect(screen.queryByRole('button', { name: /^Fenwick Hole: arrive/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'The Sunken Mill: arrive at 0. Arrival' }));
-    await user.type(screen.getByRole('textbox', { name: 'Search places by name or map number' }), 'sunken');
-    expect(screen.getByText('1 place')).toBeTruthy();
-    const row = screen.getByRole('button', { name: 'The Sunken Mill: arrive at 0. Arrival' });
-    expect(row.textContent).toBe('Arrive at 0. Arrival');
-    await user.click(row);
-    expect(pickedWords(picked)).toEqual(['0. Arrival', '0. Arrival']);
+    await user.click(level('Saltwick Island').getByRole('button', { name: rowNamed('Fenwick Hole') }));
+    expect(level('Fenwick Hole').getByRole('button', { name: 'The Ford Location' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /arrive at/ })).toBeNull();
   });
 });
 
@@ -209,9 +159,9 @@ const chosen = async (user: ReturnType<typeof userEvent.setup>) => (await wayOfE
 const modesStarted = () => world.tables.expeditions.filter((x) => !x.undone).map((x) => x.mode);
 
 async function arriveAt(user: ReturnType<typeof userEvent.setup>, sheet: ReturnType<typeof within>, area: string) {
-  await user.click(sheet.getByRole('button', { name: WHERE }));
-  const picker = within(await screen.findByRole('dialog', { name: /Where\?$/ }));
-  await user.click(await picker.findByRole('button', { name: `${area}: arrive at ${area === 'The Sunken Mill' ? '0. Arrival' : 'The Quay'}` }));
+  await pickListedPlace(user, ['Saltwick Island'], WHERE, sheet);
+  const picker = within(screen.getByRole('dialog', { name: /Where\?$/ }));
+  await user.click(picker.getByRole('button', { name: `${area}: arrive at ${area === 'The Sunken Mill' ? '0. Arrival' : 'The Quay'}` }));
 }
 
 describe('Start expedition at an Area (EB2, 69-1; SB2, #1695)', () => {
@@ -249,16 +199,10 @@ describe('Start expedition at an Area (EB2, 69-1; SB2, #1695)', () => {
     const { gm } = table();
     const user = await openGm(gm);
     const sheet = await openDepart(user);
-    await user.click(sheet.getByRole('button', { name: 'Where: Pick a Location' }));
-    const picker = within(await screen.findByRole('dialog', { name: /Where\?$/ }));
-    await user.click(await picker.findByRole('button', { name: 'Show The Sunken Mill' }));
-    await user.click(picker.getByRole('button', { name: '2. The Wheel Pit' }));
+    await pickListedPlace(user, ['Saltwick Island', 'The Sunken Mill', 'The Wheel Pit'], 'Where: Pick a Location', sheet);
     await sheet.findByRole('button', { name: 'Where: 2. The Wheel Pit, The Sunken Mill' });
     expect(await chosen(user)).toBe('Dungeon');
-    await user.click(sheet.getByRole('button', { name: WHERE }));
-    const again = within(await screen.findByRole('dialog', { name: /Where\?$/ }));
-    await user.click(again.getByRole('button', { name: 'Show Fenwick Hole' }));
-    await user.click(again.getByRole('button', { name: 'The Ford' }));
+    await pickListedPlace(user, ['Saltwick Island', 'Fenwick Hole', 'The Ford'], WHERE, sheet);
     await sheet.findByRole('button', { name: 'Where: The Ford, Fenwick Hole' });
     expect(await chosen(user)).toBe('Wilderness');
     await user.click(sheet.getByRole('button', { name: 'Start' }));

@@ -1,7 +1,7 @@
 // The creation review's words (M5b step 0c, slice 7; cr-18, ca-3). Every name and number is invented.
 import { describe, expect, it } from 'vitest';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
-import { averageScoresLine, cantUseLine, coinRolled, firstProblem, gearGroups, gearLoadWords, moneyOf, scoresLine, specialLines, spellLines, spellSources } from './creationReview.ts';
+import { averageScoresLine, cantUseLine, coinRolled, firstProblem, gearGroups, gearLoadWords, moneyOf, scoresLine, specialLines } from './creationReview.ts';
 
 const gp = { key: 'gp', label: 'Gold', valueInBase: 10 };
 const coins = [gp, { key: 'sp', label: 'Silver', valueInBase: 1 }];
@@ -86,6 +86,13 @@ describe('the creation review’s words', () => {
     // 0 typed is typed: nothing left, nothing over; nothing spent says no "spent". 999 reads whole, in mixed coins.
     expect(moneyOf({ startingMoney: 0, moneyCoin: { key: 'gp', valueInBase: 10 } }, coins).text).toBe('0 rolled: 0 gp left');
     expect(moneyOf({ startingMoney: 999, moneyCoin: { key: 'gp', valueInBase: 10 }, spentBase: 5 }, coins).text).toBe('999 rolled, 5 sp spent: 998 gp 5 sp left');
+  });
+
+  // Purpose (#571): every amount of the line has a comma from 1,000 up: the rolled figure, the average, and a pick's coins.
+  it('the money: thousands have a comma in each part', () => {
+    const base = { startingMoney: 1200, moneyCoin: { key: 'heron', valueInBase: 10 }, spentBase: 11000, traitMoney: { 'fen-backgrounds': 2500 } };
+    expect(moneyOf(base, []).text).toBe('1,200 rolled, +2,500 heron from your picks, 1,100 heron spent: 2,600 heron left');
+    expect(moneyOf({ ...base, moneyTouched: false }, []).text).toMatch(/^1,200, the average \(not rolled\), /);
   });
 
   // Purpose (cw-11, mockup creation/12): the Gear card reads as lines: each kit with what it gave, what was bought, what a
@@ -175,32 +182,6 @@ describe('the creation review’s words', () => {
     expect(cantUseLine('Heavy pike.', 'Eel-catcher', true)).toBe("Heavy pike: an Eel-catcher can't use it; carried");
   });
 
-  // Purpose (cw-11): the Magic card says where each spell came from.
-  it('the spells by source: a kindred’s grant says so, the rest are the class’s', () => {
-    expect(spellSources(['marsh-light', 'reed-whisper'], { given: [{ id: 'marsh-light' }], rolled: [] })).toEqual([
-      { id: 'marsh-light', from: 'From your kindred' },
-      { id: 'reed-whisper', from: 'From your class' },
-    ]);
-    expect(spellSources(['reed-whisper'], null)).toEqual([{ id: 'reed-whisper', from: 'From your class' }]);
-  });
-
-  // Purpose (#2401, frame 106-5): one line for each source, its spells by commas and the source once, in the order the
-  // sources first come, whatever the order of the spells.
-  it('the spells of one source stand in one line, the source once', () => {
-    const [kindred, klass] = ['From your kindred', 'From your class'];
-    expect(
-      spellLines([
-        { name: 'Marsh light', from: kindred },
-        { name: 'Reed whisper', from: klass },
-        { name: 'Set stone', from: kindred },
-        { name: 'Mire grip', from: klass },
-      ]),
-    ).toEqual([
-      { text: 'Marsh light, Set stone', sub: kindred },
-      { text: 'Reed whisper, Mire grip', sub: klass },
-    ]);
-    expect(spellLines([])).toEqual([]);
-  });
 });
 
 // Purpose (spec carrier-load, ca-2, frame 59-3): the Gear line names the treasure state only when the GM has set the

@@ -1,7 +1,8 @@
 // Guided creation's choices (docs/05, 07 "Creation methods"; ruled 2026-10-25). Invented setting throughout.
 import { describe, expect, it } from 'vitest';
 import { readPackJson } from '../library/packFile.ts';
-import { abilityBlurb, abilityDescription, abilityKeys, abilityNote, abilityNames, adjustmentText, classLevelCap, classesFor, classRace, creationMethods, defaultRace, holdsAbility, kindredAndClassNamed, kindredAndClassWords, methodHides, methodsToPick, raceStep, cappedLine, raceScores, readScore, unaskedKindred, unmet, withRace } from './creation.ts';
+import { abilityBlurb, abilityDescription, abilityKeys, abilityNote, abilityNames, adjustmentText, classLevelCap, classesFor, classRace, creationMethods, defaultRace, holdsAbility, methodHides, methodsToPick, raceStep, cappedLine, raceScores, readScore, unaskedKindred, unmet, withRace } from './creation.ts';
+import { kindredAndClassNamed, kindredAndClassWords } from './kindredAndClass.ts';
 
 const option = {
   packEntryId: 'kin-and-calling',

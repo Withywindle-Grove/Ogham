@@ -8,6 +8,7 @@
 // rules, and the book the picks make. A list only: prepare, cast and Lost when hit stay in M7.
 import { plainTrimmed } from '../library/linkMarks.ts';
 import { workOut } from '../library/formula.ts';
+import { rowAtLevel } from '../library/byLevel.ts';
 import { entriesInPlay } from '../library/optionGate.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { readRuleText, type RuleText } from '../library/ruleText.ts';
@@ -17,6 +18,7 @@ import { optionIsOn } from './weaponSkills.ts';
 import { levelNameOf, levelWord, type LevelName } from './levelNames.ts';
 import { listChoicesOf } from './spellListPick.ts';
 import { knownListId } from '../library/minorCaster.ts';
+import { powerWordOf } from './powerWords.ts';
 import { abilityWords, type StepSection } from '../library/stepWords.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -130,6 +132,10 @@ export interface FirstSpellsPlan {
    * level the class's `learnByLevel` names, in level order; empty at level 1 and for a class without `learnByLevel`.
    */
   learned: LearnedGroup[];
+  /** What the starting level itself brings of `learned`, for a class whose book counts the spells of each spell level (clw-1); absent otherwise. */
+  learnedNow?: LearnedGroup[];
+  /** The pack's word for what a class of powers has in place of spells ("mental powers"; #2657); absent for spells. */
+  word?: LevelName;
   /**
    * At level up only (#2404; crs-15): the known group's powers are rolled on this table, the class's own, and `held` are
    * the powers the character has already, each answered "Already yours: roll again". Left out: creation's plan.
@@ -137,9 +143,14 @@ export interface FirstSpellsPlan {
   rollAgain?: { table: ReadableRoll; held: readonly string[] };
 }
 
-/** One "Learned at level N" group (dec-1b): the level, how many, from the spell levels the class casts at that level. */
+/**
+ * One "Learned at level N" group (dec-1b): the level, how many, from the spell levels the class casts at that level. For a
+ * class whose book counts the spells of each spell level (clw-1), one group a spell level: `level` is then that one, as `at`.
+ */
 export interface LearnedGroup extends PickPlan {
   level: number;
+  /** At level up: the character has every spell of this level, so there is none to offer (not a level the packs leave empty). */
+  held?: true;
 }
 
 /** A Learned at level N group's key on the step (dec-1b): "learn:2". */
@@ -157,6 +168,8 @@ export interface PickPlan {
   options: SpellChoice[];
   /** The pack's count, when the level has fewer spells than it (bq3-15); absent otherwise. */
   wanted?: number;
+  /** The one spell level the group is for, and the list's name for it, where the class's book counts each level (clw-1). */
+  at?: { level: number; name: LevelName | null };
 }
 
 /** A pick group asking for no more than its level has (bq3-15). */
@@ -182,10 +195,17 @@ export const NO_PICKS: FirstSpellsPicks = { chosen: [], rolled: {}, cantrips: []
 export const rollRows = (plan: FirstSpellsPlan): RollRow[] => plan.rolls.flatMap((g) => (g.unreadable ? [] : g.rows));
 
 /**
- * The step's name (cs-2): **Magic** when it holds glamours, runes or knacks (`plan.magic`), else the pack's title for
+ * The step's name (cs-2): "First mental powers" where the class's list has its own word for its powers (clw-11), else
+ * **Magic** when it holds glamours, runes or knacks (`plan.magic`), else the pack's title for
  * the step (creationGuide `spells.title`), else the app's "First spells" (the caller passes that one).
  */
-export const spellsStepTitle = (plan: FirstSpellsPlan | null, title: string): string => (plan && powersOnly(plan) ? plan.knownTitle : plan?.magic ? 'Magic' : title);
+export const spellsStepTitle = (plan: FirstSpellsPlan | null, title: string): string => (plan && powersOnly(plan) ? plan.knownTitle : plan?.word && !plan.fromKindred ? `First ${plan.word.many}` : plan?.magic ? 'Magic' : title);
+
+/** The step's line, where the pack writes none: with the class's own word for its powers (#2657), else the app's (`why`). */
+export const spellsStepWhy = (plan: FirstSpellsPlan, why: string): string => {
+  const many = plan.fromKindred ? null : (plan.word?.many ?? (plan.knownByList ? plan.knownTitle : null));
+  return many ? `The ${many} your character starts with.` : why;
+};
 
 /**
  * A step that holds only a class's known powers, named by their list (sp-2, 2026-11-10: "Kinetic powers"): no given,
@@ -479,6 +499,38 @@ function castableLevels(klass: Record<string, unknown>, casting: Record<string, 
   return levels.length > 0 ? levels : null;
 }
 
+/** A class's spells a day at a character level, no higher than `maxSpellLevel`: [2, 1] is two of the first and one of the second. */
+function slotsAt(klass: Record<string, unknown>, casting: Record<string, unknown>, level: number): number[] {
+  const slots = rowAtLevel((Array.isArray(klass.progression) ? klass.progression : []).filter((r) => isRecord(r) && Array.isArray(r.spellSlots)), level)?.spellSlots;
+  const max = typeof casting.maxSpellLevel === 'number' ? casting.maxSpellLevel : Infinity;
+  return (Array.isArray(slots) ? slots : []).slice(0, max).map((n) => (typeof n === 'number' && n > 0 ? n : 0));
+}
+
+/**
+ * The new spells of each level in `learnByLevel`, for a class whose book counts them by spell level (#2631; clw-1): at each
+ * level it learns as many as its spells a day rise, for each spell level. By level: [spell level, how many]. Null for a
+ * class whose numbers do not follow its spells a day: it may take any spell it can cast. A level where the class casts one
+ * spell level only says nothing of the rule, and its spells are all of that one.
+ */
+function spellsOfEachLevel(klass: Record<string, unknown>, casting: Record<string, unknown>, fromLevel: number): Map<number, [number, number][]> | null {
+  const out = new Map<number, [number, number][]>();
+  let follows = false;
+  for (const { level, count } of learnRows(casting, Infinity, fromLevel)) {
+    const castable = castableLevels(klass, casting, level);
+    if (!castable) return null;
+    if (castable.length === 1) {
+      out.set(level, [[castable[0]!, count]]);
+      continue;
+    }
+    const before = level > fromLevel ? slotsAt(klass, casting, level - 1) : [];
+    const more = slotsAt(klass, casting, level).flatMap((n, i): [number, number][] => (n > (before[i] ?? 0) ? [[i + 1, n - (before[i] ?? 0)]] : []));
+    if (more.reduce((sum, [, n]) => sum + n, 0) !== count) return null;
+    out.set(level, more);
+    follows = true;
+  }
+  return follows ? out : null;
+}
+
 /** One roll group per table of a `firstSpells.rollTable`, in the pack's order (fs-3); a table this person can't read is a group that says so. */
 function rollGroups(rollTable: unknown, from: GrantSource, tables: readonly SpellEntry[], choice: (id: string) => SpellChoice): RollGroup[] {
   return rollTableIds(rollTable).map((table) => {
@@ -572,7 +624,8 @@ export function firstSpellsPlan(
   // Pick N from the class list's first level (the lowest level above the cantrips), the given ones left out.
   const firstLevel = Math.min(...[...byLevel.keys()].filter((l) => l >= 1), Infinity);
   const count = classPart ? pickCount(classPart.first) : 0;
-  const choose = count > 0 ? pickPlan(count, (byLevel.get(firstLevel) ?? []).filter((id) => !given.some((g) => g.id === id)).map((id) => choice(id, firstLevel))) : null;
+  const optionsAt = (at: number) => (byLevel.get(at) ?? []).filter((id) => !given.some((g) => g.id === id)).map((id) => choice(id, at));
+  let choose = count > 0 ? pickPlan(count, optionsAt(firstLevel)) : null;
 
   // The class's rolls first, then the kindred's (cs-2: added to the class's).
   const rolls: RollGroup[] = [...(classPart ? rollGroups(classPart.first.rollTable, 'class', setting.tables, choice) : []), ...(kindredFirst ? rollGroups(kindredFirst.rollTable, 'kindred', setting.tables, choice) : [])];
@@ -591,14 +644,31 @@ export function firstSpellsPlan(
   }
 
   // Learned at level N (dec-1b): each level of `learnByLevel` from 2 to this one, from the spell levels the class casts
-  // at that level (the given ones left out; a spell picked elsewhere on the step is answered "Already yours").
-  const learned: LearnedGroup[] = classPart
-    ? learnRows(classPart.casting, level, fromLevel).map(({ level: at, count: n }) => {
-        const spellLevels = castableLevels(klass.data, classPart.casting, at) ?? (Number.isFinite(firstLevel) ? [firstLevel] : []);
-        const options = spellLevels.flatMap((sl) => (byLevel.get(sl) ?? []).filter((id) => !given.some((g) => g.id === id)).map((id) => choice(id, sl)));
-        return { level: at, ...pickPlan(n, options.filter((o, i) => options.findIndex((x) => x.id === o.id) === i)) };
-      })
-    : [];
+  // at that level (the given ones left out; a spell picked elsewhere on the step is answered "Already yours"). Where the
+  // class's book counts each spell level (clw-1), one group a spell level instead, every level so far in one count, the
+  // first spells picked among them.
+  const learnedRows = classPart ? learnRows(classPart.casting, level, fromLevel) : [];
+  const ofEach = classPart && learnedRows.length > 0 ? spellsOfEachLevel(klass.data, classPart.casting, fromLevel) : null;
+  let learned: LearnedGroup[];
+  let learnedNow: LearnedGroup[] | undefined;
+  if (ofEach) {
+    const at = (sl: number) => ({ at: { level: sl, name: levelNameOf(classListEntry, sl) } });
+    const group = (sl: number, n: number): LearnedGroup => ({ level: sl, ...pickPlan(n, optionsAt(sl)), ...at(sl) });
+    const counts = new Map<number, number>();
+    for (const [sl, n] of learnedRows.flatMap((r) => ofEach.get(r.level) ?? [])) counts.set(sl, (counts.get(sl) ?? 0) + n);
+    if (choose) {
+      choose = { ...pickPlan(count + (counts.get(firstLevel) ?? 0), optionsAt(firstLevel)), ...at(firstLevel) };
+      counts.delete(firstLevel);
+    }
+    learned = [...counts].sort(([a], [b]) => a - b).map(([sl, n]) => group(sl, n));
+    learnedNow = (learnedRows.some((r) => r.level === level) ? (ofEach.get(level) ?? []) : []).map(([sl, n]) => group(sl, n));
+  } else {
+    learned = learnedRows.map(({ level: at, count: n }) => {
+      const spellLevels = castableLevels(klass.data, classPart!.casting, at) ?? (Number.isFinite(firstLevel) ? [firstLevel] : []);
+      const options = spellLevels.flatMap(optionsAt);
+      return { level: at, ...pickPlan(n, options.filter((o, i) => options.findIndex((x) => x.id === o.id) === i)) };
+    });
+  }
 
   const kindredRolls = rolls.filter((g) => g.from === 'kindred');
   const fromKindred = kindredGiven.length > 0 || kindredRolls.length > 0;
@@ -616,6 +686,7 @@ export function firstSpellsPlan(
   const knownByList = !!(type !== 'book' && type !== 'divine' && listName && (knownLevel > 0 || !hasFirst));
   const knownName = levelNameOf(knownListEntry, knownLevel);
   const knownTitle = knownByList ? listName : levelWord(knownName, knownLevel, 'title');
+  const word = classPart && classShows ? powerWordOf(classPart.casting, setting.lists) : null;
   // The book's own words on casting (#2501), where the class or the kindred marks them; else the pack's short note.
   const rules = classShows ? abilityWords(klass, 'spells', setting.choices) : [];
   const kindredRules = fromKindred && race ? abilityWords(race, 'spells', setting.choices) : [];
@@ -640,6 +711,8 @@ export function firstSpellsPlan(
     knownLevel,
     knownName,
     learned,
+    ...(learnedNow ? { learnedNow } : {}),
+    ...(word ? { word } : {}),
   };
 }
 
@@ -777,14 +850,15 @@ export function tapProblem(plan: FirstSpellsPlan, picks: FirstSpellsPicks, group
     // A Learned at level N group (dec-1b): the same answers as Pick N.
     const mine = picks.learned?.[at] ?? [];
     if (mine.includes(id)) return null;
-    const n = plan.learned.find((g) => g.level === at)?.count ?? 0;
+    const group = plan.learned.find((g) => g.level === at);
+    const n = (group?.at ? learnedWanted(plan, picks, group) : group?.count) ?? 0;
     if (mine.length >= n) return `${mine.length} of ${n} picked: take one off to pick another.`;
     if (bookOf(plan, { ...picks, learned: { ...picks.learned, [at]: [] } }).includes(id)) return 'Already yours: pick another.';
     return null;
   }
   const taken = group === 'choose' ? picks.chosen : picks.cantrips;
   if (taken.includes(id)) return null;
-  const count = (group === 'choose' ? plan.choose?.count : plan.cantrips?.count) ?? 0;
+  const count = (group === 'choose' ? chooseWanted(plan, picks) : plan.cantrips?.count) ?? 0;
   // At level up the power is rolled, never picked (tsr-48): one the character has says so before the count does.
   if (plan.rollAgain && knownAlreadyYours(plan, picks, id)) return 'Already yours: roll again.';
   if (plan.rollAgain && taken.length >= count) return `${taken.length} of ${count} tapped: take one off to tap another.`;
@@ -814,7 +888,14 @@ export function tapped(picks: FirstSpellsPicks, group: 'choose' | 'roll' | 'cant
   return { ...picks, [key]: now.includes(id) ? now.filter((x) => x !== id) : [...now, id] };
 }
 
-const spellsWord = (n: number, what: 'spell' | 'roll') => `${n} ${what}${n === 1 ? '' : 's'}`;
+const spellsWord = (n: number, what: 'spell' | 'roll', word?: LevelName) => `${n} ${word ? (n === 1 ? word.one : word.many) : `${what}${n === 1 ? '' : 's'}`}`;
+
+/** The spells still to pick, in words: of each spell level where the class's book counts them so ("3 level 1 spells", "1 level 2 spell"; clw-1), else together. */
+function spellsLeftWords(plan: FirstSpellsPlan, picks: FirstSpellsPicks, together: number): string[] {
+  const groups = [...(plan.choose?.at ? [{ at: plan.choose.at, left: chooseWanted(plan, picks) - picks.chosen.length }] : []), ...plan.learned.flatMap((g) => (g.at ? [{ at: g.at, left: learnedWanted(plan, picks, g) - (picks.learned?.[g.level]?.length ?? 0) }] : []))];
+  if (groups.length === 0) return together > 0 ? [spellsWord(together, 'spell', plan.word)] : [];
+  return groups.flatMap(({ at, left }) => (left > 0 ? [levelWord(at.name, at.level, { count: left })] : []));
+}
 
 /** The readable rolls with rows that haven't been tapped yet, in table order. */
 const rollsLeft = (plan: FirstSpellsPlan, picks: FirstSpellsPicks) =>
@@ -862,15 +943,15 @@ export function knownGroupTitle(plan: FirstSpellsPlan, stepTitle = ''): string {
 }
 
 /** What each kind still wants. An empty list level asks for nothing (of-2); Learned at level N (dec-1b) counts as spells, like Pick N. */
-function stillLeft(plan: FirstSpellsPlan, picks: FirstSpellsPicks): { left: ReadableRoll[]; spellsLeft: number; cantripsLeft: number } {
+export function creationLeft(plan: FirstSpellsPlan, picks: FirstSpellsPicks): { left: ReadableRoll[]; spellsLeft: number; cantripsLeft: number } {
   const learnedLeft = plan.learned.reduce((sum, g) => sum + Math.max(0, learnedWanted(plan, picks, g) - (picks.learned?.[g.level]?.length ?? 0)), 0);
   return {
     left: rollsLeft(plan, picks),
-    spellsLeft: Math.max(0, plan.choose && !emptyLevel(plan.choose) ? plan.choose.count - picks.chosen.length : 0) + learnedLeft,
+    spellsLeft: Math.max(0, chooseWanted(plan, picks) - picks.chosen.length) + learnedLeft,
     cantripsLeft: plan.cantrips && !emptyLevel(plan.cantrips) ? plan.cantrips.count - picks.cantrips.length : 0,
   };
 }
-const onlyRolls = ({ left, spellsLeft, cantripsLeft }: ReturnType<typeof stillLeft>) => left.length > 0 && spellsLeft <= 0 && cantripsLeft <= 0;
+const onlyRolls = ({ left, spellsLeft, cantripsLeft }: ReturnType<typeof creationLeft>) => left.length > 0 && spellsLeft <= 0 && cantripsLeft <= 0;
 
 /**
  * What is still to do, by kind: "1 spell, 1 roll and 2 cantrips to go" (walk fix, ruled 2026-11-12: a roll not yet
@@ -879,7 +960,7 @@ const onlyRolls = ({ left, spellsLeft, cantripsLeft }: ReturnType<typeof stillLe
  */
 export function firstSpellsProblem(plan: FirstSpellsPlan, picks: FirstSpellsPicks): string | null {
   if (plan.lists.length > 0 && !plan.listPicked) return PICK_LIST_FIRST;
-  const { left, spellsLeft, cantripsLeft } = stillLeft(plan, picks);
+  const { left, spellsLeft, cantripsLeft } = creationLeft(plan, picks);
   if (onlyRolls({ left, spellsLeft, cantripsLeft })) return `Roll ${left[0]!.die || 'the dice'} at the table, then tap what it shows`;
   // At level up a power is rolled: Done tapped too early answers with the words of the line over the table (#2402).
   if (plan.rollAgain && cantripsLeft > 0) return rollCount(plan.rollAgain.table.die, cantripsLeft);
@@ -889,7 +970,7 @@ export function firstSpellsProblem(plan: FirstSpellsPlan, picks: FirstSpellsPick
   const ownWord = plan.knownByList && !plan.knownName;
   if (ownWord && spellsLeft <= 0 && left.length === 0 && cantripsLeft > 0) return `${cantripsLeft} to go`;
   const knownLeft = ownWord ? `${cantripsLeft} from ${plan.knownTitle}` : levelWord(plan.knownName, plan.knownLevel, { count: cantripsLeft });
-  const parts = [spellsLeft > 0 ? spellsWord(spellsLeft, 'spell') : '', left.length > 0 ? spellsWord(left.length, 'roll') : '', cantripsLeft > 0 ? knownLeft : ''].filter(Boolean);
+  const parts = [...spellsLeftWords(plan, picks, spellsLeft), left.length > 0 ? spellsWord(left.length, 'roll') : '', cantripsLeft > 0 ? knownLeft : ''].filter(Boolean);
   if (parts.length === 0) return null;
   return `${parts.slice(0, -1).join(', ')}${parts.length > 1 ? ' and ' : ''}${parts.at(-1)!} to go`;
 }
@@ -897,7 +978,7 @@ export function firstSpellsProblem(plan: FirstSpellsPlan, picks: FirstSpellsPick
 /** The foot's hint: what's still to do, else how many spells the book will hold. With only rolls left it is empty: the line over each table says it (#2501). */
 export function firstSpellsHint(plan: FirstSpellsPlan, picks: FirstSpellsPicks): string {
   const problem = firstSpellsProblem(plan, picks);
-  if (problem) return problem !== PICK_LIST_FIRST && onlyRolls(stillLeft(plan, picks)) ? '' : problem;
+  if (problem) return problem !== PICK_LIST_FIRST && onlyRolls(creationLeft(plan, picks)) ? '' : problem;
   const n = bookOf(plan, picks).length;
   // Glamours, runes and knacks aren't a book (cs-2).
   if (plan.magic) return `All picked: ${n} yours`;
@@ -913,6 +994,35 @@ export function learnedWanted(plan: FirstSpellsPlan, picks: FirstSpellsPicks, gr
   const elsewhere = new Set(bookOf(plan, { ...picks, learned: { ...(picks.learned ?? {}), [group.level]: [] } }));
   const free = group.options.filter((o) => !elsewhere.has(o.id)).length;
   return Math.min(group.count, free);
+}
+
+/**
+ * How many the first spells' group can still take: its count; where later levels' spells are counted with it (clw-1), no
+ * more than its level has free, one kept for each roll still to make at the table.
+ */
+export function chooseWanted(plan: FirstSpellsPlan, picks: FirstSpellsPicks): number {
+  const group = plan.choose;
+  if (!group || emptyLevel(group)) return 0;
+  if (!group.at) return group.count;
+  const elsewhere = new Set(bookOf(plan, { ...picks, chosen: [] }));
+  const free = group.options.filter((o) => !elsewhere.has(o.id)).length;
+  const toRoll = rollsLeft(plan, picks).filter((g) => g.rows.some((r) => r.spells.some((s) => group.options.some((o) => o.id === s.id)))).length;
+  return Math.max(0, Math.min(group.count, free - toRoll));
+}
+
+/** The heading of a group of one spell level (clw-1): "Level 1: pick 2"; with nothing to pick there, "Level 1". */
+export const eachLevelTitle = (at: NonNullable<PickPlan['at']>, wanted: number): string => `${levelWord(at.name, at.level, 'title')}${wanted > 0 ? `: pick ${wanted}` : ''}`;
+
+/** The line of such a group that has fewer spells left than the class gets (124-1S): "Only 1 spell of this level is left. Your class gets 2." Null when it has enough, or none. */
+export function leftWords(group: PickPlan, wanted: number, word?: LevelName): string | null {
+  const gets = group.wanted ?? group.count;
+  return wanted > 0 && wanted < gets ? `Only ${spellsWord(wanted, 'spell', word)} of this level ${wanted === 1 ? 'is' : 'are'} left. Your class gets ${gets}.` : null;
+}
+
+/** A level's new spells in one line under its choice (124-1a): "2 of level 1 and 1 of level 2"; by the list's names, "2 glimmers and 1 spark". */
+export function eachLevelWords(groups: readonly LearnedGroup[]): string {
+  const parts = groups.flatMap((g) => (g.at && g.count > 0 && !emptyLevel(g) ? [g.at.name ? levelWord(g.at.name, g.at.level, { count: g.count }) : `${g.count} of level ${g.at.level}`] : []));
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)!}` : (parts[0] ?? '');
 }
 
 /** The line a Learned at level N group shows when every spell at its levels is already in the book (#633 review). */

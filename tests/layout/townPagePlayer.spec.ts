@@ -88,6 +88,19 @@ for (const width of [1180, 820, 375] as const) {
         await clean(page);
       });
 
+      // Purpose (TWN2, r27; M56's line over the name): the town's name leads from the inn to the town's own page and its two
+      // lists; Back gives the inn again.
+      test('back to the town from an inn', async ({ page }) => {
+        await openTown(page, 'inn');
+        await page.getByRole('navigation', { name: 'Where it sits' }).getByRole('button', { name: 'Sallowmere' }).click();
+        await expect(page.getByRole('heading', { name: 'Sallowmere' })).toBeVisible();
+        await expect(words(page)).toHaveText(['Shops', 'Services']);
+        await shot(page, 'town-from-inn');
+        await clean(page);
+        await page.getByRole('button', { name: 'Back to the Scene' }).click();
+        await expect(page.getByRole('heading', { name: '3. The Drowned Bell' })).toBeVisible();
+      });
+
       // Purpose (L1, L5, M110, M112): the name alone; grey tiles that say what the player knows, never what there is.
       test('nothing open', async ({ page }) => {
         await openTown(page, 'town&open=none');

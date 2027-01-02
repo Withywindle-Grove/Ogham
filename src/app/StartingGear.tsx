@@ -73,6 +73,7 @@ import { diceAverage, diceRange, diceTimes, diceWithoutCoin, outsideDice } from 
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, loadInventorySettings, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { chargesOf } from '../modules/inventory/charges.ts';
+import { amountText } from '../modules/inventory/coinWords.ts';
 import type { ScoreRecord } from '../modules/characters/scores.ts';
 import { loadLimitScores } from '../modules/inventory/limitScores.ts';
 import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
@@ -1320,7 +1321,7 @@ export function StartingGear({
               text={moneyShown}
               touched={!isUsual || usual === null}
               untouchedLine={spentWords}
-              caption={moneyNow === null ? 'Type what you rolled.' : `${moneyNow} rolled${spentWords ? `, ${spentWords}` : ''}`}
+              caption={moneyNow === null ? 'Type what you rolled.' : `${amountText(moneyNow)} rolled${spentWords ? `, ${spentWords}` : ''}`}
               onChange={setCoin}
               onStep={stepCoin}
               wide

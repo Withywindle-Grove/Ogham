@@ -3,7 +3,7 @@
 // place (the place card names it). So from the first frame the expedition shows, the heading reads the mode's name,
 // and no frame ever puts the picked place in it, not even after the start place is read back (an older heading
 // jumped from the mode's name to the place: the fault behind townSwitches.test.tsx's intermittent hang). Invented rules only.
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -11,7 +11,6 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { ANY_PLACE, openDepart, startExpedition, WHERE } from '../testing/depart.ts';
-import { pickListedPlace } from '../testing/pickPlace.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -95,7 +94,8 @@ describe('the band heading at Start', () => {
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     await screen.findByText('Session 1');
-    await pickListedPlace(user, /The Moth Gallery/, WHERE, await openDepart(user));
+    await user.click((await openDepart(user)).getByRole('button', { name: WHERE }));
+    await user.click(within(await screen.findByRole('region', { name: 'Recently visited' })).getByRole('button', { name: /The Moth Gallery/ }));
     const seen = new Set<string>();
     const note = () => document.querySelectorAll('h1, h2, h3').forEach((h) => seen.add(h.textContent ?? ''));
     const watch = new MutationObserver(note);

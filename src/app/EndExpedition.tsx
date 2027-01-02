@@ -108,7 +108,7 @@ export function NewPlaceField({ value, focus, onChange }: { value: string; focus
 }
 
 /** A place to pick, one tile: its name over what it is and its Region. */
-export function PlaceTile({ name, line, picked, onPick }: { name: string; line: string; picked: boolean; onPick: () => void }) {
+export function PlaceTile({ name, line, picked, onPick }: { name: string; line: string; picked?: boolean | undefined; onPick: () => void }) {
   return (
     <button type="button" className="end-place tile-surface" aria-pressed={picked} onClick={onPick}>
       <span className="end-place__words">

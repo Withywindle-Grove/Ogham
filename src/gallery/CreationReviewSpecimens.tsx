@@ -49,10 +49,10 @@ const REVIEW: ReviewPart[] = [
   },
   {
     id: 'spells',
-    title: 'Magic',
+    title: 'First spells',
     lines: [
-      { text: 'Marsh light', sub: 'From your kindred' },
-      { text: 'Reed whisper', sub: 'From your class' },
+      { lead: { text: 'From the class:', quiet: true }, text: 'Glimmer' },
+      { lead: { text: 'Picked:', quiet: true }, text: 'Reed whisper' },
     ],
     onChange: noop,
   },

@@ -10,6 +10,7 @@ import type { Check } from '../modules/expedition/modes.ts';
 import { timeWords, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
 import type { WayTaken } from '../modules/expedition/placeMove.ts';
+import type { ChainEntry } from '../modules/expedition/placeRules.ts';
 import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
 import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import type { RestLength } from '../modules/expedition/sceneSuggestions.ts';
@@ -43,6 +44,8 @@ export interface MoveRequest {
   throughCheck?: Check | null;
   /** The place the move goes into has its "none" in force (G-27, dg-4): the move asks for no check of its own. */
   intoNone?: boolean;
+  /** The hex the move takes the party into (`hexEnteredOf`, #2805): its checks use that hex's table. Null or absent: no other hex. */
+  hex?: ChainEntry | null;
   /** A crossing into an Area played another way (EB7): the method the move changes to, in the same request. */
   method?: MethodChange | null;
   /**

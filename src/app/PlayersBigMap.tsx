@@ -16,6 +16,7 @@ import { BigMap } from '../ui/DungeonMapParts.tsx';
 import { Icon, StepIcon } from '../ui/icons.tsx';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { useCopyLink } from './useCopyLink.ts';
+import { usePlayersDrawing } from './usePlayersDrawing.ts';
 
 /** How far the group goes in a turn, as this person's device may work it out; asked for as the map opens. */
 export interface TurnReach {
@@ -46,7 +47,8 @@ export function PlayersBigMap({ db, campaignId, dungeon, group, turn, onOpened, 
   const { level } = shown;
   const copy = useCopyLink(db, campaignId, level.viewAssetId, playersReadKey(level));
   const marker = level.markers.find((m) => m.group === group)?.at;
-  const lineLevel = useMemo(() => playersLineLevel(level), [level]);
+  const drawn = usePlayersDrawing(shown);
+  const lineLevel = useMemo(() => playersLineLevel(level, shown.drawing), [level, shown.drawing]);
 
   const onOpen = view?.onOpen;
   useEffect(() => {
@@ -129,15 +131,15 @@ export function PlayersBigMap({ db, campaignId, dungeon, group, turn, onOpened, 
         setPicked(dungeon.levels[i]!.level.gridId);
         setDrawing(null);
       }}
-      source={{ src: copy.src, alt: `${shown.name}, the map`, failed: copy.failed }}
+      source={{ src: copy.src, alt: `${shown.name}, the map`, failed: copy.failed, ...(drawn ? { drawn } : {}) }}
       grid={{
         width: level.width,
         height: level.height,
         pixels: level.pixels,
         doors: playersDoors(level),
         unfound: new Set<number>(),
-        // A found map (#1816): the copy itself holds what players see, and nothing says what it leaves out.
-        dim: level.found ? [] : dimRuns(level.width, level.height, level.squares),
+        // A found map (#1816) and a drawing (#1865): each holds all that players see, and nothing says what it leaves out.
+        dim: level.found || level.drawn ? [] : dimRuns(level.width, level.height, level.squares),
         fog: 'dark',
       }}
       level={view && marker ? lineLevel : null}

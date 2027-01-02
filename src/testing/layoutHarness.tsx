@@ -34,6 +34,7 @@
 //   ?playersMap=plain|long|rock|doors  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
 //   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly|nospeed|rate|fast|spent|unread|asleep  the GM's
 //               dungeon map (#1792; page 97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
+//               `drawn`, `drawnLong`, `drawnOne`, `drawnWays`, `drawnLarge`, `drawnStair`, `drawnNone`: levels the app draws; `drawnPlayers…`: a player's (#1864, #1865; src/testing/drawnMapLayout.tsx)
 //   ?print=app  the whole app on the Print pop-up's database, for its Print rows (#1980, #2578), as its player or `&as=gm`
 //   ?print=two|many|nopages  the Print pop-up of a character's official sheet (#1979; frames 101-5 to 101-10), for its
 //               player or `&as=gm` (src/testing/printLayout.tsx)
@@ -94,7 +95,7 @@ import { addPatronPick } from './layoutPatronPick.ts';
 import { addSetting } from './layoutSetting.ts';
 import { addWhoItGoesOn } from './layoutWhoItGoesOn.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
-import { addPage124, twiceOn } from './layoutPage124.ts';
+import { addPage124, creationStates, givenState, growthState, levelStates, rollHigh, sentBackState, twiceOn, waitingStates } from './layoutPage124.ts';
 import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.json?raw';
 import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { keepAppUpdated } from '../app/appUpdates.ts';
@@ -1844,7 +1845,7 @@ if (townFlag === 'town' || townFlag === 'downtime') {
     // &startWays=1 (#2296): The Wreck has a way on, so Start expedition starts on Point to point there.
     if (new URLSearchParams(window.location.search).get('startWays')) world.tables.library_entries.push({ id: 'entry-i11-row', pack_id: 'pack-isle', kind: 'route', pack_entry_id: 'i11-row', name: 'i11-row', data: { id: 'i11-row', from: 'i05-wreck', to: 'i06-breakwater' } });
   }
-  // The Depart list as one view (sf-2; page 44, DP3), only with ?places=marches: the isle above, a second adventure of
+  // Many places for the tree of places (#2503), only with ?places=marches: the isle above, a second adventure of
   // one Area with a long name and thirteen Locations (one with no number, then 0 to 11), and a region pack with no
   // Location, whose one Region holds three Areas of buildings and hexes. Names are invented.
   if (placesFlag === 'marches') {
@@ -2015,6 +2016,7 @@ if (new URLSearchParams(window.location.search).get('full') === '1') {
   world.addMember(ledger, sam, 'player', tamsin);
   // &page124=kindred (#2635): Tamsin stands at the highest level for her kindred (layoutPage124.ts).
   addPage124(world, ledger, [tamsin]);
+  rollHigh(world);
   world.tables.character_play.push({ actor_id: tamsin, campaign_id: ledger, prepared: [{ spell: 'glimmer', level: 1 }, { spell: 'mire-grip', level: 1 }], uses_spent: { 'Steady flame': 1 }, ac_override: null, form_id: null, version: 1 });
   // &cards=many|none and &ownParty=one|ten|asks|others (#2518; layoutPartyPage.ts): Your characters and the Party page.
   const [cards, ownParty] = ['cards', 'ownParty'].map((name) => new URLSearchParams(window.location.search).get(name));
@@ -2361,6 +2363,8 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   if (page122.includes('two')) more(stone, { twoClasses: true });
   // With &page124=twice (#2636): the bog folk roll each hit die twice (layoutPage124.ts).
   twiceOn(entryOf('race', 'bog-folk'));
+  creationStates(world);
+  sentBackState(world, census, jo);
   if (page122.includes('several') && fullPack) {
     const rule = { id: 'fen-two-trades', name: 'Two trades', default: 'off', severalClasses: true, choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] };
     world.tables.library_entries.push({ id: 'entry-full-option-fen-two-trades', pack_id: 'pack-fen-full', kind: 'option', pack_entry_id: rule.id, name: rule.name, data: rule });
@@ -2409,6 +2413,7 @@ if (new URLSearchParams(window.location.search).get('gmWaiting') === '1') {
       scoresAverage: ['MUS', 'NIM', 'GRT', 'WIT', 'LORE', 'CHARM'],
     },
   });
+  waitingStates(world, fenPack);
 }
 
 // The approval card's spell list line (cl-18, a5-6), only with ?gmWaiting=1&spelllist=1: in The Fen Reckoning the Reed
@@ -3040,6 +3045,8 @@ if (p1Page && p1Head) {
   }
   // &page124=kindred|last|twice (#2635, #2636): the character is one of the bog folk (layoutPage124.ts).
   addPage124(world, String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), [p1Id]);
+  growthState(world, p1Id);
+  rollHigh(world);
   // &levelUp=preview|previewset|previewmessy (LU11, #833; page 75, 75-E1 to E3, P2): ready for level 4 with no gate, and
   // the Warden's level 4 brings something to show: a row with new hit dice, attack and saves, Beacon call (New), Hark's
   // chance (Changed) and a Fen knack pick (`atLevels`). `previewset`: level 4 gains a set 2 hit points, no roll, and
@@ -3153,6 +3160,8 @@ if (p1Page && p1Head) {
     const listsFlag = new URLSearchParams(window.location.search).get('lists');
     if (listsFlag) addLevelLists(world, listsFlag);
     if (twice) (await import('./layoutLevelRolls.ts')).takeKnacks(world, p1Id);
+    // &page124=levels|few|more|prays|challenge (layoutPage124.ts).
+    levelStates(world);
   }
   // &rolls=both|growth|none|messy (#2569, part 2): the growth of Wren's kindred, and the rolls from earlier levels
   // (layoutLevelRolls.ts), alone or with &levelUp=previewsigns.
@@ -3693,7 +3702,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // the room named in 45 letters. Use with &session=running for the band's Next turn, and &check=none so the setting's
   // check is the one on the tile (else the harbour's own, on every move, stands in).
   const dungeonFlag = placePageFlag === 'spot' ? new URLSearchParams(window.location.search).get('dungeon') : null;
-  if (dungeonFlag === '1' || dungeonFlag === 'long') {
+  if (dungeonFlag === '1' || dungeonFlag === 'long' || dungeonFlag === 'drawn') {
     // No load tracked here, so every character moves at the setting's speed (120) and the map's foot shows its feet,
     // "120 of 120 ft left" (review of #973, Important 2).
     const own = world.tables.campaigns.find((c) => c.id === campaign)!;
@@ -4309,8 +4318,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     world.tables.knowledge_shares.push({ id: 'layout-share-wreck', campaign_id: campaign, group_number: 1, pack_id: 'pack-reed', entry_id: 'the-wreck', section_at: 0, heading: 'The cog’s last cargo', body: 'She went down with a hold of salt and one iron chest.', shared: true, shared_clock: 0, place_name: 'The wreck', undone: false });
   if (placePageFlag === 'spots' || placePageFlag === 'spot') {
     const bare = placePageFlag === 'spot' && new URLSearchParams(window.location.search).get('bare') === '1';
-    const data = placePageFlag === 'spots' ? harbour : bare ? { ...spots[0]!, playerView: {}, treasure: [] } : spots[0]!;
+    // &dungeon=drawn (#1864; 98-4): the jetty as a room of a level that the app draws; &marker=1: the party's marker in it; &level=file|feet: the
+    // page of the level itself, whose pack names a map file, or gives no size.
+    const drawn = dungeonFlag === 'drawn' ? await import('./drawnMapLayout.tsx') : null;
+    const cellar = drawn?.onTheCellar(world, 'pack-reed', spots[0]!, new URLSearchParams(window.location.search).get('level'));
+    const data = cellar ?? (placePageFlag === 'spots' ? harbour : bare ? { ...spots[0]!, playerView: {}, treasure: [] } : spots[0]!);
     await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: data.id, name: data.name, data } });
+    if (drawn && new URLSearchParams(window.location.search).has('marker')) await drawn.standInTheStore(world, world.db, gm, campaign, { packId: 'pack-reed', entryId: 'the-jetty' });
     const row = started.data ? (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1) : undefined;
     if (placePageFlag === 'spots' && row) for (const piece of row.pieces.slice(0, 2)) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece });
     if (waysFlag && row?.pieces[0]) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece: row.pieces[0] });
@@ -4879,6 +4893,7 @@ if (giveXpFlag === '1' || giveXpFlag === 'messy') {
   Object.assign(world.tables.actors.find((a) => a.id === pip)!, { kind: 'hireling', classes: [{ classRef: null, level: 1, xp: 0 }] });
   // &page124=kindred|last (#2635): Odo stands at the highest level; with &two=1 Wren too (layoutPage124.ts).
   addPage124(world, campaign, new URLSearchParams(window.location.search).get('two') === '1' ? [odo, wren] : [odo]);
+  givenState(world, campaign, odo);
 }
 // &hireling=1 (SB25; #1797): Wren is a hireling, who has no Player tab: the GM's tap on her circle keeps the details,
 // with + Status.
@@ -5648,7 +5663,7 @@ if (print) {
   // The GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W, 82-2 D, 82-2 K, 82-12): the app's DungeonMap
   // opened at once on the invented Gull Tower (src/testing/bigMapLayout.tsx).
   const { openBigMap } = await import('./bigMapLayout.tsx');
-  const map = await openBigMap(world, gm, campaign, bigMap, harnessDb(world.db));
+  const map = bigMap.startsWith('drawn') ? await (await import('./drawnMapLayout.tsx')).openDrawnMap(world, gm, campaign, bigMap, harnessDb(world.db)) : await openBigMap(world, gm, campaign, bigMap, harnessDb(world.db));
   // The pop-up draws in a portal, so the page under it holds a heading (the layout checks wait for #root to draw).
   createRoot(root).render(
     <StrictMode>

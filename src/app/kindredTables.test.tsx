@@ -143,7 +143,7 @@ describe('the Name field’s roll (cs-1)', () => {
     const head = sheet.querySelector('.book-tap-head')!;
     expect(head.querySelector('.book-tap-head__bar')?.textContent).toBe(within(sheet).getByRole('group', { name: 'Parts of the name' }).querySelector('[aria-pressed="true"]')?.textContent);
     expect(head.querySelector('.book-tap-head__row')?.textContent).toBe('d6Name');
-    expect(within(sheet).getByRole('group', { name: 'Parts of the name' }).className).toBe('button-row');
+    expect(within(sheet).getByRole('group', { name: 'Parts of the name' }).className).toBe('button-row button-row--choice');
     await user.click(within(sheet).getByRole('radio', { name: /^1 Bramble/ }));
     // The list stays open after a tap (Francis, 2026-12-31): the player opens the next one.
     await user.click(within(within(sheet).getByRole('group', { name: 'Parts of the name' })).getAllByRole('button')[1]!);

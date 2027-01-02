@@ -1,7 +1,7 @@
 // The attached packs' places as the picker and the place card read them (M8b slice 0, pull request 2; docs/plans/
 // m8b-0-places-from-packs.md "The mockup", ⚑ 1 and ⚑ 10; docs/07 §2 `locations`). Pure: the tree by `parentId`, the
-// words for a place (its name with its type; the parent when name and type both match; a hex's map number), search by
-// name or map number, and "Near here" (the current place's own places and its neighbours). The pack's full entries
+// words for a place (its name with its type; the parent when name and type both match; a hex's map number)
+// and "Near here" (the current place's own places and its neighbours). The pack's full entries
 // stay in the library: the picker holds only these few fields per place, so 900 places fit on a phone.
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
 import type { AreaMode } from './areas.ts';
@@ -64,6 +64,21 @@ export function typeWord(place: Pick<PackPlace, 'type' | 'hex'>): string {
   if (place.hex) return 'Hex';
   const words: Record<string, string> = { region: 'Region', area: 'Area', location: 'Location', floor: 'Floor', room: 'Room', building: 'Building' };
   return words[place.type] ?? 'Place';
+}
+
+/** What a place is, beside its name in the tree of places (#2503): a settlement's size as its pack writes it, with a capital, else its type. */
+export function kindWord(place: Pick<PackPlace, 'type' | 'hex' | 'settlement' | 'size'>): string {
+  if (place.hex || !place.settlement) return typeWord(place);
+  return place.size ? place.size.charAt(0).toUpperCase() + place.size.slice(1) : 'Settlement';
+}
+
+/**
+ * The line under a place's name in the place picker (#2503): what it is, then what it is in: its Region for a settlement or
+ * a hex, else the place that holds it. `numbered`: a hex says its map number ("Hex 0412, Saltmere Fen").
+ */
+export function placeLine(places: readonly PackPlace[], place: PackPlace, numbered = false): string {
+  const over = (place.hex || place.settlement ? ancestorsOf(places, place).find((p) => p.type === 'region') : null) ?? parentOf(places, place);
+  return [numbered && place.hex ? `${kindWord(place)} ${place.key ?? place.hex}` : kindWord(place), over?.name].filter(Boolean).join(', ');
 }
 
 /** A place's type in the screen's words (lb-18, E-D2): the six words a version 4 pack writes, and the app reads. */
@@ -146,11 +161,6 @@ export function holdersOfLocations<P extends Pick<PackPlace, 'packId' | 'entryId
     }
   }
   return holders;
-}
-
-/** The places the party may be placed at: every place but those `holdersOfLocations` names. The list itself when none. */
-export function pickablePlaces(places: readonly PackPlace[], holders: ReadonlySet<PackPlace> = holdersOfLocations(places)): readonly PackPlace[] {
-  return holders.size === 0 ? places : places.filter((p) => !holders.has(p));
 }
 
 /**
@@ -236,22 +246,6 @@ export function wordsFor(places: readonly PackPlace[], place: PackPlace): string
   if (parent && sameParent.length < same.length) words = `${place.name} (${kind}), in ${parent.name}`;
   if (sameParent.length > 0 && !place.hex && place.key) words += `, ${place.key}`;
   return words;
-}
-
-/** The search: by name or map number, case-insensitive; names that start with the words first; at most `limit`. */
-export function searchPlaces(places: readonly PackPlace[], query: string, limit = 50): PackPlace[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  const starts: PackPlace[] = [];
-  const within: PackPlace[] = [];
-  for (const p of places) {
-    const name = p.name.toLowerCase();
-    const key = (p.key ?? '').toLowerCase();
-    if (name.startsWith(q) || key === q) starts.push(p);
-    else if (name.includes(q) || (key && key.includes(q))) within.push(p);
-    if (starts.length >= limit) break;
-  }
-  return [...starts, ...within].slice(0, limit);
 }
 
 /** Near here: the current place's own places, then its neighbours (the other places under the same parent). */

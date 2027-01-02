@@ -25,7 +25,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Foot of a pop-up | The buttons fill the row, 56 px high. The main one is at the right |
 | Main color | One main-color button on a screen. Alone on a Scene card, it stands at the right (std-36; ◻ on some cards). A card or pop-up with one clear end button has it; Move on is then quiet (std-26). Two such cards at once: not ruled, ask. A choice between two answers, a list of requests and Urgent stay plain |
 | Tiles of character creation | A book's rule or note is a pale blue tile, its name in ink, no icon, no button. A thing to pick (an alignment, a spell) is a white tile with its name and Pick. A tap on either opens the book's whole text; neither has an ⓘ, on these steps only (std-40). The ⓘ stays where it is itself the button |
-| Row of choices | One joined pill. Never black. On/off = the toggle. ◻ Where one part is chosen: a light rose track, no lines, the chosen part a raised pill, bold; others muted (std-51) |
+| Row of choices | One joined pill. Never black. On/off = the toggle. Where one part is chosen: a light rose track, no lines, the chosen part a raised pill, bold; others muted (std-51) |
 | A number that a person sets | − and + in one pill; the word beside it is bold (std-20; hit points keep small capitals). A box for a dice result has none, because it also takes "3/7" (std-19); Roll for weather is the exception. Nor has a long number, four digits or more: a plain box to type in ◻ (std-38) |
 | A roll to type | The die's icon and the dice in words ("2d6"). On Roll for weather the number starts at the average, with − and +. The word "Average" stands nowhere, except "The average, not rolled" on the review of character creation (std-25) |
 | Dice in a card's words | The die's icon stands before the dice, for example before "1d4" (std-35). The words stay as they are |
@@ -35,7 +35,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Line between rows | Thin, solid, `--rule` (lighter in dark, std-30). No line under the last row. The dotted line under words that open something stays (pw-5, ff-9) |
 | Error, empty | Error: the grey band with a line at the left. Empty: muted words, 16 px |
 | Must be done first | The card has the red edge and the glow (std-28). It locks nothing |
-| Motion ◻ | Only the nine moves of page 125 (std-41 to std-50): short, from the thing tapped. None holds a tap back. With Reduce Motion on, the change is at once |
+| Motion ◻ | Only page 125's nine moves (std-41 to 50; glide built): short, from the thing tapped. None holds a tap back. With Reduce Motion on, the change is at once |
 | Search ◻ | An icon that opens into the field on a tap, everywhere (std-44) |
 | Toasts ◻ | A stack of up to three; a tap spreads it (std-49) |
 | Cannot be used now | The inactive look, only where Francis approved it (std-31). A tap says why. Never `disabled` |

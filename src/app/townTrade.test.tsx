@@ -310,6 +310,70 @@ describe('a player’s lists', () => {
     await asGm(setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: place.id, name: place.name, data: place } });
   };
 
+  const trailTo = (name: string) => within(screen.getByRole('navigation', { name: 'Where it sits' })).getByRole('button', { name });
+  const areaWords = () => [...area().querySelectorAll('button')].map((b) => b.textContent);
+
+  // Purpose (TWN2, r27): from a shop the town's name leads a player back to the town's own page, with the common shops and
+  // services, and its words; nobody moves, and Back gives the shop's page again. Another character's move does not end the
+  // reading. With the town not named to them it reads "The town", and its name stands nowhere.
+  it.each([['Reedmouth', true], ['The town', false]] as const)('goes back to the page of %s from a place in it', async (town, known) => {
+    await given({ trip: known });
+    if (known) {
+      await showInTown(world, gm.id, campaign, [{ key: 'place:net-loft', name: LOFT.name, group: 'shop' }]);
+      const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone)!;
+      world.signInAs(gm.id);
+      await world.db.rpc('end_expedition' as never, { expedition: String(trip.id), seen_version: Number(trip.version) } as never);
+    } else await eye(LOFT, true);
+    await go(['wren', 'reed'], 'place:net-loft');
+    const user = await open('player');
+    await waitFor(() => expect(areaWords()).toEqual(['Shop']));
+    await user.click(trailTo(town));
+    expect(await screen.findByRole('heading', { name: town })).toBeTruthy();
+    expect(areaWords()).toEqual(['Shops', 'Services']);
+    if (known) expect(screen.getByText('Mud streets.')).toBeTruthy();
+    else expect(document.body.textContent).not.toMatch(/Reedmouth|Mud streets/);
+    await user.click((await openList(user, 'Shops', ['The Net Loft', 'Stores'])).getByRole('button', { name: 'Stores' }));
+    expect(await screen.findByRole('dialog', { name: 'Stores' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await act(() => go(['ash'], 'place:net-loft'));
+    await act(() => eye(SCRIBE, true));
+    await openList(user, 'Services', ['The Scribe’s Stair', 'Lens reader']);
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('heading', { name: town })).toBeTruthy();
+    expect(areaWords()).toEqual(['Shops', 'Services']);
+    expect(await where()).toEqual({ wren: 'place:net-loft', reed: 'place:net-loft', ash: 'place:net-loft' });
+    await user.click(screen.getByRole('button', { name: 'Back to the Scene' }));
+    expect(await screen.findByRole('heading', { name: '3. The Net Loft' })).toBeTruthy();
+    expect(areaWords()).toEqual(['Shop']);
+  });
+
+  // Purpose (TWN2): a move ends the reading: the page is the new place's, and a return to the first place does not open the town again.
+  it('leaves the town’s page when the character moves on', async () => {
+    await given();
+    await eye(LOFT, true);
+    await eye(SCRIBE, true);
+    await go(['wren', 'reed'], 'place:net-loft');
+    const user = await open('player');
+    await user.click(trailTo('The town'));
+    const list = await openList(user, 'Services', ['The Scribe’s Stair', 'Lens reader']);
+    await user.click(list.getByRole('button', { name: 'Move on: The Scribe’s Stair' }));
+    await waitFor(() => expect(areaWords()).toEqual(['Services']));
+    expect(screen.getByRole('heading', { name: /The Scribe’s Stair/ })).toBeTruthy();
+    await act(() => go(['wren', 'reed'], 'place:net-loft'));
+    await waitFor(() => expect(areaWords()).toEqual(['Shop']));
+  });
+
+  // Purpose (TWN2): the same way back on an expedition, where the party stands at a shop.
+  it('goes back to the town’s page on an expedition', async () => {
+    await given({ trip: true, places: [LOFT, INN] });
+    await partyAt(LOFT);
+    const user = await open('player');
+    await waitFor(() => expect(areaWords()).toEqual(['Shop']));
+    await user.click(trailTo('Reedmouth'));
+    expect(await screen.findByRole('heading', { name: 'Reedmouth' })).toBeTruthy();
+    expect(areaWords()).toEqual(['Shops', 'Services']);
+  });
+
   // Purpose (TWN3, TWN6; the last review, 6): with the party at a shop or an inn on an expedition, a player has the tiles
   // of that place, as between expeditions, and a tile opens its pop-up.
   it.each([

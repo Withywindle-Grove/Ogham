@@ -31,6 +31,7 @@ import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '..
 import { GM_ONLY_RULE_WHY } from '../modules/expedition/placeRules.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
+import { pickInTree } from '../testing/pickPlace.ts';
 import { readStyles } from '../testing/readStyles.ts';
 import { openRegion, regionTile } from '../testing/regionTile.ts';
 import { TEST_UNITS, travelRow } from '../testing/travel.ts';
@@ -1376,6 +1377,33 @@ describe('the trail and reading ahead (SB5)', () => {
     expect(clock()).toEqual(before);
   });
 
+  // Purpose (#2808): a move with no time into another hex stores that hex's terrain in the same request, so the next checks
+  // go by it and the log's one Undo gives the old terrain back; a move within one hex leaves the terrain the GM picked.
+  it.each([
+    ['into another hex', '0102', 'crag'],
+    ['within one hex', null, 'bog'],
+  ])('a move with no time, %s: the terrain stored for the party', async (_, hex, stored) => {
+    const user = userEvent.setup();
+    world.tables.library_entries.push({ id: 'entry-causeway', pack_id: 'pack-reed', kind: 'route', pack_entry_id: 'causeway', name: 'causeway', data: { id: 'causeway', name: 'causeway', from: ANCHORAGE.id, to: BREAKWATER.id } });
+    const entry = (id: string) => world.tables.library_entries.find((e) => e.pack_entry_id === id)!;
+    Object.assign(entry('drowned-cove'), { data: { ...(entry('drowned-cove').data as object), hex: '0101', terrain: 'mere' } });
+    if (hex) Object.assign(entry(BREAKWATER.id), { data: { ...BREAKWATER, hex, terrain: 'crag' } });
+    const { trip, row } = await partyAt(ANCHORAGE);
+    world.tables.travel_groups.push({
+      id: 'travel-1', campaign_id: campaign, expedition_id: trip, group_number: 1, day: 0, total: 12, gm_per_day: null, pace: 'foot', spent: 0, forced: 0, terrain_id: 'bog', route_id: null,
+      pending_owed: null, pending_place_name: null, pending_place_id: null, pending_terrain_id: null, pending_route_id: null, created_by: gmId, undone: false, version: 1, created_at: '2026-11-14T00:00:00Z',
+    });
+    const ground = () => world.tables.travel_groups.find((r) => r.id === 'travel-1')!.terrain_id;
+    const visits = world.tables.group_places.length;
+    render(<LivePage trip={trip} first={row} />);
+    await user.click(await screen.findByRole('button', { name: 'Move on' }));
+    await user.click(await screen.findByRole('button', { name: travelRow('3. The Breakwater', 'no time given') }));
+    await waitFor(() => expect(world.tables.group_places).toHaveLength(visits + 1));
+    await waitFor(() => expect(ground()).toBe(stored));
+    expect(await logUndoOf('group_places', world.tables.group_places.at(-1)!.id)).toMatchObject({ ok: true });
+    expect(ground()).toBe('bog');
+  });
+
   // Purpose (#2288): the caller's ask for a way the pack gives no time for names the way on the GM's card, and Move takes the
   // party along it in one move, no time passing, and answers the ask Yes; it said the way was gone.
   it('Move on the caller’s ask for a way with no time moves the party there and answers the ask', async () => {
@@ -1417,12 +1445,11 @@ describe('the trail and reading ahead (SB5)', () => {
     render(<LivePage trip={trip} first={row} />);
     expect(await screen.findByRole('heading', { name: 'The Tallow Tower', level: 2 })).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Move on' }));
-    await user.click(await screen.findByRole('button', { name: 'Somewhere else – no time passes' }));
-    const picker = await screen.findByRole('dialog', { name: 'Where now?' });
     expect(screen.queryByRole('navigation', { name: 'Where it sits' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Somewhere else – no time passes' }));
+    await screen.findByRole('dialog', { name: 'Where now?' });
     expect(screen.queryByRole('dialog', { name: 'Move on' })).toBeNull();
-    await user.type(within(picker).getByRole('textbox'), 'breakwater');
-    await user.click(await within(picker).findByRole('button', { name: /^3\. The Breakwater|^The Breakwater/ }));
+    await pickInTree(user, 'Saltwick Island', 'The Drowned Cove', 'The Breakwater');
     expect(await screen.findByRole('heading', { name: '3. The Breakwater', level: 2 })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Where now?' })).toBeNull();
     expect(world.tables.group_places).toHaveLength(visits + 1);
