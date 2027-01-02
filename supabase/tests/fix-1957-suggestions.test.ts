@@ -55,11 +55,12 @@ async function holding(sql: string) {
 }
 
 /**
- * The GM's move and a player's act on the suggestion it ends, crossing for sure: the move has ended the suggestion and
- * waits to finish (the campaign's tick, written last, is held), and only then does the act begin.
+ * The GM's move and a player's act on the suggestion `id` that it ends, crossing for sure: the move is first in the line
+ * for the suggestion's row, which is held, and only then does the act begin. It reads the suggestion as open and waits
+ * behind the move. (Not the campaign's tick: a save waits 2 seconds at most for that, #2775.)
  */
-async function crossing(act: () => PromiseLike<{ error: { message: string } | null }>) {
-  const held = await holding(`perform 1 from public.campaign_ticks where campaign_id = '${c}' for update; perform pg_sleep(8);`);
+async function crossing(id: string, act: () => PromiseLike<{ error: { message: string } | null }>) {
+  const held = await holding(`perform 1 from public.scene_suggestions where id = '${id}' for update; perform pg_sleep(8);`);
   const move = run(world.gm, placeParty, { campaignId: c, group: 1, gridId: grid, at: [1, 1] });
   await held.waitedFor();
   const acted = await act();
@@ -133,7 +134,7 @@ describe("an act on a suggestion that crosses the GM's move", () => {
   // and gives the suggestion back.
   it("refuses the taking back, and the move's Undo still works", async () => {
     const id = await sent();
-    const crossed = await crossing(() => world.playerB.db.rpc('put_away_scene_suggestion', { suggestion: id }));
+    const crossed = await crossing(id, () => world.playerB.db.rpc('put_away_scene_suggestion', { suggestion: id }));
     const [ended] = await stored('scene_suggestions');
     expect([crossed.answer, ended!.ended_by, await crossed.undo()]).toEqual(['That suggestion is over.', 'moved', 'undone']);
     expect(await stored('scene_suggestions')).toMatchObject([{ id, ended_by: null, ended_at: null }]);
@@ -143,7 +144,7 @@ describe("an act on a suggestion that crosses the GM's move", () => {
   // still with the caller.
   it("refuses the passing on, and the move's Undo gives it back with the caller", async () => {
     const id = await sent();
-    const crossed = await crossing(() => world.playerA.db.rpc('pass_on_scene_suggestion', { suggestion: id }));
+    const crossed = await crossing(id, () => world.playerA.db.rpc('pass_on_scene_suggestion', { suggestion: id }));
     expect(crossed.answer).toBe('That suggestion is over.');
     expect(await stored('scene_suggestions')).toMatchObject([{ id, ended_by: 'moved', to_gm: false, passed_by: null, passed_at: null }]);
     expect(await crossed.undo()).toBe('undone');
