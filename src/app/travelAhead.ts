@@ -36,7 +36,7 @@ export interface TravelAhead {
 
 type Kept = { read: Promise<MoveOnRead | null> };
 
-export function useTravelAhead({ db, userId, campaignId, expeditionId, placeId, entries }: { db: Db; userId: string; campaignId: string; expeditionId: string | null; placeId: string | null; entries: AtHandRead | null }): TravelAhead {
+export function useTravelAhead({ db, userId, campaignId, expeditionId, group, placeId, entries }: { db: Db; userId: string; campaignId: string; expeditionId: string | null; group: number; placeId: string | null; entries: AtHandRead | null }): TravelAhead {
   const [version, setVersion] = useState(0);
   const epoch = useRulesEpoch(campaignId);
   const atHand = useRef(entries);
@@ -44,8 +44,8 @@ export function useTravelAhead({ db, userId, campaignId, expeditionId, placeId, 
     atHand.current = entries;
   }, [entries]);
   const load = useCallback(
-    () => (expeditionId === null ? Promise.resolve(null) : loadMoveOnChecked(db, campaignId, expeditionId, gmSceneMoveOnRows(db, userId, campaignId), (packId) => locationsAtHand(atHand.current, packId))),
-    [db, userId, campaignId, expeditionId],
+    () => (expeditionId === null ? Promise.resolve(null) : loadMoveOnChecked(db, campaignId, expeditionId, gmSceneMoveOnRows(db, userId, campaignId), (packId) => locationsAtHand(atHand.current, packId), group)),
+    [db, userId, campaignId, expeditionId, group],
   );
   const take = useRef<(() => Promise<MoveOnRead | null>) | null>(null);
 

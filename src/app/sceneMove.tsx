@@ -9,6 +9,7 @@ import type { ChangeTarget } from '../core/undo.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { timeWords, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
+import type { MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import type { WayTaken } from '../modules/expedition/placeMove.ts';
 import type { ChainEntry } from '../modules/expedition/placeRules.ts';
 import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
@@ -17,8 +18,15 @@ import type { RestLength } from '../modules/expedition/sceneSuggestions.ts';
 import type { ResolvedLoad } from '../modules/expedition/encounterPlay.ts';
 import type { TableTap } from './EncounterTables.tsx';
 
+/** The place a group stands at, for its own encounter check: its chain and the GM's switches on places' rules. */
+export type Standing = Pick<MoveOnRead, 'hereChain' | 'switches'>;
+
 /** One move, as Move on asks the strip to make it. */
 export interface MoveRequest {
+  /** The group that goes (#2692); absent: the party's own. */
+  group?: number;
+  /** While the party is split, where the group stands (`MoveOnRead`'s own): its check is its place's, and the words name it. */
+  from?: Standing | null;
   /**
    * Where the link leads: the campaign's place, or null when the campaign hasn't made it yet (the strip makes it from
    * the pack first, place.fromPack, as the place picker does: its own line, ruled 2026-11-11 on #637's ⚑ 1).
@@ -94,6 +102,8 @@ export interface SceneMover {
    * move is sent: the page shows the new place then (#2302), so a sheet need not stay for the answer.
    */
   move: (request: MoveRequest, shown?: () => void) => Promise<boolean>;
+  /** The check a move asks of a group of a split party, from where it stands (#2692); `useSceneMoveCheck` is the first group's. */
+  checkOf: (group: number, from: Standing) => MoveCheck | null;
   /**
    * The party leaves (B10, p2p-22: Move on's "End expedition" at a Location the pack marks a way out): the expedition
    * ends as the menu's End expedition ends it, its own command, its toast with Undo. False when it didn't end.
@@ -183,6 +193,25 @@ export function useSceneMover(): () => SceneMover | null {
 /** The check each move asks for after it, as the strip last said (null: none, or no strip). */
 export function useSceneMoveCheck(): MoveCheck | null {
   return useContext(CheckContext)?.check ?? null;
+}
+
+/**
+ * The check a move of this group asks for (#2692): `useSceneMoveCheck`'s, or while the party is split (`from`: where the
+ * group stands) its own place's, asked of the strip again when the strip's own changes.
+ */
+export function useSceneMoveCheckOf(group: number, from: Standing | null): MoveCheck | null {
+  const mover = useSceneMover();
+  const check = useSceneMoveCheck();
+  const [own, setOwn] = useState<MoveCheck | null>(null);
+  useEffect(() => {
+    let current = true;
+    // After this commit's effects: the strip offers its newest functions in one of them.
+    if (from) void Promise.resolve().then(() => current && setOwn(mover()?.checkOf(group, from) ?? null));
+    return () => {
+      current = false;
+    };
+  }, [mover, group, from, check]);
+  return from ? own : check;
 }
 
 /** The expedition's method and the methods offered, as the strip last said (EB7); null: no strip, or none yet. */

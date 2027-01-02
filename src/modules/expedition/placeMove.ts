@@ -2,8 +2,8 @@
 // supabase/migrations/20261111150000_dec_4c_move_between_places.sql): the party goes to a linked place and the clock
 // moves on by the way's turns, in ONE request: one log line (place.moveOn, Simple) and one Undo, which puts back the
 // place, the clock, the lights and whatever the clock's move ended or used up. The clock's side of it is Advance
-// by…'s own (lights burn down, status timers end, the open rest flows' answers apply when sent). The GM only; the
-// party's own group (no split party in this cut). The app sends what the GM picked (the place, the way's `by` and
+// by…'s own (lights burn down, status timers end, the open rest flows' answers apply when sent). The GM only; one
+// group while the party is split (#2692). The app sends what the GM picked (the place, the way's `by` and
 // `name`, its turns); the database reads no route, but a lock's (EB8: the route a Yes leaves open must have one). No
 // screen here: the Move on sheet (piece b) calls this; Open the way (EB8) is here too.
 import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
@@ -28,6 +28,8 @@ export interface WayTaken {
 /** What the GM picked on the Move on sheet. */
 export interface MoveOnInput {
   campaignId: string;
+  /** The group that goes (#2692); absent: the party's own, group 1. */
+  group?: number;
   /** The campaign's place the link leads to; null: the campaign doesn't have it yet, and `makes` is made first. */
   placeId: string | null;
   /** The pack's entry of a place not made yet: place.fromPack's own request and log line, before the move's (#2302). */
@@ -122,7 +124,7 @@ export const moveOn = defineCommand({
     groupMoved(
       'place.moveOn',
       input.campaignId,
-      PARTY,
+      input.group ?? PARTY,
       input.makes && !input.placeId ? placeToCome(input.campaignId, input.makes.entry, input.makes.regionalTables) : (input.place ?? null),
       input.method?.trim() ? undefined : input.clock.seconds + input.seconds,
     ),
@@ -136,12 +138,14 @@ export const moveOn = defineCommand({
     if (!to.ok) return to;
     const by = input.way?.by.trim() ?? '';
     const name = input.way?.name.trim() ?? '';
+    const group = input.group ?? PARTY;
     const { data, error } = await db.rpc('move_between_places', {
       campaign: input.campaignId,
       place: to.value,
       turns: input.turns,
       by_seconds: input.seconds,
       seen_version: input.clock.version,
+      ...(group === PARTY ? {} : { group_no: group }),
       ...(by ? { way_by: by } : {}),
       ...(name ? { way_name: name } : {}),
       ...(input.rest ? { rest: input.rest } : {}),
@@ -154,12 +158,12 @@ export const moveOn = defineCommand({
     const clock = made && isRecord(made.clock) ? made.clock : null;
     if (!visit || !clock) return fromError({ code: '42501', message: '' });
     // The party's waiting asks close with the move (sl-1, SC1): in this request, so the move's Undo reopens them. The
-    // party's own group: Move on moves no other (no split party in this cut). The move has landed: a failure here is
+    // moved group's alone. The move has landed: a failure here is
     // "may have changed", as the town reset's (RunMeta.landed).
     meta?.landed?.();
-    const closing = await closeWaitingAsks(db, input.campaignId, PARTY, input.ask ?? null);
+    const closing = await closeWaitingAsks(db, input.campaignId, group, input.ask ?? null);
     if (closing) return failed(`The party moved, but the caller's ask to move on couldn't be closed: ${closing.message}`);
-    const ground = input.ground ? await writeGround(db, input.campaignId, PARTY, input.ground) : null;
+    const ground = input.ground ? await writeGround(db, input.campaignId, group, input.ground) : null;
     if (ground) return failed(`The party moved, but the terrain it is in couldn't be saved: ${ground.message}`);
     return ok({ id: String(visit.id ?? ''), placeId: to.value, backShown: typeof made!.back_shown === 'number' ? made!.back_shown : 0, clock: toClock(clock) });
   }),

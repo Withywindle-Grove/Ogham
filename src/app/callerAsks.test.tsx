@@ -113,7 +113,7 @@ function Page() {
 }
 
 /** The GM's Scene as the place page puts it: the strip, Waiting for you with its own list, and the caller's ask. */
-function scene(t: Table) {
+function scene(t: Table, group = 1) {
   const campaign = { id: t.campaign, name: 'The Ash Barrows', role: 'gm' as const, line: null };
   render(
     <ToastHost>
@@ -123,7 +123,7 @@ function scene(t: Table) {
             <SceneTime db={world.db} user={t.user} campaign={campaign} />
             <Page />
             <WaitingForYou db={world.db as unknown as Db} user={t.user} campaign={campaign} onChanged={() => undefined} />
-            <CallerAsks db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} group={1} onNoTime={() => Promise.reject(new Error('these ways have a time'))} />
+            <CallerAsks db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} group={group} onNoTime={() => Promise.reject(new Error('these ways have a time'))} />
           </SceneMoveProvider>
         </SceneWaitingProvider>
       </CampaignLog>
@@ -154,6 +154,23 @@ describe('the caller’s ask on the GM’s Scene', () => {
     expect(screen.queryByText(/asks: /)).toBeNull();
     expect(screen.getAllByRole('region', { name: 'Wren, the caller: move on' })).toHaveLength(1);
     expect(panel().queryByText('Nothing waits.')).toBeNull();
+  }, 30000);
+
+  // Purpose (#2692): while the party is split, Move on the ask of Group 2 moves Group 2 alone and closes that ask; the other
+  // group stays, and its own ask waits on.
+  it('Move on a split group’s ask moves that group alone', async () => {
+    const t = await table();
+    await world.db.rpc('choose_party_group', { actor: world.addCharacter(t.campaign, 'Moss') });
+    world.tables.group_places.push({ ...world.tables.group_places.find((g) => g.id === 'visit-jetty')!, id: 'visit-g2', group_number: 2 });
+    t.ask('ask-1');
+    t.ask('ask-2', { group: 2, at: '2026-12-11T10:01:00Z' });
+    scene(t, 2);
+    await userEvent.setup().click(within(await card()).getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(moves(t)).toHaveLength(1));
+    expect(moves(t)[0]).toMatchObject({ group_number: 2, turns: 1 });
+    expect(hereNow(t)).toBe('place-jetty');
+    await waitFor(() => expect(status('ask-2')).toBe('answered'));
+    expect(status('ask-1')).toBe('waiting');
   }, 30000);
 
   // Purpose (SC1; sl-1): Move makes the GM's move as built in one tap, the ask closes, and the toast offers Undo; the

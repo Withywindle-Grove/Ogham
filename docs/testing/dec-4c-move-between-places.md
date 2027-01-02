@@ -12,7 +12,7 @@ Set up: a campaign with an adventure pack of linked places, an expedition under 
 6. [ ] As the GM, tap **Undo** on the 3-turn move. The party is back at the place it left, the clock is back, the light is lit again with its item back in the pack, and the status is back. The GM's log says "You undid the move to …: the party is back at …."
 7. [ ] The player's log says "The party went back." If a piece of the place they are back at had been shown to them, it says "The party is back at …." instead.
 8. [ ] Go back to a place where a piece was shown earlier. The piece is shown again, and the log has one line for the move, not two.
-9. [ ] Split the party (one character into a group of their own), then tap **Move on** and pick a way. It is refused with "Join the party up first: for now a move between linked places takes the whole party." in a pop-up, and nothing moves. Move on is still there to tap (not greyed out, not hidden). Join up, and the move works.
+9. [ ] Split the party (one character into a group of their own), then tap **Move on** on that group's page and pick a way (#2692). The pop-up's title is "Move on: Group 2". Group 2 is at the new place, the other group is where it was, and a player of the other group reads in the log only that the clock moved on. Undo brings Group 2 back.
 10. [ ] On two GM devices, advance the clock on one, then tap Move on from the other without refreshing. It is refused with "That's changed since. Here's the latest.", and the party has not moved.
 
 Gallery pictures expected to change: none.

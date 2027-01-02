@@ -6,7 +6,7 @@
 // (`ProposalSheet`, elb-6): Yes moves, No answers the ask No (with Undo). Not now leaves the ask waiting, set aside: its
 // card keeps Move alone, plain, and the next thing waiting opens. A new ask brings no toast: it waits in Notices, whose
 // count says it (page 92 part 2, 92-T: a card that is ready; nfg-7h). A refusal Move meets at once (no time strip, the
-// ways unread, a split party, the way gone) is the centred blocked pop-up: the card's Move gives no button (#1338's
+// ways unread, the way gone) is the centred blocked pop-up: the card's Move gives no button (#1338's
 // departure 4). The caller's withdraw takes the item away (the log's reload).
 // A way with no time (#2288) goes to the page, as Travel's tap on one does, and the move answers the ask.
 // Mounted by the GM's place page, beside the time strip; the generic request card leaves `moveOn` out (WaitingForYou).
@@ -16,15 +16,15 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { askedPlaceOf, askedRowOf, askedWayOf, CALLER_ASK_WORDS, firstNameOf } from '../modules/expedition/callerAsk.ts';
 import { wayMoveOf } from '../modules/expedition/moveOnRows.ts';
-import { loadMoveOn, moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
+import { loadMoveOn, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import { readMoveOnPrompt, type MoveOnPrompt } from '../modules/requests/moveOnAsk.ts';
 import { answerRequest, loadRequestNames, type Request } from '../modules/requests/requests.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { CallerAskCard, ProposalSheet } from '../ui/MoveOnParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
-import { leaveLockOpen, MOVE_ON_NO_STRIP, MOVE_ON_UNREAD, moveRequestOf, takesNoTime } from './MoveOn.tsx';
-import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover, type MoveRequest } from './sceneMove.tsx';
+import { forGroup, leaveLockOpen, MOVE_ON_NO_STRIP, MOVE_ON_UNREAD, moveRequestOf, takesNoTime } from './MoveOn.tsx';
+import { useSceneMoveCheckOf, useSceneMoveMethod, useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import { useWaitingAccentItem, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
@@ -48,7 +48,7 @@ async function loadAsk(db: Db, campaignId: string, expeditionId: string | null, 
   const ask = (waiting ?? []).find((r) => r.kind === 'moveOn' && (r.group ?? 1) === group);
   const prompt = ask ? readMoveOnPrompt(ask.prompt) : null;
   if (!ask || !prompt) return null;
-  const [names, read] = await Promise.all([loadRequestNames(db, ask.actorId ? [ask.actorId] : []), expeditionId ? loadMoveOn(db, campaignId, expeditionId, undefined, askedRowOf(prompt)) : Promise.resolve(null)]);
+  const [names, read] = await Promise.all([loadRequestNames(db, ask.actorId ? [ask.actorId] : []), expeditionId ? loadMoveOn(db, campaignId, expeditionId, undefined, askedRowOf(prompt), undefined, group) : Promise.resolve(null)]);
   return { ask, who: (ask.actorId && names.get(ask.actorId)) || 'The caller', prompt, read };
 }
 
@@ -67,8 +67,7 @@ export function CallerAsks({ db, user, campaignId, expeditionId, group, onNoTime
   const blocked = useBlockedSheet();
   const refuse = (words: string) => blocked.explain(words, '');
   const mover = useSceneMover();
-  const check = useSceneMoveCheck();
-  const method = useSceneMoveMethod();
+  const partyMethod = useSceneMoveMethod();
   const version = useLogVersion();
   const logChanged = useLogChanged();
   const panel = useWaitingState();
@@ -92,6 +91,10 @@ export function CallerAsks({ db, user, campaignId, expeditionId, group, onNoTime
     };
   }, [db, campaignId, expeditionId, group, version]);
 
+  // A group of a split party: its own place's check, and the expedition's one method stays (`forGroup`).
+  const from = found?.read && found.read.groups > 1 ? found.read : null;
+  const check = useSceneMoveCheckOf(group, from);
+  const method = from ? null : partyMethod;
   const itemId = found ? `ask:${found.ask.id}` : null;
   const setAsideNow = (askId: string) => setAside((was) => new Set([...was, askId]));
 
@@ -107,7 +110,7 @@ export function CallerAsks({ db, user, campaignId, expeditionId, group, onNoTime
     // The ask's id goes with the move, which answers it Yes (fix line 1 of PR 1056's review).
     if (noTime) setMoving(await onNoTime(request.to, () => openLock(packId, request.opens), now.ask.id));
     else {
-      await strip!.move({ ...request, ask: now.ask.id });
+      await strip!.move({ ...request, ...forGroup(now.read, group), ask: now.ask.id });
       setMoving(false);
     }
   }
@@ -123,8 +126,6 @@ export function CallerAsks({ db, user, campaignId, expeditionId, group, onNoTime
   function move(now: FoundAsk) {
     if (moving) return;
     if (!now.read) return refuse(MOVE_ON_UNREAD);
-    const split = moveBlocked(now.read.groups);
-    if (split) return refuse(split);
     const asked = askedWayOf(now.read, now.prompt);
     if (!asked) return refuse(CALLER_ASK_WORDS.gone);
     if (wayMoveOf(now.read, asked.destinationId, asked.key, check, method).obstacle?.needsApproval === true) return setAsking(now.ask.id);

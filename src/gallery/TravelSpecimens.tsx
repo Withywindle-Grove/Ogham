@@ -60,11 +60,12 @@ const nothing = () => undefined;
 const stepOf = (id: string) => (id === 'cave' ? GAP : id === 'strongroom' ? lockStep(['Wren']) : PLAIN);
 
 // In the book's faces, as the GM's place page opens it.
-function Travel({ rows, asked, step, wayOut = false, preview = true }: { rows: readonly TravelRow[]; asked?: AskedRow; step?: { id: string; move: WayMove }; wayOut?: boolean; preview?: boolean }) {
+function Travel({ rows, groupLabel, asked, step, wayOut = false, preview = true }: { rows: readonly TravelRow[]; groupLabel?: string; asked?: AskedRow; step?: { id: string; move: WayMove }; wayOut?: boolean; preview?: boolean }) {
   return (
     <BookFaces>
       <TravelSheet
         rows={rows}
+        groupLabel={groupLabel}
         asked={asked}
         moveOf={(id) => step?.move ?? stepOf(id)}
         onMove={nothing}
@@ -114,7 +115,7 @@ export function TravelLayoutPage({ state }: { state: string }) {
   return (
     <main className="gallery__move-page">
       <h1>The jetty</h1>
-      <Travel rows={state === 'none' || state === 'none-way-out' ? [] : state === 'frame' || state === 'asked' ? FRAME : MANY} asked={state === 'asked' ? ASKED : undefined} step={STEPS[state]} wayOut={state === 'way-out' || state === 'none-way-out'} preview={false} />
+      <Travel rows={state === 'none' || state === 'none-way-out' ? [] : ['frame', 'split', 'asked'].includes(state) ? FRAME : MANY} groupLabel={state === 'split' ? 'Group 2' : undefined} asked={state === 'asked' ? ASKED : undefined} step={STEPS[state]} wayOut={state === 'way-out' || state === 'none-way-out'} preview={false} />
     </main>
   );
 }

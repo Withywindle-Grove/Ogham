@@ -445,7 +445,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const { opens: bigHere, doorsSent, tile: drawnTile } = useBigMapHere(db, user, campaign.id, place, inDungeon && !!row && !!expeditionId, { group, regionalTables, mayDraw: !campaign.retiredAt });
   const [bigOpen, setBigOpen] = useState(false);
   // Travel's list, read ahead of the tap (#2314), where Travel opens the list and not the big map.
-  const travel = useTravelAhead({ db, userId: user.id, campaignId: campaign.id, expeditionId, placeId: visited && place?.pack && !bigHere ? place.id : null, entries: cardLines?.read ?? null });
+  const travel = useTravelAhead({ db, userId: user.id, campaignId: campaign.id, expeditionId, group, placeId: visited && place?.pack && !bigHere ? place.id : null, entries: cardLines?.read ?? null });
 
   // The card's own place while reading ahead (B2): its name.
   const cardName = reading ? numberedName(reading.key, reading.name) : name;
@@ -760,6 +760,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           readWays={travel.read}
           onClose={() => setMoveOpen(false)}
           group={group}
+          groupLabel={groupLabel}
           mode={exploring ?? 'wilderness'}
           units={units}
           callerNow={callerNow}

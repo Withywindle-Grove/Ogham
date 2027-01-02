@@ -31,7 +31,7 @@ import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
 import { CHOICE_NAMES, choiceNow } from '../modules/expedition/exploringChoice.ts';
 import { checkDueFor, GmSceneNowOffer, useGmScenePage, useOpenDueCheck, type EncounterNow, type TownNow } from './gmScenePageNow.tsx';
 import { OfferArrivalEnd } from './arrivalEnd.tsx';
-import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
+import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type MoveRequest, type SceneMover, type Standing } from './sceneMove.tsx';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import type { MethodNow } from '../modules/expedition/moveOnRows.ts';
 import { useSticky } from './stickyState.ts';
@@ -142,7 +142,7 @@ import { ACTIVE_NIGHT, afterFlip, OUT_DAY, runsNow, switchesLine, SWITCHES_OFF, 
 import { useStatusBook } from './Statuses.tsx';
 import { gmSceneReads, useGmClock, useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { clockMovedOf, type GmCard, type GmPlace } from '../modules/expedition/sceneForGm.ts';
-import { advanceBy, advanceSeconds, checkNow, encounterCheckOf, enteringHex, hasWeatherRules, hourTrackNow, needsSeason, nextStep, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
+import { advanceBy, advanceSeconds, checkNow, encounterCheckOf, enteringHex, hasWeatherRules, hourTrackNow, needsSeason, nextStep, stepSeconds, type Expedition as Running, type Situation } from '../modules/expedition/procedure.ts';
 import { AdvanceTimeSheet, type AdvanceUnit } from '../ui/AdvanceTimeSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
@@ -185,7 +185,7 @@ import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPla
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
 import { EndExpedition, type EndPlace } from './EndExpedition.tsx';
-import { alsoTablesOf, hexTablesOf, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
+import { alsoTablesOf, hexTablesOf, regionOfPlace, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadMoveOn, moveTime, stepUnitHere } from '../modules/expedition/moveOnWays.ts';
 import { loadRecharging } from '../modules/expedition/recharging.ts';
 import type { MoveOnFrom } from '../modules/expedition/wayStates.ts';
@@ -2052,12 +2052,30 @@ function SceneTimeNow({
   // this render's mover and check on the GM's full strip (not the compact one); `move` resolves true only once the
   // clock has moved.
   const moveCheckEngine = gm && !compact ? checkEngine(running()) : null;
-  // Check now's read: at a "none" place the setting's check, so a move out of it asks for that (dg-2, dg-4).
-  const moveCheckFirst = moveCheckEngine ? checkNow(moveCheckEngine).prompts.find((p) => p.kind === 'check') : undefined;
-  // A check with a table and no chance is a roll on that table (p2p-19, B9): the sheet's Then line names the table.
-  const moveRollTable = moveCheckFirst && moveCheckFirst.kind === 'check' && moveCheckFirst.always ? moveCheckFirst.hit.tables[0] : undefined;
-  const moveRoll = moveRollTable ? (tables.get(moveRollTable)?.name ?? null) : null;
-  const moveCheck: MoveCheck | null = moveCheckFirst && moveCheckFirst.kind === 'check' ? { name: moveCheckFirst.name, chance: moveCheckFirst.chance, ...(moveRoll ? { roll: moveRoll } : {}) } : null;
+  const moveCheckOf = (engine: Running | null): MoveCheck | null => {
+    // Check now's read: at a "none" place the setting's check, so a move out of it asks for that (dg-2, dg-4).
+    const first = engine ? checkNow(engine).prompts.find((p) => p.kind === 'check') : undefined;
+    if (first?.kind !== 'check') return null;
+    // A check with a table and no chance is a roll on that table (p2p-19, B9): the sheet's Then line names the table.
+    const rolled = first.always ? first.hit.tables[0] : undefined;
+    const roll = rolled ? (tables.get(rolled)?.name ?? null) : null;
+    return { name: first.name, chance: first.chance, ...(roll ? { roll } : {}) };
+  };
+  const moveCheck = moveCheckOf(moveCheckEngine);
+  /** What the place a group of a split party stands at gives its encounter check (#2692): `running` reads the first group's. */
+  function standingOf(group: number, { hereChain, switches: placeSwitches }: Standing): Partial<Situation> {
+    const own = placeCheckOf(hereChain, placeSwitches, (id) => tables.get(id)?.name ?? null);
+    const asks = own?.inForce === true && !own.none;
+    const here = hereChain[0];
+    return {
+      locationCheck: asks ? own.check : null,
+      locationCheckOnMove: asks && own.eachMove,
+      locationNone: own?.inForce === true && own.none,
+      region: (here && regionOfPlace(here.data, regionalTablesOfRulesSets(setting), here.packId)) || undefined,
+      alsoRegionTables: alsoTablesOf(here?.data),
+      terrainId: travelRows?.get(group)?.terrainId ?? null,
+    };
+  }
   const canDepart = sessionNow === 'running' && (inTown || inDowntime) && !ended;
   /** Start expedition's sheet, from the ⋯ menu and from a town's page. */
   function departTap() {
@@ -2066,6 +2084,10 @@ function SceneTimeNow({
     setAsking('depart');
   }
   const mover: SceneMover = {
+    checkOf: (group, from) => {
+      const first = checkEngine(running());
+      return moveCheckOf(first && { ...first, situation: { ...first.situation, ...standingOf(group, from) } });
+    },
     move: async (request, shown) => {
       if (busy.current || heldByNight()) return false;
       const time = moveTime(request.time, request.extraTurns, units);
@@ -2092,8 +2114,9 @@ function SceneTimeNow({
       const place = placeId ? placeByLink(campaign.id, placeId, request.to) : null;
       // The checks of a move into another hex use the entered hex's tables and chance (#2805), one that falls due on the way too.
       const hexTables = request.hex ? hexTablesOf(request.hex, regionalTablesOfRulesSets(setting)) : null;
-      const moveOn = { placeId, makes, place, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, hexTables, method: request.method ?? null, opens: request.opens ?? null, ask: request.ask ?? null, line: moveToastLine(request) };
-      return withSeason((engine) => advanceBy(enteringHex(engine, hexTables), { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn }, shown, request.after);
+      const group = request.group ?? 1;
+      const moveOn: MoveOnStep = { group, standing: request.from ? standingOf(group, request.from) : null, placeId, makes, place, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, hexTables, method: request.method ?? null, opens: request.opens ?? null, ask: request.ask ?? null, line: moveToastLine(request) };
+      return withSeason((engine) => advanceBy(enteringHex(engine, hexTables), { value: time.turns, unit: 'turn' }), request.from ? `${groupName(group)} moved to ${request.to.name}` : `Moved to ${request.to.name}`, { moveOn }, shown, request.after);
     },
     // Move on's "End expedition" at a Location the pack marks a way out (B10, p2p-22): it ends the expedition as the
     // menu's End expedition does (`endExpeditionTap`), with no escape rolls: the pack says the party is at a way out. While the last change is still saving, it says so

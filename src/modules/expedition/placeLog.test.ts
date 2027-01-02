@@ -3,7 +3,7 @@
 // safety and its map. Invented names only (hard rule 2).
 import { describe, expect, it } from 'vitest';
 import { createRegistry } from '../../core/commands.ts';
-import { describeEntry, groupEntries, type LogEvent, type LogNames } from '../../core/events.ts';
+import { describeEntry, groupEntries, moveGroupsOf, type LogEvent, type LogNames } from '../../core/events.ts';
 import { registerExpedition } from './index.ts';
 
 const registry = createRegistry();
@@ -119,6 +119,21 @@ describe('places in plain words (M5 step 11)', () => {
       expect(say({ ...withPlaces, eventTypes: new Map([['event-move-clock', 'place.moveOn']]) }, clockBack)).toBe('The party went back.');
       // Any other change to the clock undone reads as before.
       expect(say(moves(null, null), event('event.undo', { ...undo, targetTable: 'campaign_clocks', targetId: 'clock-1', before: { seconds: 2400 }, after: { seconds: 600 }, revertsEventId: 'event-other' }))).not.toContain('party');
+    });
+
+    // Purpose (#2692): a move of one group of a split party names the group to the GM, in the move and in its Undo; a player
+    // whose device was given the moves of their own group, and not this one, reads only that the clock moved on, or went back.
+    it('one group of a split party: the GM reads which, another group’s player only the clock', () => {
+      expect(sayP(left, arrived, record({ group_number: 2, way_name: 'Rowing', turns: 3 }), clock)).toBe('Priya moved Group 2 to The Moth Gallery: Rowing, 3 turns.');
+      const undo = { requestId: 'req-undo-move', ...gm };
+      const clockBack = event('event.undo', { ...undo, targetTable: 'campaign_clocks', targetId: 'clock-1', before: { seconds: 2400 }, after: { seconds: 600 }, revertsEventId: 'event-move-clock' });
+      const recordUndone = event('event.undo', { ...undo, targetTable: 'place_moves', targetId: 'move-1', before: { undone: false }, after: { undone: true } });
+      const moveGroups = moveGroupsOf([record({ group_number: 2 }), recordUndone]);
+      expect(say({ ...moves('The Moth Gallery', 'The Reed Stair'), moveGroups }, recordUndone, clockBack)).toBe('Priya undid the move to The Moth Gallery: Group 2 is back at The Reed Stair.');
+      const others: LogNames = { ...withPlaces, partyMoves: new Map(), eventTypes: new Map([['event-move-clock', 'place.moveOn']]) };
+      expect(say(others, clock)).toBe('Priya moved the clock on 30 minutes.');
+      expect(say(others, clockBack)).not.toMatch(/party|Group/);
+      expect(say(others, clockBack)).toMatch(/clock/);
     });
 
     // Purpose (review of encounter-loop-b, finding 3): an expeditions row in the move's entry whose method is the same

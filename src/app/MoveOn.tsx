@@ -3,13 +3,13 @@
 // (moveOnWays.ts), and a move made through the time strip's own advance (sceneMove.tsx), so the checks and reminders
 // that fall due in the move reach the card and the move's encounter check follows it. Mounted by the GM's
 // place page (GmPlacePage.tsx), whose Travel opens it; in a dungeon the big map's Move on does.
-// The split party's pop-up (pt-f3 point 3) is the caller's to draw (`onBlocked`): it has no approved picture yet.
+// While the party is split it moves the page's group alone, and its title names the group (#2692).
 import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { WAY_LOG_WORDS } from '../core/moveWords.ts';
 import type { Db } from '../core/supabase.ts';
 import { hexEnteredOf, intoNoneOf, lockNameOf, methodChangeOf, throughOf, wayMoveOf, wayOf, type MethodNow } from '../modules/expedition/moveOnRows.ts';
-import { moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
+import type { MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import { farEntryOf, loadMoveOnChecked } from '../modules/expedition/moveOnOpen.ts';
 import type { MoveCheck } from '../modules/expedition/moveOn.ts';
 import { askedWayOf } from '../modules/expedition/callerAsk.ts';
@@ -25,7 +25,7 @@ import type { CallerNow } from './GmScenePage.tsx';
 import { Portrait } from './Portrait.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import { gmSceneMoveOnRows } from './useCampaignStore.ts';
-import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover, type MoveRequest } from './sceneMove.tsx';
+import { useSceneMoveCheckOf, useSceneMoveMethod, useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import { registry } from './services.ts';
 
 /** Why Move on can't read its ways (a toast; the sheet then closes). */
@@ -63,6 +63,12 @@ export function moveRequestOf(read: MoveOnRead, destinationId: string, key: stri
   };
 }
 
+/**
+ * The group a move takes (#2692). While the party is split, with where it stands, for its own encounter check; the
+ * expedition has one method, so a crossing of one group does not change it for the others.
+ */
+export const forGroup = (read: MoveOnRead, group: number): Pick<MoveRequest, 'group' | 'from'> => ({ group, from: read.groups > 1 ? { hereChain: read.hereChain, switches: read.switches } : null });
+
 /** A way with no time (SB10): the clock has no step to make, so the party is set down there as Set place does it. */
 export const takesNoTime = (request: Pick<MoveRequest, 'time' | 'extraTurns'>): boolean => request.time.value === 0 && request.extraTurns === 0;
 
@@ -80,7 +86,7 @@ export async function leaveLockOpen(db: Db, user: CurrentUser, campaignId: strin
  * The GM's Travel for the expedition under way, at hand when it opens where the page read it ahead, else read then (and read again when the log changes).
  * A tap on a way makes the move at once (sl-9: no second step; the strip's toast carries its Undo), and Yes on a way
  * whose obstacle the GM decides makes it after the question; No closes the sheet and moves nothing (nothing
- * is logged in this cut: what a No records is 4b's). While the party is split, a move is not sent: `onBlocked` gets the refusal's words.
+ * is logged in this cut: what a No records is 4b's). While the party is split, the page's group goes and the others stay (#2692).
  * At a Location the pack marks a way out, the list ends with "End expedition" (B10), which ends it through the strip.
  * A shut lock's Yes sends the move with the lock left open, in the same request (EB8, elb-6 A); Open the way on a way not
  * open yet opens it at once, with Undo (elb-7 A), and the list reads again.
@@ -93,6 +99,7 @@ export function MoveOnWiring({
   version = 0,
   readWays,
   group,
+  groupLabel = null,
   mode,
   units,
   callerNow,
@@ -112,8 +119,10 @@ export function MoveOnWiring({
   /** The ways on, at hand or read now (`useTravelAhead`, #2314); absent: read here as the sheet opens. */
   readWays?: () => Promise<MoveOnRead | null>;
   onClose: () => void;
-  /** The page's group. */
+  /** The page's group: the one that goes. */
   group: number;
+  /** Its name while the party is split ("Group 2"); null: the party is together. */
+  groupLabel?: string | null;
   /** How the group explores here: which of a way's times Travel shows. */
   mode: WayMode;
   units: TimeUnits;
@@ -123,7 +132,7 @@ export function MoveOnWiring({
    * made, and before it makes it, it calls `openLock`: false when the way's lock was refused (said here; nobody moves).
    */
   onNoTime: (to: MoveRequest['to'], openLock: () => Promise<boolean>) => void;
-  /** The party is split: the words for the caller's pop-up (pt-f3 point 3; no disabled button, no hiding). */
+  /** The move can't be sent: the words for the caller's pop-up. */
   onBlocked: (words: string) => void;
   /** The move was sent through the strip (the sheet is closed by the caller). */
   onMoved?: () => void;
@@ -132,11 +141,12 @@ export function MoveOnWiring({
 }) {
   const show = useToast();
   const mover = useSceneMover();
-  const check = useSceneMoveCheck();
   // The expedition's method, for a crossing into an Area played another way (EB7): the step says so, the move sends it.
-  const method = useSceneMoveMethod();
+  const partyMethod = useSceneMoveMethod();
   const logChanged = useLogChanged();
   const [read, setRead] = useState<MoveOnRead | null | 'unread'>(null);
+  const split = read !== null && read !== 'unread' && read.groups > 1;
+  const check = useSceneMoveCheckOf(group, split ? read : null);
   const [suggestions, setSuggestions] = useState<SceneSuggestion[] | null>([]);
   // A way opened here, or its Undo, reads the list again (EB8).
   const [opened, setOpened] = useState(0);
@@ -144,12 +154,12 @@ export function MoveOnWiring({
   useEffect(() => {
     let current = true;
     // From the GM's Scene's slice where it holds Move on's rows (FB-3, #1369): the ways' reads start at once, checked.
-    void (readWays ?? (() => loadMoveOnChecked(db, campaignId, expeditionId, gmSceneMoveOnRows(db, user.id, campaignId))))().then((found) => current && setRead(found ?? 'unread'));
+    void (readWays ?? (() => loadMoveOnChecked(db, campaignId, expeditionId, gmSceneMoveOnRows(db, user.id, campaignId), undefined, group)))().then((found) => current && setRead(found ?? 'unread'));
     void loadSceneSuggestions(db, campaignId).then((found) => current && setSuggestions(found));
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, expeditionId, version, opened, readWays]);
+  }, [db, user.id, campaignId, expeditionId, version, opened, readWays, group]);
   useEffect(() => {
     if (read !== 'unread') return;
     show({ text: MOVE_ON_UNREAD, error: true });
@@ -163,6 +173,7 @@ export function MoveOnWiring({
     show({ text: ASKED_UNREAD, error: true });
   }, [suggestions, show]);
   if (read === null || read === 'unread') return null;
+  const method = split ? null : partyMethod;
 
   /**
    * End expedition, Move on's last row at a Location the pack marks a way out (B10; p2p-22): the party leaves through the
@@ -177,15 +188,13 @@ export function MoveOnWiring({
 
   async function go(destinationId: string, key: string) {
     if (read === null || read === 'unread') return;
-    const blocked = moveBlocked(read.groups);
-    if (blocked) return onBlocked(blocked);
     const request = moveRequestOf(read, destinationId, key, method, check);
     if (!request) return;
     if (takesNoTime(request)) return onNoTime(request.to, () => openTheLock(request.opens));
     const strip = mover();
     if (!strip) return onBlocked(MOVE_ON_NO_STRIP);
     // The sheet closes as the move is sent: the page shows the new place at the tap (#2302). A refusal takes it back.
-    await strip.move(request, onMoved);
+    await strip.move({ ...request, ...forGroup(read, group) }, onMoved);
   }
 
   /** Leaves the lock open first (`leaveLockOpen`). Refused, it says why and nobody moves. */
@@ -228,17 +237,13 @@ export function MoveOnWiring({
 
   return (
     <TravelSheet
+      groupLabel={groupLabel}
       rows={travelRowsOf(read, mode, units)}
       asked={askedRow(read)}
       moveOf={(id, key) => wayMoveOf(read, id, key, check, method)}
       onMove={(id, key) => void go(id, key)}
       onAnswer={(id, key, yes) => (yes ? void go(id, key) : onClose())}
-      onElsewhere={() => {
-        // As every way on: the place picker would set down the page's group alone.
-        const split = moveBlocked(read.groups);
-        if (split) onBlocked(split);
-        else onElsewhere();
-      }}
+      onElsewhere={onElsewhere}
       onEnd={read.wayOut ? () => void leave() : undefined}
       onOpenWay={(route, to) => void openTheWay(route, to)}
       onClose={onClose}

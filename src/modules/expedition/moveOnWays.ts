@@ -1,7 +1,7 @@
 // Move on's wiring, its data and rules (piece 5b-0 of docs/plans/dec-7-5-place-page-and-map.md, ruled by the lead on
 // 2026-11-14; dec-4 pieces b and d; pt-f2, pt-f3). The GM's ways on from the place the party is in, as the pack links
 // them (readRoute: a one-way link counts only from its start; a hidden one is marked), each far end's name
-// and number, each way's time in the campaign's turns, and the refusal while the party is split. The GM's alone: a
+// and number, and each way's time in the campaign's turns; for one group while the party is split (#2692). The GM's alone: a
 // player's device never reads a route (routes.ts); players read their narrow `campaign_ways_on` (waysOn.ts).
 // No screen here: travelRows.ts turns this read into the rows TravelSheet (src/ui/TravelSheet.tsx) draws, through
 // src/app/MoveOn.tsx.
@@ -150,17 +150,6 @@ export function moveTime(way: Pick<RouteWay, 'value' | 'unit'>, extraTurns: numb
   return { turns: seconds / turn, seconds };
 }
 
-/** The database's refusal while the party is split (pt-f3 point 3, ruled 2026-11-11), said before the move is sent. */
-export const SPLIT_PARTY_WORDS = 'Join the party up first: for now a move between linked places takes the whole party.';
-
-/**
- * Whether Move on can go now, for the pop-up that stays tappable (pt-f3 point 3: no disabled button, no hiding): the
- * refusal's words while the party is in more than one group, else null.
- */
-export function moveBlocked(groupCount: number): string | null {
-  return groupCount > 1 ? SPLIT_PARTY_WORDS : null;
-}
-
 // ---- The GM's read ----
 
 /** A place a link leads to, as the GM's Move on lists it. */
@@ -191,7 +180,7 @@ export interface MoveOnRead {
    * that is switched off.
    */
   openWays: OpenWay[];
-  /** How many groups the party is in now, each with someone in it (more than one: the move is refused, `moveBlocked`). */
+  /** How many groups the party is in now, each with someone in it (more than one: the move takes one group, #2692). */
   groups: number;
   /** The chain of each place an obstacle's crossing passes (`barrier.through`), by its id, for its name and check. */
   throughs: Map<string, ChainEntry[]>;
@@ -224,11 +213,12 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
  * place's pack, and each far end's name, number, campaign place and whether it was shown. Null when the party is at
  * no pack place, or when something can't be read. `asked`: the row of the route a waiting ask names, there though it is
  * switched off: until `campaign_ways_on` leaves such a way out too, the caller can ask for it (#2086).
- * `atHand`: a pack's places the device holds, which the chains are read from (#2314).
+ * `atHand`: a pack's places the device holds, which the chains are read from (#2314). `group`: that group's place in place
+ * of the first's, and the landing places that group left (#2692).
  */
-export async function loadMoveOn(db: Db, campaignId: string, expeditionId: string, from?: MoveOnFrom, asked?: string, atHand?: (packId: string) => LocationsAtHand | null): Promise<MoveOnRead | null> {
-  const start = await moveOnStart(db, campaignId, expeditionId, from);
-  return start && readWaysOn(db, campaignId, start, from, asked, atHand);
+export async function loadMoveOn(db: Db, campaignId: string, expeditionId: string, from?: MoveOnFrom, asked?: string, atHand?: (packId: string) => LocationsAtHand | null, group?: number): Promise<MoveOnRead | null> {
+  const start = await moveOnStart(db, campaignId, expeditionId, from, group);
+  return start && readWaysOn(db, campaignId, start, from, asked, atHand, group);
 }
 
 /**
@@ -243,7 +233,7 @@ export async function hasWayOn(db: Db, campaignId: string, { packId, entryId, pl
 }
 
 /** `loadMoveOn`'s read for a party known to stand at a pack's place (`start`). */
-async function readWaysOn(db: Db, campaignId: string, { visits, herePlace }: NonNullable<Awaited<ReturnType<typeof moveOnStart>>>, from?: MoveOnFrom, asked?: string, atHand?: (packId: string) => LocationsAtHand | null): Promise<MoveOnRead | null> {
+async function readWaysOn(db: Db, campaignId: string, { visits, herePlace }: NonNullable<Awaited<ReturnType<typeof moveOnStart>>>, from?: MoveOnFrom, asked?: string, atHand?: (packId: string) => LocationsAtHand | null, group?: number): Promise<MoveOnRead | null> {
   const packId = String(herePlace.data.pack_id);
   const herePlaceId = String(herePlace.data.id);
   const held = atHand?.(packId) ?? null;
@@ -344,7 +334,7 @@ async function readWaysOn(db: Db, campaignId: string, { visits, herePlace }: Non
           if (now && !placeOf.has(now)) placeOf.set(now, String(p.id));
         }
       }
-      const left = await loadLeftPlaces(db, campaignId, placeOf, groupsHere);
+      const left = await loadLeftPlaces(db, campaignId, placeOf, group === undefined ? groupsHere : new Set([group]));
       return left && { placeOf, left };
     })();
     const [names, campaignPlaces] = await Promise.all([named, made]);

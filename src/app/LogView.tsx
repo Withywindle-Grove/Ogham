@@ -5,6 +5,7 @@ import {
   groupEntries,
   loadLog,
   loadLogNames,
+  moveGroupsOf,
   LOG_PAGE,
   loadTurnLineNames,
   turnLineIds,
@@ -275,7 +276,7 @@ function LogPage({ db, user, campaignId, onChanged }: LogViewProps) {
   const eventIds = new Set(loaded.map((e) => e.id));
   const eventTypes = new Map(loaded.map((e) => [e.id, e.type]));
   // What each undo undid, for its line ("You undid a drop: …").
-  const named = names && { ...names, eventTypes, turnLines, patronWords };
+  const named = names && { ...names, eventTypes, moveGroups: moveGroupsOf(loaded), turnLines, patronWords };
   const undone = new Set(loaded.flatMap((e) => (e.revertsEventId ? [e.revertsEventId] : [])));
   const noteById = new Map(notes.map((n) => [n.id, n]));
   const mayEdit = (note: Note) => gm || note.authorUserId === user.id;

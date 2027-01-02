@@ -94,7 +94,7 @@ afterEach(() => {
 
 /** The part of the GM's page that holds the list and opens Travel. */
 function Page() {
-  const travel = useTravelAhead({ db: world.db, userId: gmId, campaignId: campaign, expeditionId: 'trip', placeId: 'p-jetty', entries: null });
+  const travel = useTravelAhead({ db: world.db, userId: gmId, campaignId: campaign, expeditionId: 'trip', group: 1, placeId: 'p-jetty', entries: null });
   const [open, setOpen] = useState(false);
   return (
     <>

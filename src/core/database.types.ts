@@ -13411,6 +13411,7 @@ export type Database = {
         Args: {
           by_seconds: number
           campaign: string
+          group_no?: number
           mode_id?: string
           open_label?: string
           open_route?: string

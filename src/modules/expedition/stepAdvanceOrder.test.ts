@@ -112,7 +112,7 @@ describe('the arrival', () => {
     const { advance, did } = await stepAsker(world, t).asking({
       by: { value: 1, unit: 'turn' },
       title: 'Moved to The Eel Market',
-      step: { moveOn: { placeId: 'place-market', turns: 1, way: null, throughCheck: null, intoNone: false, hexTables: null, method: null, opens: null, ask: null, line: '1 turn.' } },
+      step: { moveOn: { group: 1, placeId: 'place-market', turns: 1, way: null, throughCheck: null, intoNone: false, hexTables: null, method: null, opens: null, ask: null, line: '1 turn.' } },
     });
     const count = vi.fn<CountOnArrival>(() => {
       did.push('count');

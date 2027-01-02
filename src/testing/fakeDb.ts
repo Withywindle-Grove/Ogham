@@ -7347,17 +7347,17 @@ export function createFakeDb(): FakeWorld {
       log('table_reads', null, structuredClone(row), tag);
       return copy(row);
     },
-    // Move on (December step 4, piece c), like …_dec_4c_move_between_places.sql: the party (group 1) goes to the place
+    // Move on (December step 4, piece c), like …_scene_2692_one_group_moves.sql: one group (group 1 when none is said) goes to the place
     // and the clock moves on, under one request: Where now?'s move, the move's record, Advance by…'s clock (lights,
     // rest answers, status timers) and the shows a return visit brings back. A repeat gives back what the first made.
-    move_between_places: ({ campaign, place, turns, by_seconds, way_by, way_name, seen_version, rest, mode_id, open_route, open_label }, tag) => {
+    move_between_places: ({ campaign, place, turns, by_seconds, way_by, way_name, seen_version, rest, mode_id, open_route, open_label, group_no }, tag) => {
+      const group = Number(group_no ?? 1);
       const clockRow = () => tables.campaign_clocks.find((c) => c.campaign_id === campaign);
       const answer = (visit: Row | undefined, back: number): Result => ({ data: { visit: visit ? { ...visit } : null, clock: clockRow() ? { ...clockRow() } : null, back_shown: back }, error: null });
       const made = madeBy('group_places', tag);
       if (made) return answer(tables.group_places.find((g) => g.id === made.target_id), tables.piece_shows.filter((s) => s.group_place_id === made.target_id && s.shown === true && !s.undone).length);
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
       withGroupRows();
-      if (activeIn(campaign).some((a) => groupNumberOf(a.id) !== 1)) return plain('Join the party up first: for now a move between linked places takes the whole party.');
       const n = Number(turns);
       const by = Number(by_seconds);
       if (!Number.isInteger(n) || n < 1 || n > 1000) return plain('A move takes a whole number of turns, from 1 to 1000.');
@@ -7374,13 +7374,14 @@ export function createFakeDb(): FakeWorld {
       if (!found) return plain("That place isn't in this campaign.");
       const expedition = tables.expeditions.find((x) => x.campaign_id === campaign && x.ended_at === null && !x.undone);
       if (!expedition) return plain('Start an expedition first.');
+      if (!tables.party_groups.some((g) => g.campaign_id === campaign && g.number === group)) return plain("That group isn't there any more.");
       // The database undoes the whole request when the clock refuses; the stand-in can't, so it checks the clock first.
       const clock = clockRow();
       if (!clock) return refused("You don't have permission to do that.");
       if (isStale(clock, seen_version)) return staleResult;
-      const was = tables.group_places.find((g) => g.expedition_id === expedition.id && g.group_number === 1 && !g.moved_on && !g.undone);
-      const visit = putGroupAt(campaign, expedition.id, 1, found.id, tag);
-      const record: Row = { id: newId('place-move'), campaign_id: campaign, expedition_id: expedition.id, group_number: 1, group_place_id: visit.id, from_group_place_id: was?.id ?? null, way_by: wayBy || null, way_name: wayName || null, turns: n, seconds: by, undone: false, created_by: me(), created_at: new Date().toISOString() };
+      const was = tables.group_places.find((g) => g.expedition_id === expedition.id && g.group_number === group && !g.moved_on && !g.undone);
+      const visit = putGroupAt(campaign, expedition.id, group, found.id, tag);
+      const record: Row = { id: newId('place-move'), campaign_id: campaign, expedition_id: expedition.id, group_number: group, group_place_id: visit.id, from_group_place_id: was?.id ?? null, way_by: wayBy || null, way_name: wayName || null, turns: n, seconds: by, undone: false, created_by: me(), created_at: new Date().toISOString() };
       tables.place_moves.push(record);
       log('place_moves', null, structuredClone(record), tag);
       const moved = moveClock(campaign, seen_version, tag, (seconds) => seconds + by, rest ?? null);

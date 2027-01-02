@@ -47,15 +47,15 @@ type HerePlace = { data: { id: unknown; name: unknown; pack_id: unknown; pack_en
 
 /**
  * Move on's first reads (moveOnWays.ts, loadMoveOn): the expedition's visits not undone or moved on, ordered by group,
- * each group's newest first, and the first group's place; from the slice's rows when given (ST3c). Null when the party
+ * each group's newest first, and the place of `group`, or of the first group without one; from the slice's rows when given (ST3c). Null when the party
  * is at no pack place, or when something can't be read.
  */
-export async function moveOnStart(db: Db, campaignId: string, expeditionId: string, from?: MoveOnFrom): Promise<{ visits: { data: Visit[] }; herePlace: HerePlace } | null> {
+export async function moveOnStart(db: Db, campaignId: string, expeditionId: string, from?: MoveOnFrom, group?: number): Promise<{ visits: { data: Visit[] }; herePlace: HerePlace } | null> {
   const visits = from
     ? { data: from.visits.filter((v) => v.expedition_id === expeditionId) as Visit[], error: null }
     : await db.from('group_places').select('group_number, place_id, created_at').eq('campaign_id', campaignId).eq('expedition_id', expeditionId).eq('undone', false).eq('moved_on', false).order('group_number').order('created_at', { ascending: false });
   if (visits.error) return null;
-  const first = (visits.data ?? [])[0];
+  const first = (visits.data ?? []).find((v) => group === undefined || Number(v.group_number) === group);
   if (!first?.place_id) return null;
   const herePlace = from
     ? { data: (from.places.find((p) => p.id === first.place_id) ?? null) as HerePlace['data'] | null, error: null }

@@ -24,7 +24,7 @@ import type { NightAsked } from './nightCheck.ts';
 import { moveOn, type MovedOn, type MoveOnInput, type WayTaken } from './placeMove.ts';
 import { advanceTime, advanceTimeBy, nextPartOfDay, noteLine, type Clock, type Expedition, type ProcedureSummary, type TravelDayStart } from './play.ts';
 import type { HexTables } from './placeRegion.ts';
-import { checkNow, enteringHex, type Expedition as Running } from './procedure.ts';
+import { checkNow, enteringHex, type Expedition as Running, type Situation } from './procedure.ts';
 import { loadCheckResults } from './reminderPlay.ts';
 import type { ScheduleInfo } from './reminders.ts';
 import { restArg } from './restFlow.ts';
@@ -33,11 +33,10 @@ import { stepToasts, type StepToast } from './stepSaid.ts';
 import { loadTravelGroups, type TravelGroup } from './travelPlay.ts';
 import { loadTurnParts, type TurnReads } from './turnPlans.ts';
 
-/** The group Move on moves: the party's own, as public.move_between_places has it (it refuses a split party). */
-export const MOVE_ON_GROUP = 1;
-
 /** Move on (5b-0): a move between linked places, run as the clock's advance by its turns (pt-f2). */
 export interface MoveOnStep {
+  /** The group that goes (#2692). */
+  group: number;
   /** The campaign's place; null: `makes` is made from the pack first, by the move itself (#2302). */
   placeId: string | null;
   makes?: MoveOnInput['makes'];
@@ -47,6 +46,8 @@ export interface MoveOnStep {
   way: WayTaken | null;
   /** The check of the place a crossing passes, when it has its own (frame 13). */
   throughCheck: Check | null;
+  /** While the party is split: what the moving group's own place gives its check, in place of the first group's. Null: the party is together. */
+  standing?: Partial<Situation> | null;
   /** The place it goes into has its "none" in force (dg-4). */
   intoNone: boolean;
   /** The tables and the terrain of the hex it enters (#2805), which `summary` was worked out with too; null: it enters no other hex. */
@@ -199,7 +200,7 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
   if (!sent) return { result: 'refused', words: null };
 
   // The party has arrived: before the step's next read, so one that throws never skips the count (#1417 item 2).
-  if (moving) groupArrived({ registry: a.registry, db, user: a.user, campaignId, group: MOVE_ON_GROUP }, ok({ placeId: (sent as MovedOn).placeId }), handedIn.count);
+  if (moving) groupArrived({ registry: a.registry, db, user: a.user, campaignId, group: moving.group }, ok({ placeId: (sent as MovedOn).placeId }), handedIn.count);
   const parts = await plansRead;
   if (parts?.ok) arriveByPlan(a, parts.value);
   const morning = (await morningRead) ?? null;
@@ -268,9 +269,9 @@ async function send(a: StepAdvance, clock: Clock, plan: AdvancePlan, days: Promi
   const day = { ...(plan.camps.length ? { camps: plan.camps, gave: campsGive(a, plan.campNights) } : {}), ...(days ? { days } : {}) };
   if (a.step === 'advance') return a.run(advanceTime, { ...both, ...day, ...(plans ? { plans } : {}) });
   if (typeof a.step === 'string') return a.run(CLOCK_COMMANDS[a.step], { ...both, ...day });
-  const { placeId, makes, place, turns, way, hexTables, method, opens, ask } = a.step.moveOn;
+  const { group, placeId, makes, place, turns, way, hexTables, method, opens, ask } = a.step.moveOn;
   const ground = hexTables && a.expedition ? { expeditionId: a.expedition.id, terrainId: hexTables.terrainId } : null;
-  return a.run(moveOn, { ...both, placeId, makes, place, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask, ground });
+  return a.run(moveOn, { ...both, group, placeId, makes, place, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask, ground });
 }
 
 /** What the camps' night gives, as the command sends it. */
@@ -289,12 +290,13 @@ async function wordsOfDays(a: StepAdvance, expedition: Expedition, morning: Trav
   });
 }
 
-/** The lines of a move's encounter check (dec-4 piece d), one per group, at the time the move lands. */
-function moveChecks(a: StepAdvance, { throughCheck, intoNone, hexTables }: MoveOnStep, at: number, expedition: Expedition): CardLine[] {
+/** The lines of a move's encounter check (dec-4 piece d), the moving group's alone, at the time the move lands. */
+function moveChecks(a: StepAdvance, { group, standing, throughCheck, intoNone, hexTables }: MoveOnStep, at: number, expedition: Expedition): CardLine[] {
   // Into a place whose "none" is in force the move asks for no check (dg-4); a crossing's own check still rolls.
   if (intoNone && !throughCheck) return [];
-  const read = a.checkEngine(at);
-  if (!read) return [];
+  const first = a.checkEngine(at);
+  if (!first) return [];
+  const read = standing ? { ...first, situation: { ...first.situation, ...standing } } : first;
   const here = enteringHex(read, hexTables);
   // The move's own check by name, with the passing place's chance and table (frame 13: "Encounter check, with the
   // breakwater’s chance").
@@ -304,5 +306,5 @@ function moveChecks(a: StepAdvance, { throughCheck, intoNone, hexTables }: MoveO
   };
   const engine = throughCheck ? passing(throughCheck) : here;
   const { mode, units } = a.scene;
-  return perGroup(checkNowLines(checkNow(engine), { info: a.scheduleInfo, mode, units, startedAt: expedition.startedAt }), a.groupNumbers, a.asleep);
+  return perGroup(checkNowLines(checkNow(engine), { info: a.scheduleInfo, mode, units, startedAt: expedition.startedAt }), a.groupNumbers, new Set(a.groupNumbers.filter((n) => n !== group)));
 }

@@ -9,6 +9,7 @@ import { possessive } from '../../core/nameWords.ts';
 import { groupName } from '../../core/partyGroups.ts';
 import { timeWords } from '../../core/timeWords.ts';
 import { readRuleText, ruleTextParagraphs } from '../library/ruleText.ts';
+import { advanceSentence } from './clockLog.ts';
 import { ranOutWords } from './ranOutLog.ts';
 import { WAY_NAMES, type WayOfExploring } from './wayOfExploring.ts';
 
@@ -49,6 +50,8 @@ export const moveOnSentence: LogSentence = (entry, words) => {
   const methodName = typeof crossed === 'string' ? (names.modeNames?.get(crossed) ?? null) : null;
   if (!record) {
     const move = names.partyMoves?.get(clock?.id ?? '');
+    // Another group's move (#2692): for this reader only the clock moved on, as with Next turn.
+    if (names.partyMoves && !move) return advanceSentence(entry, words);
     const now = typeof crossed === 'string' ? ` ${METHOD_WORDS.playerNow(methodName)}` : '';
     return `${MOVE_ON_WORDS.playerMoved(move?.to ?? null, move?.turns ?? null)}${now}${ranOutWords(entry, words)}`;
   }
@@ -58,7 +61,8 @@ export const moveOnSentence: LogSentence = (entry, words) => {
   // A lock's Yes (EB8; 69-11 D): the way left open in the same request; the GM's line alone says so (the row is the GM's).
   const lock = entry.events.find((e) => e.targetTable === 'way_states' && e.before === null)?.after;
   const opened = lock ? ` ${WAY_LOG_WORDS.isOpen(typeof lock.label === 'string' ? lock.label : null)}` : '';
-  return `${by(MOVE_ON_WORDS.gmMoved(placeFromEntry(entry, words), way || null, typeof record.turns === 'number' ? record.turns : null, passed))}${opened}${now}${ranOutWords(entry, words)}`;
+  const group = typeof record.group_number === 'number' && record.group_number !== 1 ? groupName(record.group_number) : null;
+  return `${by(MOVE_ON_WORDS.gmMoved(group, placeFromEntry(entry, words), way || null, typeof record.turns === 'number' ? record.turns : null, passed))}${opened}${now}${ranOutWords(entry, words)}`;
 };
 
 // A place picked from a pack (M8b slice 0): the GM's line alone; its pieces come unshown with it.

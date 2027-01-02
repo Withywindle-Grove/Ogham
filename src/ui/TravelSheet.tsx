@@ -62,6 +62,7 @@ const DOOR = <Icon name="exit-door" size={24} />;
  */
 export function TravelSheet({
   rows,
+  groupLabel = null,
   moveOf,
   asked = null,
   onMove,
@@ -74,6 +75,8 @@ export function TravelSheet({
   preview = false,
 }: {
   rows: readonly TravelRow[];
+  /** The group that goes while the party is split ("Group 2", #2692), said in the title; null: the whole party. */
+  groupLabel?: string | null;
   moveOf: (destinationId: string, wayKey: string) => WayMove;
   asked?: AskedRow | null;
   onMove: (destinationId: string, wayKey: string) => void;
@@ -90,12 +93,13 @@ export function TravelSheet({
   preview?: boolean;
 }) {
   const [step, setStep] = useState<{ id: string; key: string } | null>(opening);
+  const title = groupLabel ? `Move on: ${groupLabel}` : 'Move on';
   if (step) {
     const move = moveOf(step.id, step.key);
     return (
       // A key per step: the list and each step are separate pop-ups to the Dialog, so its focus and Tab trap start again.
       <SheetScope.Provider key={`${step.id}:${step.key}`} value>
-        <Dialog label={move.title} over="Move on" firstRow={<h2 className="dialog__title">{move.title}</h2>} onClose={onClose} preview={preview}>
+        <Dialog label={move.title} over={title} firstRow={<h2 className="dialog__title">{move.title}</h2>} onClose={onClose} preview={preview}>
           <WayBody move={move} onAnswer={(yes) => onAnswer(step.id, step.key, yes)} onBack={() => setStep(null)} />
         </Dialog>
       </SheetScope.Provider>
@@ -124,7 +128,7 @@ export function TravelSheet({
   return (
     // From the foot on a phone, as tall as its rows (scene-build, the sheets' rule).
     <SheetScope.Provider key="list" value>
-      <Dialog label="Move on" onClose={onClose} preview={preview} wide>
+      <Dialog label={title} onClose={onClose} preview={preview} wide>
         <div className="travel-sheet__rows">{list}</div>
       </Dialog>
     </SheetScope.Provider>

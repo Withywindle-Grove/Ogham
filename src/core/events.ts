@@ -5,6 +5,7 @@ import type { Db } from './supabase.ts';
 import type { LogLevel } from './eventTags.ts';
 import { readsChanged } from './readFetch.ts';
 import { MOVE_ON_WORDS, WAY_LOG_WORDS } from './moveWords.ts';
+import { groupName } from './partyGroups.ts';
 import { isJoin } from './undo.ts';
 import type { UndoKinds } from './commands.ts';
 import { chargeUnitOf } from './chargeUnit.ts';
@@ -68,6 +69,8 @@ export interface LogNames {
   hoards?: Map<string, string>;
   /** The kinds of the events on the page, by id: what an undo undid ("a drop", "a gift"). */
   eventTypes?: Map<string, string>;
+  /** The group each move between linked places took, by the move's record (`moveGroupsOf` the page's events; the GM's alone), for its Undo's line. */
+  moveGroups?: ReadonlyMap<string, number>;
   /** Characters' lights by the light row's id (M5 step 7): whose it is and what it is now. */
   lights?: Map<string, { who: string; name: string }>;
   /** Statuses by id (M5 step 9): whose it is and its name (its level's, for one with levels). */
@@ -560,6 +563,10 @@ const UNSHOWN_LOG_TYPES: ReadonlySet<string> = new Set([
   'timer.setVoteLength',
 ]);
 
+/** The group of each move between linked places among these events (#2692): an Undo's own event holds only what it changed. */
+export const moveGroupsOf = (events: readonly LogEvent[]): ReadonlyMap<string, number> =>
+  new Map(events.flatMap((e) => (e.targetTable === 'place_moves' && e.before === null && e.targetId ? [[e.targetId, Number(e.after?.group_number ?? 1)] as const] : [])));
+
 /** Whether the log shows a line: not one of a retired or never shown kind, nor the Undo of one (its kind read from `eventTypes`). */
 export function shownInLog(entry: LogEntry, eventTypes: ReadonlyMap<string, string>): boolean {
   if (UNSHOWN_LOG_TYPES.has(entry.main.type)) return false;
@@ -866,14 +873,17 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       // A crossing's Undo (EB7) puts the method back too: its expedition's change may lead the line, so the clock's
       // part is looked for among all of the line's changes.
       const clockBack = main.targetTable === 'campaign_clocks' ? main : entry.events.find((e) => e.targetTable === 'campaign_clocks');
-      if (clockBack && (names.partyMoves?.has(clockBack.revertsEventId ?? '') || names.eventTypes?.get(clockBack.revertsEventId ?? '') === 'place.moveOn')) {
-        const move = names.partyMoves?.get(clockBack.revertsEventId ?? '');
-        if (!entry.events.some((e) => e.targetTable === 'place_moves')) return MOVE_ON_WORDS.playerUndone(move?.from ?? null);
+      const moveUndone = entry.events.find((e) => e.targetTable === 'place_moves');
+      const move = names.partyMoves?.get(clockBack?.revertsEventId ?? '');
+      // Another group's move (#2692) is no move for this reader: the clock went back, and core's words below say so.
+      if (clockBack && (move || ((moveUndone || !names.partyMoves) && names.eventTypes?.get(clockBack.revertsEventId ?? '') === 'place.moveOn'))) {
+        if (!moveUndone) return MOVE_ON_WORDS.playerUndone(move?.from ?? null);
         // The visit the move made is the one marked undone; the visit it left is current again.
         const made = entry.events.find((e) => e.targetTable === 'group_places' && e.after?.undone === true);
         const left = entry.events.find((e) => e.targetTable === 'group_places' && e.after?.moved_on === false);
         const nameOf = (visit: LogEvent | undefined) => (visit ? named(names.placeNames ?? new Map(), names.groupPlaces?.get(String(visit.targetId)), '') : '');
-        return by(MOVE_ON_WORDS.gmUndone(nameOf(made) || move?.to || null, nameOf(left) || move?.from || null));
+        const number = names.moveGroups?.get(moveUndone.targetId ?? '') ?? 1;
+        return by(MOVE_ON_WORDS.gmUndone(number === 1 ? null : groupName(number), nameOf(made) || move?.to || null, nameOf(left) || move?.from || null));
       }
       // A tell undone (K22b, K22h picture 6): the GM's line alone (k22-10), "You undid a reveal: that the Bronze ring is
       // cursed is hidden again." A look edit undone: the GM's too (pick 3).

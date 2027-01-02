@@ -18,7 +18,8 @@
 //   * the words (ruled by the lead, 2026-11-11): a player reads "The party moved on: N turns." or, the place shown,
 //     "The party moved to <players' name>: N turns."; never "moved the clock on". An undone move says so: the GM
 //     reads both places, a player "The party went back." or "The party is back at <name>.";
-//   * a split party is refused with the words to join up first, and moves once joined up again (the app's own count too, #2179);
+//   * one group of a split party goes, the other stays and its players are told of no move (#2692); joined up again, the
+//     party moves (the app's own count too, #2179);
 //   * a move from an old copy of the clock is refused whole (the place doesn't move either); a repeat of the same
 //     request changes nothing more; a place of another campaign, no expedition, or turns that don't fit are refused;
 //   * the logged command and the Undo lists match the app's.
@@ -26,7 +27,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
-import { describeEntry, groupEntries, loadLog, loadLogNames } from '../../src/core/events.ts';
+import { describeEntry, groupEntries, loadLog, loadLogNames, moveGroupsOf } from '../../src/core/events.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
 import { toCharacterRef } from '../../src/modules/characters/commands.ts';
@@ -145,7 +146,7 @@ const stateOf = async (t: Table) => {
 async function logLines(person: Person, campaignId: string): Promise<string[]> {
   const log = await loadLog(asDb(person), campaignId);
   // As the log screen does: the kinds of the events on the page, so an undo's line knows what it undid.
-  const names = { ...(await loadLogNames(asDb(person), campaignId, person.id)), eventTypes: new Map(log!.events.map((e) => [e.id, e.type])) };
+  const names = { ...(await loadLogNames(asDb(person), campaignId, person.id)), eventTypes: new Map(log!.events.map((e) => [e.id, e.type])), moveGroups: moveGroupsOf(log!.events) };
   return groupEntries(log!.events).map((entry) => describeEntry(entry, names, registry));
 }
 /** The GM shows one piece of the place the party is at now, so that place has been shown to the party's players. */
@@ -473,18 +474,40 @@ describe("the move's time is its turns at the campaign's turn length", () => {
   });
 });
 
-describe('a split party (ruled by the lead, 2026-11-11)', () => {
-  it('is refused with the words to join up first, through the app and the function; joined up again, the party moves', async () => {
+describe('a split party (#2692)', () => {
+  const groupAt = async (campaignId: string, group: number) =>
+    (must(await world.admin.from('group_places').select('place_id').eq('campaign_id', campaignId).eq('group_number', group).eq('undone', false).eq('moved_on', false)) as { place_id: string | null }[]).map((v) => v.place_id);
+
+  // Purpose: one group goes and the other keeps its place; only the players of the group that went are given the move, the
+  // others' line says the clock moved on; the one Undo brings that group back.
+  it('one group goes, the other stays, and only its own players are told of the move', async () => {
     const t = await freshTable();
     const group = await ok(as(world.gm, chooseGroup, { character: t.moss, group: null }));
     expect(group).not.toBe(1);
-    const words = 'Join the party up first: for now a move between linked places takes the whole party.';
-    expect(await as(world.gm, moveOn, await rowing(t, 1))).toMatchObject({ ok: false, reason: 'failed', message: words });
-    const direct = await world.gm.db.rpc('move_between_places', { campaign: t.campaignId, place: t.gallery, turns: 1, by_seconds: TURN });
-    expect(direct.error?.message).toBe(words);
-    expect((await visitOf(t.campaignId)).map((v) => v.place_id)).toEqual([t.stair]);
+    expect(await as(world.gm, moveOn, await rowing(t, 1, { group: 9 }))).toMatchObject({ ok: false, message: "That group isn't there any more." });
+    await ok(as(world.gm, moveOn, await rowing(t, 1, { group })));
+    expect([await groupAt(t.campaignId, 1), await groupAt(t.campaignId, group)]).toEqual([[t.stair], [t.gallery]]);
+    expect(await movesOf(t.campaignId)).toMatchObject([{ group_number: group, turns: 1, way_by: 'row' }]);
+    expect((await clockOf(t.campaignId)).seconds).toBe(TURN);
+    expect(await movesFor(world.playerA, t.campaignId)).toEqual([]);
+    expect(await movesFor(world.playerB, t.campaignId)).toMatchObject([{ turns: 1, to_name: null }]);
+    const stayed = (await logLines(world.playerA, t.campaignId)).join('\n');
+    expect(stayed).toContain('moved the clock on 10 minutes');
+    expect(stayed).not.toMatch(/The party moved|Gallery|Rowing/);
+    expect(partyLines(await logLines(world.playerB, t.campaignId))).toEqual(['The party moved on: 1 turn.']);
+    expect(await undoMove(t)).toMatchObject({ ok: true });
+    expect([await groupAt(t.campaignId, 1), await groupAt(t.campaignId, group)]).toEqual([[t.stair], [t.stair]]);
     expect((await clockOf(t.campaignId)).seconds).toBe(0);
-    expect(await movesOf(t.campaignId)).toEqual([]);
+    expect(await logLines(world.gm, t.campaignId)).toContain(`You undid the move to ${THERE}: Group ${group} is back at ${START}.`);
+    expect(partyLines(await logLines(world.playerA, t.campaignId))).toEqual([]);
+    // An app from before this rule names no group: the party's own goes, and the other stays.
+    must(await world.gm.db.rpc('move_between_places', { campaign: t.campaignId, place: t.gallery, turns: 1, by_seconds: TURN }));
+    expect([await groupAt(t.campaignId, 1), await groupAt(t.campaignId, group)]).toEqual([[t.gallery], [t.stair]]);
+  });
+
+  it('joined up again, the group that ended is not counted, and the party moves', async () => {
+    const t = await freshTable();
+    const group = await ok(as(world.gm, chooseGroup, { character: t.moss, group: null }));
     // What Move on counts before it sends anything (#2179): the group that joined up keeps its visit open, and is not counted.
     const openVisits = async () => (must(await world.gm.db.from('group_places').select('group_number').eq('campaign_id', t.campaignId).eq('undone', false).eq('moved_on', false).order('group_number')) as { group_number: number }[]).map((v) => v.group_number);
     const counted = async () => [...(await loadGroupsInPlay(asDb(world.gm), t.campaignId, await openVisits()))!];

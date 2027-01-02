@@ -1,5 +1,5 @@
 // Move on's wiring, its data and rules (piece 5b-0; dec-4 pieces b and d; pt-f2, pt-f3): the ways from here, each way's
-// time in turns, the split party's refusal, and the GM's read through the stand-in database, as Travel lists it (the
+// time in turns, and the GM's read through the stand-in database, as Travel lists it (the
 // words of its rows alone: travelRows.test.ts). Invented places, links and people only.
 import { describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
@@ -11,7 +11,7 @@ import { FALLBACK_MODES, pointToPoint } from './modes.ts';
 import { wayMoveOf } from './moveOnRows.ts';
 import { loadReadablePlaceEntry } from './placePlay.ts';
 import { farEntryOf, loadMoveOnChecked } from './moveOnOpen.ts';
-import { hasWayOn, loadMoveOn, moveBlocked, openRoutes, moveTime, SPLIT_PARTY_WORDS, stepUnitHere, stepUnitOfWays, waysFrom, type MoveOnRead } from './moveOnWays.ts';
+import { hasWayOn, loadMoveOn, openRoutes, moveTime, stepUnitHere, stepUnitOfWays, waysFrom, type MoveOnRead } from './moveOnWays.ts';
 import { travelRowsOf } from './travelRows.ts';
 
 const route = (id: string, from: string, to: string, extra: Partial<Route> = {}): Route => ({ id, from, to, hidden: false, oneWay: false, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }], ...extra });
@@ -120,16 +120,6 @@ describe('a way’s time in the campaign’s turns', () => {
   it('refuses no time and part of a turn', () => {
     expect(moveTime({ value: 0, unit: 'turn' }, 0, units)).toEqual({ refusal: expect.stringMatching(/at least 1 turn/) });
     expect(moveTime({ value: 3, unit: 'round' }, 0, units)).toEqual({ refusal: expect.stringMatching(/whole number of turns/) });
-  });
-});
-
-describe('a split party', () => {
-  // Purpose: while the party is in two groups, Move on gives the ruled refusal (pt-f3 point 3) for its pop-up; one
-  // group moves.
-  it('is refused with the ruled words; one group goes', () => {
-    expect(moveBlocked(2)).toBe(SPLIT_PARTY_WORDS);
-    expect(SPLIT_PARTY_WORDS).toBe('Join the party up first: for now a move between linked places takes the whole party.');
-    expect(moveBlocked(1)).toBeNull();
   });
 });
 
@@ -438,7 +428,6 @@ describe('the GM’s read', () => {
     await t.world.db.rpc('choose_party_group', { actor: moss });
     t.visit('visit-g2', 'place-islet', 2);
     expect(await groups()).toBe(2);
-    expect(moveBlocked(2)).toBe(SPLIT_PARTY_WORDS);
     const row = t.world.tables.actors.find((a) => a.id === moss)!;
     row.status = 'dead';
     expect(await groups()).toBe(1);
@@ -452,8 +441,19 @@ describe('the GM’s read', () => {
     expect(await groups()).toBeUndefined();
   });
 
-  // Purpose (#2179): the party's own group, group 1, always counts, as the database's check has it: with nobody left in
-  // play there and the others in Group 2, the move is still refused before it is sent.
+  // Purpose (#2692): for one group of a split party the ways are those from where that group stands; for a group that stands
+  // nowhere there is no read, never another group's ways.
+  it('reads the ways from the place of the group it is asked for', async () => {
+    const t = await mere();
+    const db = t.world.db as unknown as Db;
+    await t.world.db.rpc('choose_party_group', { actor: t.world.addCharacter(t.campaign, 'Moss') });
+    t.visit('visit-g2', 'place-islet', 2);
+    const here = async (group?: number) => (await loadMoveOn(db, t.campaign, t.expedition, undefined, undefined, undefined, group))?.here.entryId;
+    expect([await here(), await here(1), await here(2), await here(3)]).toEqual(['jetty', 'jetty', 'islet', undefined]);
+  });
+
+  // Purpose (#2179): the party's own group, group 1, always counts: with nobody left in play there and the others in
+  // Group 2, the party still counts as split.
   it('counts the party’s own group though nobody in play is in it', async () => {
     const t = await mere();
     const moss = t.world.addCharacter(t.campaign, 'Moss');

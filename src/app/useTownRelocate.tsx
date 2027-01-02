@@ -45,7 +45,7 @@ interface TownRelocate {
 }
 
 export function useTownRelocate({ db, user, campaignId, expeditionId, group, groupLabel, away, placeId, night, coming, units, places, chain, regionalTables, entries, move, explain, onChanged }: TownRelocate): { words: string; tap: () => Promise<void>; sheet: ReactNode } {
-  const travel = useTravelAhead({ db, userId: user.id, campaignId, expeditionId, placeId: away && !coming ? placeId : null, entries });
+  const travel = useTravelAhead({ db, userId: user.id, campaignId, expeditionId, group, placeId: away && !coming ? placeId : null, entries });
   const markRoom = (at: PackPlace) => markAtRoom(db, user, campaignId, group, { packId: at.packId, entryId: at.entryId }, regionalTables);
   const words = `Relocate ${groupLabel ?? 'party'}`;
   const relocate = useRelocate({

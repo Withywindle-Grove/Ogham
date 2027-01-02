@@ -328,20 +328,26 @@ describe('Move on: refusals change nothing', () => {
     expect(await runCommand(registry, t.world.db, t.gm, moveOn, rowing(t, 1, { seconds: 900 }))).toMatchObject({ ok: true, value: { clock: { seconds: 900 } } });
   });
 
-  // Purpose: a split party can't move between linked places in this cut: the refusal says to join up, and nothing moves.
-  it('a split party is refused with the words to join up first', async () => {
-    const moss = t.world.addCharacter(t.campaign, 'Moss', { ownerId: t.sam.id });
-    t.world.tables.party_groups.push({ id: 'group-2', campaign_id: t.campaign, number: 2 });
-    t.world.tables.party_group_members.push({ id: moss, actor_id: moss, campaign_id: t.campaign, group_number: 2, version: 1 });
+  // Purpose (#2692): one group of a split party goes, and the other keeps its place. The GM's line names the group; a player
+  // of the other group reads that the clock moved on, and nothing of a move, in the move's line and in its Undo's. A group
+  // that is not there is refused, and nothing moves.
+  it('one group of a split party goes, and the others read only the clock', async () => {
+    const moss = t.world.addCharacter(t.campaign, 'Moss');
+    await t.world.db.rpc('choose_party_group', { actor: moss });
     const before = currentPlace(t);
-    expect(await runCommand(registry, t.world.db, t.gm, moveOn, rowing(t, 1))).toMatchObject({
-      ok: false,
-      reason: 'failed',
-      message: 'Join the party up first: for now a move between linked places takes the whole party.',
-    });
-    expect(currentPlace(t)).toBe(before);
+    expect(await runCommand(registry, t.world.db, t.gm, moveOn, rowing(t, 3, { group: 9 }))).toMatchObject({ ok: false, message: "That group isn't there any more." });
     expect(clockOf(t).seconds).toBe(0);
-    expect(t.world.tables.place_moves).toEqual([]);
+    expect(await runCommand(registry, t.world.db, t.gm, moveOn, rowing(t, 3, { group: 2 }))).toMatchObject({ ok: true });
+    expect(currentPlace(t)).toBe(before);
+    expect(t.world.tables.group_places.find((g) => g.group_number === 2 && !g.moved_on && !g.undone)?.place_id).toBe(t.gallery);
+    expect(clockOf(t).seconds).toBe(3 * TURN);
+    expect((await logLines(t, t.gm)).filter((line) => line.includes('moved Group 2'))).toEqual([expect.stringMatching(/^You moved Group 2 to The Moth Gallery: Rowing, 3 turns\./)]);
+    const samReads = async () => (await logLines(t, t.sam)).join('\n');
+    expect(await samReads()).toContain('Priya moved the clock on 30 minutes.');
+    expect(await samReads()).not.toMatch(/The party moved|Group 2 to|Gallery|Rowing/);
+    t.world.signInAs(t.gm.id);
+    expect(await undoMove(t)).toMatchObject({ ok: true });
+    expect(await samReads()).not.toMatch(/The party went back|is back at/);
   });
 
   // Purpose: the same request sent twice (a retry after a lost answer) moves the party and the clock once.

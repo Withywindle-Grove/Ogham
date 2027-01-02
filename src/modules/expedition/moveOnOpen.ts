@@ -22,16 +22,16 @@ const startKey = (start: Start) => {
  * ST3c), so the ways' reads start at once, while the same rows are read afresh beside them; the read from the slice is
  * kept only where the fresh rows match it, and read again from them where they don't (a slice not yet answered after
  * a change). So it answers as `loadMoveOn` without `from` does, two round trips sooner when the slice is current.
- * Without `from`, it is `loadMoveOn`. `atHand` is `loadMoveOn`'s.
+ * Without `from`, it is `loadMoveOn`. `atHand` and `group` are `loadMoveOn`'s.
  */
-export async function loadMoveOnChecked(db: Db, campaignId: string, expeditionId: string, from: MoveOnFrom | null, atHand?: (packId: string) => LocationsAtHand | null): Promise<MoveOnRead | null> {
-  const fromFresh = () => loadMoveOn(db, campaignId, expeditionId, undefined, undefined, atHand);
+export async function loadMoveOnChecked(db: Db, campaignId: string, expeditionId: string, from: MoveOnFrom | null, atHand?: (packId: string) => LocationsAtHand | null, group?: number): Promise<MoveOnRead | null> {
+  const fromFresh = () => loadMoveOn(db, campaignId, expeditionId, undefined, undefined, atHand, group);
   if (!from) return fromFresh();
   const [guess, fresh, freshStates, sliceStart] = await Promise.all([
-    loadMoveOn(db, campaignId, expeditionId, from, undefined, atHand),
-    moveOnStart(db, campaignId, expeditionId),
+    loadMoveOn(db, campaignId, expeditionId, from, undefined, atHand, group),
+    moveOnStart(db, campaignId, expeditionId, undefined, group),
     db.from('way_states').select('route_entry_id, state, pack_id').eq('campaign_id', campaignId).eq('undone', false),
-    moveOnStart(db, campaignId, expeditionId, from),
+    moveOnStart(db, campaignId, expeditionId, from, group),
   ]);
   if (!fresh) return null;
   const packId = String(fresh.herePlace.data.pack_id);

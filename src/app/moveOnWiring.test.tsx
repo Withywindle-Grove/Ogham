@@ -14,8 +14,8 @@
 //   - The strip's one Undo puts back the place, the clock and the move's card lines (Departure 3).
 //   - The sheet closes at the tap, before the answer (#2302); a move the database refuses (a stale
 //     clock) says why, and the party and the clock are where they were.
-//   - While the party is split, nothing is sent and the caller gets the ruled words for its pop-up (pt-f3 point 3); the
-//     sheet reads from group 1's place even when group 2 arrived at its own place later.
+//   - While the party is split (#2692), the page's group goes from its own place, under a title that names it, with its own
+//     place's check alone, and one Undo brings it back; the other group stays, also where both stand at one place.
 //   - Once the party has joined up again, the group that ended is not counted, and one tap moves the party (#2179).
 //   - At a Location the pack marks a way out, End expedition ends the expedition through the strip, with Undo; with no
 //     mark there is no such row (B10).
@@ -32,7 +32,6 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STALE, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { SPLIT_PARTY_WORDS } from '../modules/expedition/moveOnWays.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { endAtSettlement, endButton, endSheet, typeEndPlace } from '../testing/endExpedition.ts';
 import { travelProps, travelRow } from '../testing/travel.ts';
@@ -298,38 +297,75 @@ describe('Move on, wired to the time strip', () => {
     expect(world.tables.places.some((p) => p.pack_entry_id === 'cave')).toBe(false);
   }, 30000);
 
-  it('while the party is split, sends nothing and gives the ruled words for the pop-up', async () => {
+  /** Moss goes off as Group 2, to stand at `place`. */
+  async function split(t: Table, place: string) {
+    await world.db.rpc('choose_party_group', { actor: world.addCharacter(t.campaign, 'Moss') });
+    t.visit('visit-g2', place, 2);
+  }
+  const placeOfGroup = (t: Table, n: number) => world.tables.group_places.find((g) => g.campaign_id === t.campaign && g.group_number === n && !g.moved_on && !g.undone)?.place_id;
+  const asGroup2 = { group: 2, groupLabel: 'Group 2' } as const;
+
+  // Purpose (#2692): with two groups at two places, Travel on Group 2's page lists the ways from where Group 2 stands, its
+  // title names the group, and a tap moves that group alone: the record and the toast say so, the check that follows is its
+  // own place's, once, and one Undo brings that group back.
+  it('while the party is split, the page’s group goes from its own place, with its own check, and the other stays', async () => {
     const t = await table();
-    const moss = world.addCharacter(t.campaign, 'Moss');
-    await world.db.rpc('choose_party_group', { actor: moss });
-    t.visit('visit-g2', 'place-islet', 2);
-    // Group 2 reached the Islet after group 1 reached the Jetty (a minute later, always): the sheet still reads from
-    // group 1's place, the database ordering by group first. Before, both visits took the clock's millisecond, and when
-    // a slow machine let the clock tick between them the stand-in database put group 2 first (cleanup-flaky-2).
-    world.tables.group_places.find((g) => g.id === 'visit-g2')!.created_at = new Date(Date.now() + 60000).toISOString();
-    render(<Page t={t} />);
+    const islet = world.tables.library_entries.find((e) => e.pack_entry_id === 'islet')!;
+    islet.data = { ...(islet.data as Record<string, unknown>), encounterCheck: { name: 'Mudlarks', chance: { die: 'd6', on: [1, 2] }, when: 'eachMove', replacesScheduled: true } };
+    await split(t, 'place-islet');
+    const before = clock(t);
+    render(<Page t={t} wiring={asGroup2} />);
     const user = userEvent.setup();
-    await user.click(await within(await sheet()).findByRole('button', { name: ISLET }));
-    expect((await screen.findByTestId('blocked')).textContent).toBe(SPLIT_PARTY_WORDS);
-    expect(moves(t)).toHaveLength(0);
+    const list = within(await screen.findByRole('dialog', { name: 'Move on: Group 2' }));
+    await user.click(list.getByRole('button', { name: travelRow('1. The Jetty', 'rowing, 10 minutes') }));
+    await waitFor(() => expect(moves(t)).toHaveLength(1));
+    expect(moves(t)[0]).toMatchObject({ group_number: 2, from_group_place_id: 'visit-g2', turns: 1, way_name: 'Rowing' });
+    expect([placeOfGroup(t, 1), placeOfGroup(t, 2)]).toEqual(['place-jetty', 'place-jetty']);
+    expect(clock(t)).toBe(before + TURN);
+    await waitFor(() => expect(document.querySelector('.toast')?.textContent).toContain('Group 2 moved to The Jetty'));
+    expect(document.querySelector('.toast__detail')?.textContent).toBe('Rowing, 1 turn. Then Mudlarks, 2 in 6.');
+    const due = within(await screen.findByRole('region', { name: /^Due/ }));
+    expect(await due.findByRole('button', { name: 'Miss, Mudlarks, now, Group 2' })).toBeTruthy();
+    expect(due.getAllByRole('button', { name: /^Miss, / })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(moves(t)).toHaveLength(0));
+    expect([placeOfGroup(t, 1), placeOfGroup(t, 2)]).toEqual(['place-jetty', 'place-islet']);
+    expect(clock(t)).toBe(before);
   }, 30000);
 
-  // Purpose (final review of the Scene, C7 nit 4): at a place with no ways on, Somewhere else says the same words to a split
-  // party, and the picker, which would set down one group alone, does not open; the whole party gets the picker.
-  it.each([true, false])('Somewhere else asks a split party to join up first (split: %s)', async (split) => {
+  // Purpose (#2692): with two groups at one place, the tap takes the page's group and leaves the other where it is.
+  it.each([1, 2])('with two groups at one place, Group %s goes alone', async (n) => {
+    const t = await table();
+    await split(t, 'place-jetty');
+    render(<Page t={t} wiring={{ group: n, groupLabel: `Group ${n}` }} />);
+    await userEvent.setup().click(await within(await sheet()).findByRole('button', { name: ISLET }));
+    await waitFor(() => expect(moves(t)).toHaveLength(1));
+    expect(placeOfGroup(t, n)).toBe('place-islet');
+    expect(placeOfGroup(t, 3 - n)).toBe('place-jetty');
+  }, 30000);
+
+  // Purpose (#2692): a group's way with an obstacle asks as for the party, and Yes takes that group alone, with its extra turns.
+  it('a way with an obstacle asks for the group, and Yes moves it alone', async () => {
+    const t = await table();
+    await split(t, 'place-jetty');
+    render(<Page t={t} wiring={asGroup2} />);
+    const user = userEvent.setup();
+    await user.click(await within(await sheet()).findByRole('button', { name: CAVE }));
+    await user.click(within(await sheet()).getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(moves(t)).toHaveLength(1));
+    expect(moves(t)[0]).toMatchObject({ group_number: 2, turns: 4 });
+    expect(placeOfGroup(t, 1)).toBe('place-jetty');
+  }, 30000);
+
+  // Purpose (#2177, #2692): at a place with no ways on, Somewhere else opens the picker, for one group of a split party too.
+  it.each([true, false])('Somewhere else opens the picker (split: %s)', async (apart) => {
     const t = await table();
     world.tables.library_entries = world.tables.library_entries.filter((e) => e.kind !== 'route');
-    if (split) {
-      await world.db.rpc('choose_party_group', { actor: world.addCharacter(t.campaign, 'Moss') });
-      t.visit('visit-g2', 'place-islet', 2);
-      world.tables.group_places.find((g) => g.id === 'visit-g2')!.created_at = new Date(Date.now() + 60000).toISOString();
-    }
+    if (apart) await split(t, 'place-islet');
     const onElsewhere = vi.fn();
-    render(<Page t={t} wiring={{ onElsewhere }} />);
+    render(<Page t={t} wiring={{ onElsewhere, ...(apart ? asGroup2 : {}) }} />);
     await userEvent.setup().click(await within(await sheet()).findByRole('button', { name: /^Somewhere else/ }));
-    if (split) expect((await screen.findByTestId('blocked')).textContent).toBe(SPLIT_PARTY_WORDS);
-    else expect(screen.queryByTestId('blocked')).toBeNull();
-    expect(onElsewhere).toHaveBeenCalledTimes(split ? 0 : 1);
+    expect(onElsewhere).toHaveBeenCalledTimes(1);
   }, 30000);
 
   // Purpose (#2179): a party that split and joined up again moves on, though the group that ended keeps its last visit
