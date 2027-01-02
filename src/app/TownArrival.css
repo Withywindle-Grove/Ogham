@@ -126,7 +126,7 @@
 /* A tap anywhere closes a player's: this button is for the keyboard and a screen reader, and is seen while it has the focus. */
 .arrival__close {
   position: absolute;
-  inset-block-start: calc(var(--space-4) + env(safe-area-inset-top));
+  inset-block-start: var(--top-clear);
   inset-inline-end: var(--space-4);
   color: var(--arrival-ink);
 }

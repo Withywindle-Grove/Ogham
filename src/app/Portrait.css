@@ -125,7 +125,7 @@
 .dialog__head + .portrait-picker .portrait-picker__chosen > .portrait {
   align-self: center;
   /* The screen's height less the pop-up's margins and padding, its title, its two rows of buttons and three gaps. */
-  --portrait-room: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2 * var(--dialog-pad) - 3 * var(--tap-step) - 3 * var(--pad));
+  --portrait-room: calc(100dvh - 2 * var(--gutter) - var(--top-clear) - env(safe-area-inset-bottom) - 2 * var(--dialog-pad) - 3 * var(--tap-step) - 3 * var(--pad));
   --portrait-least: calc(2 * var(--space-8));
   width: min(var(--portrait-own, var(--portrait-least)), 100vw - 2 * var(--gutter) - 2 * var(--dialog-pad-side), max(var(--portrait-least), var(--portrait-room)));
   height: auto;

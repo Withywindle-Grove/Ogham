@@ -360,6 +360,11 @@
   --tile-button-max: 320px;
   --prepared-cast-width: calc(112px * var(--text-scale, 1)); /* Cast on a prepared spell (104-A1, #2141) */
   --tab-bar: 62px;
+  /* The window's edges. At the top: 24 px stay empty on every screen, or the device's own inset where that is larger
+     (the clock and the battery, #2161). At a page's end: the toast's height with 12 px over and under it (#539, ds4-9),
+     one row here, and on a phone (the end of this file) two: its words, and Undo under them. */
+  --top-clear: max(var(--space-5), env(safe-area-inset-top, 0px));
+  --toast-room: calc(var(--tap) + var(--space-2) + 3 * var(--space-3));
   /* A Scene fact tile's narrowest (S4): its icon, padding and a 20 px value such as "On every move", whole on one line;
      scaled with the device's text size. */
   --fact-tile: calc(216px * var(--text-scale, 1));
@@ -731,4 +736,11 @@
   --star-line-light: rgb(255 255 255 / 22%);
   --star-line-dark: rgb(0 0 0 / 90%);
   --moon: #dfe5ef;
+}
+
+/* On a phone the toast's button drops under its words (tr-5), so a page's end has room for the two rows (#539). */
+@media (max-width: 599px) {
+  :root {
+    --toast-room: calc(2 * var(--tap) + 2 * var(--space-2) + 3 * var(--space-3));
+  }
 }

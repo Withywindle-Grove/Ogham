@@ -32,8 +32,8 @@ async function scrollTo(page: Page, y: number) {
   }, y);
 }
 
-/** The row's bottom edge on screen, what hangs below its bar included: at or under 0 (plus the safe area, none here) it
- * has slid away. */
+/** The row's bottom edge on screen, what hangs below its bar included: at or above the 24 px that stay empty at the
+ * window's top (#2161), it has slid away. */
 const rowBottom = (page: Page) => row(page).evaluate((el) => el.getBoundingClientRect().bottom);
 
 async function openPlayerScene(page: Page) {
@@ -56,7 +56,7 @@ async function scrollDown(page: Page) {
       return page.locator('.top-row--away').count();
     })
     .toBe(1);
-  await expect.poll(() => rowBottom(page)).toBeLessThanOrEqual(1);
+  await expect.poll(() => rowBottom(page)).toBeLessThanOrEqual(25);
   return max;
 }
 

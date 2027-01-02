@@ -42,7 +42,18 @@ describe('a table sheet on a tablet (T4)', () => {
 // Pop-ups fit the screen (FX2-7, #748; frame 72-B3). The real-browser check is tests/layout/popupsFit.spec.ts; these
 // keep the rules it rests on from being dropped by a later edit.
 describe('pop-ups fit the screen (FX2-7)', () => {
-  const safe = 'env(safe-area-inset-top) - env(safe-area-inset-bottom)';
+  const safe = 'var(--top-clear) - env(safe-area-inset-bottom)';
+
+  // Purpose (#2161): the space at the top is the larger of 24 px and the device's own inset, never their sum, and it has
+  // one home: no other stylesheet of the app reads the inset itself.
+  it('the top of the window has one token, the larger of 24 px and the inset', () => {
+    const tokens = fs.readFileSync('./src/ui/tokens.css', 'utf8');
+    expect(tokens).toContain('--top-clear: max(var(--space-5), env(safe-area-inset-top, 0px));');
+    const sheets = Object.entries(import.meta.glob<string>(['../**/*.css', '!../gallery/**'], { query: '?raw', import: 'default', eager: true }));
+    expect(sheets.length).toBeGreaterThan(50);
+    for (const path of ['src/app/TopRow.css', 'src/app/LogPanel.css', 'src/app/TownArrival.css']) expect(fs.readFileSync(`./${path}`, 'utf8')).toContain('var(--top-clear)');
+    expect(sheets.filter(([path, text]) => !path.endsWith('/tokens.css') && text.includes('safe-area-inset-top')).map(([path]) => path)).toEqual([]);
+  });
 
   it('a card is never taller than the screen less its margins and the safe areas (B20)', () => {
     expect(rule('.dialog')).toContain(`max-height: calc(100dvh - 2 * var(--gutter) - ${safe})`);
@@ -54,7 +65,7 @@ describe('pop-ups fit the screen (FX2-7)', () => {
 
   it('a centred card keeps clear of the notch and the home bar (B20)', () => {
     const backdrop = rule('.dialog__backdrop');
-    expect(backdrop).toContain('env(safe-area-inset-top)');
+    expect(backdrop).toContain('var(--top-clear)');
     expect(backdrop).toContain('env(safe-area-inset-bottom)');
   });
 

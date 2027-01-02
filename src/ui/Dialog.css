@@ -7,7 +7,7 @@
   align-items: center;
   justify-content: center;
   /* Clear of the notch and the home bar too (B20, FX2-7): a card centred here never reaches under either. */
-  padding: calc(var(--gutter) + env(safe-area-inset-top)) var(--gutter) calc(var(--gutter) + env(safe-area-inset-bottom));
+  padding: calc(var(--gutter) + var(--top-clear)) var(--gutter) calc(var(--gutter) + env(safe-area-inset-bottom));
   background: var(--scrim);
 }
 
@@ -26,7 +26,7 @@
   flex-direction: column;
   gap: var(--gap);
   width: min(var(--popup-width-min), 100%);
-  max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 2 * var(--gutter) - var(--top-clear) - env(safe-area-inset-bottom));
   overflow-y: auto;
   padding: var(--dialog-pad) var(--dialog-pad-side) var(--dialog-pad-end);
   border-radius: var(--radius-sheet);
@@ -457,7 +457,7 @@
    PC) and the screen's height, so its body takes what the head leaves; the whole screen on a phone (below). */
 .dialog--picture {
   width: min(var(--card-widest), 100%);
-  height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  height: calc(100dvh - 2 * var(--gutter) - var(--top-clear) - env(safe-area-inset-bottom));
   overflow: hidden;
 }
 
@@ -492,7 +492,7 @@
     height: 100dvh;
     max-height: none;
     border-radius: 0;
-    padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
+    padding-top: calc(var(--dialog-pad) + var(--top-clear));
     --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 
@@ -511,7 +511,7 @@
     height: 100dvh;
     max-height: none;
     border-radius: 0;
-    padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
+    padding-top: calc(var(--dialog-pad) + var(--top-clear));
     --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 }
@@ -558,7 +558,7 @@
    Players column's fix. */
 @media (min-width: 700px) {
   .dialog--sheet {
-    max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 2 * var(--gutter) - var(--top-clear) - env(safe-area-inset-bottom));
     --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 }
@@ -609,7 +609,7 @@
   background: var(--page);
   box-shadow: none;
   overflow: hidden;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--top-clear);
   padding-bottom: env(safe-area-inset-bottom);
 }
 
@@ -711,7 +711,7 @@
   border-radius: 0;
   --dialog-ground: var(--sheet);
   border-inline-end: var(--line-hair) solid var(--rule);
-  padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
+  padding-top: calc(var(--dialog-pad) + var(--top-clear));
   --dialog-pad-end: env(safe-area-inset-bottom);
   overscroll-behavior: contain;
 }

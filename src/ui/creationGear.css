@@ -168,7 +168,7 @@
    its right, under it on a phone. */
 .add-item__search {
   position: sticky;
-  top: var(--top-row-h, 0px);
+  top: var(--top-row-h, var(--top-clear));
   z-index: 2;
   display: grid;
   align-items: center;
