@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: motion effects, ticket MOT1 (`docs/specs/motion.md`, #2820)
-absorbed-into: `docs/design/look.md` and `docs/06-screens-and-design.md` (The standard look, Row of choices) as ruled, not built; the Button row's own row changes with the ticket
+absorbed-into: `docs/design/look.md` and `docs/06-screens-and-design.md` (The standard look, Row of choices) and the Button row's own row, built with #2820
 supersedes: in part `design-standard-2026-12-27.md` (std-7) and `shared-parts-2026-12-27.md` (prt-2): the look of a joined row in which one part is chosen. How the row takes more lines (std-12, prt-12) stays
 ---
 
@@ -17,5 +17,6 @@ Francis, 23:26 UTC, with a picture: "Change my button groups to look like this w
 | std-51c | With nothing chosen yet, every word is in ink, so that the row does not look switched off | Claude; on the same drawing |
 | std-51d | A part with a tone of its own (a trap's state) tints the pill | Claude; on the same drawing |
 | std-51e | These keep their look: a row whose parts act at once, other buttons side by side, − and +, the toggle, a picked chip or list row, and the phone's tab bar | Claude; told to Francis, 23:30 UTC |
+| std-51f | In the GM's pop-up of a shop, a make that players do not see has a closed eye before its word, chosen or not: muted words no longer set it apart | Francis, by a card with the picture, 23:55 UTC: "Yes, a closed eye" |
 
 The choice is never shown by color alone: the pill has its shadow, and its words are bold. The words have a contrast of at least 4.5:1 on the track and on the pill, in light and in dark.

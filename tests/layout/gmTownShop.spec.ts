@@ -55,14 +55,18 @@ for (const width of [1180, 375] as const) {
         await shot(page, 'foot');
       });
 
-      // Purpose: a make that players do not see is quiet, and its eye is shut; a tap opens it.
+      // Purpose: a make that players do not see has a closed eye before its word (std-51f), and its eye is shut; a tap opens
+      // it, and the closed eye goes.
       test('a make that is shut', async ({ page }) => {
         await openShop(page, 'place');
         const make = page.getByRole('button', { name: 'Moon-dipped, not shown to players' });
+        await expect(make.locator('svg')).toHaveCount(1);
+        await expect(page.getByRole('button', { name: 'Plain', exact: true }).locator('svg')).toHaveCount(0);
         await make.click();
         await shot(page, 'shut-make');
         await page.getByRole('switch', { name: 'Show players: Moon-dipped' }).click();
         await expect(page.getByRole('button', { name: 'Moon-dipped', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Moon-dipped', exact: true }).locator('svg')).toHaveCount(0);
         await clean(page);
       });
 
