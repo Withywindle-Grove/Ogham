@@ -1,10 +1,11 @@
 // The party circle (S12 of the whole-Scene plan; mc-1, mc-5, mc-6; pictures R1 and page 16 T10): one character in the
 // marching order. Circles only (#1128; Francis, 11 Dec 2026, ruled in for 20 Dec without a drawing): the portrait, or
 // initials (two letters where they clash, mc-5); a lit light's ring draining round it in the lit-light glow, its halo
-// still (mc-6), and a flame on its badge. No name, hit points, light words or statuses beside it: the whole circle is
+// still (mc-6), and a flame on its badge; at the top left the mark of who is hurt (#1284). No name, hit points, light words or statuses beside it: the whole circle is
 // one button whose label says them to a screen reader (only what this viewer may see, hard rule 5), and a tap opens
 // the character overview, which shows them. No "You" tag (ds-12).
 import type { Db } from '../core/supabase.ts';
+import type { Hurt } from '../modules/characters/hp.ts';
 import { ringArc } from '../modules/expedition/statusLook.ts';
 import { Icon, StatusIcon, type IconName } from '../ui/icons.tsx';
 import { Portrait } from './Portrait.tsx';
@@ -34,6 +35,7 @@ export function PartyCircle({
   you = false,
   toggle,
   icon,
+  hurt = null,
 }: {
   db: Db;
   campaignId: string;
@@ -58,6 +60,11 @@ export function PartyCircle({
    * Party XP, the sack). With `toggle`, as any toggle.
    */
   icon?: IconName;
+  /**
+   * The mark at the top left (#1284; 137-1): a red skull for down, a drop for half of the hit points or less. Given only
+   * where this viewer may see the character's hit points (hard rule 5); `label` says it in words.
+   */
+  hurt?: Hurt | null;
 }) {
   const arc = light ? ringArc(light.fraction, RING_BOX, RING_STROKE) : null;
   return (
@@ -88,6 +95,11 @@ export function PartyCircle({
         {light && (
           <span className="party-circle__badge">
             <StatusIcon name="flame" size={16} />
+          </span>
+        )}
+        {hurt && (
+          <span className={`party-circle__hurt party-circle__hurt--${hurt}`}>
+            <StatusIcon name={hurt === 'down' ? 'skull' : 'drop'} size={16} />
           </span>
         )}
         {toggle?.chosen && toggle.words !== undefined && (

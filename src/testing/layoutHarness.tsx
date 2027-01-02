@@ -4016,6 +4016,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 14, hp_max: 18 });
     Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 12, hp_max: 12 });
     const [tam, orrin, pell, briar] = ids as [string, string, string, string];
+    // &hurt=1 (#1284, 137-1): the River rules mark Down at 0; Wren and Orrin are at half or less, Pell is down.
+    if (new URLSearchParams(window.location.search).get('hurt') === '1') {
+      Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>, { death: { at: 0 } });
+      for (const [id, now] of [[wren, 8], [orrin, 5], [pell, 0]] as const) Object.assign(world.tables.actors.find((a) => a.id === id)!, { hp_current: now });
+    }
     const ranksFlag = new URLSearchParams(window.location.search).get('ranks');
     const rows = ranksFlag === 'single' ? [[wren], [tam], [ash], [pell], [orrin], [briar]] : ranksFlag === 'four' ? [[wren, tam], [ash], [pell, orrin], [briar]] : [[wren, tam], [ash], [pell, orrin, briar]];
     world.tables.marching_orders.push({ id: 'marching-six', campaign_id: campaign, group_number: 1, rows, presets: [], last_preset: null, locked: false, version: 1 });

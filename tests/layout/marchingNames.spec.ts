@@ -37,7 +37,7 @@ for (const size of [
         await expect(long).toHaveCount(1);
         await expect(long).toHaveText(/^\S{1,2}$/);
         await expect(card(page).locator('.marching__rows').getByText(LONG)).toHaveCount(0);
-        await expect(card(page).getByRole('button', { name: /^Old Mother Heronfoot, 0 of 999 hit points/ })).toHaveCount(1);
+        await expect(card(page).getByRole('button', { name: /^Old Mother Heronfoot, half or less, 0 of 999 hit points/ })).toHaveCount(1);
         await expect(card(page).getByText('0 of 999')).toHaveCount(0);
 
         expect(await layoutProblems(page)).toEqual([]);

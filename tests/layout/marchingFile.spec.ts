@@ -121,7 +121,7 @@ for (const size of [
       test('a long name: initials in the file, the whole name in the label', async ({ page }) => {
         await openScene(page, 'player', '&party=names');
         await expect(card(page).getByRole('button', { name: /^Bartholomew Reedwater-Finch of the Lower Fens, / })).toHaveText(/^\S{1,2}$/);
-        await expect(card(page).getByRole('button', { name: /^Old Mother Heronfoot, 0 of 999 hit points/ })).toHaveCount(1);
+        await expect(card(page).getByRole('button', { name: /^Old Mother Heronfoot, half or less, 0 of 999 hit points/ })).toHaveCount(1);
         await expect(card(page).getByText('0 of 999')).toHaveCount(0);
         await expectFileFits(page);
         expect(await layoutProblems(page)).toEqual([]);
@@ -187,6 +187,103 @@ test.describe("the GM's hidden button (1180, light)", () => {
     expect(hidden.height).toBeLessThanOrEqual(1);
   });
 });
+
+// The marks of who is hurt (#1284; page 137, 137-1) and the bar where a dragged circle lands (#1122; 137-2), approved
+// 2027-01-02, with six circles: Wren (her light lit) and Orrin at half or less, Pell down.
+for (const size of [
+  { name: 'tablet', width: 1180, height: 820 },
+  { name: 'phone', width: 375, height: 812 },
+] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`who is hurt, and where a circle lands (${size.name}, ${scheme})`, () => {
+      test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
+
+      // Purpose (mmo-1, mmo-2): a skull on Pell, a drop on Wren and on Orrin, nothing on the others, for the GM and for a
+      // player who sees them; each mark lies whole inside the card, and each circle's letter stays readable: a mark takes
+      // at most a tenth of any letter's box and never its middle.
+      for (const as of ['gm', 'player'] as const) {
+        test(`${as}: a skull and two drops, and each letter stays readable`, async ({ page }) => {
+          await openScene(page, as, '&party=six&hurt=1');
+          await expect(file(page).locator('.party-circle__hurt')).toHaveCount(3);
+          await expect(file(page).getByRole('button', { name: /^Pell, down, 0 of 9/ }).locator('.party-circle__hurt--down')).toBeVisible();
+          for (const name of [/^Wren of the Lantern Wardens, half or less, /, /^Orrin, half or less, /]) await expect(file(page).getByRole('button', { name }).locator('.party-circle__hurt--half')).toBeVisible();
+          await expectFileFits(page);
+          const cover = await card(page).evaluate((section) => {
+            const frame = section.getBoundingClientRect();
+            const marks = [...section.querySelectorAll('.party-circle__hurt')].map((m) => m.getBoundingClientRect());
+            const letters = [...section.querySelectorAll('.party-circle .portrait')].map((p) => {
+              const range = document.createRange();
+              range.selectNodeContents(p);
+              return range.getBoundingClientRect();
+            });
+            const shares = letters.flatMap((l) =>
+              marks.map((m) => {
+                // Points of the letter's box that lie inside the mark's circle, on a grid of 20 by 20.
+                let inside = 0;
+                for (let x = 0; x < 20; x += 1) for (let y = 0; y < 20; y += 1) if (Math.hypot(l.x + ((x + 0.5) * l.width) / 20 - (m.x + m.width / 2), l.y + ((y + 0.5) * l.height) / 20 - (m.y + m.height / 2)) < m.width / 2) inside += 1;
+                const middle = Math.hypot(l.x + l.width / 2 - (m.x + m.width / 2), l.y + l.height / 2 - (m.y + m.height / 2)) < m.width / 2;
+                return { share: inside / 400, middle };
+              }),
+            );
+            return {
+              letters: letters.filter((l) => l.width > 0).length,
+              most: Math.max(...shares.map((s) => s.share)),
+              middles: shares.filter((s) => s.middle).length,
+              outside: marks.filter((m) => m.left < frame.left || m.top < frame.top || m.right > frame.right).length,
+            };
+          });
+          expect(cover).toMatchObject({ letters: 6, middles: 0, outside: 0 });
+          expect(cover.most).toBeLessThanOrEqual(0.1);
+          expect(await layoutProblems(page)).toEqual([]);
+          expect(await accessibilityProblems(page)).toEqual([]);
+          await page.screenshot({ path: `test-results/layout-screens/1284-hurt-${as}-${size.width}-${scheme}.png` });
+        });
+      }
+
+      // Purpose (mmo-4): Orrin dragged forward place by place, past Wren's flame to the front, then back past the others:
+      // one bar at each new place, in the middle of its gap, none at his own; the skull and the drops are hidden, and the
+      // flame lies whole over the bar, never under it. After the drop the marks are back and no bar is left.
+      test('the bar stands in the gap where the circle lands, and lies on no badge', async ({ page }) => {
+        await openScene(page, 'gm', '&party=six&hurt=1');
+        await card(page).scrollIntoViewIfNeeded();
+        const boxes = await places(page);
+        const at = (i: number) => ({ x: boxes[i]!.x + boxes[i]!.width / 2, y: boxes[i]!.y + boxes[i]!.height / 2 });
+        const bar = file(page).locator('.sortable__bar');
+        await page.mouse.move(at(4).x, at(4).y);
+        await page.mouse.down();
+        for (const to of [3, 2, 1, 0, 4, 5]) {
+          await page.mouse.move(at(to).x, at(to).y + 34, { steps: 6 });
+          await expect(file(page).locator('.party-circle__hurt:visible')).toHaveCount(0);
+          if (to === 4) {
+            await expect(bar).toHaveCount(0);
+            continue;
+          }
+          await expect(bar).toHaveCount(1);
+          const drawn = (await bar.boundingBox())!;
+          const middle = drawn.x + drawn.width / 2;
+          const over = boxes[to]!;
+          // Ahead: between it and the one in front (at its right); behind: at its left. The ends have half the same gap.
+          const gap = boxes[0]!.x - (boxes[1]!.x + boxes[1]!.width);
+          expect(Math.abs(middle - (to < 4 ? over.x + over.width + gap / 2 : over.x - gap / 2))).toBeLessThanOrEqual(1);
+          expect(drawn.height).toBeGreaterThanOrEqual(40);
+          // The flame is painted over the bar where the two meet.
+          const flame = (await file(page).locator('.party-circle__badge').boundingBox())!;
+          const meets = drawn.x < flame.x + flame.width && drawn.x + drawn.width > flame.x;
+          if (meets) {
+            const [flameLayer, barLayer] = await Promise.all([file(page).locator('.party-circle__badge'), bar].map((part) => part.evaluate((el) => Number(getComputedStyle(el).zIndex))));
+            expect(flameLayer!).toBeGreaterThan(barLayer!);
+          }
+          if (to === 1 || to === 0) await page.screenshot({ path: `test-results/layout-screens/1122-bar-${to === 1 ? 'second' : 'front'}-${size.width}-${scheme}.png` });
+        }
+        await page.mouse.move(at(1).x, at(1).y, { steps: 6 });
+        await page.mouse.up();
+        await expect.poll(() => namesInFile(page)).toEqual(['Wren of the Lantern Wardens', 'Orrin', 'Tam', 'Ash', 'Pell', 'Briar']);
+        await expect(bar).toHaveCount(0);
+        await expect(file(page).locator('.party-circle__hurt')).toHaveCount(3);
+      });
+    });
+  }
+}
 
 // Purpose (SB12): the GM's mouse picks a circle up with no hold and drops it at the front; a tap without a move is not a drag.
 test.describe("the GM's drag (1180, light)", () => {

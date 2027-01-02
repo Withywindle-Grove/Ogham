@@ -65,3 +65,26 @@
   border-radius: var(--radius);
   pointer-events: none;
 }
+
+/* The across variant's bar (#1122; 137-2): where the lifted row lands, in the gap beside the row whose place it takes:
+   ahead of it (the front is at the line's end) or behind it. */
+.sortable__bar {
+  --bar: var(--space-1);
+
+  position: absolute;
+  inset-block: 12%;
+  z-index: 1;
+  inline-size: var(--bar);
+  border-radius: var(--radius);
+  background: var(--ink);
+  box-shadow: 0 0 0 var(--line-selected) var(--tile-fill);
+  pointer-events: none;
+}
+
+.sortable__bar--ahead {
+  inset-inline-end: calc((var(--bar-apart, 0px) + var(--bar)) / -2);
+}
+
+.sortable__bar--behind {
+  inset-inline-start: calc((var(--bar-apart, 0px) + var(--bar)) / -2);
+}

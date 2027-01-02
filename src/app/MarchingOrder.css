@@ -69,11 +69,12 @@
   --room: calc(100cqi - var(--tip) - var(--tail) - var(--line-hair));
   --circle: clamp(var(--tap), calc((var(--room) - var(--gaps) * var(--least-apart)) / var(--count)), var(--most));
   --line: calc(var(--circle) + var(--space-4));
+  --apart: clamp(var(--least-apart), calc((var(--room) - var(--count) * var(--circle)) / var(--gaps)), var(--space-2));
 
   position: relative;
   display: flex;
   flex-flow: row-reverse wrap;
-  column-gap: clamp(var(--least-apart), calc((var(--room) - var(--count) * var(--circle)) / var(--gaps)), var(--space-2));
+  column-gap: var(--apart);
   padding-inline: var(--tail) var(--tip);
 }
 
@@ -107,9 +108,24 @@
   background: none;
 }
 
-/* The lifted circle's shadow is a circle's. */
+/* The lifted circle's shadow is a circle's. Over the bar and the flames. */
 .marching .sortable__row--lifted {
+  z-index: 3;
   box-shadow: none;
+}
+
+/* Where the lifted circle lands (#1122; 137-2): the bar stands in the middle of the gap. The marks of who is hurt are
+   hidden meanwhile, and a flame stays whole over the bar. */
+.marching .sortable__bar {
+  --bar-apart: var(--apart);
+}
+
+.marching .sortable:has(> .sortable__row--lifted) .party-circle__hurt {
+  display: none;
+}
+
+.marching .sortable:has(> .sortable__row--lifted) .party-circle__badge {
+  z-index: 2;
 }
 
 .marching .sortable__row--lifted .party-circle__disc {

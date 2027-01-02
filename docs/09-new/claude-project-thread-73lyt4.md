@@ -1,0 +1,1 @@
+- 2027-01-02 — [ui] The marching order's marks as built (#1284, #1122; mmo-1 to mmo-6): temporary hit points do not count toward half; with no most set there is no drop; the bar stands in the middle of the gap, and a lit light's flame stays whole over it — Why: page 137 draws none of these cases — Claude (technical ownership)
