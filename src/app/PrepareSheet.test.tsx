@@ -42,7 +42,7 @@ describe('Prepare lists every spell (FX2-12, #753; fx2-14; page 72, 72-C1 and P6
   // Purpose (seam 2): a caster choosing from the whole list sees every spell as its own row with its stepper, in the
   // order as built (the chosen first, then the rest as given), and no folded "N more at level 1" row.
   it('every spell of the whole list is its own row with its stepper, the chosen first, and nothing folded', () => {
-    const view = prepareView({ prepared: [], chosen: [at('still', 1)] }, [2], new Map([[1, ['hands', 'ward', 'still', 'lamp']]]), undefined, { wholeList: true });
+    const view = prepareView({ prepared: [], chosen: [at('still', 1)] }, [2], new Map([[1, ['hands', 'ward', 'still', 'lamp']]]));
     const prepare = draw('Brother Alder', view);
     const level = prepare.getByRole('region', { name: 'Level 1' });
     expect(within(level).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Still water', 'Mending hands', 'Candle ward', 'Mire lamp']);
@@ -52,7 +52,7 @@ describe('Prepare lists every spell (FX2-12, #753; fx2-14; page 72, 72-C1 and P6
 
   // Purpose (seam 2, finding 12): a spell chosen once or more has its name bold; a spell not chosen does not.
   it('a chosen spell’s name is bold and an unchosen one’s is not', () => {
-    const view = prepareView({ prepared: [], chosen: [at('hands', 1), at('hands', 1)] }, [2], new Map([[1, ['hands', 'ward']]]), undefined, { wholeList: true });
+    const view = prepareView({ prepared: [], chosen: [at('hands', 1), at('hands', 1)] }, [2], new Map([[1, ['hands', 'ward']]]));
     const prepare = draw('Brother Alder', view);
     expect(prepare.getByText('Mending hands').closest('.prepare__chosen')).not.toBeNull();
     expect(prepare.getByText('Candle ward').closest('.prepare__chosen')).toBeNull();
@@ -62,7 +62,7 @@ describe('Prepare lists every spell (FX2-12, #753; fx2-14; page 72, 72-C1 and P6
   it('− at 0 stays tappable and asks for its pop-up', async () => {
     const user = userEvent.setup();
     const asked: string[] = [];
-    const view = prepareView({ prepared: [], chosen: [] }, [1], new Map([[1, ['ward']]]), undefined, { wholeList: true });
+    const view = prepareView({ prepared: [], chosen: [] }, [1], new Map([[1, ['ward']]]));
     render(
       <PrepareSheet who="Brother Alder" view={view} nameOf={(spell) => NAMES.get(spell) ?? spell} lineOf={() => ''} levelTitle={(level) => `Level ${level}`} emptyBook={false} onMore={nothing} onFewer={(step) => asked.push(step.spell)} onPick={nothing} onOpen={nothing} onClose={nothing} />,
     );

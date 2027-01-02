@@ -3,7 +3,15 @@
 import { describe, expect, it } from 'vitest';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { editPlace, meetingPairs, together, type Place } from './placePlay.ts';
+import { asKind, editPlace, meetingPairs, together, type Place } from './placePlay.ts';
+
+describe('asKind, the one guard for a stored piece kind', () => {
+  // Purpose: a stored kind the app knows is kept; anything else, a missing one too, reads as 'other'.
+  it('keeps a known kind and reads an unknown one as other', () => {
+    expect(asKind('clue')).toBe('clue');
+    expect(['riddle', '', null, undefined, 3].map(asKind)).toEqual(['other', 'other', 'other', 'other', 'other']);
+  });
+});
 
 describe('place.edit saves the description and the notes in two writes (M5 review fix 6)', () => {
   // A database whose places write goes in and whose place_notes write fails (a lost connection, say).

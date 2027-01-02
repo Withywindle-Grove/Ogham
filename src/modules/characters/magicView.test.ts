@@ -221,73 +221,49 @@ describe("Prepare's list in order (dec-8 answers 1 and 3; mp-1)", () => {
   // A level of four spells, as a class list or a spell book gives them; slots [3] at level 1.
   const list = new Map<number, string[]>([[1, ['marsh-light', 'thorn-dart', 'mend-lantern', 'reed-whisper']]]);
   const at = (view: ReturnType<typeof prepareView>) => view.levels[0]!;
-  const order = (view: ReturnType<typeof prepareView>) => at(view).steps.map((s) => [s.spell, s.count, s.folded ?? false]);
+  const order = (view: ReturnType<typeof prepareView>) => at(view).steps.map((s) => [s.spell, s.count]);
 
-  // Purpose: a caster who chooses from the whole class list sees the chosen spells first, in the order chosen, then
-  // the rest in the list's order, each marked as under the fold, and the level counts the folded ones.
-  it('the whole list: chosen first in the order chosen, the rest folded and counted', () => {
-    const view = prepareView({ prepared: [], chosen: [...p('mend-lantern', 1), ...p('marsh-light', 1, 2)] }, [3], list, pack, { wholeList: true });
-    expect(order(view)).toEqual([
-      ['mend-lantern', 1, false],
-      ['marsh-light', 2, false],
-      ['thorn-dart', 0, true],
-      ['reed-whisper', 0, true],
-    ]);
-    expect(at(view).folded).toBe(2);
-  });
-
-  // Purpose: a caster with a spell book sees the same order, with nothing folded.
-  it('a spell book: the same order, nothing folded', () => {
+  // Purpose: a caster sees the chosen spells first, in the order chosen, then the rest in the list's order.
+  it('chosen first in the order chosen, then the rest in the list order', () => {
     const view = prepareView({ prepared: [], chosen: [...p('mend-lantern', 1), ...p('marsh-light', 1, 2)] }, [3], list, pack);
     expect(order(view)).toEqual([
-      ['mend-lantern', 1, false],
-      ['marsh-light', 2, false],
-      ['thorn-dart', 0, false],
-      ['reed-whisper', 0, false],
+      ['mend-lantern', 1],
+      ['marsh-light', 2],
+      ['thorn-dart', 0],
+      ['reed-whisper', 0],
     ]);
-    expect(at(view).folded).toBe(0);
-    expect(at(prepareView({ prepared: [], chosen: p('mend-lantern', 1) }, [3], list, pack, { wholeList: false })).folded).toBe(0);
   });
 
-  // Purpose: with nothing chosen, every spell is in the list's order; for the whole-list caster all are folded and the
-  // level's count says so.
-  it('nothing chosen: the list order; all folded for the whole-list caster', () => {
-    const whole = prepareView({ prepared: [], chosen: [] }, [3], list, pack, { wholeList: true });
-    expect(order(whole).map(([s]) => s)).toEqual(['marsh-light', 'thorn-dart', 'mend-lantern', 'reed-whisper']);
-    expect(at(whole).steps.every((s) => s.folded === true)).toBe(true);
-    expect(at(whole).folded).toBe(4);
-    const book = prepareView({ prepared: [], chosen: [] }, [3], list, pack);
-    expect(order(book).map(([s]) => s)).toEqual(['marsh-light', 'thorn-dart', 'mend-lantern', 'reed-whisper']);
-    expect(at(book).folded).toBe(0);
+  // Purpose: with nothing chosen, every spell is in the list's order.
+  it('nothing chosen: the list order', () => {
+    const view = prepareView({ prepared: [], chosen: [] }, [3], list, pack);
+    expect(order(view).map(([s]) => s)).toEqual(['marsh-light', 'thorn-dart', 'mend-lantern', 'reed-whisper']);
   });
 
-  // Purpose: choosing one more of a folded spell (the stepper's +) moves it among the chosen, last in the order chosen,
-  // on the next read; the fold holds one fewer.
-  it('one more of a folded spell moves it among the chosen on the next read', () => {
+  // Purpose: choosing one more of a spell not yet chosen (the stepper's +) moves it among the chosen, last in the order
+  // chosen, on the next read.
+  it('one more of an unchosen spell moves it among the chosen on the next read', () => {
     const chosen = p('mend-lantern', 1);
-    const before = prepareView({ prepared: [], chosen }, [3], list, pack, { wholeList: true });
-    expect(at(before).steps.find((s) => s.spell === 'reed-whisper')!.folded).toBe(true);
     const more = chooseOneMore(chosen, 'reed-whisper', 1, [3])!;
-    const after = prepareView({ prepared: [], chosen: more }, [3], list, pack, { wholeList: true });
+    const after = prepareView({ prepared: [], chosen: more }, [3], list, pack);
     expect(order(after)).toEqual([
-      ['mend-lantern', 1, false],
-      ['reed-whisper', 1, false],
-      ['marsh-light', 0, true],
-      ['thorn-dart', 0, true],
+      ['mend-lantern', 1],
+      ['reed-whisper', 1],
+      ['marsh-light', 0],
+      ['thorn-dart', 0],
     ]);
-    expect([at(before).folded, at(after).folded]).toEqual([3, 2]);
   });
 
   // Purpose: messy data: a chosen spell no longer among the candidates stays in the chosen part, in its place in the
-  // order chosen, by its id, and is never folded.
+  // order chosen, by its id.
   it('a chosen spell gone from the list stays among the chosen, in its place, by its id', () => {
-    const view = prepareView({ prepared: [], chosen: [...p('thorn-dart', 1), ...p('drowned-bell', 1), ...p('marsh-light', 1)] }, [3], list, pack, { wholeList: true });
+    const view = prepareView({ prepared: [], chosen: [...p('thorn-dart', 1), ...p('drowned-bell', 1), ...p('marsh-light', 1)] }, [3], list, pack);
     expect(order(view)).toEqual([
-      ['thorn-dart', 1, false],
-      ['drowned-bell', 1, false],
-      ['marsh-light', 1, false],
-      ['mend-lantern', 0, true],
-      ['reed-whisper', 0, true],
+      ['thorn-dart', 1],
+      ['drowned-bell', 1],
+      ['marsh-light', 1],
+      ['mend-lantern', 0],
+      ['reed-whisper', 0],
     ]);
     expect(at(view).steps[1]).toEqual({ spell: 'drowned-bell', inPack: false, count: 1, mayAdd: false, mayRemove: true });
   });

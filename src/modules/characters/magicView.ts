@@ -172,11 +172,6 @@ export interface PrepareStep {
   mayAdd: boolean;
   /** − takes one away: it is chosen at least once. */
   mayRemove: boolean;
-  /**
-   * Under the fold (mp-1; the lead's answer 3, 2026-11-14): set, and only then, for a spell not chosen when the caster
-   * chooses from the whole class list. A spell-book caster's steppers never carry it.
-   */
-  folded?: true;
 }
 
 /** One spell level on Prepare: "Level 1, 2 a day. 2 chosen". */
@@ -194,8 +189,6 @@ export interface PrepareLevel {
    * hidden); then the rest of the candidates, in the order given.
    */
   steps: PrepareStep[];
-  /** How many steppers are under the fold (the rest, for a caster choosing from the whole list); 0 for a spell book. */
-  folded: number;
   /** Set on a prepared cantrip group (MG1; mg-2), listed first: `slots` is its places a day ("Glimmers, 3 a day. 2 chosen"). */
   group?: true;
 }
@@ -239,12 +232,8 @@ export function prepareView(
   slots: readonly number[],
   candidates: ReadonlyMap<number, readonly string[]>,
   packSpells?: ReadonlySet<string>,
-  /**
-   * `wholeList`: the candidates are the whole class list (a caster who chooses from it, mp-1: "chosen first, the rest
-   * folded"), not a spell book. The caller knows which, as it chose the candidates (`classSpellList`, or the book).
-   */
   /** `cantrips`: the class's cantrip group (`cantripGroupOf`); a prepared one is chosen in its own group, first (MG1). */
-  { wholeList = false, cantrips = null }: { wholeList?: boolean; cantrips?: CantripGroup | null } = {},
+  { cantrips = null }: { cantrips?: CantripGroup | null } = {},
 ): PrepareView {
   const room: GroupRoom | null = cantrips?.ready === 'prepared' ? { level: cantrips.level, size: cantrips.size } : null;
   const chosenList = nextReady(play);
@@ -264,9 +253,9 @@ export function prepareView(
     const steps = listed.map((spell): PrepareStep => {
       const count = here.filter((c) => c.spell === spell).reduce((n, c) => n + c.count, 0);
       const reversedCount = here.filter((c) => c.spell === spell && c.reversed).reduce((n, c) => n + c.count, 0);
-      return { spell, inPack: inPack(spell), count, ...(reversedCount > 0 ? { reversedCount } : {}), mayAdd: !full, mayRemove: count > 0, ...(wholeList && count === 0 ? { folded: true as const } : {}) };
+      return { spell, inPack: inPack(spell), count, ...(reversedCount > 0 ? { reversedCount } : {}), mayAdd: !full, mayRemove: count > 0 };
     });
-    levels.push({ level, slots: n, chosen, empty: Math.max(0, n - chosen), full, steps, folded: steps.filter((st) => st.folded).length, ...(group ? { group: true as const } : {}) });
+    levels.push({ level, slots: n, chosen, empty: Math.max(0, n - chosen), full, steps, ...(group ? { group: true as const } : {}) });
   };
   // The prepared cantrip group first (mg-2); its level is its own, never a slot level too (SB-7).
   if (room) addLevel(room.level, room.size, true);

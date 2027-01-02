@@ -45,7 +45,7 @@ const BOOK = prepareView(
   ]),
 );
 // Frame 3: Brother Alder, who prays: the whole list, chosen first (bold), then the rest, each its own row (fx2-14).
-const PRAYER = prepareView({ prepared: [], chosen: [at('hands', 1), at('hands', 1), at('ward', 1)] }, [3], new Map([[1, ['ward', 'hands', 'still', 'reeds', 'dead']]]), undefined, { wholeList: true });
+const PRAYER = prepareView({ prepared: [], chosen: [at('hands', 1), at('hands', 1), at('ward', 1)] }, [3], new Map([[1, ['ward', 'hands', 'still', 'reeds', 'dead']]]));
 // Messy: nine slots at level 1, all on one spell (9, and 0 beside it); an empty level 2.
 const MESSY = prepareView({ prepared: [], chosen: Array.from({ length: 9 }, () => at('lamp', 1)) }, [9, 2], new Map([[1, ['lamp', 'long']], [2, []]]));
 const EMPTY = prepareView({ prepared: [], chosen: null }, [1], new Map([[1, []]]));

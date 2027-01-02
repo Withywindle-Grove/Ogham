@@ -153,7 +153,7 @@ export function MagicTab({
   const atOnce = firstSpellsOpen(play);
   const source = prepareSource(setting, figures, character);
   const restLine = atOnce
-    ? readyAtOnceLine(slotsToFill(prepareView(play, slots, source.candidates, facts.packSpells, { wholeList: source.wholeList, cantrips: source.cantrips?.group ?? null })))
+    ? readyAtOnceLine(slotsToFill(prepareView(play, slots, source.candidates, facts.packSpells, { cantrips: source.cantrips?.group ?? null })))
     : null;
   // The class's keys as `spellFacts` reads them, for a spell field that differs by class.
   const spells = setting.all.filter((e) => e.kind === 'spell');

@@ -6,7 +6,7 @@
 // place has none. The eyes of the book's text work there all the same (#2388; rowsAhead.ts).
 import type { Db } from '../../core/supabase.ts';
 import { composePackPlace, type PackPlaceEntry } from './placeFromPack.ts';
-import { NOTE_HEADINGS, PIECE_KINDS, PLACE_COLUMNS, toPlace, type Piece, type PieceKind, type Place, type PlaceNotes } from './placePlay.ts';
+import { asKind, NOTE_HEADINGS, PLACE_COLUMNS, toPlace, type Piece, type Place, type PlaceNotes } from './placePlay.ts';
 
 /** A place read ahead: the place as the page draws it, and its pieces in the GM's order, none shown. */
 export interface ReadAhead {
@@ -15,7 +15,6 @@ export interface ReadAhead {
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
-const asKind = (value: unknown): PieceKind => (PIECE_KINDS.includes(value as PieceKind) ? (value as PieceKind) : 'other');
 
 /**
  * The page a pack's location would make, read only: the composed pieces, each unshown, with ids of their own that no

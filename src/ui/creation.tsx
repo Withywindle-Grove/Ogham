@@ -1734,7 +1734,6 @@ export function FoldedGroup({
   children,
   open,
   onToggle,
-  square = false,
   tile = false,
 }: {
   label: string;
@@ -1744,17 +1743,12 @@ export function FoldedGroup({
   children: ReactNode;
   open?: boolean;
   onToggle?: (open: boolean) => void;
-  /**
-   * The + / − square inside the book's type too (the **Square in the book's type** variant: Prepare's fold, as frame 06
-   * draws it; pl-1 as amended 2026-11-18). Creation's own folds keep the chevron until the app-wide change.
-   */
-  square?: boolean;
   /** A raised tile of its own (Derived values, 106-3). */
   tile?: boolean;
 }) {
   const [shown, setShown] = useState(!!open);
   // One fold mark in creation (cs-9): the chevron, down folded and up open; "+" means add. Elsewhere the +/− square.
-  const creation = useContext(BookTypeScope) && !square;
+  const creation = useContext(BookTypeScope);
   return (
     <details
       className={tile ? 'creation-fold creation-fold--tile tile-surface' : 'creation-fold'}
