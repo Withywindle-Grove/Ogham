@@ -85,8 +85,18 @@ describe('a turning ability and uses.per', () => {
     expect(notesOf(bad)).toEqual([
       'classes: "warden", ability "Turn": turning.outcomes should be a list of words for the log\'s chips, like ["turned", "destroyed"].',
       'classes: "warden", ability "Turn": turning.uses.per "moon" isn\'t one of day, rest, fight, week, turn, year, ever.',
-      'classes: "warden", ability "Turn": turning.extra isn\'t a field the format reads (outcomes, uses, note).',
+      'classes: "warden", ability "Turn": turning.extra isn\'t a field the format reads (outcomes, uses, note, die).',
     ]);
+  });
+
+  // Purpose: the die of a turning roll (#1291) is dice the app reads, with or without a count; anything else is noted,
+  // on a class's ability and on a kindred's.
+  it('checks the die of the turning block', () => {
+    const turn = (die) => ({ abilities: [{ name: 'Turn', turning: { outcomes: ['turned'], die } }] });
+    for (const die of ['d20', '2d6', '1d20']) expect(notesOf({ classes: [{ id: 'warden', ...turn(die) }] }), die).toEqual([]);
+    const note = (where) => `${where}, ability "Turn": turning.die should be dice like "d20" or "2d6"; the app reads the die from the table or the words instead.`;
+    for (const die of ['a d20', 20, 'd0', '']) expect(notesOf({ classes: [{ id: 'warden', ...turn(die) }] }), String(die)).toEqual([note('classes: "warden"')]);
+    expect(notesOf({ races: [{ id: 'reedfolk', ...turn('roll high') }] })).toEqual([note('races: "reedfolk"')]);
   });
 
   // Purpose: uses.per of turn, year and ever (mp-13, mp-16) are accepted by the format check; an unknown one is not.
