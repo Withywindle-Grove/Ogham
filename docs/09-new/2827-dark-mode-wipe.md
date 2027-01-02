@@ -1,0 +1,1 @@
+- 2027-01-02 — [ui] The dark mode wipe is built (std-46, #2827). A tap during the wipe ends it and acts at once: a browser gives a tap during a View Transition to the page's root and to no control, so the app hands it on itself — Claude (technical).

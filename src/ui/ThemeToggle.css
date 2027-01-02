@@ -1,0 +1,27 @@
+/* The dark mode wipe (std-46; page 125, 125-5): the picture of the new theme, cut to a circle that grows from the tap
+   over the old one. theme.ts starts it and gives the circle's place and reach. */
+
+/* The pictures take no tap. The browser then gives it to the root, and theme.ts hands it on (`passOn`). */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: theme-wipe var(--move-wipe) var(--move-curve) both;
+}
+
+@keyframes theme-wipe {
+  from {
+    clip-path: circle(0 at var(--wipe-x) var(--wipe-y));
+  }
+
+  to {
+    clip-path: circle(var(--wipe-reach) at var(--wipe-x) var(--wipe-y));
+  }
+}
