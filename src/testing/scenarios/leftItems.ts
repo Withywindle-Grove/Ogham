@@ -10,7 +10,7 @@ import { buyerOf, carrierOf, coinsOf, refusal, type Buying } from './buying.ts';
 import { clockTo, DAY, NOON } from './dawns.ts';
 import { everything } from './heron.ts';
 import { everyTownRead } from './inTown.ts';
-import { logRead, newestLine, readText, type ScenarioContext, type Who } from './scenario.ts';
+import { logRead, newestLine, readText, tableRows, type ScenarioContext, type Who } from './scenario.ts';
 import type { CharacterHandle } from './sceneBuilder.ts';
 import { atTheScribe, INN, QUILL, servicesFor, TELLER } from './services.ts';
 
@@ -62,11 +62,6 @@ export const undo = async (ctx: ScenarioContext, who: Who, m: Buying, id: string
 
 /** The number of a read counts every change on the stand-in: the real one is held by supabase/tests/town-2265-left-items.test.ts. */
 const plain = (read: string): string => JSON.stringify(JSON.parse(read, (key, value: unknown) => (['tick', 'rest_at', 'place_at', 'seq'].includes(key) ? undefined : tableRows(value))));
-/** The rows of a table, in one order: a table read without an order may answer in another one each time. The app's own reads keep theirs. */
-const tableRows = (value: unknown): unknown =>
-  Array.isArray(value) && value.length > 0 && value.every((row: unknown) => typeof row === 'object' && row !== null && 'campaign_id' in row)
-    ? value.map((row) => JSON.stringify(row)).sort().map((row) => JSON.parse(row) as unknown)
-    : value;
 /** Everything a person's device can ask for: the Scene, the town, the log, the tables, the services and what was left. */
 export const allOf = (ctx: ScenarioContext, who: Who, m: Buying): Promise<string[]> => Promise.all([
   // All at once: one after the other they take too long on a slow machine.
