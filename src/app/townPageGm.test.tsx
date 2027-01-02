@@ -155,6 +155,29 @@ describe('the GM’s page of a town', () => {
     expect(user).toBeTruthy();
   });
 
+  // Purpose (TWN2, r27): from a place of the town, also with the party there, the town's name opens the town's own page with
+  // its two lists, and nobody moves. The place above the town still opens its list.
+  it.each([false, true])('goes back to the town’s own page by its name over a place (the party is there: %s)', async (there) => {
+    if (there) {
+      const gm = { id: gmId, roles: { [campaign]: 'gm' } } as CurrentUser;
+      const moved = await runCommand(registry, world.db, gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: LOFT.id, name: LOFT.name, data: LOFT } });
+      if (!moved.ok) throw new Error(moved.message);
+    }
+    const user = await openPage(there ? '3. The Net Loft' : 'Reedmouth');
+    if (!there) await readLoft(user);
+    const before = visits();
+    expect(screen.queryByRole('button', { name: 'Shops' })).toBeNull();
+    const trail = () => within(screen.getByRole('navigation', { name: 'Where it sits' }));
+    await user.click(trail().getByRole('button', { name: 'Reedmouth' }));
+    expect(await screen.findByRole('heading', { name: 'Reedmouth', level: 2 })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button('Shops')).toBeTruthy();
+    expect(button('Services')).toBeTruthy();
+    expect(visits()).toEqual(before);
+    await user.click(trail().getByRole('button', { name: 'The Low Marsh' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+  });
+
   // Purpose (twn-7): with two tiles or more each starts minimized, and one that was opened is open at the next visit.
   it('keeps which full tiles stand open', async () => {
     const user = await openPage();
