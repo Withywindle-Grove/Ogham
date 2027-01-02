@@ -35,7 +35,7 @@ import { GmDungeonMap, type DrawnPlan, type StairGroup } from '../ui/GmDungeonMa
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
-import { same, type Ahead } from './dungeonMapAhead.ts';
+import { same, startOf, type Ahead } from './dungeonMapAhead.ts';
 import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
 import { PlayersViewSwitch, usePlayersView } from './DungeonMapReveal.tsx';
 import { usePutDown } from './DungeonMapWays.tsx';
@@ -398,6 +398,3 @@ export function DungeonMap({
     </>
   );
 }
-
-/** A sent line from the group's marker, which the line itself may leave out. */
-const startOf = (path: readonly Square[], marker: Square | undefined): readonly Square[] => (marker && !same(path[0], marker) ? [marker, ...path] : path);
