@@ -269,7 +269,7 @@ describe('the Rules tab: a GM toolkit (57-1, 57-5)', () => {
     fenRules();
     const { user, setting } = await openRules('Fen Rules', 'Adventuring');
     await user.click(setting.getByRole('button', { name: 'About Advice for the party' }));
-    expect(within(screen.getByRole('dialog', { name: 'Advice for the party' })).getByText('Off, these are offered nowhere; the core rule stays.')).toBeTruthy();
+    expect(within(screen.getByRole('dialog', { name: 'Advice for the party' })).getByText('Off: these are offered nowhere. The core rule stays.')).toBeTruthy();
   });
 
   // Purpose: a setting with no optional rules says so in one line and still shows its toolkit (57-4).

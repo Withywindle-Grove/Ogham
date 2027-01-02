@@ -1,0 +1,1 @@
+- 2027-01-02 — [ui] The ⓘ of a GM toolkit part and of a pick list in a chapter says the pack's own words and page first, then what Off does, smaller (#595; rsm-1 to rsm-3, page 134) — Francis: the "i" explains what the rule does, not what the toggle does

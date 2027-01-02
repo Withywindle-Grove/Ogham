@@ -785,6 +785,23 @@ export function useRowGlow(): [string | null, (id: string) => void] {
   return [glowing, glow];
 }
 
+/**
+ * The words behind a part's or a pick list's ⓘ (#595; page 134, 134-1 to 134-3, approved 2027-01-02): the pack's own, a
+ * paragraph each, its page last; then what Off does, smaller. With no words in the pack, what Off does stands alone.
+ */
+export function RuleThenOff({ about, off }: { about: readonly string[]; off?: string }) {
+  return (
+    <>
+      {about.map((words, i) => (
+        <p key={i} className="rule-sheet__about">
+          {words}
+        </p>
+      ))}
+      {off && <p className={about.length > 0 ? 'rule-sheet__off rule-sheet__off--after' : 'rule-sheet__off'}>{off}</p>}
+    </>
+  );
+}
+
 /** A pick list's change, as its caller saves it: these members allowed or not. False when it did not save (they go back). */
 export type PickChange = (memberIds: readonly string[], allowed: boolean) => boolean | void | Promise<boolean>;
 
@@ -796,7 +813,7 @@ export type PickChange = (memberIds: readonly string[], allowed: boolean) => boo
  * again undoes, and each change has its Undo in the log. Blocked (a retired campaign), a tap says why from the button
  * and opens nothing.
  *   In a setting's chapters (page 62, 62-1 and 62-3, approved 2026-12-04) it says what it changes under its name
- * (`line`, "Changes Classes and levels") and has its ⓘ (`about`, critique finding 2 of page 62).
+ * (`line`, "Changes Classes and levels") and has its ⓘ (`about`, then `off`: critique finding 2 of page 62; #595).
  */
 export function PickListRow({
   name,
@@ -805,15 +822,18 @@ export function PickListRow({
   blocked,
   onBlocked,
   line,
-  about,
+  about = [],
+  off,
   nobody,
 }: {
   name: string;
   members: readonly PickMember[];
   /** Under its name, as an optional rule's: "Changes Classes and levels". */
   line?: string;
-  /** Its ⓘ's words, after its name; no ⓘ without them (page 56's rows have none). */
-  about?: string;
+  /** Its ⓘ's words, after its name: the pack's, of the core rule it limits (#595; 134-2). No ⓘ without them or `off` (page 56's rows have neither). */
+  about?: readonly string[];
+  /** What Off does, last in its ⓘ and smaller. */
+  off?: string;
   /** A Warning line under its line while none of it is allowed: "No class is allowed: nobody can make a character." (62-4). */
   nobody?: string;
   onChange: PickChange;
@@ -833,7 +853,7 @@ export function PickListRow({
       <div className="rule-row__text">
         <span className="rule-row__name">
           {name}
-          {about && <InfoButton label={name} onOpen={() => setInfo(true)} />}
+          {(about.length > 0 || off) && <InfoButton label={name} onOpen={() => setInfo(true)} />}
         </span>
         {line && <span className="rule-row__source">{line}</span>}
         {nobody && (
@@ -868,9 +888,9 @@ export function PickListRow({
           </span>
         </button>
       </div>
-      {info && about && (
+      {info && (
         <Dialog label={name} onClose={() => setInfo(false)}>
-          <p className="rule-sheet__about">{about}</p>
+          <RuleThenOff about={about} off={off} />
         </Dialog>
       )}
       {open && (
