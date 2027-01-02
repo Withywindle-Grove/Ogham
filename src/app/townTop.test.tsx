@@ -21,7 +21,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openDepart, openTimeOptions, startExpedition, timeOption, wayOfExploring, WHERE } from '../testing/depart.ts';
 import { nextStep } from '../testing/nextStep.ts';
-import { typePlace } from '../testing/pickPlace.ts';
+import { pickInTree, pickListedPlace, rowNamed, typePlace } from '../testing/pickPlace.ts';
 import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -264,10 +264,9 @@ describe("Start expedition's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
     for (const data of places) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-isle', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   }
 
-  // Purpose (B7, sf-2): Where? lists the Locations, each under its Area's name, the first Area open (no place played
-  // yet) and the others folded, with no Area or Region as a row; the search stands over them; a pack with no Locations
-  // (a hex) unfolds in place under From your packs; Other… takes a typed name.
-  it('lists Locations under their Area, the packs with other places, then Other…', async () => {
+  // Purpose (B7; the tree of places, #2503): with no place played yet Where opens World, the outermost places of every
+  // pack, a hex of another pack among them; a Region and an Area only go in; New place takes a typed name.
+  it('goes from World into a Region and an Area, and New place takes a typed name', async () => {
     const { gm, campaign } = table();
     withLocations(campaign, gm);
     world.tables.packs.push({ id: 'pack-wilds', owner_user_id: gm, campaign_id: null, name: 'Fen Wilds', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-11-18T12:00:00Z' });
@@ -277,39 +276,36 @@ describe("Start expedition's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
     const sheet = await openDepart(user);
     await user.click(sheet.getByRole('button', { name: 'Where: Pick a Location' }));
     const picker = within(await screen.findByRole('dialog', { name: /Where\?$/ }));
-    const harbour = within(await picker.findByRole('region', { name: 'The Drowned Harbour' }));
-    expect(harbour.getAllByRole('button', { pressed: false }).map((b) => b.textContent)).toEqual(['1. The Jetty', '2. The Wreck', 'The Anchorage']);
-    const beach = within(picker.getByRole('region', { name: 'The Shingle Beach' }));
-    expect(beach.queryAllByRole('button', { pressed: false })).toEqual([]);
-    await user.click(beach.getByRole('button', { name: 'Show The Shingle Beach' }));
-    expect(beach.getAllByRole('button', { pressed: false }).map((b) => b.textContent)).toEqual(['The Landing']);
-    expect(picker.queryByRole('button', { name: /^(Saltwick Island|The Drowned Harbour|The Shingle Beach)$/ })).toBeNull();
-    expect(picker.getByRole('textbox', { name: 'Search places by name or map number' })).toBeTruthy();
-    await user.click(picker.getByRole('button', { name: 'Show Fen Wilds' }));
-    expect(picker.getByRole('button', { name: '0412. Oath Isle' })).toBeTruthy();
-    await user.click(picker.getByRole('button', { name: /^Other: a place/ }));
+    const rows = (level: string) => within(picker.getByRole('region', { name: level })).getAllByRole('button').map((b) => b.textContent?.trim());
+    await picker.findByRole('region', { name: 'World' });
+    expect(rows('World')).toEqual(['Saltwick Island Region', '0412 Oath Isle Hex']);
+    await pickInTree(user, 'Saltwick Island');
+    expect(rows('Saltwick Island')).toEqual(['The Drowned Harbour Area', 'The Shingle Beach Area']);
+    await user.click(picker.getByRole('button', { name: 'The Drowned Harbour Area' }));
+    expect(rows('The Drowned Harbour')).toEqual(['1 The Jetty Location', '2 The Wreck Location', 'The Anchorage Location']);
+    expect(picker.queryByRole('textbox')).toBeNull();
+    await user.click(picker.getByRole('button', { name: 'New place' }));
     await user.type(picker.getByRole('textbox', { name: "A place that isn't listed" }), 'Bog Ford');
     await user.click(picker.getByRole('button', { name: 'Set place' }));
     expect(await sheet.findByRole('button', { name: 'Where: Bog Ford' })).toBeTruthy();
   });
 
-  // Purpose (B7, sf-2): nothing else stands among the Locations: the list's own buttons are the Areas' folds, the open
-  // Area's Locations and Other….
-  it('has no row but its Locations, their folds and Other…', async () => {
+  // Purpose (B7; #2503): nothing else stands beside an Area's Locations: the pop-up's own buttons are the path, Close, the
+  // Locations and New place.
+  it('has no button but the path, the Locations and New place', async () => {
     const { gm, campaign } = table();
     withLocations(campaign, gm);
     const user = await openGm(gm);
-    await user.click((await openDepart(user)).getByRole('button', { name: 'Where: Pick a Location' }));
-    const picker = within(await screen.findByRole('dialog', { name: /Where\?$/ }));
-    await picker.findByRole('region', { name: 'The Drowned Harbour' });
-    expect(picker.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+    await pickListedPlace(user, ['Saltwick Island', 'The Drowned Harbour'], 'Where: Pick a Location', await openDepart(user));
+    const picker = within(screen.getByRole('dialog', { name: /Where\?$/ }));
+    expect(picker.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim())).toEqual([
+      'World',
+      'Saltwick Island',
       'Close',
-      'Fold The Drowned Harbour',
-      '1. The Jetty',
-      '2. The Wreck',
-      'The Anchorage',
-      'Show The Shingle Beach',
-      'Other: a place that isn’t listed',
+      '1 The Jetty Location',
+      '2 The Wreck Location',
+      'The Anchorage Location',
+      'New place',
     ]);
   });
 
@@ -320,13 +316,12 @@ describe("Start expedition's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
     withLocations(campaign, gm);
     const user = await openGm(gm);
     const sheet = await openDepart(user);
-    await user.click(sheet.getByRole('button', { name: 'Where: Pick a Location' }));
-    await user.click(await screen.findByRole('button', { name: 'The Anchorage' }));
+    await pickListedPlace(user, ['Saltwick Island', 'The Drowned Harbour', 'The Anchorage'], 'Where: Pick a Location', sheet);
     const where = await sheet.findByRole('button', { name: 'Where: The Anchorage, The Drowned Harbour' });
     expect(where.textContent).toBe('The AnchorageThe Drowned Harbour');
     await user.click(where);
-    expect((await screen.findByRole('button', { name: 'The Anchorage' })).getAttribute('aria-pressed')).toBe('true');
-    await user.click(screen.getByRole('button', { name: 'The Anchorage' }));
+    expect((await screen.findByRole('button', { name: rowNamed('The Anchorage') })).getAttribute('aria-pressed')).toBe('true');
+    await user.click(screen.getByRole('button', { name: rowNamed('The Anchorage') }));
     await startExpedition(user, undefined, null);
     expect(await screen.findByRole('heading', { name: /^Point to point, turn 1$/ })).toBeTruthy();
     expect(world.tables.expeditions.filter((x) => !x.undone).map((x) => x.mode)).toEqual(['app:point-to-point']);
@@ -339,8 +334,7 @@ describe("Start expedition's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
     withLocations(campaign, gm);
     const user = await openGm(gm);
     const sheet = await openDepart(user);
-    await user.click(sheet.getByRole('button', { name: 'Where: Pick a Location' }));
-    await user.click(await screen.findByRole('button', { name: 'The Anchorage' }));
+    await pickListedPlace(user, ['Saltwick Island', 'The Drowned Harbour', 'The Anchorage'], 'Where: Pick a Location', sheet);
     await startExpedition(user, undefined, 'Dungeon');
     await waitFor(() => expect(world.tables.expeditions.filter((x) => !x.undone)).toHaveLength(1));
     expect(world.tables.expeditions.find((x) => !x.undone)!.mode).not.toBe('app:point-to-point');
@@ -355,8 +349,7 @@ describe("Start expedition's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
     world.tables.library_entries.push({ id: 'entry-route-anchorage-jetty', pack_id: 'pack-isle', kind: 'route', pack_entry_id: 'anchorage-jetty', name: 'anchorage-jetty', data: { from: 'a3-anchorage', to: 'a4-jetty', travel: [{ by: 'row', name: 'Rowing', value: 1, unit: 'hour' }] } });
     const user = await openGm(gm);
     const sheet = await openDepart(user);
-    await user.click(sheet.getByRole('button', { name: 'Where: Pick a Location' }));
-    await user.click(await screen.findByRole('button', { name: 'The Anchorage' }));
+    await pickListedPlace(user, ['Saltwick Island', 'The Drowned Harbour', 'The Anchorage'], 'Where: Pick a Location', sheet);
     await startExpedition(user, undefined, null);
     await screen.findByRole('heading', { name: /^Point to point, / });
     const clock = () => Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds);

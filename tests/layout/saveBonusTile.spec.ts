@@ -51,8 +51,8 @@ for (const size of SIZES) {
       for (const [name, number, then] of SAVES) {
         await page.getByRole('button', { name: `${name} ${number}: where it comes from` }).click();
         const sheet = page.getByRole('dialog', { name });
-        await expect(sheet.locator('.roll-row')).toHaveText([`Roll d20: ${number} or higher succeeds.`, `Vs bog spores or venom: ${then} or higher succeeds.`]);
-        await expect(sheet.locator('.breakdown-sheet__row--at-times')).toContainText('Vs bog spores or venom: +2 from Bog folk');
+        await expect(sheet.locator('.roll-row')).toHaveText([`Roll d20: ${number} or higher succeeds.`]);
+        await expect(sheet.locator('.at-times__row')).toHaveText(`Vs bog spores or venom+2 from Bog folk${then} or higher`);
         if (name === 'Mire') {
           expect(await layoutProblems(page)).toEqual([]);
           await page.screenshot({ path: `test-results/layout-screens/2568-pop-up-${size.name}-${scheme}.png` });

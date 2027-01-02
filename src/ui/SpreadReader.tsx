@@ -11,37 +11,12 @@ import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
 import { BookWords, type BookLinks } from './BookBlocks.tsx';
 import { BookTable } from './BookTable.tsx';
+import { ownLevelRow, YOUR_LEVEL } from './ownLevelRow.ts';
 import { RuleText } from './RuleText.tsx';
 import './SpreadReader.css';
 
 /** The source line under a book entry's words (cef-6): "From your setting’s rules: Fen Rules, p. 41.", a full stop added. */
 export const settingSourceLine = (source: string): string => `From your setting’s rules: ${source}${/[.!?]$/.test(source) ? '' : '.'}`;
-
-/** A level as a table's first cell gives it: "3", "1 to 4", "1-4", "1–4", "9+"; null for anything else. */
-function levelSpan(cell: string): [number, number] | null {
-  const words = plainLinks(cell).trim();
-  let m = /^(\d+)$/.exec(words);
-  if (m) return [Number(m[1]), Number(m[1])];
-  m = /^(\d+)\s*(?:to|-|–|—)\s*(\d+)$/.exec(words);
-  if (m) return [Number(m[1]), Number(m[2])];
-  m = /^(\d+)\s*\+$/.exec(words);
-  if (m) return [Number(m[1]), Infinity];
-  return null;
-}
-
-/**
- * The row of a level table that holds the character's level (fx2-18: "the character's row bold"): a table, not rolled
- * on (no die), whose first column is headed by the level ("Level") and whose every first cell reads as a level or a
- * span of levels. The first row that holds it; null for any other table, or without a level.
- */
-export function ownLevelRow(block: Extract<RuleBlock, { kind: 'table' }>, level: number | undefined): number | null {
-  if (level === undefined || block.die) return null;
-  if (!/\blevels?\b/i.test(plainLinks(block.columns[0] ?? ''))) return null;
-  const spans = block.rows.map((row) => levelSpan(row[0] ?? ''));
-  if (spans.length === 0 || spans.some((s) => s === null)) return null;
-  const found = spans.findIndex((s) => s !== null && level >= s[0] && level <= s[1]);
-  return found < 0 ? null : found;
-}
 
 /** The header block: the run of labelled lines the spread opens with (two or more), drawn as one grid. */
 const headerLength = (blocks: readonly RuleBlock[]) => {
@@ -76,7 +51,7 @@ function Block({ block, level, links }: { block: RuleBlock; level: number | unde
           head={block.columns.map(plainLinks)}
           rows={block.rows.map((row) => row.map((cell, k) => <Fragment key={k}>{words(cell)}</Fragment>))}
           titleStart
-          {...(own !== null ? { marked: own, markedSpoken: ', your level' } : {})}
+          {...(own !== null ? { marked: own, markedSpoken: YOUR_LEVEL } : {})}
         />
       );
     }

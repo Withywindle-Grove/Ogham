@@ -203,6 +203,25 @@ describe("a level changed on Who they are and not saved: the draft's own level s
     }));
 });
 
+describe("the class's highest level", () => {
+  // Purpose: the guided steps never raise a proposed level above the class's highest (#2635); a draft saved above it
+  // stands as saved on the review, and Who they are opens it at the highest and saves that.
+  it('stops More, and brings down a draft saved above it', async () => {
+    const user = await toReview();
+    (world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!.data as Record<string, unknown>).maxLevel = 4;
+    await press(user, 'Save and leave');
+    forgetCampaignSetting();
+    await openAgain(user);
+    expect(attackShown()).toContain('Attack 5:');
+    await press(user, 'Change Who they are');
+    await screen.findByLabelText('Name');
+    await changeLevel(user, 'More', 1);
+    expect(await screen.findByText('Level 4 is the highest for a Lantern Warden.')).toBeTruthy();
+    await press(user, 'Next');
+    await waitFor(() => expect(saved()).toEqual([4, 4, []]));
+  });
+});
+
 describe('a draft opened again', () => {
   // Purpose: the campaign's starting level (1) read after the draft does not take the place of the draft's own (5): the
   // review shows the attack of level 5, and Who they are opens at 5.

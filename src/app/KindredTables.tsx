@@ -35,6 +35,7 @@ import {
   type PhysicalField,
   type PhysicalKey,
   type Usual,
+  typedHint,
 } from '../modules/characters/kindredTables.ts';
 import { SmallName } from '../ui/SmallName.tsx';
 import { BookTapHead, CreationStep, rangeWidthOf, DetailRow, DetailTiles, LongRows, PickGroup, StepField, TableSheet, type LongTable, type TableSheetRow } from '../ui/creation.tsx';
@@ -609,7 +610,7 @@ export function DetailsStep({
             ) : (
               // The dice under the box, never "Roll …" outside a Roll row (retest 4 S1): Body's ⓘ says to roll.
               <div key={p.key} className="physical-row tile-surface">
-              <StepField id={`details-${p.key}`} label={p.label} hint={`${p.dice} at the table`}>
+              <StepField id={`details-${p.key}`} label={p.label} hint={typedHint(p)}>
                 <input
                   id={`details-${p.key}`}
                   className="field__input"

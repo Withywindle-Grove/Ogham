@@ -2,6 +2,25 @@
 
 What's new in Tome, newest first, in plain words. Each loop gets an entry when it is merged.
 
+## January 2027
+
+- **Towns are new.** A town is now played on the Scene, and each character walks through it alone. Tap a place on the town's map or in its list, then Move on. It takes no time.
+  - **Arriving.** The town's picture and name fill every screen. Without a picture, the app draws the town's skyline.
+  - **Shops.** Tap a price to buy: the coins go and the thing is in your pack, with Undo. Any coins will do, and you get change. Sell works the same way. What the shop does not have, you ask for, and the GM names a price.
+  - **Services.** Pay for one with a tap. Leave an item to be worked on, and collect it when it is ready. At the money changer you can change coins or store them.
+  - **Inns.** Take a room by the day, for some nights or to pay later, and share it. Each dawn takes what is due. A room that is not paid by dusk is lost.
+  - **Resting.** Rest here is your own: a night's sleep or, where your setting has it, a full day. In the morning a tile shows what you heal, and a caster can prepare spells.
+  - **Leaving.** Start expedition asks who goes. Those who stay keep the town's page. With Fast travel, the GM gives the time and the party is there.
+  - **For the GM.** Everything in a town starts hidden, but for lodgings, food and common shops. Open a paragraph, a place or the whole key with its eye. You set the stock and the prices, answer what players ask, and can switch on a cost of living in place of rooms.
+- **Pick a patron or a circle in play.** A character whose class takes one later can now pick it, from Notices or the Magic tab.
+- **Bonuses say where they come from.** The pop-up of a score or a save lists each number and who gives it, with what holds only at times. The GM's Surprise, Initiative and Reaction show the characters' bonuses.
+- **Body attacks and forbidden gear.** Fists, claws and breath show on the Player tab. Armour or a weapon that the class does not allow shows its penalty, when the setting has that optional rule.
+- **Camp gives back what sleep gives.** After Next day, a camp returns spells and uses. The GM can also mark Slept well for one who needs no roll.
+- **Level up.** Attack and Hit Dice follow the class, and the "to pick" line goes at once. At the highest level the sheet says so, and Give a level asks first.
+- **Rules at hand.** A rule that names a table shows the whole table, with the row of your level in bold. A light's pop-up has its rule.
+- **Smaller fixes.** A dead character that is archived and restored stays dead. "Not saved" can take 20 seconds to come, and an old tab offers Reload. The printed sheet has plain names and a sharper portrait. Some old lines about rule changes are now the GM's alone.
+- **Some of this waits for new packs:** the new bonuses, body attacks, the gear penalty, a light's rule, two hit point rolls and creatures met only by chance.
+
 ## December 2026
 
 - **Two small facts on the sheet are right.** A class that cannot read at first says so on the sheet and in character creation, also with a high score; from the level the book names, the score decides again. A class or a kindred with two armour class bonuses, or a bonus and a penalty, now shows both. Each needs a new version of the setting's pack.

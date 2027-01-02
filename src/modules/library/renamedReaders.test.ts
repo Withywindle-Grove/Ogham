@@ -66,8 +66,8 @@ describe('a weapon named by its old id', () => {
   };
   const fighter = { weaponProficiencyCategory: 'martial', weaponsAllowed: { mode: 'tags', allowTags: ['Melee'] } };
   const on = { 'weapon-skills': 'on', specialise: 'on', restricted: 'on' };
-  const spear = { packEntryId: 'reed-spear', name: 'Reed spear', data: { replaces: ['old-spear'], weapon: { damage: 'd6' }, weaponTags: ['Melee'], category: 'polearms' } };
-  const sling = { packEntryId: 'bog-sling', name: 'Bog sling', data: { replaces: ['old-sling'], weapon: { damage: 'd4' }, weaponTags: ['Missile'], category: 'missiles' } };
+  const spear = { packEntryId: 'reed-spear', name: 'Reed spear', data: { replaces: ['old-spear'], weapon: { damage: 'd6' }, weaponTags: ['Melee'], category: 'pole-weapons' } };
+  const sling = { packEntryId: 'bog-sling', name: 'Bog sling', data: { replaces: ['old-sling'], weapon: { damage: 'd4' }, weaponTags: ['Missile'], category: 'missile-weapons' } };
 
   // Purpose: a weapon skill picked (and specialised) under the weapon's old id still counts: the bonus, no penalty.
   it('counts a skill picked under the old id', () => {

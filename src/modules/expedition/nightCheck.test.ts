@@ -1,7 +1,7 @@
 // The night check comes before the camp is applied (SC-5-1, ruled B by Francis, 2026-11-03).
 import { describe, expect, it } from 'vitest';
 import type { CardLine } from './card.ts';
-import { nightPlan } from './nightCheck.ts';
+import { checksOf,nightBroke, nightPlan } from './nightCheck.ts';
 
 const line = (checkId: string | null, name = checkId ?? 'Weather'): CardLine => ({
   key: checkId ? `check:mode:${checkId}` : `weather:${name}`,
@@ -22,6 +22,30 @@ const line = (checkId: string | null, name = checkId ?? 'Weather'): CardLine => 
 
 const night = new Set(['bog-prowl']);
 const lines = [line('bog-astray', 'Going astray'), line('bog-prowl', 'Prowlers'), line(null)];
+
+describe('nightBroke', () => {
+  const camp = { group: 2, createdAt: '2027-01-01T18:00:00Z' };
+  const hit = (checkKey: string, more: { outcome?: 'hit' | 'miss'; createdAt?: string } = {}) => nightBroke([{ checkKey, outcome: 'hit', createdAt: '2027-01-01T19:00:00Z', ...more }], night, camp);
+
+  // Purpose: only a hit of the camp's own night check, for its own group, broke the night.
+  it('a hit of the night check breaks the night of the group it names, or of all', () => {
+    expect([hit('check:mode:bog-prowl'), hit('check:mode:bog-prowl@group2'), hit('again:mode:bog-prowl:1@group2')]).toEqual([true, true, true]);
+    expect([hit('check:mode:bog-prowl@group1'), hit('check:mode:bog-prowl', { outcome: 'miss' }), hit('check:mode:bog-astray')]).toEqual([false, false, false]);
+  });
+
+  // Purpose: a hit of midday, before the camp was made, is not the night's: the day's own check or the GM's Encounter check.
+  it('a hit counts only after the camp was made', () => {
+    const noon = { createdAt: '2027-01-01T12:00:00Z' };
+    expect([hit('now:check:mode:bog-prowl@group2'), hit('now:check:mode:bog-prowl@group2', noon), hit('check:mode:bog-prowl', noon)]).toEqual([true, false, false]);
+  });
+});
+
+describe('checksOf', () => {
+  // Purpose: a check of another expedition, or of none, is never this night's.
+  it('keeps only the checks of this expedition', () => {
+    expect(checksOf([{ expeditionId: 'fen' }, { expeditionId: 'barrow' }, { expeditionId: null }], 'fen')).toEqual([{ expeditionId: 'fen' }]);
+  });
+});
 
 describe('nightPlan', () => {
   it('goes ahead with every line when the move applies no camp', () => {

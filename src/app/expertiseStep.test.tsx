@@ -240,7 +240,7 @@ describe('after approval (ex-2, ex-5; X5)', () => {
     await user.click(less('Spot snares'));
     expect(await tipSays('Spent before: ask your GM to move it.')).toBeTruthy();
     expect(within(card('Spot snares')).getByText('1 point')).toBeTruthy();
-    // The point added in this visit can be taken back (the pop-up from − closed first: it takes the next tap, 92-8).
+    // The point added in this visit can be taken back (Escape closes the pop-up from − first, 92-8).
     await closeTip(user);
     await user.click(less('Work locks'));
     expect(within(card('Work locks')).getByText('1 point')).toBeTruthy();

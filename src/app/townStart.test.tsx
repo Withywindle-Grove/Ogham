@@ -18,6 +18,7 @@ import { endExpedition, loadScene } from '../modules/expedition/play.ts';
 import { timeOption } from '../testing/depart.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
+import { rowNamed } from '../testing/pickPlace.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
@@ -105,7 +106,7 @@ async function openSheet() {
   const sheet = within(await screen.findByRole('dialog', { name: 'Start expedition' }));
   await sheet.findByRole('region', { name: 'The Low Marsh' });
   const start = () => user.click(sheet.getByRole('button', { name: 'Start' }));
-  const pick = (name: string) => user.click(within(sheet.getByRole('region', { name: 'The Low Marsh' })).getByRole('button', { name }));
+  const pick = (name: string) => user.click(within(sheet.getByRole('region', { name: 'The Low Marsh' })).getByRole('button', { name: rowNamed(name) }));
   return { user, sheet, start, pick };
 }
 
@@ -114,7 +115,7 @@ describe('Start expedition from a town', () => {
   it('opens on the places round the town, with everybody going and no place picked', async () => {
     const { sheet } = await openSheet();
     expect(within(sheet.getByRole('navigation')).getAllByRole('button').map((b) => b.textContent)).toEqual(['World']);
-    expect(sheet.getByRole('button', { name: /^Reedmouth Party here/ })).toBeTruthy();
+    expect(sheet.getByRole('button', { name: /^Reedmouth Small town Party here/ })).toBeTruthy();
     const who = within(sheet.getByRole('group', { name: 'Who goes' })).getAllByRole('button');
     expect(who.map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])).toEqual([['Ash', 'true'], ['Wren', 'true']]);
     expect(sheet.queryByRole('group', { name: 'Way of exploring' })).toBeNull();
@@ -135,7 +136,7 @@ describe('Start expedition from a town', () => {
     const user = await openScene();
     await user.click(await screen.findByRole('button', { name: 'Party will travel to Heron Hut.' }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Start expedition' }));
-    expect(await within(await sheet.findByRole('region', { name: 'The Low Marsh' })).findByRole('button', { name: 'Heron Hut', pressed: true })).toBeTruthy();
+    expect(await within(await sheet.findByRole('region', { name: 'The Low Marsh' })).findByRole('button', { name: rowNamed('Heron Hut'), pressed: true })).toBeTruthy();
   });
 
   // Purpose: who is not picked stays in the town, and the party that left is without them.
@@ -261,7 +262,7 @@ describe('a player’s suggestion of a place', () => {
     const gmUser = await openScene();
     await gmUser.click(await screen.findByRole('button', { name: 'Party will travel to Heron Hut.' }));
     const start = within(await screen.findByRole('dialog', { name: 'Start expedition' }));
-    expect(await within(await start.findByRole('region', { name: 'The Low Marsh' })).findByRole('button', { name: 'Heron Hut', pressed: true })).toBeTruthy();
+    expect(await within(await start.findByRole('region', { name: 'The Low Marsh' })).findByRole('button', { name: rowNamed('Heron Hut'), pressed: true })).toBeTruthy();
     expect(trip()).toBeUndefined();
   });
 

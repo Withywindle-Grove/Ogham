@@ -1,7 +1,7 @@
 // The GM's rest prompt, "A night's rest" (December step 8, piece D; mp-5, M7-5; mockup
 // docs/design/mockups/magic/06-prepare-and-rest.html, the rest prompt, approved 2026-11-10). Opened by End
 // expedition's Full rest when someone who went has magic or a once-a-rest power. Three parts:
-//   loadRestCharacters  the characters as the prompt reads them (their spells, slots and limited-use powers)
+//   loadRestCharacters  the characters as the prompt reads them (restCharacters.ts)
 //   NightRestSheet      the Sheet: a row a character with its switch (ds-1c); Apply rest
 //   applyNightRest      Apply rest through the commands: the full rest's uses, then each ✓ caster's spells
 // The data (who is listed, the words, what Apply changes) is nightRest.ts's, never worked out here.
@@ -9,117 +9,21 @@ import { useState } from "react";
 import { BookTypeScope, Dialog, SheetScope } from "../ui/Dialog.tsx";
 import { RowList, StackedButton, Switch } from "../ui/parts.tsx";
 import type { Command } from "../core/commands.ts";
-import type { Db } from "../core/supabase.ts";
-import type { CharacterRef } from "../modules/characters/commands.ts";
 import { setSpells } from "../modules/characters/magicState.ts";
 import {
   restRows,
-  type RestCharacter,
   type RestRow,
-  type UsesPower,
 } from "../modules/characters/magicView.ts";
-import { spentPowers } from "../modules/characters/powers.ts";
 import {
   restApply,
   restMarksStart,
   restRowPowers,
   type RestMarks,
 } from "../modules/characters/nightRest.ts";
-import { itemPowersOf } from "../modules/characters/itemPowers.ts";
-import {
-  limitedAbilities,
-  slotsOf,
-  type LimitedAbility,
-} from "../modules/characters/playState.ts";
-import { loadRestActors } from "../modules/characters/restLoad.ts";
-import { lostBooksOf, standingCut } from "../modules/characters/memorisePray.ts";
-import {
-  settledChoices,
-  type CampaignSetting,
-} from "../modules/library/settingInPlay.ts";
-import { characterFigures } from "./fromSetting.ts";
+import { loadRestCharacters, type Rester } from "./restCharacters.ts";
 import "./NightRest.css";
 
-/** One character as the rest prompt reads them: who (for the commands), their name, and the rest's facts. */
-export interface Rester {
-  ref: CharacterRef;
-  name: string;
-  rest: RestCharacter;
-  /** The powers of the items they carry (RC-10, #988): the full rest gives their uses back as a class ability's. */
-  items?: LimitedAbility[];
-}
-
-/**
- * The characters, in the order given, with their spells (character_play) and what the setting gives them: their spell
- * slots and their class's and race's limited-use powers (as the full rest has always read them). Null if unreadable.
- */
-export async function loadRestCharacters(
-  db: Db,
-  setting: CampaignSetting | null,
-  ids: readonly string[],
-): Promise<Rester[] | null> {
-  const actors = await loadRestActors(db, ids);
-  const spells = setting?.all.filter((e) => e.kind === "spell") ?? [];
-  return (
-    actors?.map((a) => {
-      const figures = characterFigures(
-        setting,
-        {
-          level: a.level,
-          fields: a.fields,
-          creation: a.creation,
-          classRef: a.classRef,
-          raceRef: a.raceRef,
-        },
-        [],
-      );
-      const items = itemPowersOf(a.items, a.level);
-      const casting = figures.klass?.spellcasting as
-        | { type?: unknown }
-        | null
-        | undefined;
-      return {
-        ref: a.ref,
-        name: a.name,
-        items,
-        rest: {
-          id: a.ref.id,
-          play: a.play,
-          slots: slotsOf(figures.filled),
-          // The patron's penalty cuts a level when the chosen spells become ready (MP-2); a book caster studies
-          // nothing of a lost book (#2204).
-          limits: {
-            cut: standingCut(a.standing),
-            ...(casting?.type === "book"
-              ? { lost: lostBooksOf(a.spellBooks, spells).lost }
-              : {}),
-          },
-          // The class's and kindred's powers, then the carried items' (RC-10, #988): their uses come back alike.
-          powers: [
-            ...limitedAbilities(figures.klass, figures.race, a.level),
-            ...items,
-          ]
-            .map((p): UsesPower => ({ name: p.name, uses: p.uses, refill: p.refill }))
-            // The powers of a class with no spell slots, used today (#1998).
-            .concat(
-              setting
-                ? spentPowers(
-                    {
-                      klass: figures.klass,
-                      classRef: a.classRef,
-                      level: a.level,
-                      choices: settledChoices(setting),
-                      all: setting.all,
-                    },
-                    a.play.spellsCast,
-                  )
-                : [],
-            ),
-        },
-      };
-    }) ?? null
-  );
-}
+export { loadRestCharacters, type Rester };
 
 /** When the characters can't be read (at Full rest, or again at Apply rest): nothing is applied (#790 review). */
 export const REST_READ_FAILED =

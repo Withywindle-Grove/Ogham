@@ -131,7 +131,7 @@ describe('First spells (cr-13)', () => {
     expect(table('First whispers').getAllByRole('radio')).toHaveLength(4);
     expect(hint()).toBe('2 spells, 1 roll and 2 level 0 spells to go');
     await next(user);
-    // Said from Next (92-8); its pop-up takes the next tap, so each one is closed before the walk goes on.
+    // Said from Next (92-8); Escape closes each pop-up before the walk goes on.
     expect(await tipSays('2 spells, 1 roll and 2 level 0 spells to go, or Decide later')).toBeTruthy();
     expect(heading()).toBe('First spells');
     await closeTip(user);

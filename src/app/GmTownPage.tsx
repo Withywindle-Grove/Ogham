@@ -225,6 +225,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     db,
     user,
     campaignId: campaign.id,
+    group,
     townId,
     visitId: !between && place?.id === townId ? row.id : null,
     packPlaces,
@@ -306,6 +307,8 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   // The places up from the one shown. A town that nothing holds stands there itself, or its own places had no way in.
   const above = shown && packPlaces ? ancestorsOf(packPlaces, shown).reverse() : [];
   const trail = above.length === 0 && inside.length > 0 && town ? [town] : above;
+  // The town's name over a place in it leads back to the town's own page, and moves nobody (TWN2; r27). On that page itself it opens the list.
+  const backToTown = (at: PackPlace) => samePlace(at, town) && !samePlace(shown, town);
   const card = (
     <section className="place-page__card" aria-label={away ? `Reading ahead: ${placeName}` : placeName}>
       {away && <ReadAheadBar partyAt={current ? keyedName(current.key, current.name) : (place?.name ?? '')} relocate={{ words: relocate.words, accent: relocateAccent, onTap: () => void relocate.tap() }} onBack={back} />}
@@ -315,7 +318,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
           <span className="skeleton__row" />
         </span>
       ) : (
-        <PlaceTrail up={trail} onOpen={setFinding} />
+        <PlaceTrail up={trail} inPlace={backToTown} onOpen={(at) => (backToTown(at) ? read(at) : setFinding(at))} />
       )}
       <h2 className="place-page__name">{placeName}</h2>
       {book}

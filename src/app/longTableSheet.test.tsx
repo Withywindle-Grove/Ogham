@@ -323,7 +323,7 @@ describe('a short trinket table and a roll at a level (cts-8, "Yes, same format"
     expect(screen.queryByRole('textbox', { name: 'Or type your own' })).toBeNull();
     expect(screen.getByText('Roll d12, then mark your row.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Take it' }));
-    // Said from Take it (92-8); its pop-up takes the next tap, so it is closed first.
+    // Said from Take it (92-8); Escape closes its pop-up.
     expect(await tipSays('Mark a row first.')).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
     await closeTip(user);

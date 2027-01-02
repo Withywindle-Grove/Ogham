@@ -69,6 +69,7 @@ export function useLevelNotice({
   character,
   setting,
   xpTable,
+  highest = null,
   weekSeconds,
   active,
   readKey,
@@ -83,6 +84,8 @@ export function useLevelNotice({
   character: Pick<MyCharacter, 'id' | 'campaignId' | 'name' | 'level' | 'xp'> & Partial<Omit<LevelUpCharacter, 'name' | 'level'>> & Partial<Pick<MyCharacter, 'ownerUserId'>>;
   setting: CampaignSetting | null;
   xpTable: unknown;
+  /** The highest level (#2635): over it only a level the GM gave is waiting. */
+  highest?: number | null;
   weekSeconds: number | null;
   active: boolean;
   readKey: unknown;
@@ -123,7 +126,7 @@ export function useLevelNotice({
   }, [db, character.campaignId, character.id, character.level, enough, readKey]);
   const gate = useMemo(() => {
     if (!enough || !facts || !setting) return null;
-    return levelGateOf({
+    const read = levelGateOf({
       level: character.level,
       xp,
       xpLevels,
@@ -136,14 +139,15 @@ export function useLevelNotice({
       now: facts.now,
       weekSeconds,
     });
-  }, [enough, facts, setting, character.level, xp, xpLevels, weekSeconds]);
+    return highest !== null && character.level >= highest && !read?.given ? null : read;
+  }, [enough, facts, setting, character.level, xp, xpLevels, weekSeconds, highest]);
   const view = useMemo(() => (gate ? levelNoticeOf(gate, character.name, facts?.running ?? null) : null), [gate, character.name, facts]);
   if (!view || !gate || taken === character.level + 1) return { notice: null, tile: null, waiting: null, popUp: null };
   const levelUp = () => {
     setOpen(false);
     setLevelling(true);
   };
-  const levels = levelsWaiting(character.level, xp, xpLevels ?? []);
+  const levels = levelsWaiting(character.level, xp, xpLevels ?? []).filter((l) => highest === null || l <= highest);
   const preview =
     levelling && setting ? (
       <LevelUpPreview

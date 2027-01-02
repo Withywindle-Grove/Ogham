@@ -17,6 +17,7 @@ import { undoLatest } from '../core/undo.ts';
 import { showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { forgetPackPlaces, setPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { pickInTree } from '../testing/pickPlace.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -100,9 +101,8 @@ function hold(...names: string[]) {
 async function pick(name: string) {
   const tap = userEvent.setup();
   await tap.click(screen.getByRole('button', { name: 'Move on' }));
-  const picker = await screen.findByRole('dialog', { name: 'Where now?' });
-  await tap.type(within(picker).getByRole('textbox'), name);
-  await tap.click((await within(picker).findAllByRole('button', { name: new RegExp(name) }))[0]!);
+  await screen.findByRole('dialog', { name: 'Where now?' });
+  await pickInTree(tap, name);
   return tap;
 }
 
@@ -194,7 +194,7 @@ describe("a move on the GM's page, shown at the tap (#2302)", () => {
     const tap = userEvent.setup();
     await tap.click(screen.getByRole('button', { name: 'Move on' }));
     const picker = await screen.findByRole('dialog', { name: 'Where now?' });
-    await tap.click(within(picker).getByRole('button', { name: /Other/ }));
+    await tap.click(within(picker).getByRole('button', { name: 'New place' }));
     await tap.type(await screen.findByRole('textbox'), 'The Salt Stair');
     await tap.click(screen.getByRole('button', { name: 'Set place' }));
     await waitFor(() => expect(move.calls).toHaveLength(1));

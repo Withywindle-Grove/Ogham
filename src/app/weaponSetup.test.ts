@@ -33,13 +33,14 @@ const offered = (s: ReturnType<typeof setup>) => ids(s.groups.flatMap((g) => g.i
 
 describe('the weapon skills step and the race (#2638)', () => {
   // Purpose: a race's own limit takes a weapon off the list, with the race's name and the pack's words; without a race
-  // nothing goes. A weapon both refuse counts for both, so the sheet can still say the class's cost.
+  // nothing goes. A weapon both refuse counts for both, so the sheet can still say the class's cost. The tar pot is gear,
+  // no weapon (#2638, point 2): it is in no list, though the race refuses it.
   it('a race’s weapon limit takes the weapon off the list and names the race', () => {
     const plain = setup('lantern-warden', null);
-    expect(offered(plain)).toEqual(['reed-cleaver', 'reed-spear', 'tar-pot', 'thunder-tube']);
+    expect(offered(plain)).toEqual(['reed-cleaver', 'reed-spear', 'thunder-tube']);
     expect(plain.raceRefused).toBeNull();
     const stone = setup('lantern-warden', 'stone-kin');
-    expect(offered(stone)).toEqual(['reed-spear', 'tar-pot', 'thunder-tube']);
+    expect(offered(stone)).toEqual(['reed-spear', 'thunder-tube']);
     expect(ids(stone.restricted)).toEqual(['bog-sling']);
     expect([stone.raceRefused!.name, stone.raceRefused!.note, ids(stone.raceRefused!.weapons)]).toEqual(['Stone kin', 'Too short.', ['bog-sling', 'reed-cleaver']]);
   });
@@ -47,7 +48,7 @@ describe('the weapon skills step and the race (#2638)', () => {
   // Purpose: a rules set's weapon rule may bar a race (pp-11); the step reads that bar as wielding does.
   it('a weapon rule that bars the race takes its weapons off the list', () => {
     const bog = setup('lantern-warden', 'bog-folk');
-    expect(offered(bog)).toEqual(['reed-cleaver', 'reed-spear', 'tar-pot']);
+    expect(offered(bog)).toEqual(['reed-cleaver', 'reed-spear']);
     expect(ids(bog.raceRefused!.weapons)).toEqual(['thunder-tube']);
   });
 

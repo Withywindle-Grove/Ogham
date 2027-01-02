@@ -135,36 +135,66 @@ export const styledWords = (value: string): string =>
 export const plainLinks = (value: string): string => (value.includes('[[') ? markNodes(value).map(nodeWords).join('') : value);
 
 const START = /\[\[[A-Za-z]+:/;
-/** A start whose id hides behind a stray `]` after a pack's name, a bar straight after the id: it goes first, or the last pass takes the start alone (20270102001300). */
-const HIDDEN_ID = /^([\s\S]*)\[\[[A-Za-z]+:(?:\s|\](?!\]))*(?:[^\][|:\s]*\s*:(?:\s|\](?!\]))*)?(?:[^\][|:\s]*\s*:\s*\](?!\]))(?:\s|\](?!\]))*[^\][|:\s]+(?=\|)/;
+// A link that stays stands between the signs 1 and 2, in place of its brackets, while the rest is cut: a broken link ends there.
+const BROKEN = String.raw`^([\s\S]*)\[\[[A-Za-z]+:(?:\s|\](?!\]))*`;
+const PACK = String.raw`(?:[^\][|:\s\u0001\u0002]*\s*:(?:\s|\](?!\]))*)?`;
+const ID = String.raw`[^\][|:\s\u0001\u0002]+(?=\|)`;
+/** The starts to cut, in order (20270102001300). The first two are those whose id hides, behind a link that stays or a
+ *  stray `]` after a pack's name, a bar straight after the id: the last would take the start alone. */
+const CUTS = [
+  new RegExp(BROKEN + PACK + String.raw`((?:\u0001[^\u0002]*\u0002\s*)+)` + PACK + ID),
+  new RegExp(BROKEN + PACK + String.raw`(?:[^\][|:\s\u0001\u0002]*\s*:\s*\](?!\]))(?:\s|\](?!\]))*` + ID),
+  new RegExp(BROKEN + String.raw`(?:[^\][|\n\u0001\u0002]*\||[^\][|:\s\u0001\u0002]*\s*:)?\s*[^\]\s\u0001\u0002]*(?:\]\])?`),
+];
 /** A text's plain words; of each start that never closes nothing stays but what stood after its target and the word there. */
 function cutStarts(value: string): string {
   let done = plainLinks(value);
   // The last start first, until none is left: what stood round a piece can meet and make another.
   for (let turns = 1; START.test(done); turns += 1) {
     if (turns > 200) return done.replace(/\[\[[A-Za-z]+:[\s\S]*$/, '');
-    done = done.replace(HIDDEN_ID.test(done) ? HIDDEN_ID : /^([\s\S]*)\[\[[A-Za-z]+:(?:\s|\](?!\]))*(?:[^\][|\n]*\||[^\][|:\s]*\s*:)?\s*[^\]\s]*(?:\]\])?/, '$1');
+    // One always does: the last takes any start, and the loop runs only while there is one.
+    const cut = CUTS.find((form) => form.test(done))!;
+    done = done.replace(cut, (_, before: string, kept: unknown) => before + (typeof kept === 'string' ? kept : ''));
   }
   return done;
 }
 /** The first mark with no other in it. */
 const innermost = (text: string): string | undefined => /\[\[[A-Za-z]+:(?:(?!\[\[|\]\])[\s\S])*\]\]/.exec(text)?.[0];
 
+/** How the database reads a text for a player: `opens`, the links that the player may open; `name`, a name, a title or a column's head. */
+export interface PlayersText {
+  opens?: (link: Pick<LinkMark, 'kind' | 'id'>) => boolean;
+  name?: boolean;
+}
+
 /**
- * The text as it is, unless a pack wrote a mark wrong in it: then its plain words, with no id left of a link that never
- * closes. The words are those that the database gives a player (private.marked_text, private.plain_link_text): for what
- * a GM's device hands on to players.
+ * The text in plain words, with no id left of a link that its pack wrote wrong: the words of what the database gives a
+ * player (private.player_marked_text; of a name private.player_link_text), for what a GM's device hands on to players.
  */
-export function withoutBrokenMarks(value: string): string {
-  if (!START.test(plainLinks(value))) return value;
-  if (!value.includes(`[[${STYLE_KIND}:`)) return cutStarts(value);
-  let done = value;
-  for (let piece = innermost(done); piece !== undefined; piece = innermost(done)) {
-    const said = piece.startsWith(`[[${STYLE_KIND}:`) ? (/^[^|]*\|([\s\S]*)\]\]$/.exec(piece)?.[1] ?? '') : cutStarts(piece);
-    done = done.replaceAll(piece, () => said);
+export function playersWords(written: string, { opens = () => false, name = false }: PlayersText = {}): string {
+  // eslint-disable-next-line no-control-regex
+  const value = written.replace(/[\u0001-\u0007]/g, '');
+  const plain = plainLinks(value);
+  if (!START.test(plain)) return plain;
+  // A link that the player may open keeps its words, also where the broken link round it loses the word it starts with.
+  let done = value
+    .replace(/(\[\[(?!mark:)[A-Za-z]+:)\s+/g, '$1')
+    .replace(/(\[\[[A-Za-z]+:[^\][|:\s]*)\s*:\s*/g, '$1:');
+  const whole = name ? /\[\[([A-Za-z]+):([^\][|":]+)(?:\|([^\]]*))?\]\]/g : /\[\[(?!mark:)([A-Za-z]+):([^\][|":]+)(?:\|((?:\[\[mark:[A-Za-z]*\|[^\][|]*\]\]|[^\]])*))?\]\]/g;
+  for (const [mark, kind = '', id = '', label = ''] of [...done.matchAll(whole)]) {
+    const words = name ? label : plainLinks(label);
+    // Every copy of it, as the database's replace() does; none with a mark in its label.
+    if (!words.includes(words === label ? '[[' : '[') && opens({ kind, id: id.trim() })) done = done.replaceAll(mark, () => `\u0001${kind}:${id}|${words}\u0002`);
   }
-  // A style mark that nobody closed names nothing: its words stay.
-  return cutStarts(done.replace(/\[\[mark:[A-Za-z]*\|/g, ''));
+  // A bold mark that nobody closed is its words in a text. In a name it is a broken mark as any other.
+  if (!name && done.includes(`[[${STYLE_KIND}:`)) {
+    for (let piece = innermost(done); piece !== undefined; piece = innermost(done)) {
+      const said = piece.startsWith(`[[${STYLE_KIND}:`) ? (/^[^|]*\|([\s\S]*)\]\]$/.exec(piece)?.[1] ?? '') : cutStarts(piece);
+      done = done.replaceAll(piece, () => said);
+    }
+    done = done.replace(/\[\[mark:[A-Za-z]*\|/g, '');
+  }
+  return plainLinks(cutStarts(done).replaceAll('\u0001', '[[').replaceAll('\u0002', ']]'));
 }
 
 /** A stored value's words, its marks as labels; null when it is no text or blank. */

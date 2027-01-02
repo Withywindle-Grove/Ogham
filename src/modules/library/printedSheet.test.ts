@@ -7,6 +7,7 @@ import { packFile } from './exportPack.ts';
 import { comparePacks, type ReadPack } from './packFile.ts';
 import { readPackFile } from './packMarkdown.ts';
 import { readPrintedSheet, showNames } from './printedSheet.ts';
+import { optionOrderOf, withStoredLists } from './storedLists.ts';
 
 type Loose = Record<string, unknown>;
 interface TestPack extends Loose {
@@ -129,6 +130,22 @@ describe('the export and the Update', () => {
     const again = readPackFile('low-marsh.pack.json', JSON.stringify(file));
     if (!again.ok) throw new Error(again.message);
     expect(comparePacks(pack.entries, again.pack.entries)).toMatchObject({ added: [], changed: [], removed: [], unchanged: 3 });
+    expect(again.pack.sheet).toEqual(pack.sheet);
+  });
+
+  // Purpose: a pack with a sheet and with more than one optional rule exports both: the rules in the order its file had
+  // (#462), whatever order the database gives them in, and the sheet whole.
+  it('keeps the order of the optional rules beside a sheet', () => {
+    const rules = ['tides', 'bells', 'ash'].map((id) => ({ id, name: id, choices: [{ id: 'on' }, { id: 'off' }] }));
+    const pack = read((file) => (file.options = rules));
+    const stored = withStoredLists(meta.extra, { optionOrder: optionOrderOf(pack.entries) });
+    const { file } = packFile({ ...meta, extra: stored }, [...pack.entries].reverse());
+    expect((file.options as Loose[]).map(({ id }) => id)).toEqual(['tides', 'bells', 'ash']);
+    const again = readPackFile('low-marsh.pack.json', JSON.stringify(file));
+    if (!again.ok) throw new Error(again.message);
+    expect(optionOrderOf(again.pack.entries)).toEqual(['tides', 'bells', 'ash']);
+    expect(comparePacks(pack.entries, again.pack.entries)).toMatchObject({ added: [], changed: [], removed: [] });
+    expect(layoutOf(again.pack).printed).toEqual(layoutOf(pack).printed);
     expect(again.pack.sheet).toEqual(pack.sheet);
   });
 

@@ -67,7 +67,7 @@ function show(props: { modes?: readonly Mode[] | null; db?: Db } = {}) {
 const WHERE = /^Where: /;
 const wayRow = () => screen.queryByRole('group', { name: 'Way of exploring' });
 const chosen = () => within(screen.getByRole('group', { name: 'Way of exploring' })).getAllByRole('button', { pressed: true }).map((b) => b.textContent);
-/** The words of the pop-up a blocked Start opens, its reason and why; the pop-up is closed again (its next tap does only that). */
+/** The words of the pop-up a blocked Start opens, its reason and why; Escape closes the pop-up again. */
 async function why(user: ReturnType<typeof userEvent.setup>) {
   const words = [...(await screen.findByRole('status')).children].map((line) => line.textContent);
   await user.keyboard('{Escape}');
@@ -97,9 +97,9 @@ describe("Start expedition's sheet", () => {
   // Purpose (#821): the Locations are by number as a number, then those with none, by name.
   it('lists the Locations by number, then by name', async () => {
     const { user, sheet } = show();
-    await user.click(sheet.getByRole('button', { name: WHERE }));
-    const harbour = within(await screen.findByRole('region', { name: 'The Drowned Harbour' }));
-    expect(harbour.getAllByRole('button', { pressed: false }).map((b) => b.textContent)).toEqual(['2. The Wreck', '10. The Jetty', 'The Anchorage']);
+    await pickListedPlace(user, ['The Drowned Harbour'], WHERE, sheet);
+    const harbour = within(screen.getByRole('region', { name: 'The Drowned Harbour' }));
+    expect(harbour.getAllByRole('button', { pressed: false }).map((b) => b.textContent?.trim())).toEqual(['2 The Wreck Location', '10 The Jetty Location', 'The Anchorage Location']);
   });
 
   // Purpose (#2296): a place with a way on starts on Point to point; Start stores point to point's method and no way. The
@@ -107,7 +107,7 @@ describe("Start expedition's sheet", () => {
   it('starts on Point to point where the place has a way on, and stores it as the method alone', async () => {
     addRoute({ from: 'jetty', to: 'anchorage' });
     const { user, sheet, started } = show();
-    await pickListedPlace(user, '10. The Jetty', WHERE, sheet);
+    await pickListedPlace(user, ['The Drowned Harbour', 'The Jetty'], WHERE, sheet);
     await waitFor(() => expect(wayRow()).toBeTruthy());
     expect(chosen()).toEqual(['Point to point']);
     expect(sheet.queryByText('Way of exploring')).toBeNull();
@@ -123,7 +123,7 @@ describe("Start expedition's sheet", () => {
   it('starts on Wilderness where the one way is not open yet; a tap picks Point to point', async () => {
     addRoute({ from: 'jetty', to: 'anchorage', onlyAfter: { note: 'Once the bell is rung.' } });
     const { user, sheet, started } = show();
-    await pickListedPlace(user, '10. The Jetty', WHERE, sheet);
+    await pickListedPlace(user, ['The Drowned Harbour', 'The Jetty'], WHERE, sheet);
     await waitFor(() => expect(wayRow()).toBeTruthy());
     expect(chosen()).toEqual(['Wilderness']);
     await user.click(sheet.getByRole('button', { name: 'Point to point' }));
@@ -138,7 +138,7 @@ describe("Start expedition's sheet", () => {
     let failing = true;
     const db = new Proxy(world.db, { get: (of, key) => (key === 'from' ? (table: string) => (failing && table === 'way_states' ? noAnswer() : of.from(table as never)) : Reflect.get(of, key)) }) as Db;
     const { user, sheet, started } = show({ db });
-    await pickListedPlace(user, '10. The Jetty', WHERE, sheet);
+    await pickListedPlace(user, ['The Drowned Harbour', 'The Jetty'], WHERE, sheet);
     expect(await sheet.findByText(/The places couldn't be read\. Check your connection\./)).toBeTruthy();
     expect(wayRow()).toBeNull();
     await user.click(sheet.getByRole('button', { name: 'Start' }));
@@ -155,7 +155,7 @@ describe("Start expedition's sheet", () => {
   it("says when the read of the place's ways throws", async () => {
     const db = new Proxy(world.db, { get: (of, key) => (key === 'from' ? (table: string) => { if (table === 'way_states') throw new Error('no answer'); return of.from(table as never); } : Reflect.get(of, key)) }) as Db;
     const { user, sheet } = show({ db });
-    await pickListedPlace(user, '10. The Jetty', WHERE, sheet);
+    await pickListedPlace(user, ['The Drowned Harbour', 'The Jetty'], WHERE, sheet);
     expect(await sheet.findByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(wayRow()).toBeNull();
   });
@@ -165,7 +165,7 @@ describe("Start expedition's sheet", () => {
   // of #1695).
   it('asks the way of a place with no mark, and starts on Wilderness where it has no way on', async () => {
     const { user, sheet, started } = show();
-    await pickListedPlace(user, 'The Anchorage', WHERE, sheet);
+    await pickListedPlace(user, ['The Drowned Harbour', 'The Anchorage'], WHERE, sheet);
     expect(await sheet.findByRole('button', { name: 'Where: The Anchorage, The Drowned Harbour' })).toBeTruthy();
     await waitFor(() => expect(wayRow()).toBeTruthy());
     expect(within(wayRow()!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dungeon', 'Point to point', 'Wilderness', 'Waterborne']);
@@ -177,12 +177,12 @@ describe("Start expedition's sheet", () => {
   // Purpose: the GM's tap is the way Start hands on, with its mode; another place picked after it starts the row again.
   it("hands on the GM's tap, and starts again for another place", async () => {
     const { user, sheet, started } = show();
-    await pickListedPlace(user, 'The Anchorage', WHERE, sheet);
+    await pickListedPlace(user, ['The Drowned Harbour', 'The Anchorage'], WHERE, sheet);
     await user.click(await sheet.findByRole('button', { name: 'Dungeon' }));
     expect(chosen()).toEqual(['Dungeon']);
     await user.click(sheet.getByRole('button', { name: 'Start' }));
     expect(told(started[0])).toMatchObject({ mode: 'cellars', exploration: 'dungeon' });
-    await pickListedPlace(user, '10. The Jetty', WHERE, sheet);
+    await pickListedPlace(user, ['The Drowned Harbour', 'The Jetty'], WHERE, sheet);
     await sheet.findByRole('button', { name: 'Where: 10. The Jetty, The Drowned Harbour' });
     expect(chosen()).toEqual(['Wilderness']);
   });
@@ -190,7 +190,7 @@ describe("Start expedition's sheet", () => {
   // Purpose (scn-12): a place the pack marks has no row, and Start hands no way of the GM's, so no choice is kept for it.
   it('asks nothing of a marked place, and hands no way', async () => {
     const { user, sheet, started } = show();
-    await pickListedPlace(user, '2. The Wreck', WHERE, sheet);
+    await pickListedPlace(user, ['The Drowned Harbour', 'The Wreck'], WHERE, sheet);
     await sheet.findByRole('button', { name: 'Where: 2. The Wreck, The Drowned Harbour' });
     await user.click(sheet.getByRole('button', { name: 'Start' }));
     expect(told(started[0])).toMatchObject({ mode: 'wild', exploration: null });
@@ -211,7 +211,7 @@ describe("Start expedition's sheet", () => {
   // comes when they are, for the place already picked.
   it("shows no way of exploring before the campaign's rules are read", async () => {
     const { user, sheet, started, asked, read } = show({ modes: null });
-    await pickListedPlace(user, 'The Anchorage', WHERE, sheet);
+    await pickListedPlace(user, ['The Drowned Harbour', 'The Anchorage'], WHERE, sheet);
     await sheet.findByRole('button', { name: 'Where: The Anchorage, The Drowned Harbour' });
     expect(wayRow()).toBeNull();
     await user.click(sheet.getByRole('button', { name: 'Start' }));

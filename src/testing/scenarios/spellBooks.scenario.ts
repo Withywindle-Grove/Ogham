@@ -7,6 +7,9 @@ import { loadCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
 import { addSpellBook, markSpellBook, putSpellInBook, renameSpellBook, setSpellBook, spellsAtHand, takeSpellFromBook, type SpellBookVolume } from '../../modules/characters/spellBook.ts';
 import { loadRestActors } from '../../modules/characters/restLoad.ts';
+import { attachPack } from '../../modules/library/campaignPacks.ts';
+import { importPack } from '../../modules/library/library.ts';
+import { readPackJson } from '../../modules/library/packFile.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
@@ -49,7 +52,69 @@ async function now(ctx: ScenarioContext, wren: Mage) {
 const undoNewest = async (ctx: ScenarioContext, wren: Mage, on: { table: string; id: string }, type: string) =>
   ctx.undo('gm', { campaignId: wren.campaignId, eventId: await newestLine(ctx, { campaignId: wren.campaignId, ...on }, type) });
 
+const titleMirrors = {
+  rule: 'private.first_book_title and private.books_follow_list (supabase/migrations/20270102002170_fix_2649_first_book_title.sql)',
+  test: 'supabase/tests/fix-2649-first-book-title.test.ts',
+};
+
+/** A campaign whose hedge caster rolls for a whole first book, and Player A's character of that class with no spell yet. */
+async function rollsForABook(ctx: ScenarioContext, approval: 'pending' | 'approved'): Promise<Mage> {
+  const campaign = await ctx.build.campaign();
+  const read = readPackJson(
+    JSON.stringify({
+      format: 'tabletop-pack',
+      formatVersion: 2,
+      meta: { name: 'Lantern books' },
+      classes: [{ id: 'hedge-caster', name: 'Hedge caster', spellcasting: { listId: 'hedge', type: 'book', firstSpells: { rollTable: 'hedge-books' } } }],
+      tables: [
+        {
+          id: 'hedge-books',
+          name: 'Hedge books',
+          gmOnly: false,
+          dice: '1d2',
+          rows: [
+            { min: 1, max: 1, result: 'The [[spell:glimmer|Glimmer]] Primer', spells: ['glimmer', 'mire-lamp'] },
+            { min: 2, max: 2, result: 'Notes on Reeds', spells: ['reed-hum', 'mud-wink'] },
+          ],
+        },
+      ],
+    }),
+  );
+  if (!read.ok) throw new Error(read.message);
+  await ctx.as('gm', attachPack, { campaignId: campaign.id, packId: await ctx.as('gm', importPack, { pack: read.pack }) });
+  const made = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens', approval, classes: [{ classRef: 'hedge-caster', level: 1, xp: 0 }] });
+  return { id: made.id, campaignId: campaign.id };
+}
+
 export const scenarios: Scenario[] = [
+  {
+    says: 'a first book rolled whole keeps its title, and another roll before the approval gives it the other title; the Undo brings the first back',
+    mirrors: titleMirrors,
+    async run(ctx) {
+      const wren = await rollsForABook(ctx, 'pending');
+      const rolls = (spellIds: string[]) =>
+        ctx.as('playerA', setSpellBook, { character: { ...wren, ownerType: 'user', ownerUserId: ctx.who('playerA').userId, approval: 'pending', archived: false }, spellIds });
+      await rolls(['glimmer', 'mire-lamp']);
+      expect((await now(ctx, wren)).books, ctx.side).toEqual({ 'The Glimmer Primer': ['glimmer', 'mire-lamp'] });
+      await rolls(['reed-hum', 'mud-wink']);
+      expect((await now(ctx, wren)).books, `rolled again (${ctx.side})`).toEqual({ 'Notes on Reeds': ['reed-hum', 'mud-wink'] });
+      await undoNewest(ctx, wren, { table: 'actors', id: wren.id }, 'creation.spellBook.set');
+      expect((await now(ctx, wren)).books, `and the Undo (${ctx.side})`).toEqual({ 'The Glimmer Primer': ['glimmer', 'mire-lamp'] });
+    },
+  },
+  {
+    says: 'an approved character\'s book keeps its name when its spells change, and spells that fit no rolled book go into a "Spell book"',
+    mirrors: titleMirrors,
+    async run(ctx) {
+      const rolled = await rollsForABook(ctx, 'approved');
+      await setList(ctx, rolled, ['glimmer', 'mire-lamp']);
+      await setList(ctx, rolled, ['reed-hum', 'mud-wink']);
+      expect((await now(ctx, rolled)).books, ctx.side).toEqual({ 'The Glimmer Primer': ['reed-hum', 'mud-wink'] });
+      const picked = await rollsForABook(ctx, 'approved');
+      await setList(ctx, picked, ['glimmer', 'reed-hum']);
+      expect((await now(ctx, picked)).books, `fits none (${ctx.side})`).toEqual({ 'Spell book': ['glimmer', 'reed-hum'] });
+    },
+  },
   {
     says: 'the old list holds each spell of the books once after every change and its Undo, and a spell in two books leaves the list only with the last of them',
     mirrors,

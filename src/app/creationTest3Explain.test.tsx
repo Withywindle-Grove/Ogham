@@ -121,7 +121,8 @@ describe("every worked-out figure opens its breakdown (ct3-9)", () => {
       expect(tile.getAttribute('aria-label')).toMatch(worked);
       await user.click(tile);
       const dialog = within(await screen.findByRole('dialog'));
-      expect(dialog.getAllByText(/\S/, { selector: 'p.reading' }).length).toBeGreaterThan(0);
+      // Armour class says it in lines, Attack in working rows (#2600).
+      expect(dialog.getAllByText(/\S/, { selector: 'p.reading, .breakdown-sheet__row-words' }).length).toBeGreaterThan(0);
       await user.click(dialog.getAllByRole('button', { name: 'Close' })[0]!);
     }
     for (const cell of figureCells) {

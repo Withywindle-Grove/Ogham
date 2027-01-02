@@ -9,6 +9,7 @@ import { possessive } from '../../core/nameWords.ts';
 import { groupWords } from '../../core/partyGroups.ts';
 import { timeWords } from '../../core/timeWords.ts';
 import { plainLinks } from '../library/linkMarks.ts';
+import { gaveWords } from './nightLog.ts';
 import { burntOut, ranOutWords, restedNames, restRecord, timerEnds } from './ranOutLog.ts';
 import { endedWords } from './townSwitches.ts';
 
@@ -75,10 +76,10 @@ const restWhose = (entry: LogEntry, { names }: LogWords) =>
   entry.events.filter((e) => e.targetTable === 'character_rests').map((e) => (typeof e.targetId === 'string' ? names.rests?.get(e.targetId) : undefined) || 'someone');
 
 // The clock (M5 step 7, 9; M5b step 6a, ST1; B13): each move says how far, and what ran out with it.
-export const advanceSentence: LogSentence = (entry, words) => `${words.by(`moved the clock on ${moved(entry)}`)}${ranOutWords(entry, words)}${turnWords(entry, words)}`;
+export const advanceSentence: LogSentence = (entry, words) => `${words.by(`moved the clock on ${moved(entry)}`)}${ranOutWords(entry, words)}${gaveWords(entry, words)}${turnWords(entry, words)}`;
 
 // Next part of day (M5b step 6a, ST1): Simple, a third of the day.
-export const partOfDaySentence: LogSentence = (entry, words) => `${words.by(`moved on to the next part of the day (${moved(entry)})`)}${ranOutWords(entry, words)}`;
+export const partOfDaySentence: LogSentence = (entry, words) => `${words.by(`moved on to the next part of the day (${moved(entry)})`)}${ranOutWords(entry, words)}${gaveWords(entry, words)}`;
 
 export const passDowntimeSentence: LogSentence = (entry, words) => `${words.by(`let ${moved(entry)} pass in downtime`)}${ranOutWords(entry, words)}`;
 

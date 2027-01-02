@@ -125,6 +125,8 @@ export interface PlayersTownTradeProps {
   townId: string | null;
   /** On an expedition with the party at a place of the town: its name, as this player was sent it. */
   stands: string | null;
+  /** They read the town's own page from a place in it: its two lists, in place of what their own place offers. */
+  townPage?: boolean;
   /** The names this player was sent; null: not read yet. */
   names: readonly TownName[] | null;
   unread: (() => void) | null;
@@ -141,7 +143,7 @@ export interface PlayersTownTradeProps {
   explain: Explain;
 }
 
-export function PlayersTownTrade({ db, user, campaignId, townId, stands, names, unread, rules, lifestyle, people, reader, asPlayer, character, explain }: PlayersTownTradeProps) {
+export function PlayersTownTrade({ db, user, campaignId, townId, stands, townPage = false, names, unread, rules, lifestyle, people, reader, asPlayer, character, explain }: PlayersTownTradeProps) {
   const picks = useTownPicks(reader, campaignId, townId ?? '');
   const mover = useTownMover({ db, user, campaignId, picks, explain });
   const isOwn = (person: TownPerson) => person.ownerUserId === reader;
@@ -157,14 +159,14 @@ export function PlayersTownTrade({ db, user, campaignId, townId, stands, names, 
     else return mover.move(goers, row.key, button);
     return false;
   };
-  if (group.failed) return <TownUnread onRetry={group.again} />;
-  if (group.spot === undefined) return <GreyTiles />;
+  if (!townPage && group.failed) return <TownUnread onRetry={group.again} />;
+  if (!townPage && group.spot === undefined) return <GreyTiles />;
   return (
     <TownTrade
       player
       lists={names && withLifestyle(playersLists(names, rules), lifestyle)}
       unread={unread}
-      at={at === null ? group.spot : { key: at, name: here?.name ?? '', offers: [...(here?.shop ? (['shop'] as const) : []), ...(here?.service ? (['service'] as const) : []), ...(here?.lodging ? (['lodging'] as const) : [])] }}
+      at={townPage ? null : at === null ? (group.spot ?? null) : { key: at, name: here?.name ?? '', offers: [...(here?.shop ? (['shop'] as const) : []), ...(here?.service ? (['service'] as const) : []), ...(here?.lodging ? (['lodging'] as const) : [])] }}
       opens={PLAYERS_COUNTERS}
       counter={({ kind, key, name }, onClose) => PLAYERS_COUNTERS[kind]?.({ db, user, campaign: { id: campaignId, name: '' }, townId: townId ?? '', key, name, character, asPlayer, onClose })}
       circles={{ db, campaignId, people, picks, mayPick: (person) => own.length > 1 && isOwn(person), isOwn }}

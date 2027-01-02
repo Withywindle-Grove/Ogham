@@ -17,6 +17,7 @@ const input = (over: Partial<SaveWorkingInput> = {}): SaveWorkingInput => ({
   raceName: 'Bog folk',
   klass: { name: 'Lantern Warden' },
   className: 'Lantern Warden',
+  level: 3,
   scores: {},
   label: (k) => k,
   ...over,
@@ -47,20 +48,21 @@ describe('the save number counts every always-on bonus (fx2-16)', () => {
     const worked = saveWorking('F', input({ race, klass, traits, scores: { CON: 12 } }))!;
     expect(worked.figure).toBe(15 - 2 - 1 - 1 - 3);
     const sheet = saveSheetOf(worked, 3);
-    expect(sheet.working.counted.map((r) => [r.words, r.number])).toEqual([
+    expect(sheet.working.map((r) => [r.words, r.number])).toEqual([
       ['Lantern Warden at level 3', 15],
       ['+2 from Bog folk', 13],
       ['+1 from Bog folk', 12],
       ['+1 from Lantern Warden', 11],
       ['+3 from Lamp-eye', 8],
     ]);
-    expect(sheet.working.atTimes).toEqual([]);
+    expect(sheet.atTimes).toEqual([]);
   });
 
-  it("a bonus that holds at times is not in the number: it is a row on the save's pop-up, with the number it gives", () => {
+  it("a bonus that holds at times is not in the number: it is a row on the save's pop-up, with who gives it", () => {
     const traits = [{ name: 'Lamp-eye', saveBonus: [{ bonus: 2, against: 'vs marsh-rot fever', short: 'rot' }] }];
     const worked = saveWorking('F', input({ race: { saveBonus: 4 }, traits }))!;
     expect(worked.figure).toBe(11);
-    expect(saveSheetOf(worked, 3).working.atTimes.map((r) => [r.words, r.number])).toEqual([['Vs marsh-rot fever: +2 from Lamp-eye', 9]]);
+    expect(worked.atTimes.map((r) => r.number)).toEqual([9]);
+    expect(saveSheetOf(worked, 3).atTimes.map((r) => [r.words, r.from])).toEqual([['Vs marsh-rot fever', '+2 from Lamp-eye']]);
   });
 });

@@ -35,7 +35,7 @@ export function phoneTabs(waiting: number, magic = false, packNew = 0): NavTab<P
     packTab(packNew),
     // A caster's bar is five (mm-2): Magic before Log. Five is the limit; a sixth tab needs a new answer first.
     ...(magic ? [MAGIC_TAB] : []),
-    { id: 'log', name: 'Log', icon: 'open-book' },
+    { id: 'log', name: 'Log', icon: 'open-book', over: true },
   ];
 }
 
@@ -98,6 +98,6 @@ export function gmPhoneTabs(waiting: GmWaiting): NavTab<GmSection>[] {
     { id: 'scene', name: 'Scene', icon: 'scene' },
     { id: 'players', name: 'Players', icon: 'players', badge: n, badgeLabel: 'waiting for you', waits: playersWaitWords(waiting) },
     { id: 'rules', name: 'Rules', icon: 'scales' },
-    { id: 'log', name: 'Log', icon: 'open-book' },
+    { id: 'log', name: 'Log', icon: 'open-book', over: true },
   ];
 }

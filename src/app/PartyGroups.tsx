@@ -863,6 +863,7 @@ function PartyGroupsNow({
           townId: townId ?? null,
           stands: here || townsHere.has(n) ? null : (read?.name ?? null),
           names: (here ? townId && townScene?.town.names?.get(townId) : groupTownNames?.get(n)) || [],
+          townName: (here && townScene?.town.where?.get(who)?.townName) || null,
           people: here ? peopleInTown(townScene?.town.where, townId) : [],
           suggests: here !== null && !expedition,
         }}

@@ -412,7 +412,7 @@ describe('a tap before the first refresh (dc-1, critique finding 1)', () => {
   });
 
   it('goes back as unanswered when the first read is still out at the limit', async () => {
-    // Purpose: the wait for the fresh value counts inside the tap's limit (TAP_LIMIT), as any wait before its send.
+    // Purpose: the wait for the fresh value ends too, after as long as a request's (TAP_LIMIT): the tap is not sent later.
     const d = await onCopy();
     const done = runCommand(registry, d.db, kit, take, { campaignId: CAMPAIGN, lineId: 'line-1', version: 3 });
     await flush();
@@ -420,6 +420,26 @@ describe('a tap before the first refresh (dc-1, critique finding 1)', () => {
     await flush();
     await expect(done).resolves.toMatchObject({ ok: false, message: NO_ANSWER });
     expect(d.calls).toHaveLength(0);
+  });
+
+  it('has the whole limit for its save when the first read answers late', async () => {
+    // Purpose: #2713: the limit counts from the send. Counted from before a slow read, it ended while the database could
+    // still save the tap: the app said "Not saved" and the change was saved after that.
+    const d = await onCopy();
+    const ends: CommandResult<unknown>[] = [];
+    void runCommand(registry, d.db, kit, take, { campaignId: CAMPAIGN, lineId: 'line-1', version: 3 }).then((end) => ends.push(end));
+    await flush();
+    vi.advanceTimersByTime(TAP_LIMIT - 1000);
+    await d.read.answer(0, { value: { 'line-1': 5 }, tick: 8 });
+    expect(d.calls).toHaveLength(1);
+    vi.advanceTimersByTime(TAP_LIMIT - 1000);
+    await flush();
+    expect(ends).toEqual([]);
+    expect(lastWentBack(d.db, CAMPAIGN, 'line:line-1')).toBeNull();
+    // With no answer by the end of its own limit, it goes back as any tap does.
+    vi.advanceTimersByTime(1000);
+    await flush();
+    expect(ends).toMatchObject([{ ok: false, message: NO_ANSWER }]);
   });
 
   it('is sent at once when the slice already holds a fresh answer', async () => {

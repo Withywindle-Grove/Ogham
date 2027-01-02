@@ -204,7 +204,7 @@ export function StartExpedition({ db, campaignId, modes, recent, first = null, o
             db={db}
             campaignId={campaignId}
             title="Where?"
-            locations
+            start
             picked={from ?? null}
             recent={recent}
             current={null}

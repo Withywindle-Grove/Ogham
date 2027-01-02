@@ -16,7 +16,8 @@ import { CreationLoading, CreationStep, EntryPanel, ReviewSections, type ReviewP
 import { WarningLine } from '../ui/parts.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { loadEquipContext, type EquipContext } from './EquipWarning.tsx';
+import type { EquipContext } from './equipAsItem.ts';
+import { loadEquipContext } from './EquipWarning.tsx';
 import { Breakdown } from '../ui/parts.tsx';
 import { ToFinishCard } from '../ui/organisms.tsx';
 import { useToast } from '../ui/ToastHost.tsx';

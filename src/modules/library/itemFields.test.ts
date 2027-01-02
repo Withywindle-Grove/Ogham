@@ -113,6 +113,16 @@ describe('the item fields reader', () => {
     expect(itemFields(coat, { rulesSets: [{ ...fenRules, attack: { style: 'descending' } }] }).lines[1]).toEqual({ label: 'Armour class', value: '6' });
   });
 
+  // Purpose (#2036): where the setting names both ways, an armour reads its class in the style the campaign chose; a style
+  // the setting itself states wins over the choice.
+  it('reads the armour class in the style the campaign chose', () => {
+    const coat = { name: 'Reed-plate coat', data: { category: 'armour', armour: { aac: 13, ac: 6, type: 'light' } } };
+    const both = [{ ...fenRules, attack: { unarmouredAC: { ascending: 10, descending: 9 } } }];
+    const read = (acStyle: string | null, sets: Record<string, unknown>[] = both) => itemFields(coat, { rulesSets: sets, acStyle }).lines[1]!.value;
+    expect([read('descending-sum'), read('ascending'), read(null)]).toEqual(['6', '13', '13']);
+    expect(read('descending', [{ ...fenRules, attack: { style: 'ascending' } }])).toBe('13');
+  });
+
   // Purpose: gear reads its category's word and the figures the pack gives it ("Burns"), with no description falling back to the blurb, then the notes (B21).
   it('reads gear: Gear (its category), its figures, the blurb then the notes as the description', () => {
     const lantern = { name: 'Storm lantern', data: { category: 'light', blurb: 'Shuttered on three sides.', notes: 'Keeps its flame in fen wind.', fields: { Burns: '4 turns a refill of oil' }, lightTypeId: 'lantern', value: { heron: 10 }, weightCoin: 30 } };

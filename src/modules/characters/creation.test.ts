@@ -1,7 +1,7 @@
 // Guided creation's choices (docs/05, 07 "Creation methods"; ruled 2026-10-25). Invented setting throughout.
 import { describe, expect, it } from 'vitest';
 import { readPackJson } from '../library/packFile.ts';
-import { abilityBlurb, abilityDescription, abilityKeys, abilityNote, abilityNames, adjustmentText, classLevelCap, classesFor, classRace, creationMethods, defaultRace, holdsAbility, kindredAndClassNamed, kindredAndClassWords, methodHides, methodsToPick, raceStep, cappedLine, raceScores, readScore, unmet, withRace } from './creation.ts';
+import { abilityBlurb, abilityDescription, abilityKeys, abilityNote, abilityNames, adjustmentText, classLevelCap, classesFor, classRace, creationMethods, defaultRace, holdsAbility, kindredAndClassNamed, kindredAndClassWords, methodHides, methodsToPick, raceStep, cappedLine, raceScores, readScore, unaskedKindred, unmet, withRace } from './creation.ts';
 
 const option = {
   packEntryId: 'kin-and-calling',
@@ -52,6 +52,28 @@ describe('the creation method', () => {
     expect(defaultRace([{ defaultRace: 'marsh-folk' }, {}], races)?.packEntryId).toBe('marsh-folk');
     expect(defaultRace([{ defaultRace: 'hill-folk' }], races)).toBeNull();
     expect(defaultRace([], races)).toBeNull();
+  });
+});
+
+// Purpose (#2636): who gets the default kindred on a path with no Kindred step: an ordinary class, when that kindred
+// gives score changes or abilities; never a class that is a kindred, one the kindred may not take, or with no default.
+describe('the default kindred of a method with no Kindred step', () => {
+  const folk = (data: Record<string, unknown>) => ({ packEntryId: 'plain-folk', name: 'Plain folk', data });
+  const klass = (data: Record<string, unknown> = {}) => ({ packEntryId: 'lantern-warden', name: 'Lantern Warden', data });
+  const giving = folk({ abilityModifiers: { MUS: 1 } });
+
+  it('goes to an ordinary class when it gives something', () => {
+    expect(unaskedKindred(klass(), giving)).toBe(giving);
+    const able = folk({ abilities: [{ name: 'Steady' }] });
+    expect(unaskedKindred(klass(), able)).toBe(able);
+  });
+
+  it('goes to nobody else', () => {
+    expect(unaskedKindred(klass(), null)).toBeNull();
+    for (const data of [{}, { abilityModifiers: {}, abilities: [] }, { abilityModifiers: { MUS: 0 } }]) expect(unaskedKindred(klass(), folk(data))).toBeNull();
+    expect(unaskedKindred(klass({ race: 'bog-folk' }), giving)).toBeNull();
+    expect(unaskedKindred(klass({ demihuman: true }), giving)).toBeNull();
+    expect(unaskedKindred(klass(), folk({ ...giving.data, classMaxLevels: { 'reed-witch': 5 } }))).toBeNull();
   });
 });
 

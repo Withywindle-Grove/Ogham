@@ -27,6 +27,8 @@ export async function openTab(page: Page, name: string): Promise<void> {
   await expect(nav.or(bar).first()).toBeVisible();
   if (await nav.isVisible()) {
     await nav.getByRole('button', { name: named }).click();
+    // The bar's mark moves before the page is drawn (std-42): until then the old tab's page still stands.
+    await expect(nav).not.toHaveAttribute('data-going');
     return;
   }
   await bar.getByRole('button', { name: 'Menu' }).click();

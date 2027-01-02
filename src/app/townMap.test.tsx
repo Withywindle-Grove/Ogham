@@ -13,7 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
-import { showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { forgetPackPlaces, setPlace, toPlace } from '../modules/expedition/placePlay.ts';
 import { showTownKey } from '../modules/expedition/townNames.ts';
 import { showTownPlace } from '../modules/expedition/townPlaces.ts';
@@ -25,7 +25,8 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { PICK_FIRST, TOGETHER } from './TownMap.tsx';
-import { KEY_EYE_LABEL } from './useGmTownMap.tsx';
+import { MAP_EYE_LABEL } from './PlaceMap.tsx';
+import { KEY_EYE_LABEL, MAP_NOT_HELD } from './useGmTownMap.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -265,6 +266,26 @@ describe('the GM’s map and Places', () => {
     expect(await screen.findByText('Ropes and tar.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await where()).toEqual({ wren: null, reed: null, ash: null });
+  });
+
+  // Purpose (#2842; Francis, 2 Jan 2027): with the map's eye open and nothing of the town open to the players, the GM reads
+  // that they have no map yet. The words go once a row is shown, and do not stand while the eye is closed. One player who may
+  // read nothing here (the first by name left the campaign) does not speak for the others.
+  it.each([['', false], [', with one who left the campaign', true]])('says that players have no map until a paragraph of the town is shown%s', async (_who, left) => {
+    if (left) world.tables.members = world.tables.members.filter((m) => m.user_id !== people.ash.user);
+    addMap();
+    const streets = { campaignId: campaign, placeId: String(placeRow('reedmouth').id), group: 1, rowId: 'streets' };
+    await asGm(hideBookRow, streets);
+    await end();
+    const user = await open('gm');
+    await user.click(await button(/The map’s picture couldn’t load/));
+    expect(await screen.findByText(MAP_NOT_HELD)).toBeTruthy();
+    await act(() => asGm(showBookRow, streets));
+    await waitFor(() => expect(screen.queryByText(MAP_NOT_HELD)).toBeNull());
+    await act(() => asGm(hideBookRow, streets));
+    expect(await screen.findByText(MAP_NOT_HELD)).toBeTruthy();
+    await user.click(screen.getByRole('switch', { name: MAP_EYE_LABEL }));
+    await waitFor(() => expect(screen.queryByText(MAP_NOT_HELD)).toBeNull());
   });
 
   // Purpose: the key's eye opens the names for players, and shuts them.
