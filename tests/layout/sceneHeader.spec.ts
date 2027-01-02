@@ -180,6 +180,27 @@ for (const width of [1180, 375] as const) {
   test.describe(`the Scene's header while it catches up, and what stands under it (${width} px)`, () => {
     test.use({ viewport: { width, height: 820 }, reducedMotion: 'reduce' });
 
+    // Purpose (#1281; page 71, P3): the same on the GM's Scene, where the pill once cut the title beside it to "Th…" at
+    // 375 px: no title stands there, the pill's own words are whole, and every other word stays whole and in its place.
+    test('the GM’s “Catching up…” hides no word', async ({ page }) => {
+      await openScene(page, 'gm', `session=running&${DUNGEON}&net=live`);
+      const before = await apart(page);
+      await page.evaluate(() => {
+        (window as unknown as { harnessNet?: string }).harnessNet = 'scene_for_gm';
+        window.dispatchEvent(new Event('focus'));
+      });
+      const pill = row(page).getByRole('button', { name: 'Catching up…' });
+      await expect(pill).toBeVisible();
+      await expect(row(page).locator('.time-diagram')).toHaveCount(0);
+      await expect(row(page).locator('.top-row__title')).toHaveCount(0);
+      expect(await pill.evaluate((el) => [el, ...el.querySelectorAll<HTMLElement>('*')].filter((part) => part.clientWidth > 1 && part.scrollWidth > part.clientWidth + 1).length)).toBe(0);
+      const during = await apart(page);
+      for (const name of ['start', 'session', 'date', 'end']) expect(Math.abs(during[name]!.left - before[name]!.left), name).toBeLessThanOrEqual(1);
+      await shot(page, `gm-catching-up-${width}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+    });
+
     // Purpose (#1670's fourth "done when"): "Catching up…" takes the time diagram's place, so the session, the day and the
     // buttons stay whole; tapped, its sentence shows.
     test('“Catching up…” hides no word', async ({ page }) => {
