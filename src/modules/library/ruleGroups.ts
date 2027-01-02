@@ -13,14 +13,14 @@
 //   * withExtends: an option that `extends` another pack's option (of-1) shown as one: the base's choices, then the
 //     overlay's, each labelled with its pack; the overlay's own row goes. The choice is the base option's (stored with
 //     the base pack's choices), so the overlay's `byOption` keys name the base option ("encumbrance=items").
-//   * setupOrder: the picked packs as they will stack (homebrew on top, the last picked on top of its layer), the
-//     order attaching them one by one gives.
+//   * setupOrder: the picked packs in the order attaching them one by one gives (homebrew on top, then the last picked).
 //   * missingBases: a picked pack whose `meta.requires` names a pack that isn't picked (lr-5: Next explains).
 //   * offeredSources / changesWith: an add-on (`requires`, 07; A1, bq3-13) is offered only while its parent has a
 //     choice it needs; a change that hides one sets it back to its default too, in the same change (Undo puts both
 //     back). The parent is read from the add-on's own pack first, else the first pack (top of the stack) with it.
 //   * presetChanges: a pack's preset (`optionPresets`, each option's `presets`; A8): what using it would change, and
 //     what it leaves (a locked rule once the campaign has started).
+import type { AttachedLink } from './attachedPacks.ts';
 import { keepingHidden, keptKey, withKeptBack, withoutKept } from './campaignAllowed.ts';
 import type { OptionalRule, Choices, OptionPreset } from './options.ts';
 import { requiresOn } from './optionGate.ts';
@@ -67,6 +67,7 @@ export interface RuleSource {
   presets?: readonly OptionPreset[];
   /** A supplement's parts and groups (sp-8, sp-10; supplementList.ts): the list draws it as the supplement's group. Absent: as before. */
   supplement?: SupplementSource;
+  link?: AttachedLink; // the pack's ids, parts and needs, as `ruleSourcesOf` read them; absent in a source built by hand
 }
 
 export interface RuleOffer {

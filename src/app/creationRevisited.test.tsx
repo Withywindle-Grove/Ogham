@@ -278,6 +278,21 @@ describe('the To finish card on the sheet', () => {
   });
 });
 
+describe('Gear’s coin line', () => {
+  // Purpose (#571): a rolled amount of 1,000 or more has its comma, as the review's coin line has.
+  it('writes thousands with a comma', async () => {
+    guidedWorld({ money: true, languages: false });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await toWho(user);
+    await user.type(screen.getByLabelText('Name'), 'Reed');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.clear(await screen.findByRole('textbox', { name: 'Starting coin' }));
+    await user.type(screen.getByRole('textbox', { name: 'Starting coin' }), '1200');
+    await waitFor(() => expect(coin()).toBe('1,200 rolled'));
+  });
+});
+
 describe('the shop', () => {
   it('after a buy, the toast\'s Undo takes the purchase back out and "Gold to spend" goes back up', async () => {
     guidedWorld({ money: true, languages: false });

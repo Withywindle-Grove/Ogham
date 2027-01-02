@@ -19,7 +19,7 @@ import { applySheetLayout } from '../src/modules/characters/fields.ts';
 import { createCharacter } from '../src/modules/characters/commands.ts';
 import { attachPack, loadCampaignPacks } from '../src/modules/library/campaignPacks.ts';
 import { loadLibrary } from '../src/modules/library/library.ts';
-import { campaignPresets } from '../src/modules/library/options.ts';
+import { campaignPresets } from '../src/modules/library/rulesInForce.ts';
 import { layoutFields } from '../src/modules/library/sheetLayout.ts';
 import { BENCH_CAMPAIGN, BenchStop, checkBenchProject, loadBenchEnv, readBenchAccount, signInBench } from './bench.mjs';
 import { fieldValuesFor, planFolder } from './seed-plan.mjs';

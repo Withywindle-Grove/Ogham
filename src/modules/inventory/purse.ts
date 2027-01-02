@@ -15,7 +15,7 @@ import { defineCommand, failed, fromError, isGm, isMember, ok, type ChangeTarget
 import type { Json } from '../../core/database.types.ts';
 import { addCoinSentence, giveCoinSentence, removeCoinSentence, spendSentence, takeCoinSentence } from './purseLog.ts';
 import type { Db } from '../../core/supabase.ts';
-import { amountWords, type Denomination } from './coinWords.ts';
+import { amountText, amountWords, type Denomination } from './coinWords.ts';
 import type { CarrierRef } from './inventory.ts';
 
 /**
@@ -25,7 +25,7 @@ import type { CarrierRef } from './inventory.ts';
 export function coinAmountIn(denominations: readonly Denomination[]): (key: string, n: number) => string {
   return (key, n) => {
     const coin = denominations.find((d) => d.key === key);
-    return (coin && amountWords(coin, n)) ?? `${n} ${key}`;
+    return (coin && amountWords(coin, n)) ?? `${amountText(n)} ${key}`;
   };
 }
 
@@ -51,6 +51,9 @@ const othersDraft = (user: CurrentUser, purse: PurseRef) => purse.approval === '
 /** The setting's name for each coin, by key ("heron" → "herons"), for a refusal's words; a coin not named shows its key. */
 export type CoinNames = Readonly<Record<string, string>>;
 
+/** Those names from the setting's coins: each one's name for more than one, else its label. */
+export const coinNamesOf = (coins: readonly Denomination[]): CoinNames => Object.fromEntries(coins.map((coin) => [coin.key, coin.pluralName ?? coin.label]));
+
 /** The database's code for "that purse doesn't have that much" (supabase/migrations/…_dec_6b_purse_commands.sql). */
 export const SHORT_CODE = 'GR422';
 /** The database's code for "a purse can't hold more than 999,999,999 of a coin". */
@@ -62,9 +65,9 @@ export function isAmount(coins: Coins): boolean {
   return entries.length > 0 && entries.every(([key, n]) => key.trim() === key && key.length > 0 && Number.isInteger(n) && n >= 1 && n <= 999_999_999);
 }
 
-/** The approved refusal (plan, Words): "<Name> has 30 herons." (the stash: "The stash has 0 herons."). */
+/** The approved refusal (plan, Words): "<Name> has 1,210 herons." (the stash: "The stash has 0 herons."). */
 export function shortWords(name: string, has: number, coin: string, names?: CoinNames): string {
-  return `${name} has ${has} ${names?.[coin] ?? coin}.`;
+  return `${name} has ${amountText(has)} ${names?.[coin] ?? coin}.`;
 }
 
 /** The lead's words (2026-11-13) for the cap: "<Name> can't hold more than 999,999,999 herons." */

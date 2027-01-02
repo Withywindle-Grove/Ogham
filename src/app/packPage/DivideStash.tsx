@@ -11,7 +11,7 @@ import { downAtOf } from '../../modules/characters/hp.ts';
 import { denominationsOf, metalHeld } from '../../modules/inventory/coinWords.ts';
 import type { InventoryLine, NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { shownName, typeHidden } from '../../modules/inventory/packView.ts';
-import { coinsOf, loadStashCoin, type Coins } from '../../modules/inventory/purse.ts';
+import { coinNamesOf, coinsOf, loadStashCoin, type Coins } from '../../modules/inventory/purse.ts';
 import { divideStash, loadSharerRows } from '../../modules/inventory/stashDivide.ts';
 import { coinShares, DIVIDE_OFFLINE_WHY, divideToast, eachGets, eachWords, givenThings, NOTHING_TO_DIVIDE, sharersOf, whatStays, type Sharer } from '../../modules/inventory/stashDivision.ts';
 import { TAKE_OFFLINE_TITLE } from '../../modules/inventory/stashTake.ts';
@@ -129,7 +129,7 @@ export function DivideStash({
     if (sharers.length === 0) return blocked.explain(NOBODY_LEFT, '', button);
     if (each === null && things.length === 0) return blocked.explain(NOTHING_TO_DIVIDE, '', button);
     setBusy(true);
-    const names = Object.fromEntries(denominations.map((d) => [d.key, d.pluralName ?? d.label]));
+    const names = coinNamesOf(denominations);
     const done = await runCommand(registry, db, user, divideStash, { stash, sharers: sharerIds, things, seenCoins: coinsOf(ready.coins), names });
     setBusy(false);
     if (!done.ok) {

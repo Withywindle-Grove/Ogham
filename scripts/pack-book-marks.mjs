@@ -41,8 +41,11 @@ const bookTexts = (file) =>
     .filter((p) => isObject(p) && isObject(p.gm) && isRuleTextBlocks(p.gm.text))
     .map((p) => [`locations: "${label(p)}": gm.text`, p, p.gm.text.blocks]);
 
+/** The pack's own `meta.id`: a ref that names it is a plain id (#2052). */
+const ownPackOf = (file) => (isText(file?.meta?.id) ? file.meta.id.trim() : null);
+
 /** The groups a place's `contents` marks with an `id` (#2096), by it, as the app reads them. */
-const groupsOf = (place) => new Map(creaturesOf(place.contents).filter((c) => c.group !== null).map((c) => [c.group, c]));
+const groupsOf = (place, own) => new Map(creaturesOf(place.contents, own).filter((c) => c.group !== null).map((c) => [c.group, c]));
 
 /**
  * The names a place's taps and stat lines give, as [where, kind, id]: what the pack (or its stack) must hold. A danger
@@ -50,8 +53,9 @@ const groupsOf = (place) => new Map(creaturesOf(place.contents).filter((c) => c.
  */
 function namesIn(file) {
   const out = [];
+  const own = ownPackOf(file);
   for (const [where, place, blocks] of bookTexts(file)) {
-    const groups = groupsOf(place);
+    const groups = groupsOf(place, own);
     blocks.forEach((block, i) => {
       if (!isObject(block)) return;
       const at = `${where} block ${i + 1}`;
@@ -113,7 +117,7 @@ function blockNotes(block, at, top, place, seen) {
  * block's too, a danger box that meets every group of a creature, and one that meets together lines the pack may mean to
  * stand apart.
  */
-function groupNotes(place, statBlocks) {
+function groupNotes(place, statBlocks, own) {
   const at = `locations: "${label(place)}"`;
   const notes = [];
   const seen = new Set();
@@ -127,8 +131,8 @@ function groupNotes(place, statBlocks) {
     else if (statBlocks.has(id)) notes.push(`${which} "${id}" is also a stat block's; a tap fight that names it in this place meets this group.`);
     seen.add(id);
   });
-  const creatures = creaturesOf(place.contents);
-  const groups = groupsOf(place);
+  const creatures = creaturesOf(place.contents, own);
+  const groups = groupsOf(place, own);
   const named = new Set();
   listOf(isRuleTextBlocks(place.gm?.text) ? place.gm.text.blocks : []).forEach((block, i) => {
     const tap = isObject(block) && 'tap' in block ? readTap(block.tap) : null;
@@ -153,7 +157,7 @@ function groupNotes(place, statBlocks) {
  * The notes on a place's creatures met only by chance (#2446): an `ifMet` that is not true or false, and a marked creature
  * that no danger box of the place meets.
  */
-function chanceNotes(place) {
+function chanceNotes(place, own) {
   const at = `locations: "${label(place)}"`;
   const lines = listOf(place.contents);
   const notes = lines.flatMap((line, i) =>
@@ -164,8 +168,8 @@ function chanceNotes(place) {
     const tap = isObject(block) && 'tap' in block ? readTap(block.tap, tapsOn(kindOf(block))) : null;
     return tap?.ok && tap.kind === 'fight' ? fightIds(tap.value) : [];
   });
-  const creatures = creaturesOf(lines);
-  const groups = groupsOf(place);
+  const creatures = creaturesOf(lines, own);
+  const groups = groupsOf(place, own);
   for (const c of creatures.filter((one) => one.ifMet)) {
     // As `creaturesNamed` reads a name: a group's id first, and the adventure's own creature before a required pack's, else the first line's pack.
     const here = creatures.filter((other) => other.id === c.id);
@@ -199,7 +203,7 @@ export function bookMarkNotes(file, { stacked = false, previous = null } = {}) {
     blocks.forEach((block, i) => notes.push(...blockNotes(block, `${where} block ${i + 1}`, true, place, seen)));
   }
   const statBlocks = packNames(file).statBlock;
-  for (const place of listOf(file.locations).filter(isObject)) notes.push(...groupNotes(place, statBlocks), ...chanceNotes(place));
+  for (const place of listOf(file.locations).filter(isObject)) notes.push(...groupNotes(place, statBlocks, ownPackOf(file)), ...chanceNotes(place, ownPackOf(file)));
   if (!stacked) notes.push(...namesNothing(namesIn(file), packNames(file), true, listOf(file.meta?.requires).length > 0));
   for (const [path, blocks] of otherTexts(file, '')) {
     blocks.forEach((block, i) => {

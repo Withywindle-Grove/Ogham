@@ -88,6 +88,13 @@ describe('the creation review’s words', () => {
     expect(moneyOf({ startingMoney: 999, moneyCoin: { key: 'gp', valueInBase: 10 }, spentBase: 5 }, coins).text).toBe('999 rolled, 5 sp spent: 998 gp 5 sp left');
   });
 
+  // Purpose (#571): every amount of the line has a comma from 1,000 up: the rolled figure, the average, and a pick's coins.
+  it('the money: thousands have a comma in each part', () => {
+    const base = { startingMoney: 1200, moneyCoin: { key: 'heron', valueInBase: 10 }, spentBase: 11000, traitMoney: { 'fen-backgrounds': 2500 } };
+    expect(moneyOf(base, []).text).toBe('1,200 rolled, +2,500 heron from your picks, 1,100 heron spent: 2,600 heron left');
+    expect(moneyOf({ ...base, moneyTouched: false }, []).text).toMatch(/^1,200, the average \(not rolled\), /);
+  });
+
   // Purpose (cw-11, mockup creation/12): the Gear card reads as lines: each kit with what it gave, what was bought, what a
   // pick gave under its list's name, the given gear apart and counted, and the count with the load.
   it('the gear: a row per kit and per pick, the given gear apart, the count and the load', () => {

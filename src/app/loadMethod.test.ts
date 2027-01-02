@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import type { PackEntry } from '../modules/library/packFile.ts';
+import { readOptions } from '../modules/library/options.ts';
 import { choicesInPlay } from '../modules/library/settingInPlay.ts';
-import { broughtLoadMethod, loadMethodOf,loadSwitchesOf, modesOfferedBy } from './loadMethod.ts';
+import { broughtLoadMethod, loadMethodOf, loadStackOf, loadSwitchesOf,modesOfferedBy } from './loadMethod.ts';
 
 const rulesSet: PackEntry = {
   kind: 'rulesSet',
@@ -34,6 +35,22 @@ describe('the load method (A3)', () => {
     expect([modesOfferedBy(packs({ weights: 'on' })), loadMethodOf(packs({ weights: 'on' }))]).toEqual([['none', 'coin'], 'coin']);
     expect([modesOfferedBy(packs({ weights: 'off' })), loadMethodOf(packs({ weights: 'off' }))]).toEqual([['none'], 'none']);
     expect([modesOfferedBy(packs({})), loadMethodOf(packs({}))]).toEqual([['none'], 'none']);
+  });
+});
+
+describe('the stack the Rules tab reads load from (#2048)', () => {
+  // Purpose: an option that declares no default has no choice until one is stored, so a rules set behind it gives no
+  // method, as in the setting in play; one that declares a default counts at it.
+  it('fills in a declared default only', () => {
+    const heavy: PackEntry = { kind: 'rulesSet', packEntryId: 'heavy', name: 'Heavy', data: { option: 'weights=on', encumbrance: { mode: 'coin', coin: { maxLoadCoin: 300 } } } };
+    const method = (more: Record<string, unknown>, choices: Record<string, string> = {}) => {
+      const entries: PackEntry[] = [{ kind: 'option', packEntryId: 'weights', name: 'Weights', data: { ...more, choices: [{ id: 'on' }, { id: 'off' }] } }, heavy];
+      const source = { packId: 'fen', name: 'Fen', shortName: 'Fen', kind: 'setting' as const, rules: readOptions(entries), choices };
+      return loadMethodOf(loadStackOf([source], () => entries, {}));
+    };
+    expect(method({ default: 'on' })).toBe('coin');
+    expect(method({})).toBe('none');
+    expect(method({}, { weights: 'on' })).toBe('coin');
   });
 });
 

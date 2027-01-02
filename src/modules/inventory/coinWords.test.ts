@@ -111,7 +111,7 @@ describe('an amount’s words', () => {
   it('uses the label for every amount unless both unitName and pluralName are given', () => {
     expect(amountWords({ key: 'he', label: 'herons', unitName: 'heron' }, 3)).toBe('3 herons');
     expect(amountWords({ key: 'he', label: 'herons', unitName: 'heron' }, 1)).toBe('1 herons');
-    expect(amountWords({ key: 'gp', label: 'gp' }, 1)).toBe('1 gp');
+    expect(amountWords(bits, 1)).toBe('1 bits');
   });
 
   // Purpose: an amount's thousands print with a comma.
@@ -132,20 +132,20 @@ describe('an amount’s words', () => {
 describe('a price as the pack writes it', () => {
   // Purpose (#571): a price of 1,000 or more prints its thousands with a comma, in each coin it names, as other figures do.
   it('prints a price’s thousands with a comma', () => {
-    expect(priceText({ gp: 12500 })).toBe('12,500 gp');
+    expect(priceText({ herons: 12500 })).toBe('12,500 herons');
     expect(priceText({ crowns: 1000, bits: 2500 })).toBe('1,000 crowns 2,500 bits');
   });
 
   // Purpose: an amount a pack writes that isn't whole is printed as written, never rounded to another price.
   it('prints an amount that is not whole as written', () => {
-    expect(priceText({ gp: 0.0625 })).toBe('0.0625 gp');
-    expect(priceText({ gp: 1250.0625, sp: 1000 })).toBe('1250.0625 gp 1,000 sp');
+    expect(priceText({ herons: 0.0625 })).toBe('0.0625 herons');
+    expect(priceText({ herons: 1250.0625, bits: 1000 })).toBe('1250.0625 herons 1,000 bits');
   });
 
   // Purpose: a price under 1,000 reads as it did, a part that is no number is left out, and no price reads as nothing.
   it('leaves a smaller price as it is, and says nothing for no price', () => {
-    expect(priceText({ gp: 999, sp: 5 })).toBe('999 gp 5 sp');
-    expect(priceText({ gp: 0, sp: 'five' })).toBe('0 gp');
+    expect(priceText({ herons: 999, bits: 5 })).toBe('999 herons 5 bits');
+    expect(priceText({ herons: 0, bits: 'five' })).toBe('0 herons');
     expect(priceText(null)).toBe('');
     expect(priceText([12500])).toBe('');
   });

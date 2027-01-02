@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readPackJson } from './packFile.ts';
 import { readOptions } from './options.ts';
 import type { RuleSource } from './ruleGroups.ts';
-import { notInCampaignWords, partFold, partHolds, partToastWords, type PartRow } from './partRows.ts';
+import { allowedWords, notInCampaignWords, partFold, partHolds, type PartRow } from './partRows.ts';
 import {
   pickCountWords,
   pickMembers,
@@ -387,17 +387,9 @@ describe('the GM toolkit and Adventures rows (C05; 56-3)', () => {
     expect([ids(after.folded), after.name, after.count]).toEqual([['a3', 'a4', 'a5', 'a6'], '4 more', '1 allowed']);
   });
 
-  // Purpose: the Rules tab's toast after an article's switch, in page 56's past tense.
-  it('words the toast', () => {
-    expect(partToastWords('Marsh creatures', true)).toBe('Allowed Marsh creatures.');
-    expect(partToastWords('Marsh creatures', false)).toBe('Switched off Marsh creatures.');
-  });
-
-  // Purpose: an article switched off that characters hold things from names them (56-3's words, #328); switched on, it
-  // names no one.
-  it('names who uses an article switched off', () => {
-    expect(partToastWords('Fen herbs and remedies', false, ['Wren'])).toBe('Switched off Fen herbs and remedies. Wren uses it.');
-    expect(partToastWords('Fen herbs and remedies', true, ['Wren'])).toBe('Allowed Fen herbs and remedies.');
+  // Purpose: the toast once a piece is allowed again, in page 56's past tense.
+  it('words the toast of a piece allowed again', () => {
+    expect(allowedWords('Marsh creatures')).toBe('Allowed Marsh creatures.');
   });
 
   // Purpose: the library marks an entry of an article the campaign doesn't allow "Not in this campaign", and nothing

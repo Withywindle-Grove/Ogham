@@ -192,6 +192,13 @@ describe('groups of one creature that stand apart (#2096)', () => {
     expect(notes([{ statBlockRef: 'marsh-folk:sl-bog-lurker', count: 1 }, far], ['sl-bog-lurker'])).toHaveLength(1);
   });
 
+  // Purpose (#2052): a marked line whose ref has the adventure's own prefix is the adventure's own creature, so a box that
+  // names its id beside a plain line of it meets it, and it gets no note.
+  it('reads a marked line with the adventure’s own prefix as its own', () => {
+    const own = { statBlockRef: `${pack().meta.id}:sl-bog-lurker`, count: 2, hp: 4, ifMet: true };
+    expect(notes([lurker({ count: 1, hp: 3 }), own], ['sl-bog-lurker'])).toEqual([]);
+  });
+
   // Purpose (#2446): an `ifMet` the app reads as no mark is named; true and false are not.
   it('notes an ifMet that is not true or false', () => {
     expect(notes([lurker({ count: 2, ifMet: false })], ['sl-bog-lurker'])).toEqual([]);

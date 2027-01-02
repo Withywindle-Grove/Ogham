@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { topicOf, campaignPresets, changeRule, defaultChoices, entryOptionOn, readOptions, resolveRules } from './options.ts';
+import { topicOf, changeRule, defaultChoices, entryOptionOn, readOptions, resolveRules } from './options.ts';
+import { campaignPresets } from './rulesInForce.ts';
 
 // Invented options and rules (hard rule 2).
 const options = readOptions([

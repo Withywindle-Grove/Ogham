@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import type { UsesCampaign, UsesCharacter } from './entryUses.ts';
-import { charactersUsing, loadUsesWorld, offAndUsedWords, partKeys, pieceKey, switchedOffWords, usedByWords, whoUsesWords } from './pieceUsers.ts';
+import { charactersUsing, loadUsesWorld, offAndUsedWords, partKeys, pieceKey, usedByWords, whoUsesWords } from './pieceUsers.ts';
 
 const character = (id: string, name: string, over: Partial<UsesCharacter> = {}): UsesCharacter => ({
   id,
@@ -22,13 +22,12 @@ const character = (id: string, name: string, over: Partial<UsesCharacter> = {}):
 const campaign: UsesCampaign = { id: 'c-reed', name: 'The Reed Road', fieldDefinitions: [], packs: [], places: [] };
 
 describe("the flag's words (56's words table)", () => {
-  // Purpose: the toast names one character, two, and five as "Wren, Pell and 3 more"; a piece no one uses gives the
-  // plain toast, "Switched off Ash-kin.".
+  // Purpose: the sentence names one character, two, and five as "Wren, Pell and 3 more"; a piece no one uses has none.
   it('names one, two and five characters, and none', () => {
-    expect(switchedOffWords('Ash-kin', ['Wren'])).toBe('Switched off Ash-kin. Wren uses it.');
-    expect(switchedOffWords('Ash-kin', ['Wren', 'Pell'])).toBe('Switched off Ash-kin. Wren and Pell use it.');
-    expect(switchedOffWords('Ash-kin', ['Wren', 'Pell', 'Tam', 'Moss', 'Brannoch'])).toBe('Switched off Ash-kin. Wren, Pell and 3 more use it.');
-    expect(switchedOffWords('Ash-kin', [])).toBe('Switched off Ash-kin.');
+    expect(whoUsesWords(['Wren'])).toBe('Wren uses it.');
+    expect(whoUsesWords(['Wren', 'Pell'])).toBe('Wren and Pell use it.');
+    expect(whoUsesWords(['Wren', 'Pell', 'Tam', 'Moss', 'Brannoch'])).toBe('Wren, Pell and 3 more use it.');
+    expect(whoUsesWords([])).toBe('');
   });
 
   // Purpose: the sentence of who uses it can name the piece in place of "it", or say "them" for several pieces.
