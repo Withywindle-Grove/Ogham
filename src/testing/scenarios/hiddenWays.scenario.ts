@@ -118,7 +118,7 @@ export const scenarios: Scenario[] = [
       const [store, cistern] = linesOf([STORE_DOOR, CISTERN_DOOR]);
       const map = async () => {
         const read = await level(ctx, gridId);
-        return { doors: linesOf(read.doors), looks: linesOf(read.looks), wall: linesOf(read.walls).includes(cistern!), copy: read.viewAssetId };
+        return { looks: linesOf(read.looks), wall: linesOf(read.walls).includes(cistern!), copy: read.viewAssetId };
       };
       const first = await ctx.as('gm', startSession, { campaignId });
       const sights = [{ group: 1, grid: gridId, doors: [0, 1] }];
@@ -127,9 +127,9 @@ export const scenarios: Scenario[] = [
       await ctx.as('gm', stepParty, { campaignId, group: 1, gridId, path: [[4, 0]], sight: { doors: [0, 1], rooms: [] } });
       await ctx.as('gm', endSession, { campaignId, session: first });
       await ctx.as('gm', startSession, { campaignId });
-      expect(await map(), `shown (${ctx.side})`).toEqual({ doors: [store, cistern], looks: [store, cistern], wall: false, copy });
+      expect(await map(), `shown (${ctx.side})`).toEqual({ looks: [store, cistern], wall: false, copy });
       await ctx.undo('gm', { campaignId, eventId: await newestLine(ctx, { campaignId, table: 'way_reveals', id }, 'way.reveal') });
-      expect(await map(), `undone (${ctx.side})`).toEqual({ doors: [store], looks: [store], wall: true, copy: null });
+      expect(await map(), `undone (${ctx.side})`).toEqual({ looks: [store], wall: true, copy: null });
     },
   },
   {

@@ -27,7 +27,7 @@ export const scenarios: Scenario[] = [
       const { show, read } = await inSight(ctx, [{ ...CISTERN_WAY, door: undefined }], true);
       await show('gt-cistern-way');
       const sent = await read();
-      expect([linesOf(sent.doors), linesOf(sent.looks)], ctx.side).toEqual([linesOf([STORE_DOOR]), linesOf([STORE_DOOR])]);
+      expect(linesOf(sent.looks), ctx.side).toEqual(linesOf([STORE_DOOR]));
       expect(linesOf(sent.walls), `it reads as wall (${ctx.side})`).toContain(JSON.stringify(CISTERN_DOOR.line));
     },
   },
@@ -37,7 +37,7 @@ export const scenarios: Scenario[] = [
     async run(ctx) {
       for (const secret of [true, false]) {
         const { show, read } = await inSight(ctx, [{ ...CISTERN_WAY, door: { x: 5.3, y: 0.9 } }], secret);
-        const sent = async () => linesOf((await read()).doors);
+        const sent = async () => linesOf((await read()).looks);
         expect(await sent(), `the way not shown, secret in the file: ${secret} (${ctx.side})`).toEqual(linesOf([STORE_DOOR]));
         await show('gt-cistern-way');
         expect(await sent(), `the way shown, secret in the file: ${secret} (${ctx.side})`).toEqual(linesOf(secret ? [STORE_DOOR] : [STORE_DOOR, CISTERN_DOOR]));

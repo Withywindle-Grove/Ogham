@@ -60,7 +60,7 @@ export const scenarios: Scenario[] = [
         const copy = await sendCopy(ctx, t.campaign.id, gridId, 'the ground floor, painted with the cistern’s door in it');
         const seen = async () => {
           const read = await level(ctx, gridId);
-          return { doors: linesOf(read.doors), copy: read.viewAssetId };
+          return { doors: linesOf(read.looks), copy: read.viewAssetId };
         };
         expect(await seen(), `before: ${says}`).toEqual({ doors: [store, cistern], copy });
         await update(after, '1.2.0');
@@ -81,7 +81,7 @@ export const scenarios: Scenario[] = [
       const copy = await sendCopy(ctx, t.campaign.id, gridId, 'the ground floor');
       const seen = async () => {
         const read = await level(ctx, gridId);
-        return { doors: linesOf(read.doors), copy: read.viewAssetId };
+        return { doors: linesOf(read.looks), copy: read.viewAssetId };
       };
       const places = PLACES.map((p) => (p.id === 'gt-store' ? { ...p, name: 'Net store', playerView: { text: 'Nets on hooks.' } } : p));
       const pack = towerPack([ROAD, { ...STORE_WAY, notes: 'Creaks.' }, { ...CISTERN_WAY, notes: 'Behind the nets.' }], places, '1.1.0');
@@ -102,7 +102,7 @@ export const scenarios: Scenario[] = [
       await walkIn(ctx, t, gridId, { doors: [0, 1], rooms: [] });
       const [late] = await readTies(ctx, t);
       await ctx.as('gm', updatePack, { packId: t.packId, ownerUserId: ctx.who('gm').userId, pack: towerPack([ROAD, STORE_WAY, { ...path, type: 'door' }], PLACES, '1.1.0') });
-      const doors = async () => linesOf((await level(ctx, gridId)).doors);
+      const doors = async () => linesOf((await level(ctx, gridId)).looks);
       await expect(ctx.as('gm', sendDoors, late!), ctx.side).rejects.toThrow('The adventure has changed since. Open the map again.');
       expect(await doors(), `the late ones refused (${ctx.side})`).toEqual([]);
       await sendTies(ctx, t);
@@ -152,7 +152,7 @@ export const scenarios: Scenario[] = [
       await walkIn(ctx, t, gridId, { doors: [0, 1], rooms: [] });
       const seen = async () => {
         const read = await level(ctx, gridId);
-        return { doors: linesOf(read.doors), copy: read.viewAssetId };
+        return { doors: linesOf(read.looks), copy: read.viewAssetId };
       };
       const [store, cistern] = linesOf([STORE_DOOR, CISTERN_DOOR]);
       const old = await sendCopy(ctx, t.campaign.id, gridId, 'the ground floor, painted with the cistern’s door in it');
@@ -196,8 +196,8 @@ export const scenarios: Scenario[] = [
         const t = await tower(ctx, [ROAD, STORE_WAY, { ...CISTERN_WAY, ...mark }]);
         const gridId = await keepMap(ctx, t, [STORE_DOOR, CISTERN_DOOR]);
         await walkIn(ctx, t, gridId);
-        const doors = async () => linesOf((await level(ctx, gridId)).doors);
-        expect(await doors(), `before the GM opens the map: ${says}`).not.toContain(JSON.stringify(CISTERN_DOOR.line));
+        const doors = async () => linesOf((await level(ctx, gridId)).looks);
+        expect(linesOf((await level(ctx, gridId)).walls), `wall before the GM opens the map: ${says}`).toContain(JSON.stringify(CISTERN_DOOR.line));
         await sendTies(ctx, t);
         expect(await doors(), `once the doors are sent: ${says}`).toEqual(linesOf([STORE_DOOR]));
         await ctx.as('gm', revealWay, { campaignId: t.campaign.id, packId: t.packId, route: 'gt-cistern-way', label: '3. Cistern', shown: true });

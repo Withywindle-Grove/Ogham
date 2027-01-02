@@ -12,7 +12,7 @@ import type { Scenario, ScenarioContext } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20270102001070_maps_1590_1619_1863.sql';
 const BORDER_MIGRATION = 'supabase/migrations/20270102001350_maps_2619_border_doors.sql';
-const READ_MIGRATION = 'supabase/migrations/20270102002180_maps_1865_drawn_before_sent.sql';
+const READ_MIGRATION = 'supabase/migrations/20270102002400_scene_2166_no_doors_field.sql';
 const mirrors = { rule: `private.wall_edges in ${MIGRATION}, public.level_for_players in ${READ_MIGRATION}`,test: 'supabase/tests/scenarios.test.ts (this scenario)' };
 
 /** A wall of the file from one point to another, cut into pieces as the app cuts it. */

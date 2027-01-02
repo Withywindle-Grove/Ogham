@@ -55,12 +55,18 @@ async function addFile(ctx: ScenarioContext, t: Tower, entryId: string): Promise
   const [row] = await ctx.stored('level_grids', { id: gridId });
   return { gridId, doors: (row!.doors as { secret?: boolean }[]).map((d) => ({ secret: d.secret === true })) };
 }
-/** The store's door stays plain, the cistern's is kept as secret, and no player is sent it. */
+/** Player A reads the cistern's door as wall, and as no door: whoever is sent neither sees a gap there. */
+async function cisternIsWall(ctx: ScenarioContext, gridId: string) {
+  const read = await level(ctx, gridId);
+  expect(linesOf(read.looks), ctx.side).not.toContain(JSON.stringify(CISTERN_DOOR.line));
+  expect(linesOf(read.walls), ctx.side).toContain(JSON.stringify(CISTERN_DOOR.line));
+}
+/** The store's door stays plain, the cistern's is kept as secret, and every player is sent wall there. */
 async function cisternKeptHidden(ctx: ScenarioContext, t: Tower, entryId = 'gt-ground') {
   const { gridId, doors } = await addFile(ctx, t, entryId);
   expect(doors).toEqual([{ secret: false }, { secret: true }]);
   await walkIn(ctx, t, gridId);
-  expect(linesOf((await level(ctx, gridId)).doors)).not.toContain(JSON.stringify(CISTERN_DOOR.line));
+  await cisternIsWall(ctx, gridId);
 }
 
 export const scenarios: Scenario[] = [
@@ -86,17 +92,7 @@ export const scenarios: Scenario[] = [
       const gridId = await keepMap(ctx, t, [STORE_DOOR, CISTERN_DOOR]);
       await walkIn(ctx, t, gridId);
       expect((await level(ctx, gridId)).squares).toContainEqual([5, 0]);
-      expect(linesOf((await level(ctx, gridId)).doors)).not.toContain(JSON.stringify(CISTERN_DOOR.line));
-    },
-  },
-  {
-    says: 'a level with no hidden way keeps its doors before the GM opens the map',
-    mirrors: mirrors('public.level_for_players'),
-    async run(ctx) {
-      const t = await tower(ctx, [ROAD, STORE_WAY]);
-      const gridId = await keepMap(ctx, t, [STORE_DOOR, CISTERN_DOOR]);
-      await walkIn(ctx, t, gridId);
-      expect(linesOf((await level(ctx, gridId)).doors)).toEqual(linesOf([STORE_DOOR, CISTERN_DOOR]));
+      await cisternIsWall(ctx, gridId);
     },
   },
   {
@@ -118,9 +114,7 @@ export const scenarios: Scenario[] = [
       const t = await tower(ctx, [ROAD, STORE_WAY, CISTERN_WAY]);
       const gridId = await keepMap(ctx, t, [STORE_DOOR, { ...CISTERN_DOOR, secret: true }]);
       await walkIn(ctx, t, gridId);
-      const read = await level(ctx, gridId);
-      expect(linesOf(read.doors)).not.toContain(JSON.stringify(CISTERN_DOOR.line));
-      expect(linesOf(read.walls)).toContain(JSON.stringify(CISTERN_DOOR.line));
+      await cisternIsWall(ctx, gridId);
     },
   },
   {
@@ -151,7 +145,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: 'a level with a hidden door reads exactly as the level with plain wall there, also with a narrow door, a cut one, or one drawn over a wall',
-    mirrors: { rule: 'public.level_for_players in supabase/migrations/20270102002180_maps_1865_drawn_before_sent.sql, private.players_walls in supabase/migrations/20270102001350_maps_2619_border_doors.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    mirrors: { rule: 'public.level_for_players in supabase/migrations/20270102002400_scene_2166_no_doors_field.sql,private.players_walls in supabase/migrations/20270102001350_maps_2619_border_doors.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
     async run(ctx) {
       const piece = (y0: number, y1: number): GridWall => ({ line: [[6, y0], [6, y1]], squares: [[5, 0], [6, 0]] });
       const cases: [string, GridDoor, GridWall[]][] = [
@@ -183,15 +177,15 @@ export const scenarios: Scenario[] = [
       const copy = await sendCopy(ctx, t.campaign.id, gridId, 'the ground floor');
       const seen = async () => {
         const read = await level(ctx, gridId);
-        return { doors: linesOf(read.doors), looks: read.looks.map((d) => [JSON.stringify(d.line), d.open]), copy: read.viewAssetId === copy };
+        return { looks: read.looks.map((d) => [JSON.stringify(d.line), d.open]), copy: read.viewAssetId === copy };
       };
       const [store, cistern] = linesOf([STORE_DOOR, CISTERN_DOOR]);
-      expect(await seen(), `hidden (${ctx.side})`).toEqual({ doors: [store], looks: [[store, true]], copy: true });
+      expect(await seen(), `hidden (${ctx.side})`).toEqual({ looks: [[store, true]], copy: true });
       const way = { campaignId: t.campaign.id, packId: t.packId, route: 'gt-cistern-way', label: '3. Cistern' };
       await ctx.as('gm', revealWay, { ...way, shown: true, sights: [{ group: 1, grid: gridId, doors: [0, 1] }] });
-      expect(await seen(), `shown (${ctx.side})`).toEqual({ doors: [store, cistern], looks: [[store, true], [cistern, true]], copy: true });
+      expect(await seen(), `shown (${ctx.side})`).toEqual({ looks: [[store, true], [cistern, true]], copy: true });
       await ctx.as('gm', revealWay, { ...way, shown: false });
-      expect(await seen(), `hidden again (${ctx.side})`).toEqual({ doors: [store], looks: [[store, true]], copy: false });
+      expect(await seen(), `hidden again (${ctx.side})`).toEqual({ looks: [[store, true]], copy: false });
     },
   },
   {
@@ -369,8 +363,8 @@ export const scenarios: Scenario[] = [
         const gridId = await keepMap(ctx, t, [STORE_DOOR, CISTERN_DOOR]);
         const sight = { doors: [0, 1], rooms: [] };
         await walkIn(ctx, t, gridId, sight);
-        const doors = async () => linesOf((await level(ctx, gridId)).doors);
-        expect(await doors(), `from ${way.from}, before the GM opens the map`).not.toContain(JSON.stringify(CISTERN_DOOR.line));
+        const doors = async () => linesOf((await level(ctx, gridId)).looks);
+        await cisternIsWall(ctx, gridId); // before the GM opens the map
         await sendTies(ctx, t);
         expect(await doors(), `from ${way.from}, once the doors are sent`).toEqual(linesOf([STORE_DOOR]));
         await ctx.as('gm', revealWay, { campaignId: t.campaign.id, packId: t.packId, route: 'gt-cistern-way', label: '3. Cistern', shown: true, sights: [{ group: 1, grid: gridId, doors: [0, 1] }] });

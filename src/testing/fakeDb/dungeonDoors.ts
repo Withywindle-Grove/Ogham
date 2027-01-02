@@ -248,7 +248,6 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
     return {
       held,
       walls: playersWalls(level, (i) => hid.has(i), known),
-      doors: doors.filter(({ d }) => d.secret !== true).map(({ d }) => ({ line: d.line, squares: d.squares, closed: d.closed ?? true })),
       looks: tiesRow(level) ? doors.map(({ d, i }) => ({ line: d.line, squares: d.squares, open: lookOf(level, i, groups) ?? lookOf(level, i, [null]) ?? false })) : [],
       // None: a room's number is the GM's (sfm-3, #2045).
       rooms: [],

@@ -333,6 +333,8 @@ describe("what a player reads (DM6, stories 28-32)", () => {
     // The party walked on the ground floor (squares 2,0 to 4,0); the cellar's room is revealed; the roof is unknown.
     w.tables.grid_moves.push({ id: 'move-1', campaign_id: campaign, group_number: 1, grid_id: 'grid-ground', kind: 'step', path: [[3, 0], [4, 0]], at_col: 4, at_row: 0, feet: 10, clock_seconds: 0, explored: [[2, 0], [3, 0], [4, 0]], undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
     w.tables.grid_reveals.push({ id: 'reveal-1', campaign_id: campaign, grid_id: 'grid-cellar', label: '3. Well', squares: [[0, 0], [1, 0]], hidden: false, undone: false, version: 1 });
+    // The GM's device has sent the ground floor's doors (map.sendDoors): none is a way of a pack.
+    w.tables.level_door_ties.push({ grid_id: 'grid-ground', campaign_id: campaign, pack_id: null, ties: [], ways: {}, shape: null });
     for (const id of ['ground', 'cellar', 'roof']) {
       await w.db.storage.from('campaign-files').upload(`${campaign}/asset-${id}`, new Blob(['the map'], { type: 'image/png' }));
       const sent = await runCommand(registry, db, user, sendLevelView, { campaignId: campaign, gridId: `grid-${id}`, viewAssetId: null, asOf: 0, name: id === 'ground' ? 'Ground floor' : id === 'cellar' ? 'Cellar' : 'Roof', image: new Blob(['a copy'], { type: 'image/png' }) });
@@ -346,7 +348,7 @@ describe("what a player reads (DM6, stories 28-32)", () => {
 
   it('reads only the levels the party visited or was shown, as players see them, by no name they were not given', async () => {
     // Purpose: the player's level buttons are the ground floor (walked) and the cellar (revealed), never the roof; the
-    // ground floor shows their squares, the open door touching them and their marker, never the secret door. Neither
+    // ground floor shows their squares, the plain door touching them and their marker, never the secret door. Neither
     // place was shown to players, so the buttons read "Level 1" and "Level 2", never the copy's name (hard rule 5;
     // review of PR 972, finding 3).
     const { db, campaign } = await world();
@@ -356,7 +358,7 @@ describe("what a player reads (DM6, stories 28-32)", () => {
     const ground = party!.levels[party!.at]!;
     expect(ground.name).toBe('Level 1');
     expect(ground.level.squares).toEqual([[2, 0], [3, 0], [4, 0]]);
-    expect(ground.level.doors.map((d) => d.closed)).toEqual([false]);
+    expect(ground.level.looks.map((d) => d.line)).toEqual([[[4, 1], [5, 1]]]);
     // The wall touching their squares alone: the secret door stands in the map's own border, where the file draws no wall.
     expect(ground.level.walls.map((w) => w.line)).toEqual([[[5, 0], [5, 1]]]);
     expect(ground.level.markers).toEqual([{ group: 1, at: [4, 0] }]);

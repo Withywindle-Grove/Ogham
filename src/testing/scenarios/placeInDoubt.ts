@@ -75,7 +75,8 @@ async function hiddenDoorKept(ctx: ScenarioContext, t: Tower, gridId: string): P
   const kept = async (says: string) => {
     const level = await ctx.read('playerA', (db) => loadLevelForPlayers(db, gridId));
     expect(level?.squares, `the party stands by the hidden door (${ctx.side})`).toContainEqual([5, 0]);
-    expect(linesOf(level?.doors ?? []), `the hidden door is not sent, ${says} (${ctx.side})`).not.toContain(JSON.stringify(CISTERN_DOOR.line));
+    expect(linesOf(level?.looks ?? []), `the hidden door is not sent, ${says} (${ctx.side})`).not.toContain(JSON.stringify(CISTERN_DOOR.line));
+    expect(linesOf(level?.walls ?? []), `it reads as wall, ${says} (${ctx.side})`).toContain(JSON.stringify(CISTERN_DOOR.line));
   };
   await kept('the device not back yet');
   for (const id of ['gt-ground', 'gt-old']) {

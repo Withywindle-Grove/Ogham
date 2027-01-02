@@ -70,7 +70,7 @@ export const scenarios: Scenario[] = [
         reads.push([shown, same(await sent(ctx, gridId))]);
       }
       expect(reads[0]).toEqual(reads[1]);
-      expect(reads[0]![0]).toMatchObject({ found: true, squares: [], walls: [], doors: [], looks: [] });
+      expect(reads[0]![0]).toMatchObject({ found: true, squares: [], walls: [], looks: [] });
     },
   },
   {

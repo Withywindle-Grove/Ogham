@@ -89,7 +89,7 @@ const same = (read: Record<string, unknown> | null) => ({ ...read, grid: null, p
 export const scenarios: Scenario[] = [
   {
     says: 'before the first drawing is sent, a drawn level with a secret way reads as the same level without it: no squares, no walls, and not that it was shown whole',
-    mirrors: { ...mirrors('public.level_for_players'), rule: 'public.level_for_players in supabase/migrations/20270102002180_maps_1865_drawn_before_sent.sql' },
+    mirrors: { ...mirrors('public.level_for_players'), rule: 'public.level_for_players in supabase/migrations/20270102002400_scene_2166_no_doors_field.sql' },
     async run(ctx) {
       const reads: unknown[][] = [];
       for (const secret of [true, false]) {
@@ -106,7 +106,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: "a drawn level whose players have a picture of the pack's reads as any level with a picture",
-    mirrors: { ...mirrors('public.level_for_players'), rule: 'public.level_for_players in supabase/migrations/20270102002180_maps_1865_drawn_before_sent.sql' },
+    mirrors: { ...mirrors('public.level_for_players'), rule: 'public.level_for_players in supabase/migrations/20270102002400_scene_2166_no_doors_field.sql' },
     async run(ctx) {
       const f = await floor(ctx, true);
       await walk(ctx, f);
