@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 135, change party XP before it is shared (#1134). approved by Francis 2027-01-02.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on page 103. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); max-width:580px; }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .phone img { width:375px; }
+  .clip img { width:600px; border-radius:var(--radius); }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+</style>
+</head>
+<body>
+<h1>Page 135: change party XP before it is shared (#1134)</h1>
+
+<div class="note"><p><b>Approved by Francis on 2 January 2027</b> (card, 18:10 UTC: "Yes, as drawn"; ruling file `change-party-xp-2027-01-02.md`).</p><p>The GM corrects or takes out a line of party XP before the XP is given out. The two commands exist; no screen uses them.</p><p><b>How it was drawn.</b> The running app at 9cc60a13 (the branch of PR 2895, which holds PR 2878), with an invented world and the change put in by hand. Nothing is built.</p></div>
+
+<h2>135-1 · Share party XP</h2>
+<div class="note"><ul><li><b>Changes:</b> the name of each source has the dotted line. A tap anywhere on its row opens it.</li></ul></div>
+
+<div class="row" data-frame="135-1"><div class="frame half"><p class="cap">135-1 · tablet 1180, light</p><img src="png/135-1-1180-light.png" alt="Share party XP, tablet 1180, light"></div><div class="frame half"><p class="cap">135-1 · tablet 1180, dark</p><img src="png/135-1-1180-dark.png" alt="Share party XP, tablet 1180, dark"></div><div class="frame phone"><p class="cap">135-1 · phone 375, light</p><img src="png/135-1-375-light.png" alt="Share party XP, phone 375, light"></div><div class="frame phone"><p class="cap">135-1 · phone 375, dark</p><img src="png/135-1-375-dark.png" alt="Share party XP, phone 375, dark"></div></div>
+
+<h2>135-2 · A source with more lines</h2>
+<div class="note"><ul><li><b>Comes:</b> its lines, each with its XP. A tap opens one. A source with one line opens that line at once.</li></ul></div>
+
+<div class="row" data-frame="135-2"><div class="frame half"><p class="cap">135-2 · tablet 1180, light</p><img src="png/135-2-1180-light.png" alt="A source with more lines, tablet 1180, light"></div><div class="frame half"><p class="cap">135-2 · tablet 1180, dark</p><img src="png/135-2-1180-dark.png" alt="A source with more lines, tablet 1180, dark"></div><div class="frame phone"><p class="cap">135-2 · phone 375, light</p><img src="png/135-2-375-light.png" alt="A source with more lines, phone 375, light"></div><div class="frame phone"><p class="cap">135-2 · phone 375, dark</p><img src="png/135-2-375-dark.png" alt="A source with more lines, phone 375, dark"></div></div>
+
+<h2>135-3 · One line</h2>
+<div class="note"><ul><li><b>Comes:</b> How much and What for, as in "XP from the GM". Save is the main button.</li><li>Take out removes the line at once, with Undo in the toast. ✕ goes back.</li><li>The sum, the split and the button below follow at once.</li></ul></div>
+
+<div class="row" data-frame="135-3"><div class="frame half"><p class="cap">135-3 · tablet 1180, light</p><img src="png/135-3-1180-light.png" alt="One line, tablet 1180, light"></div><div class="frame half"><p class="cap">135-3 · tablet 1180, dark</p><img src="png/135-3-1180-dark.png" alt="One line, tablet 1180, dark"></div><div class="frame phone"><p class="cap">135-3 · phone 375, light</p><img src="png/135-3-375-light.png" alt="One line, phone 375, light"></div><div class="frame phone"><p class="cap">135-3 · phone 375, dark</p><img src="png/135-3-375-dark.png" alt="One line, phone 375, dark"></div></div>
+
+<h2>Critique (by Claude)</h2>
+<div class="note"><ol><li>The page opens only from the notice "Expedition ended". A wrong line can't be corrected here while the party is still out; the Log's Undo can take it back.</li><li>The box for How much has no − and +, because XP often has four digits or more (std-38).</li><li>Frame 2: the first line stands a little closer to the line under it than the others do. The builder evens it.</li></ol></div>
+</body>
+</html>
