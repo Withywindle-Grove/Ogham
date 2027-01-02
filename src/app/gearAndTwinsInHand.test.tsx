@@ -91,7 +91,7 @@ describe('gear in hand, and a magic twin follows its base (pp-5, pp-6)', () => {
     await user.click(await pinned.findByRole('button', { name: 'Hold Pitch torch' }));
     // In hand shows on the row: no toast (page 92 part 2, 92-7).
     await waitFor(() => expect(equipped('pitch-torch')).toBe(true));
-    expect(screen.queryByRole('dialog', { name: /can't use Pitch torch/ })).toBeNull();
+    expect(screen.queryByText(/can't use Pitch torch/)).toBeNull();
     // Its attack line, as for any weapon in hand.
     await waitFor(() => expect(document.querySelector('main')?.textContent).toContain('d4 damage'));
   });
@@ -107,8 +107,8 @@ describe('gear in hand, and a magic twin follows its base (pp-5, pp-6)', () => {
     wardenWorld([line('Bright pike', 'bright-pike', 'magic-weapon', { slot: 'hand', hands: 2, baseId: 'great-pike', weapon: { damage: '1d10' }, weaponTags: ['Melee'] })]);
     const { user, pinned } = await openPinned();
     await user.click(await pinned.findByRole('button', { name: 'Wield Bright pike' }));
-    const popup = await screen.findByRole('dialog', { name: "Mire-kin can't use Bright pike" });
-    expect(popup.textContent).toContain('Small: no great pikes.');
+    const title = await screen.findByText("Mire-kin can't use Bright pike");
+    expect(title.closest('.button-tip')?.textContent).toContain('Small: no great pikes.');
     expect(equipped('bright-pike')).toBe(false);
   });
 

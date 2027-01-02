@@ -163,7 +163,7 @@ describe('the Rules library', () => {
         <LibraryScreen db={world.db} user={{ id: gm, roles: {} }} onBack={() => {}} />
       </ToastHost>,
     );
-    await user.upload(await screen.findByLabelText('Import a file'), file);
+    await user.upload(await screen.findByLabelText('Import files'), file);
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     return user;
   };

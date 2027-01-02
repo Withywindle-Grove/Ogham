@@ -1,7 +1,7 @@
 // The import's card (fx2-11, fx2-25; spec fixes-loop-2, FX2-15, seam 5; page 72, frames 72-H1, H2, H3 and P7, approved
 // 2026-12-07), in a real browser on the layout page's Rules library: the files are picked as a GM picks them. What it
 // checks, in plain words, at the tablet held sideways (1180 × 820), the PC (1440) and the phone (375), light and dark:
-//   * running (72-H1): the card at the top of the screen, the step line and its bar; Import a file is not the accent; a
+//   * running (72-H1): the card at the top of the screen, the step line and its bar; Import files is not the accent; a
 //     second tap on it gets the toast; the picture save is held mid-run (the browser's picture reader waits) to read it;
 //   * done (72-H2, P7): the card at the top, what came in, Close and Browse it (the one accent), 44 px targets; the new
 //     pack's row marked, "New, version 1";
@@ -43,7 +43,7 @@ async function importIt(page: Page, file: Awaited<ReturnType<typeof zip>>) {
   await page.getByRole('button', { name: 'Account and device options' }).click();
   await page.getByRole('button', { name: 'Rules library' }).click();
   await expect(page.getByText('River Rules')).toBeVisible();
-  await page.getByLabel('Import a file').setInputFiles(file);
+  await page.getByLabel('Import files').setInputFiles(file);
   const save = page.getByRole('button', { name: 'Save to your library' });
   await save.scrollIntoViewIfNeeded();
   await save.click();
@@ -78,8 +78,8 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       // Purpose (72-H1, B11, 10a; #1341): while the maps save, the card stands at the screen's top with the step line
-      // and its bar; Import a file is not the accent; a second import is refused in the pop-up from Import a file.
-      test('running: the step, the bar, one import at a time (said from Import a file)', async ({ page }) => {
+      // and its bar; Import files is not the accent; a second import is refused in the pop-up from Import files.
+      test('running: the step, the bar, one import at a time (said from Import files)', async ({ page }) => {
         // The browser's picture reader answers the first three pictures, then waits: the card is read mid-run.
         await page.addInitScript(() => {
           const real = window.createImageBitmap.bind(window);
@@ -98,7 +98,7 @@ for (const size of [
         const fill = (await card.locator('.import-card__fill').boundingBox())!;
         expect(Math.abs(fill.width / bar.width - 0.6)).toBeLessThan(0.02);
         await expect(page.locator('.button-primary')).toHaveCount(0);
-        await page.getByText('Import a file', { exact: true }).click();
+        await page.getByText('Import files', { exact: true }).click();
         await expect(page.locator('.button-tip').filter({ hasText: 'One import at a time: The Sunken Mill is still saving its maps.' })).toBeVisible();
         await expect(page.locator('.toast')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);

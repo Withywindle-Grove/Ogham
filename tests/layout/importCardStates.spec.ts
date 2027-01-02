@@ -46,7 +46,7 @@ async function importIt(page: Page, query: string, file: Awaited<ReturnType<type
   await page.getByRole('button', { name: 'Account and device options' }).click();
   await page.getByRole('button', { name: 'Rules library' }).click();
   await expect(page.getByText('River Rules')).toBeVisible();
-  await page.getByLabel('Import a file').setInputFiles(file);
+  await page.getByLabel('Import files').setInputFiles(file);
   const save = page.getByRole('button', { name: 'Save to your library' });
   await save.scrollIntoViewIfNeeded();
   await save.click();

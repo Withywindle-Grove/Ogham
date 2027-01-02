@@ -56,7 +56,7 @@ describe("an Update's Undo (#317)", () => {
     await screen.findByRole('heading', { name: 'Rules library' });
 
     await user.upload(
-      screen.getByLabelText('Import a file'),
+      screen.getByLabelText('Import files'),
       almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bog-bell', name: 'Bog bell', notes: SECRET, gmOnly: ['notes'] }]),
     );
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
@@ -101,7 +101,7 @@ describe("an Update's Undo (#317)", () => {
     await screen.findByRole('heading', { name: 'Rules library' });
 
     await user.upload(
-      screen.getByLabelText('Import a file'),
+      screen.getByLabelText('Import files'),
       almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bog-bell', name: 'Bog bell', slots: 1, notes: SECRET, gmOnly: ['notes'] }]),
     );
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
@@ -147,7 +147,7 @@ describe("an Update's Undo (#317)", () => {
     await user.click(screen.getByRole('button', { name: 'Account and device options' }));
     await user.click(screen.getByRole('button', { name: 'Rules library' }));
     await screen.findByRole('heading', { name: 'Rules library' });
-    await user.upload(screen.getByLabelText('Import a file'), almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bog-bell', name: 'Bog bell', slots: 1 }]));
+    await user.upload(screen.getByLabelText('Import files'), almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bog-bell', name: 'Bog bell', slots: 1 }]));
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     await screen.findByRole('heading', { name: 'Sedge Almanac is in your library.' });
     const packId = String(world.tables.packs[0]?.id);
@@ -182,7 +182,7 @@ describe("an Update's Undo (#317)", () => {
     await user.click(screen.getByRole('button', { name: 'Account and device options' }));
     await user.click(screen.getByRole('button', { name: 'Rules library' }));
     await screen.findByRole('heading', { name: 'Rules library' });
-    await user.upload(screen.getByLabelText('Import a file'), almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }]));
+    await user.upload(screen.getByLabelText('Import files'), almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }]));
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     await screen.findByRole('heading', { name: 'Sedge Almanac is in your library.' });
     await user.upload(screen.getByLabelText('Update Sedge Almanac from a file'), almanac('2', [{ id: 'rope', name: 'Rope, tarred', slots: 1 }]));

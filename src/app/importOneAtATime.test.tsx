@@ -60,18 +60,18 @@ async function importRunning() {
     </ToastHost>,
   );
   await screen.findByText('Alder Cellar');
-  await user.upload(screen.getByLabelText('Import a file'), await zip());
+  await user.upload(screen.getByLabelText('Import files'), await zip());
   await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
   await screen.findByText('Saving its maps: 1 of 2.');
   return user;
 }
 
 describe('one import at a time, by keyboard too', () => {
-  // Purpose: a file picked through Import a file's own input while an import runs is answered by the same toast as a
+  // Purpose: a file picked through Import files's own input while an import runs is answered by the same toast as a
   // tap on its label; the running card stays and no preview opens over it.
   it('a file picked through the import input while one runs gets the toast; the card stays', async () => {
     const user = await importRunning();
-    await user.upload(screen.getByLabelText('Import a file'), other());
+    await user.upload(screen.getByLabelText('Import files'), other());
     await screen.findByText('One import at a time: The Sunken Mill is still saving its maps.');
     expect(screen.getByRole('heading', { name: 'Importing The Sunken Mill…' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save to your library' })).toBeNull();

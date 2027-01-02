@@ -141,7 +141,7 @@ const glyph = (info: Locator) =>
 
 const ORDER = 'When two have the same entry, the higher one wins.';
 const FROM = 'From your library, or import a JSON or Markdown file. Newer additions sit on top, under any homebrew.';
-const EMPTY = 'Import a pack file (JSON or Markdown, made with the converter skill or by hand).';
+const EMPTY = 'Import pack files (JSON or Markdown, made with the converter skill or by hand).';
 const TWO = 'Two packs offer it; one choice counts.';
 const SAME_ID = 'The pack on top wins; the other copy stays one tap away in Rules.';
 const UNDERLINED = 'The book’s changed words are underlined.';
@@ -308,18 +308,18 @@ for (const size of [
     });
 
     // The three tests below open the layout page's scenes for this group (`?la1133cA=`, src/testing/la1133cAScenes.ts).
-    test('the empty Rules library: the ⓘ beside Import a file', async ({ page }) => {
+    test('the empty Rules library: the ⓘ beside Import files', async ({ page }) => {
       await page.goto('/layout.html?as=gm&la1133cA=empty');
       await expect(campaignRow(page)).toBeVisible();
       await page.getByRole('button', { name: 'Account and device options' }).click();
       await page.getByRole('button', { name: RULES_LIBRARY }).click();
       await expect(page.getByText('Nothing in your library yet.')).toBeVisible();
       await expect(page.getByText(EMPTY)).toHaveCount(0);
-      // The ⓘ at the right of Import a file, where an ⓘ stands beside what it explains.
+      // The ⓘ at the right of Import files, where an ⓘ stands beside what it explains.
       const [file, info] = await Promise.all([page.locator('.library__file-button').boundingBox(), page.getByRole('button', { name: EMPTY }).boundingBox()]);
       expect(info!.x, 'at the right').toBeGreaterThanOrEqual(file!.x + file!.width);
       await check(page, 'library-empty');
-      await openInfo(page, EMPTY, 'Import a file', 'library-empty-info');
+      await openInfo(page, EMPTY, 'Import files', 'library-empty-info');
     });
 
     test('a preset’s Use and Not now, and adding a pack with an optional rule', async ({ page }) => {
@@ -460,7 +460,7 @@ for (const size of [
       await page.getByRole('button', { name: 'More for River Rules' }).click();
       await page.getByRole('button', { name: /^Delete from your library/ }).click();
       expect(await iconless(page, '.library', ['Delete for good', 'Cancel'])).toEqual([]);
-      // The confirm in the middle of the window: on a phone the sticky Import a file bar covers it in a whole-page
+      // The confirm in the middle of the window: on a phone the sticky Import files bar covers it in a whole-page
       // picture.
       await check(page, 'library-delete', page.getByRole('button', { name: /^Delete for good/ }));
     });

@@ -179,24 +179,24 @@ describe('the Rules library by kind', () => {
   });
 
   // Purpose: an empty library says so, with the import and no AI converter (#1630); what a pack file is opens from the ⓘ
-  // beside Import a file, not from a line on the screen (#1133 C, R4-10).
+  // beside Import files, not from a line on the screen (#1133 C, R4-10).
   it('an empty library says so, with the import and its ⓘ, and no AI converter', async () => {
     const user = await openLibrary();
     expect(await screen.findByText('Nothing in your library yet.')).toBeTruthy();
-    expect(screen.getByLabelText('Import a file')).toBeTruthy();
+    expect(screen.getByLabelText('Import files')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /convert a book/i })).toBeNull();
-    const words = 'Import a pack file (JSON or Markdown, made with the converter skill or by hand).';
+    const words = 'Import pack files (JSON or Markdown, made with the converter skill or by hand).';
     expect(screen.queryByText(words)).toBeNull();
     await user.click(screen.getByRole('button', { name: words }));
-    expect(within(screen.getByRole('dialog', { name: 'Import a file' })).getByText(words)).toBeTruthy();
+    expect(within(screen.getByRole('dialog', { name: 'Import files' })).getByText(words)).toBeTruthy();
   });
 
-  // Purpose (#1630): a library with packs keeps Import a file and offers no way to convert a book with an AI.
+  // Purpose (#1630): a library with packs keeps Import files and offers no way to convert a book with an AI.
   it('a library with packs has the import and no AI converter', async () => {
     addPack('Fen Rules', 'setting');
     await openLibrary();
     await screen.findByText('Fen Rules');
-    expect(screen.getByLabelText('Import a file')).toBeTruthy();
+    expect(screen.getByLabelText('Import files')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /convert a book/i })).toBeNull();
   });
 
@@ -243,7 +243,7 @@ describe('the Rules library by kind', () => {
     addPack('Fen Rules', 'setting');
     const user = await openLibrary();
     const file = new File([JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Bog Rules', version: '1', kind: 'setting' }, items: [{ id: 'rope', name: 'Rope' }] })], 'bog.json', { type: 'application/json' });
-    await user.upload(screen.getByLabelText('Import a file'), file);
+    await user.upload(screen.getByLabelText('Import files'), file);
     await screen.findByRole('heading', { name: 'Import Bog Rules?' });
     const browse = screen.getByRole('button', { name: 'Browse Fen Rules' });
     expect(browse.hasAttribute('disabled')).toBe(false);

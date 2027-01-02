@@ -32,13 +32,13 @@ const pack = (name: string, beachFile: string) =>
     ],
   });
 
-/** Opens the Rules library, picks this bundle under "Import a file" and saves the preview. */
+/** Opens the Rules library, picks this bundle under "Import files" and saves the preview. */
 async function importBundle(page: Page, files: Record<string, string | Uint8Array>) {
   await page.goto('/layout.html?as=gm');
   await page.getByRole('button', { name: 'Account and device options' }).click();
   await page.getByRole('button', { name: 'Rules library' }).click();
   await expect(page.getByText('River Rules')).toBeVisible();
-  await page.getByLabel('Import a file').setInputFiles({ name: 'saltwick-island.zip', mimeType: 'application/zip', buffer: Buffer.from(await makeZip(files)) });
+  await page.getByLabel('Import files').setInputFiles({ name: 'saltwick-island.zip', mimeType: 'application/zip', buffer: Buffer.from(await makeZip(files)) });
   await page.getByRole('button', { name: 'Save to your library' }).click();
 }
 

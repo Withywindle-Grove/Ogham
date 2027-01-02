@@ -43,7 +43,7 @@ async function importInLibrary(page: Page, name?: string) {
   await page.getByRole('button', { name: 'Account and device options' }).click();
   await page.getByRole('button', { name: 'Rules library' }).click();
   await expect(page.getByText('River Rules')).toBeVisible();
-  await page.getByLabel('Import a file').setInputFiles(packFile(name));
+  await page.getByLabel('Import files').setInputFiles(packFile(name));
   await page.getByRole('button', { name: 'Save to your library' }).click();
 }
 

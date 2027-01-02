@@ -85,7 +85,7 @@ for (const size of [
       // leaves only the one the .zip lacks, with "Add it" the accent.
       test('the sheet lists each with its reason; Try again brings the lost ones', async ({ page }) => {
         await openLibrary(page);
-        await page.getByLabel('Import a file').setInputFiles(await heronIsle());
+        await page.getByLabel('Import files').setInputFiles(await heronIsle());
         await page.getByRole('button', { name: 'Save to your library' }).click();
         const sheet = page.getByRole('dialog', { name: 'Imported: Heron Isle' });
         await expect(sheet.locator('.list-row')).toHaveText([/heron-isle\.zip/, '3 maps: The Reed Landing, The Heron Tower, The Salt Cellar.', "The Shingle Beach: mapCouldn't be saved.", 'The Sunken Stair: mapNot in the .zip: images/map-sunken-stair.png', "Marsh heron: pictureCouldn't be saved."]);
@@ -104,7 +104,7 @@ for (const size of [
       // Purpose: while the lost ones are on their way their rows say so, and a second tap says one moment.
       test('while they are sent, their rows say so', async ({ page }) => {
         await openLibrary(page);
-        await page.getByLabel('Import a file').setInputFiles(await heronIsle());
+        await page.getByLabel('Import files').setInputFiles(await heronIsle());
         await page.getByRole('button', { name: 'Save to your library' }).click();
         const sheet = page.getByRole('dialog', { name: 'Imported: Heron Isle' });
         await expect(sheet.getByText("Couldn't be saved.")).toHaveCount(2);
@@ -123,7 +123,7 @@ for (const size of [
       test('after an Update: Undo and the two buttons inside the sheet', async ({ page }) => {
         await openLibrary(page);
         await setLost(page, '');
-        await page.getByLabel('Import a file').setInputFiles(await heronIsle());
+        await page.getByLabel('Import files').setInputFiles(await heronIsle());
         await page.getByRole('button', { name: 'Save to your library' }).click();
         await page.getByRole('dialog', { name: 'Imported: Heron Isle' }).getByRole('button', { name: 'Close' }).click();
         await page.locator('.import-card').getByRole('button', { name: 'Close' }).click();

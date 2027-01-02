@@ -152,8 +152,9 @@ for (const size of [
         await page.getByLabel('Update River Rules from a new file').setInputFiles({ name: 'river-rules.json', mimeType: 'application/json', buffer: Buffer.from(renamed) });
         const preview = page.getByRole('region', { name: 'Preview' });
         await expect(preview.getByText('Good to know')).toBeVisible();
-        const note = preview.getByRole('listitem').filter({ hasText: `River Rules renames "glimmer" to "${LONG_ID}"; Fen Rules still names "glimmer"` });
+        const note = preview.getByRole('listitem').filter({ hasText: /^Glimmer has a new id in River Rules\. In Fen Rules: .+ still uses? its old id\./ });
         await expect(note).toBeVisible();
+        await expect(note).toContainText(`New id: ${LONG_ID}`);
         const fits = await note.evaluate((el) => ({ inside: el.scrollWidth <= el.clientWidth + 1, right: el.getBoundingClientRect().right, lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)) }));
         expect(fits.inside).toBe(true);
         expect(fits.right).toBeLessThanOrEqual(size.width);

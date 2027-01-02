@@ -17,6 +17,8 @@ import { loadKeptPictures, packPictureName } from '../modules/library/packPictur
 import { ImportCard } from './ImportCard.tsx';
 import { StillShownRow } from './StillShown.tsx';
 import { PackPreview, type Preview } from './PackPreview.tsx';
+import { useUpdateAll } from './UpdateAllSteps.tsx';
+import { planUpdateAll } from '../modules/library/updateAll.ts';
 import { RulesBrowser, type BrowsedEntry } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
 import { TopRow } from './TopRow.tsx';
@@ -24,7 +26,7 @@ import { searchDone } from '../ui/searchDone.ts';
 import './LibraryScreen.css';
 import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { sayFailed } from '../ui/onScreen.ts';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { KindGroup, KindPill, PackRow } from '../ui/packList.tsx';
 import { ActionBar } from '../ui/parts.tsx';
@@ -71,7 +73,7 @@ type Card =
 // a find field from 8 packs (lr-1, 2026-11-02). Each pack is a Pack row (lr-2) with Browse and Update on it, and a ⋯
 // holding Edit pack (homebrew only, ruled 2026-10-25), Export as a pack file, and Delete from your library… (lr-3):
 // a plain confirm when no campaign uses it; otherwise a warning naming each campaign and what it loses, then Delete
-// for good or Cancel. Import a file shows a preview first; updating shows what will change. "About this file" is
+// for good or Cancel. Import files shows a preview first; updating shows what will change. "About this file" is
 // behind Browse. Attaching packs to a campaign happens on its Campaign screen.
 //
 // A file may be a bundle, a .zip of the pack and its pictures (B14, p2p-27; mockup december/24, IM1 and IM1b, approved
@@ -82,6 +84,9 @@ type Card =
 // 2026-12-07): after Save to your library the screen is at its top and the card stands where the preview stood, in
 // place of the built toast: running, then what came in, or failed with Try again. The new pack's row is first and
 // marked until it is closed. fxl-9's Pictures left behind row and fxl-12's Undo sit at its top (B3).
+//
+// Import files takes several files (#507; page 58, 58-1, p58-1): more than one opens their order and runs them in turn
+// (UpdateAllSteps.tsx). One file, as before; one of a pack already in the library is that pack's Update.
 //
 // In the standard look (#2523; project files 2479/7-rules-library, approved by Francis 2026-12-29).
 export function LibraryScreen(props: { db: Db; user: CurrentUser; onBack: () => void }) {
@@ -105,7 +110,7 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
   }, [card]);
   // B14 audit 1 and 3 (Francis's picks, 2026-11-24; IM1 draws the new pack in view): the pack a bundle's import ends on.
   // Once the import is over (every picture found, the panel closed, or its last picture added), the list brings that
-  // pack's row into view and focus lands on its Browse; where the row isn't listed (a filter), on Import a file.
+  // pack's row into view and focus lands on its Browse; where the row isn't listed (a filter), on Import files.
   // Each landing is its own object, so a later import of the same pack lands again; `landed` holds the one done.
   const [landOn, setLanding] = useState<{ id: string } | null>(null);
   const setLandOn = (id: string) => setLanding({ id });
@@ -137,9 +142,20 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
   // (page 92 part 2, ⚑ 10; 92-8); centred where the tap's part gives no button (the import's card).
   const refusal = useBlockedSheet();
 
+  /** Several files picked at once: their order, each file's preview in turn, and one toast at the end (#507). */
+  const several = useUpdateAll({
+    db,
+    user,
+    packs: Array.isArray(packs) ? packs : [],
+    saving: { isBusy: () => busyNow.current, setBusy },
+    onChanged: () => setVersion((v) => v + 1),
+    onPickAgain: () => document.getElementById(importId)?.click(),
+    onStillSaving: () => void stillSaving(tappedButton()),
+  });
+
   /** Why a tap on a pack can't go ahead now (never a disabled button), or null when it can. */
   const blocked = (): string | null =>
-    preview ? 'Save or cancel the file above first.' : busy ? 'One moment: the last change is still being saved.' : null;
+    preview || several.active ? 'Save or cancel the file above first.' : busy ? 'One moment: the last change is still being saved.' : null;
   /** Runs a pack's action, or says why it can't run yet: from the tapped button when there is one (page 92 part 2, 92-8). */
   const guarded = (action: () => void, button: Element | null = null) => {
     const why = blocked();
@@ -320,7 +336,29 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
   async function startUpdate(target: LibraryPack, event: ChangeEvent<HTMLInputElement>) {
     if (oneAtATime(event)) return;
     const pack = await readFile(event);
+    if (pack) await previewUpdate(target, pack);
+  }
+
+  /** Import files: several run one after another (58-2); one is an import, or the Update of the pack it is (p58-1). */
+  async function startImport(event: ChangeEvent<HTMLInputElement>) {
+    if (oneAtATime(event)) return;
+    const files = [...(event.target.files ?? [])];
+    if (files.length > 1) {
+      event.target.value = '';
+      if (!Array.isArray(packs)) return refusal.explain(packs === null ? 'One moment: your library is still opening.' : "Couldn't load your library. Check your connection and try again.", '');
+      setNotice(null);
+      setProblem(null);
+      dismissCard();
+      return several.pick(files);
+    }
+    const pack = await readFile(event);
     if (!pack) return;
+    const target = planUpdateAll([{ file: '', read: { ok: true, pack } }], Array.isArray(packs) ? packs : []).run[0]?.target;
+    if (target) await previewUpdate(target, pack);
+    else openPreview({ mode: 'import', pack });
+  }
+
+  async function previewUpdate(target: LibraryPack, pack: ReadPack) {
     const made = await updatePreview(db, target, pack);
     if (!made.ok) return setProblem(made.message);
     openPreview(made.preview);
@@ -536,7 +574,7 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
       <TopRow newLook back="Your campaigns" backShort="Campaigns" onBack={onBack} />
       <div className="library__head">
         <h1 className="library__title">Rules library</h1>
-        {!preview && (
+        {!preview && !several.preview && (
           // One accent (lr-1): top right on a tablet, the phone's bottom bar on a phone (06).
           <ActionBar>
             {/* Not the accent while the import's card shows (B30, 72-H1), and one import at a time: a tap while one runs is
@@ -545,27 +583,28 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
               htmlFor={importId}
               className={`${card ? 'button-secondary' : 'button-primary'} library__file-button`}
               onClick={(event) => {
+                if (offlineNow()) {
+                  event.preventDefault();
+                  return refusal.explain(OFFLINE, OFFLINE_WHY, event.currentTarget);
+                }
                 if (card?.state !== 'running') return;
                 event.preventDefault();
                 refusal.explain(oneAtATimeWords(card.name, card.step), '', event.currentTarget);
               }}
             >
-              Import a file
+              Import files
             </label>
             <input
               id={importId}
               className="library__file"
               type="file"
               // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the import reads and checks the file.
-              onChange={async (event) => {
-                if (oneAtATime(event)) return;
-                const pack = await readFile(event);
-                if (pack) openPreview({ mode: 'import', pack });
-              }}
+              multiple
+              onChange={(event) => void startImport(event)}
             />
-            {/* #1133 C, R4-10: what a pack file is, behind the ⓘ at the right of Import a file, while the library is empty. */}
+            {/* #1133 C, R4-10: what a pack file is, behind the ⓘ at the right of Import files, while the library is empty. */}
             {Array.isArray(packs) && packs.length === 0 && (
-              <InfoWords title="Import a file" words="Import a pack file (JSON or Markdown, made with the converter skill or by hand)." />
+              <InfoWords title="Import files" words="Import pack files (JSON or Markdown, made with the converter skill or by hand)." />
             )}
           </ActionBar>
         )}
@@ -578,6 +617,8 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
       {refusal.sheet}
 
       {preview && <PackPreview preview={preview} busy={busy} onSave={() => void save(preview)} onCancel={() => setPreview(null)} />}
+      {several.preview}
+      {several.popUp}
       {card && (
         <ImportCard
           card={card.state === 'done' ? { ...card, canUndo: card.undo !== null } : card}
@@ -617,7 +658,7 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
           Couldn't load your library. Check your connection and try again.
         </p>
       )}
-      {Array.isArray(packs) && packs.length === 0 && !preview && (
+      {Array.isArray(packs) && packs.length === 0 && !preview && !several.preview && (
         <div className="library__empty">
           <p>Nothing in your library yet.</p>
         </div>
@@ -660,12 +701,12 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
                   needs={needsLine(pack.requires, names)}
                   confirming={deleting?.pack.id === pack.id}
                   onUpdate={(event) => void startUpdate(pack, event)}
-                  onBlockedUpdate={blocked}
+                  onBlockedUpdate={() => (offlineNow() ? OFFLINE : blocked())}
                   onBrowse={(button) => guarded(() => void startBrowse(pack), button)}
                   onEdit={pack.kind === 'homebrew' ? () => guarded(() => void startBrowse(pack, true)) : undefined}
                   onExport={() => guarded(() => void startExport(pack))}
                   onDelete={() => guarded(() => void startDelete(pack))}
-                  onRefused={(why, button) => refusal.explain(why, '', button)}
+                  onRefused={(why, button) => refusal.explain(why, why === OFFLINE ? OFFLINE_WHY : '', button)}
                 >
                   {deleting?.pack.id === pack.id && (
                     <DeleteConfirm pack={pack} uses={deleting.uses} busy={busy} onDelete={() => void confirmDelete()} onCancel={() => setDeleting(null)} />
@@ -827,6 +868,11 @@ function AboutFile({ pack }: { pack: LibraryPack }) {
 /** "Used by 2 campaigns: …", said before an edit is saved (and after: "changed in each"). */
 /** A tap while a save or an Undo is under way (never a disabled button): said from the tapped button. */
 export const STILL_SAVING_WORDS = 'One moment: the last change is still being saved.';
+
+/** Import files and Update with no connection (58-10): said from the tapped button. */
+const OFFLINE = "Can't update offline";
+const OFFLINE_WHY = "Updating needs the connection. Try again when it's back.";
+const offlineNow = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 function usedBy(campaigns: string[], saved: boolean): string {
   if (campaigns.length === 0) return 'No campaign uses this pack yet.';

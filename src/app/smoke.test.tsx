@@ -4033,7 +4033,7 @@ describe('the rules library', () => {
     await openLibrary(user);
     expect(screen.getByText('Nothing in your library yet.')).toBeTruthy();
 
-    await user.upload(screen.getByLabelText('Import a file'), packJson('0.1', [{ id: 'rope-50ft', name: 'Rope, 50 ft' }, { id: 'lantern', name: 'Lantern' }], 1));
+    await user.upload(screen.getByLabelText('Import files'), packJson('0.1', [{ id: 'rope-50ft', name: 'Rope, 50 ft' }, { id: 'lantern', name: 'Lantern' }], 1));
     expect(await screen.findByRole('heading', { name: 'Import River Rules?' })).toBeTruthy();
     expect(screen.getByText('1 race, 2 items.')).toBeTruthy();
     expect(screen.getByText('The file says format version 1 but uses version-2 parts (races); it was read as version 2.')).toBeTruthy();
@@ -4088,7 +4088,7 @@ describe('the rules library', () => {
     signInAsAGm();
     const user = openApp();
     await openLibrary(user);
-    await user.upload(screen.getByLabelText('Import a file'), new File(['{"hello": 1}'], 'notes.json', { type: 'application/json' }));
+    await user.upload(screen.getByLabelText('Import files'), new File(['{"hello": 1}'], 'notes.json', { type: 'application/json' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Problem: That file isn\'t a setting-rules pack (its "format" should be "tabletop-pack").');
     expect(world.tables.packs).toEqual([]);
   });
@@ -4097,7 +4097,7 @@ describe('the rules library', () => {
     signInAsAGm();
     const user = openApp();
     await openLibrary(user);
-    await user.upload(screen.getByLabelText('Import a file'), packJson('0.1', [{ id: 'rope-50ft', name: 'Rope, 50 ft', slots: 1 }, { id: 'lantern', name: 'Lantern' }]));
+    await user.upload(screen.getByLabelText('Import files'), packJson('0.1', [{ id: 'rope-50ft', name: 'Rope, 50 ft', slots: 1 }, { id: 'lantern', name: 'Lantern' }]));
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     await screen.findByRole('heading', { name: 'River Rules is in your library.' });
 
@@ -4135,7 +4135,7 @@ describe('the rules library', () => {
       'river-rules.json',
       { type: 'application/json' },
     );
-    await user.upload(screen.getByLabelText('Import a file'), file);
+    await user.upload(screen.getByLabelText('Import files'), file);
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     // About this file is behind Browse now (lr-2), not on the row.
     expect(screen.queryByText('About this file')).toBeNull();
@@ -4153,7 +4153,7 @@ describe('the rules library', () => {
     await openLibrary(user);
     const text = ['# Pack: Table gear', 'version: 0.1', '', '## item: Rope, 50 ft', 'weight: 50 coins', 'wt: 50', '', '## statblock: Bog lurker', 'hp: 3d8 (13)', 'AC: 6'];
     const markdown = new File([text.join('\n')], 'table-gear.md', { type: 'text/markdown' });
-    await user.upload(screen.getByLabelText('Import a file'), markdown);
+    await user.upload(screen.getByLabelText('Import files'), markdown);
     expect(await screen.findByRole('heading', { name: 'Import Table gear?' })).toBeTruthy();
     expect(screen.getByText('1 item, 1 stat block.')).toBeTruthy();
     expect(screen.getByText(`item "Rope, 50 ft": "wt" isn't a key ${BRAND.appName} knows; it was left out.`)).toBeTruthy();

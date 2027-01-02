@@ -3,7 +3,7 @@
 // 2026-12-07): the rendered Rules library. Invented packs, places and maps only. In plain words:
 //   * Save to your library takes the screen to its top, where the card stands in place of the preview;
 //   * while it runs: "Importing The Sunken Mill…", the step's line read from the picture save ("Saving its maps: 1 of 2.")
-//     and its bar; Import a file is not the accent, and a tap on it is answered "One import at a time: …";
+//     and its bar; Import files is not the accent, and a tap on it is answered "One import at a time: …";
 //   * done: the tick, "The Sunken Mill is in your library.", one line of what came in by kind, the fold of what the pack
 //     didn't say clearly (closed at first, only when there is one; each line the importer's own note), Close and Browse
 //     it, the one accent; no toast;
@@ -64,7 +64,7 @@ afterEach(() => {
   delete (document as { scrollingElement?: unknown }).scrollingElement;
 });
 
-/** Opens the Rules library, picks the file under "Import a file" and saves the preview. */
+/** Opens the Rules library, picks the file under "Import files" and saves the preview. */
 async function importFile(file: File) {
   const user = userEvent.setup();
   render(
@@ -73,19 +73,19 @@ async function importFile(file: File) {
     </ToastHost>,
   );
   await screen.findByText('Fen Almanac');
-  await user.upload(screen.getByLabelText('Import a file'), file);
+  await user.upload(screen.getByLabelText('Import files'), file);
   await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
   return user;
 }
 
 const card = () => document.querySelector<HTMLElement>('.import-card')!;
 const doneCard = async () => (await screen.findByRole('heading', { name: 'The Sunken Mill is in your library.' })).closest<HTMLElement>('.import-card')!;
-const importButton = () => screen.getByText('Import a file', { selector: 'label' });
+const importButton = () => screen.getByText('Import files', { selector: 'label' });
 const rowNames = () => [...document.querySelectorAll('.pack-row .pack-row__name')].map((name) => name.textContent);
 
 describe("the import's card while it runs (72-H1, B11)", () => {
   // Purpose (B11, 10a): the card stands at the top in place of the preview; its step line and bar read the picture save,
-  // picture by picture; Import a file is not the accent; a second import is refused with the frame's toast.
+  // picture by picture; Import files is not the accent; a second import is refused with the frame's toast.
   it('says what it is doing, picture by picture, and refuses a second import', async () => {
     // The second picture waits until the test lets it go, so the card can be read mid-run.
     let release: () => void = () => {};
@@ -108,7 +108,7 @@ describe("the import's card while it runs (72-H1, B11)", () => {
     expect(bar.getAttribute('aria-valuemax')).toBe('2');
     // The screen went to its top as the card took the preview's place.
     expect(scrolled).toHaveBeenCalledWith({ top: 0 });
-    // One accent at most: Import a file has stepped down, and the running card has none.
+    // One accent at most: Import files has stepped down, and the running card has none.
     expect(importButton().className).toContain('button-secondary');
     expect(card().querySelectorAll('.button-primary')).toHaveLength(0);
     await user.click(importButton());
@@ -190,7 +190,7 @@ describe("the import's card once done (72-H2, H3, B30)", () => {
     expect(rowNames()).toEqual(['Fen Almanac', 'Alder Cellar', 'The Sunken Mill']);
     expect(document.querySelector('.pack-row--new')).toBeNull();
     expect(screen.queryByText('New, version 1')).toBeNull();
-    // The accent is back on Import a file.
+    // The accent is back on Import files.
     expect(importButton().className).toContain('button-primary');
   });
 
@@ -279,7 +279,7 @@ describe('a failed import (FX2-15)', () => {
     expect(saves[1]!.requestId).toBe(saves[0]!.requestId);
     // Picked again while the first is still not known.
     line.back();
-    await user.upload(screen.getByLabelText('Import a file'), plain());
+    await user.upload(screen.getByLabelText('Import files'), plain());
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     await doneCard();
     expect(saves).toHaveLength(3);

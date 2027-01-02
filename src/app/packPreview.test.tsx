@@ -91,11 +91,32 @@ describe('the import preview', () => {
   });
 
   // Purpose: a supplement that renames "bog-lurker" to "fen-lurker", imported beside an attached pack whose table still
-  // names "bog-lurker", says so under "Good to know" (the pack has no other notes).
-  it('notes an id it renames that an attached pack still names', () => {
+  // names "bog-lurker", says so under "Good to know" (the pack has no other notes), by the things' names and never a
+  // file key; the two ids stand under it, for whoever makes the pack (#463, frame 61-1).
+  it('notes an id it renames that an attached pack still names, by name', () => {
     show({ meta: { name: 'Mire zine', kind: 'setting' }, statBlocks: [lurker] }, [marsh(['bog-lurker'])]);
     expect(screen.getByText('Good to know')).toBeTruthy();
-    expect(screen.getByText('Mire zine renames "bog-lurker" to "fen-lurker"; Fen setting still names "bog-lurker" in tables: "Wandering marsh".')).toBeTruthy();
+    expect(screen.getByText('Fen lurker has a new id in Mire zine. In Fen setting: the table Wandering marsh still uses its old id.')).toBeTruthy();
+    expect(screen.getByText('Old id: bog-lurker')).toBeTruthy();
+    expect(screen.getByText('New id: fen-lurker')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('tables:');
+  });
+
+  // Purpose: over four things that still use the old id are three and "and N more", which opens the whole list with the
+  // old id and the new one (#463, frame 61-6).
+  it('opens every thing that still uses the old id from "and N more"', () => {
+    const many: NamingPack = {
+      name: 'Fen setting',
+      entries: ['Reeds', 'Mud', 'Mist', 'Weir', 'Causeway'].map((name) => ({ kind: 'table' as const, packEntryId: name.toLowerCase(), name, data: { id: name.toLowerCase(), name, rows: [{ min: 1, max: 6, result: 'Lurkers', statBlockIds: ['bog-lurker'] }] } })),
+    };
+    show({ meta: { name: 'Mire zine', kind: 'setting' }, statBlocks: [lurker] }, [many]);
+    expect(screen.queryByText(/Causeway/)).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'and 2 more' }));
+    const popUp = within(screen.getByRole('dialog', { name: 'Fen lurker’s old id' }));
+    expect(popUp.getByText('In Fen setting: these 5 still use it.')).toBeTruthy();
+    for (const name of ['Reeds', 'Mud', 'Mist', 'Weir', 'Causeway']) expect(popUp.getByText(new RegExp(name))).toBeTruthy();
+    expect(popUp.getByText(/bog-lurker/)).toBeTruthy();
+    expect(popUp.getByText(/fen-lurker/)).toBeTruthy();
   });
 
   // Purpose: no note, and no "Good to know" at all, when nothing attached names the old id.

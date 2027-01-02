@@ -100,7 +100,7 @@ async function libraryLoaded(page, ctx) {
 
 /**
  * Picks the file under the pack's own "Update … from a file" when the library has a pack of that name (so the
- * campaigns using it get the new version), else under "Import a file"; then saves the preview.
+ * campaigns using it get the new version), else under "Import files"; then saves the preview.
  */
 async function importFile(page, ctx, shots) {
   await openLibrary(page, ctx);
