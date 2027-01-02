@@ -17,6 +17,9 @@
 //   8. The runes of the class's second list stand under its powers, by level, each with its list's word and neither embers
 //      nor Use; a tap opens one to read (#2521).
 //   9. A pinned rune on the Player tab is a row with its limit's words and no Cast, and its pop-up has none (#2521).
+//   10. Where the class gives uses a day, a power whose limit is words alone says its words with neither embers nor Use,
+//       and a power with no limit of its own keeps the class's (#2661).
+//   11. Pinned on the Player tab, such a power is a row with its words and no Cast, and its pop-up has none (#2661).
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks (contrast with them) find nothing.
 // Each run saves its picture (`layout-screens/1998-<frame>-<width>-<scheme>.png`).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -34,7 +37,7 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 type Scheme = (typeof SCHEMES)[number];
 
-async function openMagic(page: Page, scheme: Scheme, powers: 'frame' | 'messy' | 'lamp' | 'rolled' | 'limits' | 'runes', larger = false) {
+async function openMagic(page: Page, scheme: Scheme, powers: 'frame' | 'messy' | 'lamp' | 'rolled' | 'limits' | 'runes' | 'always', larger = false) {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=player&magic=1&magicTab=1&embers=none&powers=${powers}`);
@@ -209,6 +212,36 @@ for (const { width, height } of SIZES) {
         await waitForSettled(page, 'the pinned rune');
         await sound(page, '[role="dialog"]');
         await save(page, 'runes-pinned-open', scheme, false);
+      });
+
+      const ALWAYS = ['Skin of the heron', 'Reed breath that the oldest keepers of the drowned abbey were given'];
+
+      test(`10. powers that are always active, beside the class's count (${width}, ${scheme})`, async ({ page }) => {
+        await openMagic(page, scheme, 'always');
+        await pageStands(page, ['Spellcasting'], ALWAYS);
+        await expect(page.locator('.prepared-spell__line')).toHaveText([/, once a day, /, /, twice a day, /, /, Permanent \(always active\), /, /, Always active while one of your feet is in running water, /]);
+        await sound(page);
+        await save(page, 'always', scheme);
+      });
+
+      test(`11. a pinned power that is always active is a row to read (${width}, ${scheme})`, async ({ page }) => {
+        await openMagic(page, scheme, 'always');
+        await openTab(page, 'Player');
+        const row = page.locator('.hand-row').filter({ hasText: ALWAYS[0]! });
+        await expect(row).toContainText('Permanent (always active)');
+        await expect(page.locator('.hand-row').filter({ hasText: ALWAYS[1]! })).toContainText('in running water');
+        await expect(page.getByRole('button', { name: /^Cast / })).toHaveCount(1);
+        await expect(page.getByRole('button', { name: 'Cast Call the eels' })).toBeVisible();
+        await waitForSettled(page, 'the Player tab');
+        await sound(page);
+        await save(page, 'always-pinned', scheme);
+        await row.getByRole('button', { name: /^Skin of the heron/ }).click();
+        const sheet = page.getByRole('dialog', { name: /^Skin of the heron/ });
+        await expect(sheet.getByText('The marsh answers.')).toBeVisible();
+        await expect(sheet.getByRole('button', { name: /^(Cast|Use)/ })).toHaveCount(0);
+        await waitForSettled(page, 'the pinned power');
+        await sound(page, '[role="dialog"]');
+        await save(page, 'always-pinned-open', scheme, false);
       });
     });
   }

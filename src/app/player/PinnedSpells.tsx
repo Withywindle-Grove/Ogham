@@ -43,6 +43,9 @@ export interface PinnedSpellsInput {
  */
 const pinnedSpellState = (block: PinnedSpellBlock) => (!block.ready ? 'Not ready today' : block.atWill ? (block.limitWords ?? (block.rune ? '' : 'At will')) : `Ready, ${block.left} of ${block.times} left`);
 
+/** A pinned one that is there to read, with no Cast: a rune (#2521), or a power whose limit is words alone (#2661). */
+const onlyToRead = (block: PinnedSpellBlock) => block.ready && (!!block.rune || (!!block.atWill && !!block.limitWords));
+
 /** Why Cast can't cast (hard rule 10, psb-5): the blocked-action pop-up's line. */
 function cantCastWords(block: PinnedSpellBlock, name: string, choosesAtOnce: boolean, where: string): string {
   if (block.ready) return `There are no castings of it left today. ${name} is ready again after you rest.`;
@@ -75,7 +78,7 @@ export interface PinnedSpellView {
   /** The roll, then the range, each where the spell has one. */
   faces: { key: string; face: RollFace }[];
   onOpen: () => void;
-  /** Null for a rune (#2521): it is there to read. */
+  /** Null for one that is there to read (`onlyToRead`). */
   onCast: (() => void) | null;
 }
 
@@ -142,7 +145,7 @@ export function usePinnedSpells({
         ...(range ? [{ key: 'range', face: { die: null, figure: range, label: 'range' } }] : []),
       ],
       onOpen: () => setOpen(b.spell),
-      onCast: b.ready && b.rune ? null : () => cast(b, { fromBlock: true }),
+      onCast: onlyToRead(b) ? null : () => cast(b, { fromBlock: true }),
     };
   });
   const popUps = (
@@ -156,7 +159,7 @@ export function usePinnedSpells({
           facts={facts}
           choice={choiceOf(shown)}
           spell={shown.spell}
-          cast={shown.ready && !shown.rune ? { kind, castings: shown.atWill ? null : { left: shown.left, times: shown.times }, onCast: (reversed) => cast(shown, { reversed }), risk } : null}
+          cast={shown.ready && !onlyToRead(shown) ? { kind, castings: shown.atWill ? null : { left: shown.left, times: shown.times }, onCast: (reversed) => cast(shown, { reversed }), risk } : null}
           memorisedReversed={shown.ready && !!shown.castReversed}
           staysReady={shown.ready && !!(shown.atWill || shown.usesPerDay)}
           onClose={() => setOpen(null)}
