@@ -1,23 +1,19 @@
 // @vitest-environment jsdom
-// The Depart sheet's Where? as one view (sf-2; plan dec-scene-feedback, batch C2; page 44, DP3 and DP3b, approved
-// 2026-11-26; ⚑ 10, N4). Invented packs and places. What it checks, in plain words:
-//   * the Area last played starts open and the others folded; with no last place, the first Area is open;
-//   * every count reads "N places" ("1 place"), and a group folds and unfolds by its chevron;
-//   * a pack unfolds where it stands, its Areas inside it, and there is no "Back"; a pack of 205 hexes in one Area
-//     unfolds to its Areas, never to its 200-odd rows;
-//   * a pack's count is its places to pick, not its Region and Areas;
-//   * a search for "1" lists 1, 10 and 11 with their Areas and no Other…; a search past 50 finds counts every match;
-//     nothing found says so and offers Other…;
-//   * reopened, the list opens the Area of the place already ticked, else the Area last played, never both, and the
-//     ticked row is scrolled into view (the audit's finding 1);
-//   * a tap on a place picks it at once;
-//   * Other… with no name typed: Set place stays a button and says why, and picks nothing (the audit's finding 3).
+// Start expedition's Where as the tree of places (#2503; the drawing `place-tree`, approved 2026-12-29; the type word, A,
+// 2027-01-02). Invented packs and places. What it checks, in plain words:
+//   * it opens on the level that holds the place picked, else the place last visited, else World;
+//   * a level lists its places by number, then those with none, and each says what it is;
+//   * a tap on a place picks it at once, from the tree or from Recently visited; a row that holds places goes in;
+//   * the picked row is ticked, listed even past the first forty, and scrolled into view;
+//   * there is no search and no Near here;
+//   * New place with no name typed: Set place stays a button and says why, and picks nothing (the audit's finding 3).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Place } from '../modules/expedition/placePlay.ts';
 import type { PackPlace } from '../modules/expedition/placeTree.ts';
-import { LocationsPickerBody, PlacePickerBody, type PickedPlace } from './PlacePicker.tsx';
+import { pickInTree, rowNamed } from '../testing/pickPlace.ts';
+import { PlacePickerBody, type PickedPlace } from './PlacePicker.tsx';
 
 afterEach(() => {
   cleanup();
@@ -56,174 +52,82 @@ const ISLE: PackPlace[] = [
   isle('wrack', 'The Wrack Line', 'location', 'beach', { key: '1' }),
 ];
 
-/** A region pack with no Location: three Areas of buildings and hexes, one of 205 hexes. */
+/** A region pack with no Location: an Area of buildings, and one of 205 hexes, the first with a town of its name. */
 const hexKey = (n: number) => `T${String.fromCharCode(65 + Math.floor(n / 26))}${String.fromCharCode(65 + (n % 26))}`;
 const MARCHES: PackPlace[] = [
   marsh('marches', 'The Reed Marches', 'region', null),
   marsh('moss', 'Moss Landing', 'area', 'marches'),
   marsh('post', 'The Reeve’s Post', 'building', 'moss', { key: '2' }),
   marsh('ford', 'The Ford', 'building', 'moss'),
-  marsh('djetty', 'The Drowned Jetty', 'building', 'moss', { key: '1' }),
-  marsh('road', 'The Bog Road', 'area', 'marches'),
-  ...[0, 1, 2, 3].map((n) => marsh(`road-${n}`, `Road hex ${n}`, 'location', 'road', { key: `R${n}`, hex: `R${n}` })),
   marsh('thorn', 'Thornwater', 'area', 'marches'),
   ...Array.from({ length: 205 }, (_, n) => marsh(`thorn-${n}`, `Thorn hex ${n}`, 'location', 'thorn', { key: hexKey(n), hex: hexKey(n) })),
+  marsh('town', 'Thorn hex 0', 'area', 'thorn-0', { settlement: true, size: 'Small town' }),
 ];
 
 /** A campaign place the party stood at, made from a pack's place. */
 const visited = (from: PackPlace): Place => ({ id: `place-${from.entryId}`, campaignId: 'c1', name: from.name, description: '', notes: null, version: 1, notesVersion: 1, pack: { packId: from.packId, entryId: from.entryId, type: from.type, parentId: from.parentId ?? '', key: from.key ?? '' }, playersName: '', regionId: '', terrainId: '' });
-const at = (entryId: string) => ISLE.find((p) => p.entryId === entryId)!;
+const at = (entryId: string) => [...ISLE, ...MARCHES].find((p) => p.entryId === entryId)!;
 
 function show(places: PackPlace[], recent: Place[] = [], ticked: PackPlace | null = null) {
   const picked: PickedPlace[] = [];
-  render(<LocationsPickerBody places={places} recent={recent} picked={ticked} onPick={(p) => picked.push(p)} />);
+  render(<PlacePickerBody start places={places} recent={recent} current={null} picked={ticked} onPick={(p) => picked.push(p)} />);
   return picked;
 }
-const group = (name: string) => within(screen.getByRole('region', { name }));
-const rows = (name: string) => group(name).queryAllByRole('button', { pressed: false }).map((b) => b.textContent);
+const level = (name: string) => within(screen.getByRole('region', { name }));
+const rows = (name: string) => level(name).getAllByRole('button').map((b) => b.textContent?.trim());
+const path = () => within(screen.getByRole('navigation')).getAllByRole('button').map((b) => b.textContent?.trim());
 
-describe("the Depart list's groups (sf-2, ⚑ 10)", () => {
-  // Purpose (⚑ 10): the Area last played starts open, the others folded.
-  it('opens the Area last played and folds the others', () => {
+describe('the level Where opens on (#2503)', () => {
+  // Purpose: the next trip starts near the last one: the level that holds the place last visited is open.
+  it('opens the level of the place last visited', () => {
     show(ISLE, [visited(at('wrack')), visited(at('jetty'))]);
-    expect(group('The Shingle Beach').getByRole('button', { name: 'Fold The Shingle Beach' }).getAttribute('aria-expanded')).toBe('true');
-    expect(group('The Drowned Harbour').getByRole('button', { name: 'Show The Drowned Harbour' }).getAttribute('aria-expanded')).toBe('false');
-    expect(group('The Drowned Harbour').queryByRole('button', { name: '1. The Jetty' })).toBeNull();
+    expect(rows('The Shingle Beach')).toEqual(['1 The Wrack Line Location']);
+    expect(path()).toEqual(['World', 'Saltwick Island']);
   });
 
-  // Purpose (⚑ 10, #821): with no last place, the first Area is open; its places by number, then those with none.
-  it('opens the first Area where no place was played', () => {
-    show(ISLE);
-    expect(rows('The Drowned Harbour')).toEqual(['0. The Anchorage', '1. The Jetty', '2. The Wreck', '3. The Breakwater', '10. The Sea Gate', '11. The Outer Mole', 'The Old Mooring']);
-    expect(group('The Shingle Beach').queryByRole('button', { name: '1. The Wrack Line' })).toBeNull();
-  });
-
-  // Purpose (finding 11): every count reads "N places", "1 place" for one; the chevron unfolds and folds a group.
-  it('counts in places and folds by the chevron', async () => {
-    show(ISLE);
-    expect(group('The Drowned Harbour').getByText('7 places')).toBeTruthy();
-    expect(group('The Shingle Beach').getByText('1 place')).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/Locations/);
-    await userEvent.click(screen.getByRole('button', { name: 'Show The Shingle Beach' }));
-    expect(rows('The Shingle Beach')).toEqual(['1. The Wrack Line']);
-    await userEvent.click(screen.getByRole('button', { name: 'Fold The Drowned Harbour' }));
-    expect(group('The Drowned Harbour').queryByRole('button', { name: '1. The Jetty' })).toBeNull();
-  });
-
-  // Purpose (DP3 A): the search and Recently visited stand over the groups; a visited place names its Area.
-  it('has the search and Recently visited over the groups', () => {
-    show(ISLE, [visited(at('wreck'))]);
-    expect(screen.getByRole('textbox', { name: 'Search places by name or map number' })).toBeTruthy();
-    const recent = group('Recently visited');
-    expect(recent.getByRole('button').textContent).toBe('2. The WreckThe Drowned Harbour');
-    const sections = screen.getAllByRole('region').map((s) => s.getAttribute('aria-label'));
-    expect(sections.slice(0, 3)).toEqual(['Recently visited', 'The Drowned Harbour', 'The Shingle Beach']);
-  });
-});
-
-describe("the Depart list's packs (sf-2, N4)", () => {
-  // Purpose (F2, finding 5): a pack unfolds where it stands, its Areas inside it with their counts, folded; an Area
-  // unfolds to its places in number order with their numbers; there is no second view and no "Back".
-  it('unfolds a pack in place, its Areas inside it, with no Back', async () => {
-    show([...ISLE, ...MARCHES]);
-    const packs = group('From your packs');
-    // The adventure's Locations stand as the Areas above; only the pack with other places is listed here.
-    expect(packs.getByText('The Reed Marches')).toBeTruthy();
-    expect(packs.queryByText('Saltwick Isle')).toBeNull();
-    await userEvent.click(packs.getByRole('button', { name: 'Show The Reed Marches' }));
-    // Still the one view: the search, the Areas above and Other… stay.
-    expect(screen.getByRole('textbox', { name: 'Search places by name or map number' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'The Drowned Harbour' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Back/ })).toBeNull();
-    expect(group('Moss Landing').getByText('3 places')).toBeTruthy();
-    expect(group('Thornwater').getByText('205 places')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Show Moss Landing' }));
-    expect(rows('Moss Landing')).toEqual(['1. The Drowned Jetty', '2. The Reeve’s Post', 'The Ford']);
-  });
-
-  // Purpose (DP3 A, D; the review of #124): a pack's count is the places in it to pick (3 + 4 + 205), not its Region
-  // and Areas, and it unfolds to its Areas, never to its 200-odd rows.
-  it('counts a pack of 212 places and unfolds it to its three Areas', async () => {
-    show(MARCHES.concat(ISLE));
-    expect(group('From your packs').getByText('212 places')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Show The Reed Marches' }));
-    expect(screen.queryAllByRole('button', { name: /hex/ })).toHaveLength(0);
-    expect(['Moss Landing', 'The Bog Road', 'Thornwater'].map((name) => screen.getByRole('button', { name: `Show ${name}` }))).toHaveLength(3);
-  });
-});
-
-describe("the Depart list's search (sf-2; DP3 B, E)", () => {
-  // Purpose (DP3 B): a search for "1" lists 1, 10 and 11, each with its Area at the right.
-  it('lists 1, 10 and 11 with their Areas', async () => {
-    show(ISLE);
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search places by name or map number' }), '1');
-    const found = group('Places found');
-    expect(found.getByText('4 places.')).toBeTruthy();
-    expect(found.getAllByRole('button', { pressed: false }).map((b) => b.textContent)).toEqual([
-      '1. The JettyThe Drowned Harbour',
-      '1. The Wrack LineThe Shingle Beach',
-      '10. The Sea GateThe Drowned Harbour',
-      '11. The Outer MoleThe Drowned Harbour',
-    ]);
-    // The groups give way to the finds; Other… is only for nothing found (DP3 B, E; the review of #124).
-    expect(screen.queryByRole('region', { name: 'The Drowned Harbour' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Other: / })).toBeNull();
-  });
-
-  // Purpose (the review of #124): a search that finds more than the 50 rows it lists counts every place it found.
-  it('counts every place found past the 50 it lists', async () => {
-    show(MARCHES);
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search places by name or map number' }), 'thorn hex');
-    const found = group('Places found');
-    expect(found.getByText('205 places.')).toBeTruthy();
-    expect(found.getAllByRole('button', { pressed: false })).toHaveLength(50);
-  });
-
-  // Purpose (DP3 E): nothing found says so in one line and offers Other… with the words typed, which takes them.
-  it('says nothing was found and offers Other…', async () => {
-    const picked = show(ISLE);
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search places by name or map number' }), 'quay');
-    expect(screen.getByText('No place matches “quay”.')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Other: use “quay” as a new place' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Set place' }));
-    expect(picked).toEqual([{ kind: 'other', name: 'quay' }]);
-  });
-});
-
-describe('the list reopened (sf-2; the review of #124)', () => {
-  // Purpose: reopened with a place already ticked, the list opens that place's Area, not the Area last played.
-  it("opens the ticked place's Area", () => {
+  // Purpose: a place picked already comes before the place last visited.
+  it('opens the level of the place picked, not of the place last visited', () => {
     show(ISLE, [visited(at('jetty'))], at('wrack'));
-    expect(group('The Shingle Beach').getByRole('button', { name: '1. The Wrack Line', pressed: true })).toBeTruthy();
-    expect(group('The Drowned Harbour').getByRole('button', { name: 'Show The Drowned Harbour' })).toBeTruthy();
+    expect(level('The Shingle Beach').getByRole('button', { name: rowNamed('The Wrack Line'), pressed: true })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'The Drowned Harbour' })).toBeNull();
   });
 
-  // Purpose (the audit's finding 1): a place ticked from a pack's tree opens the pack and its Area only, not the Area
-  // last played as well (06: "else"), and its row is scrolled into view.
-  it("opens only the pack and the Area of a pack's ticked place, its row in view", () => {
-    const seen = scrolled();
-    const ford = MARCHES.find((p) => p.entryId === 'ford')!;
-    show([...ISLE, ...MARCHES], [visited(at('jetty'))], ford);
-    const row = group('Moss Landing').getByRole('button', { name: 'The Ford', pressed: true });
-    expect(group('The Drowned Harbour').getByRole('button', { name: 'Show The Drowned Harbour' }).getAttribute('aria-expanded')).toBe('false');
-    expect(screen.getAllByRole('button', { name: /^Fold / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Fold The Reed Marches', 'Fold Moss Landing']);
-    expect(seen).toEqual([row]);
+  // Purpose: with no place picked or visited, World is open with each pack's outermost places; no search, no Near here.
+  it('opens World where there is neither', () => {
+    show([...ISLE, ...MARCHES]);
+    expect(rows('World')).toEqual(['Saltwick Island Region', 'The Reed Marches Region']);
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Near here' })).toBeNull();
+  });
+});
+
+describe('the rows of a level (#2503)', () => {
+  // Purpose (#821): an Area's places go by number, then those with none.
+  it('lists numbers in order, then the places with none', () => {
+    show(ISLE, [visited(at('jetty'))]);
+    expect(rows('The Drowned Harbour').map((one) => one?.replace(/ Location$/, ''))).toEqual(['0 The Anchorage', '1 The Jetty', '2 The Wreck', '3 The Breakwater', '10 The Sea Gate', '11 The Outer Mole', 'The Old Mooring']);
   });
 
-  // Purpose (the audit's finding 1): a ticked Location's row is scrolled into view, not Recently visited's copy of it.
-  it("scrolls a ticked Location's row into view", () => {
-    const seen = scrolled();
-    show(ISLE, [visited(at('wrack'))], at('wrack'));
-    expect(seen).toEqual([group('The Shingle Beach').getByRole('button', { name: '1. The Wrack Line', pressed: true })]);
+  // Purpose (Francis, 2027-01-02, A): a hex and its town of the same name differ by their type word: "Hex", "Small town".
+  it('tells a hex from its town of the same name', async () => {
+    const picked = show(MARCHES, [], at('thorn-1'));
+    await userEvent.click(level('Thornwater').getByRole('button', { name: 'TAA Thorn hex 0 Hex' }));
+    expect(rows('Thorn hex 0')).toEqual(['TAA Thorn hex 0 Hex', 'Thorn hex 0 Small town']);
+    await userEvent.click(level('Thorn hex 0').getByRole('button', { name: 'Thorn hex 0 Small town' }));
+    expect(picked).toEqual([{ kind: 'pack', place: at('town') }]);
   });
 
-  // Purpose (the audit's finding 1): a place ticked past the first 40 rows of its Area is listed, to be seen.
-  it('lists a ticked place past the first 40 rows of its Area', () => {
-    const seen = scrolled();
-    const last = MARCHES.find((p) => p.entryId === 'thorn-204')!;
-    show(MARCHES, [], last);
-    const row = group('Thornwater').getByRole('button', { name: `${last.key}. Thorn hex 204`, pressed: true });
-    expect(seen).toEqual([row]);
+  // Purpose: a Region that holds no Location is a place to pick, first in its own level; one that holds some is not.
+  it('offers a Region that holds no Location, and no other', async () => {
+    const picked = show([...ISLE, ...MARCHES]);
+    await userEvent.click(level('World').getByRole('button', { name: rowNamed('The Reed Marches') }));
+    expect(rows('The Reed Marches')).toEqual(['The Reed Marches Region', 'Moss Landing Area', 'Thornwater Area']);
+    await userEvent.click(level('The Reed Marches').getByRole('button', { name: 'The Reed Marches Region' }));
+    expect(picked).toEqual([{ kind: 'pack', place: at('marches') }]);
+    await userEvent.click(screen.getByRole('button', { name: 'World' }));
+    await userEvent.click(level('World').getByRole('button', { name: rowNamed('Saltwick Island') }));
+    expect(rows('Saltwick Island')).toEqual(['The Drowned Harbour Area', 'The Shingle Beach Area']);
   });
 });
 
@@ -236,11 +140,46 @@ function scrolled(): Element[] {
   return seen;
 }
 
-describe("Other… with no name typed (the audit's finding 3; hard rule 7)", () => {
+describe('the list reopened (the audit’s finding 1)', () => {
+  // Purpose: a ticked place's row is scrolled into view, not Recently visited's copy of it.
+  it("scrolls the ticked place's row into view", () => {
+    const seen = scrolled();
+    show(ISLE, [visited(at('wrack'))], at('wrack'));
+    expect(seen).toEqual([level('The Shingle Beach').getByRole('button', { name: rowNamed('The Wrack Line'), pressed: true })]);
+  });
+
+  // Purpose: a place ticked past the first forty rows of its level is listed, to be seen.
+  it('lists a ticked place past the first forty rows', () => {
+    const seen = scrolled();
+    show(MARCHES, [], at('thorn-204'));
+    expect(seen).toEqual([level('Thornwater').getByRole('button', { name: rowNamed('Thorn hex 204'), pressed: true })]);
+  });
+});
+
+describe('a tap on a place', () => {
+  // Purpose: a tap on a place picks it at once, from a level of any pack or from Recently visited.
+  it('picks it at once', async () => {
+    const wreck = visited(at('wreck'));
+    const picked = show([...ISLE, ...MARCHES], [wreck]);
+    await userEvent.click(level('The Drowned Harbour').getByRole('button', { name: rowNamed('The Jetty') }));
+    const recent = level('Recently visited').getByRole('button');
+    expect(recent.textContent).toContain('2. The Wreck');
+    expect(recent.textContent).toContain('Location, The Drowned Harbour');
+    await userEvent.click(recent);
+    await pickInTree(userEvent, 'The Reed Marches', 'Moss Landing', 'The Ford');
+    expect(picked).toEqual([
+      { kind: 'pack', place: at('jetty') },
+      { kind: 'place', place: wreck },
+      { kind: 'pack', place: at('ford') },
+    ]);
+  });
+});
+
+describe("New place with no name typed (the audit's finding 3; hard rule 10)", () => {
   // Purpose: with no name typed, Set place stays a button and a tap says why in a pop-up, and nothing is picked.
   it('says why and picks nothing', async () => {
     const picked = show(ISLE);
-    await userEvent.click(screen.getByRole('button', { name: 'Other: a place that isn’t listed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'New place' }));
     await userEvent.type(screen.getByRole('textbox', { name: "A place that isn't listed" }), '   ');
     await userEvent.click(screen.getByRole('button', { name: 'Set place' }));
     const why = screen.getByRole('dialog', { name: "Can't set the place" });
@@ -255,22 +194,9 @@ describe("Other… with no name typed (the audit's finding 3; hard rule 7)", () 
   it('moves on, unnamed, where that is allowed', async () => {
     const picked: PickedPlace[] = [];
     render(<PlacePickerBody places={[]} recent={[]} current={null} allowUnnamed onPick={(p) => picked.push(p)} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Other: a place that isn’t listed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'New place' }));
     await userEvent.click(screen.getByRole('button', { name: 'Move on, unnamed' }));
     expect(picked).toEqual([{ kind: 'unnamed' }]);
     expect(screen.queryByRole('dialog')).toBeNull();
-  });
-});
-
-describe('a tap on a place (sf-2)', () => {
-  // Purpose: a tap on a place picks it at once, from an Area, a pack's tree, a search or Recently visited.
-  it('picks it at once', async () => {
-    const picked = show([...ISLE, ...MARCHES], [visited(at('wreck'))]);
-    await userEvent.click(group('The Drowned Harbour').getByRole('button', { name: '1. The Jetty' }));
-    await userEvent.click(group('Recently visited').getByRole('button', { name: /^2\. The Wreck/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Show The Reed Marches' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Show Moss Landing' }));
-    await userEvent.click(screen.getByRole('button', { name: 'The Ford' }));
-    expect(picked.map((p) => (p.kind === 'pack' ? p.place.entryId : p.kind))).toEqual(['jetty', 'wreck', 'ford']);
   });
 });

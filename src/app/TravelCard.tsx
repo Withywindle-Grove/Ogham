@@ -42,7 +42,7 @@ import { loadPackPlaces, readableEntryAtHand, type Place } from '../modules/expe
 import { wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { Icon, StepIcon } from '../ui/icons.tsx';
 import { WordsWithDice } from '../ui/StatWords.tsx';
-import { PlacePickerBody, placeWords, type PickedPlace } from './PlacePicker.tsx';
+import { placeWords, usePlacePicker, type PickedPlace } from './PlacePicker.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { usePartRefusal } from './refusal.tsx';
@@ -587,7 +587,7 @@ export function MoveDialog({
   recent: readonly Place[];
   db: Db;
   campaignId: string;
-  /** Where the group is now (the picker's Near here and "here now"). */
+  /** Where the group is now (the picker's Near here and "Party here"). */
   current: Place | null;
   onMove: (input: { routeId: string | null; terrainId: string | null; placeName: string; cost: number; picked: PickedPlace | null }) => void;
   onClose: () => void;
@@ -618,6 +618,9 @@ export function MoveDialog({
     if (p.kind === 'pack' && p.place.terrain && mode.terrain.some((t) => t.id === p.place.terrain)) setTerrainId(p.place.terrain);
     if (p.kind === 'place' && p.place.terrainId && mode.terrain.some((t) => t.id === p.place.terrainId)) setTerrainId(p.place.terrainId);
   };
+  // The picker is a step inside this sheet (the same Dialog, so focus and Escape stay as they were). Its Back is in the
+  // head, with the path beside it: a place typed by hand has the sheet's one foot (std-6, prt-7).
+  const picker = usePlacePicker({ places: packPlaces, recent, current, onPick: pickPlace });
   const [ownCost, setOwnCost] = useState('');
   const gmCost = ownCost.trim() ? Number(ownCost) : null;
   const preview = previewMove(mode, rules, row, { routeId, terrainId, placeName, gmCost: Number.isInteger(gmCost) ? gmCost : null }, { from: { routeId: row.routeId, terrainId: row.terrainId }, pace: row.pace, weatherTags: view.weatherTags, switches: view.switches, party: view.party?.get(row.group), choices: view.choices });
@@ -706,15 +709,17 @@ export function MoveDialog({
       </div>
     </>
   );
-  // The picker is a step inside this sheet (the same Dialog, so focus and Escape stay as they were). Its Back is in the
-  // head: a place typed by hand has the sheet's one foot (std-6, prt-7).
-  const picker = (
-    <PlacePickerBody places={packPlaces} recent={recent} current={current} onPick={pickPlace} />
-  );
   return (
-    <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} firstRow={picking ? null : undefined} onClose={onClose} onBack={picking ? () => setPicking(false) : undefined} backTo="the move" wide>
+    <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} firstRow={picking ? picker.path : undefined} onClose={onClose} onBack={
+        picking
+          ? () => {
+              setPicking(false);
+              picker.toList();
+            }
+          : undefined
+      } backTo="the move" wide>
       {blocked.sheet}
-      {picking ? picker : moveForm}
+      {picking ? picker.body : moveForm}
     </Dialog>
   );
 }

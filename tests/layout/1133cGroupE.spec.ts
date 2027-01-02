@@ -217,7 +217,7 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       const back = page.locator('.dialog__head').getByRole('button', { name: 'Back to the move' });
       await back.click();
       await page.getByRole('button', { name: 'Place (optional)' }).click();
-      await page.getByRole('button', { name: /^Other: / }).first().click();
+      await page.getByRole('button', { name: 'New place' }).click();
       await expect(back).toBeVisible();
       // The step has a spoken name and draws no title (Francis, 2026-12-28).
       await expect(page.getByRole('dialog', { name: 'Move the party where?' }).locator('.dialog__title')).toHaveCount(0);

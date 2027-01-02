@@ -4,7 +4,9 @@
 // places, says what is picked, and puts the path and the open level where it draws them.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Place } from '../modules/expedition/placePlay.ts';
-import { ancestorsOf, canBeAt, countUnder, holdersOfLocations, listedPlaces, nameWithoutKey, packsWithPlaces, parentOf, pathTo, placesInside, rootsOf, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { ancestorsOf, canBeAt, countUnder, holdersOfLocations, keyedName, kindWord, listedPlaces, nameWithoutKey, packsWithPlaces, parentOf, pathTo, placesInside, rootsOf, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { arrivalOf } from '../modules/expedition/sceneTop.ts';
+import { Icon } from '../ui/icons.tsx';
 import { PlaceRow, PlaceRows } from '../ui/PlaceRows.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { bareName, PlaceTrail } from './FindPlace.tsx';
@@ -20,6 +22,9 @@ const WORLD = { entryId: '', name: 'World', key: null } as const;
 export const WORLD_NAME = WORLD.name;
 type Level = PackPlace | typeof WORLD;
 
+/** What a place typed by name says of itself, where a pack's says what it is. */
+export const ADDED_BY_YOU = 'Added by you';
+
 /** How many of a level's places show before "Show N more" (hexes come by the hundred), as in the Place picker. */
 const PAGE = 40;
 
@@ -30,10 +35,17 @@ export interface PlaceTreeProps {
   known: readonly Place[];
   /** The place whose path shows until a level is opened, and which the rows call "Party here"; `pack` null: no pack's. */
   here: { pack: PackPlace | null; id: string | null };
-  isPicked: (place: TreePlace) => boolean;
+  /** Left out: a tap does its work at once, and no row is a choice that stays. */
+  isPicked?: (place: TreePlace) => boolean;
   onPick: (place: TreePlace) => void;
   /** The level open until a tap opens another (#2254): a place's, or World. Left out: none, the path alone (End expedition). */
   opensAt?: PackPlace | 'world' | null;
+  /** Given: an Area that names an arrival place has Arrive (EB2, elb-1), on its row and beside its heading; a tap picks that place. */
+  onArrive?: (arrival: PackPlace) => void;
+  /** A Region that holds no Location is a place to pick too, first in its own level (#2503; End expedition has none). */
+  emptyRegions?: boolean;
+  /** Each row says what its place is (Francis, 2027-01-02, A). False on a player's sheet, whose places come without it. */
+  kinds?: boolean;
   /** A level was opened by a tap. */
   onOpen?: () => void;
 }
@@ -42,7 +54,7 @@ export interface PlaceTreeProps {
 export const levelOf = (places: readonly PackPlace[], place: PackPlace | null | undefined): PackPlace | 'world' => (place && parentOf(places, place)) || 'world';
 
 /** The path and the open level, each null when there is none to draw. */
-export function usePlaceTree({ places, known, here, opensAt = null, isPicked, onPick, onOpen }: PlaceTreeProps): { path: ReactNode; level: ReactNode } {
+export function usePlaceTree({ places, known, here, opensAt = null, isPicked, onPick, onArrive, emptyRegions = false, kinds = true, onOpen }: PlaceTreeProps): { path: ReactNode; level: ReactNode } {
   const [tapped, setAt] = useState<Level | null>(null);
   const at: Level | null = tapped ?? (opensAt === 'world' ? WORLD : opensAt);
   const [whole, setWhole] = useState(false);
@@ -69,28 +81,50 @@ export function usePlaceTree({ places, known, here, opensAt = null, isPicked, on
   const path = listed.length > 0 && up.length > 0 ? <PlaceTrail up={up} inPlace onOpen={open} /> : null;
   if (!at) return { path, level: null };
 
-  // World's rows are every pack's outermost places, then the places typed by name; any other level's are the places in
-  // it, the place itself first where the party can be there too.
-  const inside = at === WORLD ? packsWithPlaces(listed).flatMap((pack) => rootsOf(listed, pack.packId)) : placesInside(places, at as PackPlace);
-  const itself = at !== WORLD && canBeAt(at as PackPlace, holders) ? (at as PackPlace) : null;
+  // World's rows are every pack's outermost places, then the places typed by name; any other level's are the listed places
+  // in it, the place itself first where the party can be there too.
+  const inside = at === WORLD ? packsWithPlaces(listed).flatMap((pack) => rootsOf(listed, pack.packId)) : placesInside(listed, at as PackPlace);
+  const itself = at !== WORLD && (canBeAt(at as PackPlace, holders) || (emptyRegions && !holders.has(at as PackPlace))) ? (at as PackPlace) : null;
   const byName = at === WORLD ? known.filter((p) => !p.pack).sort((a, b) => a.name.localeCompare(b.name)) : [];
-  const shown = whole ? inside : inside.slice(0, PAGE);
+  // The picked row is always there to see.
+  const shown = whole || inside.slice(PAGE).some((p) => isPicked?.({ kind: 'pack', place: p })) ? inside : inside.slice(0, PAGE);
   const numbered = [itself, ...inside].some((p) => p?.key);
+  const long = [itself, ...inside].some((p) => (p?.key?.length ?? 0) > 3);
+  /** What a place is; its pack's name too where World has two of one name and kind. */
+  const kindOf = (p: PackPlace) => (!kinds ? undefined : inside.some((one) => one.packId !== p.packId && one.name === p.name && kindWord(one) === kindWord(p)) ? `${kindWord(p)}, ${p.packName}` : kindWord(p));
+  const arrive = (area: PackPlace) => {
+    const to = onArrive && holders.has(area) ? arrivalOf(places, area) : null;
+    return to && (
+      <button type="button" className="button-secondary button-secondary--small place-tree__arrive" aria-label={`${area.name}: arrive at ${keyedName(to.key, to.name)}`} onClick={() => onArrive!(to)}>
+        <Icon name="journey" size={20} />
+        Arrive
+      </button>
+    );
+  };
+  const heading = <SectionHeading level={3}>{bareName(at)}</SectionHeading>;
+  const arriveHere = at !== WORLD && arrive(at as PackPlace);
   const row = (p: PackPlace) => {
     const place: TreePlace = { kind: 'pack', place: p };
-    return <PlaceRow key={`${p.packId} ${p.entryId}`} number={p.key} name={nameWithoutKey(p.key ?? '', p.name)} here={p === here.pack} picked={isPicked(place)} onOpen={() => onPick(place)} />;
+    return <PlaceRow key={`${p.packId} ${p.entryId}`} number={p.key} name={nameWithoutKey(p.key ?? '', p.name)} kind={kindOf(p)} here={p === here.pack} picked={isPicked?.(place)} onOpen={() => onPick(place)} />;
   };
   const level = (
     <section aria-label={bareName(at)} className="place-tree" ref={section} tabIndex={-1}>
-      <SectionHeading level={3}>{bareName(at)}</SectionHeading>
-      <div className={`place-tree__level tile-surface${numbered ? '' : ' place-tree__level--plain'}`}>
+      {arriveHere ? (
+        <div className="place-tree__head">
+          {heading}
+          {arriveHere}
+        </div>
+      ) : (
+        heading
+      )}
+      <div className={`place-tree__level tile-surface${numbered ? '' : ' place-tree__level--plain'}${long ? ' place-tree__level--long' : ''}`}>
         <PlaceRows>
           {itself && row(itself)}
           {shown.map((p) =>
-            countUnder(places, p) > 0 ? <PlaceRow key={`${p.packId} ${p.entryId}`} number={p.key} name={nameWithoutKey(p.key ?? '', p.name)} here={partyIn.has(p)} into onOpen={() => open(p)} /> : row(p),
+            countUnder(listed, p) > 0 ? <PlaceRow key={`${p.packId} ${p.entryId}`} number={p.key} name={nameWithoutKey(p.key ?? '', p.name)} kind={kindOf(p)} here={partyIn.has(p)} into beside={arrive(p)} onOpen={() => open(p)} /> : row(p),
           )}
           {byName.map((p) => (
-            <PlaceRow key={p.id} number={null} name={p.name} here={p.id === here.id} picked={isPicked({ kind: 'place', place: p })} onOpen={() => onPick({ kind: 'place', place: p })} />
+            <PlaceRow key={p.id} number={null} name={p.name} kind={ADDED_BY_YOU} here={p.id === here.id} picked={isPicked?.({ kind: 'place', place: p })} onOpen={() => onPick({ kind: 'place', place: p })} />
           ))}
         </PlaceRows>
       </div>
@@ -103,3 +137,6 @@ export function usePlaceTree({ places, known, here, opensAt = null, isPicked, on
   );
   return { path, level };
 }
+
+/** The tree's path in a pop-up's first row; while World is open, its name (`start-world`). */
+export const TreeHead = ({ path, level }: { path: ReactNode; level: ReactNode }) => path ?? (level ? <SectionHeading level={3}>{WORLD_NAME}</SectionHeading> : <span />);
