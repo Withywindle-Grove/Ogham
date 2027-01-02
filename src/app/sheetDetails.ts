@@ -14,7 +14,7 @@ import { isTypedOverFill, type TypedFigures } from '../modules/characters/typedF
 import { traitListsOf, traitLookup } from '../modules/characters/traitLists.ts';
 import { showFilled } from '../modules/library/fills.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { acStyleOf, attackStyleOption, characterFigures, titleOf } from './fromSetting.ts';
+import { acStyleOf, attackStyleOption, characterFigures, titleOf, type CharacterFigures } from './fromSetting.ts';
 import { savedFigure, saveReaders, settingSaveFigure } from './saveFigures.ts';
 import { scoresOf } from './sheetScores.ts';
 
@@ -79,6 +79,51 @@ function partOf(field: FieldDefinition, combat: ReadonlySet<string>): DetailPart
   return 'Background';
 }
 
+/** The saves, the skills and the title as the sheet shows them: typed by hand where marked, else the setting's at this level (#1846). */
+function markedFigures(setting: CampaignSetting | null, character: Pick<SheetCharacter, 'level' | 'fields' | 'creation'>, figures: CharacterFigures) {
+  const skillFor = (code: string, filled = figures.filled, typed: TypedFigures = {}) => {
+    const skills = setting ? skillsOf(filled, figures.klass, figures.skillTargets, setting.rulesSets, { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed, traits: figures.skillTraits }) : [];
+    // A class skill folded into another's row (Skill.hides) shows its own figure, not that row's.
+    return everySkill(skills).find((s) => s.code === code);
+  };
+  const skillShown = (...of: Parameters<typeof skillFor>) => {
+    const skill = skillFor(...of);
+    return skill ? (targetFigure(skill.shown, skill.chance?.sides)?.words ?? skill.shown) : '';
+  };
+  const saves = setting ? savesOf(figures.filled, setting.rulesSets, figures.notes, figures.typed) : [];
+  const readers = setting ? saveReaders(setting, character, figures) : null;
+  const saveOf = (fill: string) => saves.find((s) => fill === `saves.${s.key}`);
+  /** A save, a skill or the title as the sheet shows it, typed or not. */
+  const overShown = (fill: string): string => {
+    if (fill === 'title') return titleOf(figures);
+    if (fill.startsWith('skills.')) return skillShown(fill.slice('skills.'.length), figures.filled, figures.typed);
+    const save = saveOf(fill);
+    return save ? savedFigure(save, readers?.working) : '';
+  };
+  return { skillFor, skillShown, saveOf, readers, overShown };
+}
+
+/** What a card's figures read of a character; its list and its sheet both have it. */
+type CardCharacter = Pick<SheetCharacter, 'level' | 'fields' | 'creation' | 'classRef' | 'raceRef' | 'expertise' | 'editedFields'>;
+
+/**
+ * The fields' values for the character's card on Your characters, each as the sheet shows it: a save, a skill and the
+ * title (#2801), and the figures of the class that creation saved (#2629), follow the level; what a person typed stays.
+ */
+export function cardValues(setting: CampaignSetting | null, character: CardCharacter, fieldDefs: readonly FieldDefinition[]): Record<string, unknown> {
+  const figures = characterFigures(setting, character, fieldDefs);
+  const values: Record<string, unknown> = { ...(isPlainRecord(character.fields) ? character.fields : {}) };
+  for (const key of figures.byRules) values[key] = figures.values[key];
+  const marked = fieldDefs.filter((f) => f.showOnCard && !f.hidden && isTypedOverFill(f.fill));
+  if (marked.length === 0) return values;
+  const { overShown } = markedFigures(setting, character, figures);
+  for (const f of marked) {
+    const shown = overShown(f.fill!.trim());
+    if (shown) values[f.key] = shown;
+  }
+  return values;
+}
+
 /** The rows, in today's form's order: the name, the kindred's details, the setting's fields that aren't scores, the backstory. */
 export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverride, seesHidden, speedLoad }: DetailReads, played: Played, withHidden = false): DetailRow[] {
   const figures = characterFigures(setting, character, fieldDefs);
@@ -128,31 +173,13 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
     const row = builtFrom?.key === key ? movement?.rows.find((r) => r.key === rowKey(fill)) : undefined;
     return row && row.value !== '—' ? row.value : shownField(saved[key]);
   };
-  const skillFor = (code: string, filled = figures.filled, typed: TypedFigures = {}) => {
-    const skills = setting ? skillsOf(filled, figures.klass, figures.skillTargets, setting.rulesSets, { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed, traits: figures.skillTraits }) : [];
-    // A class skill folded into another's row (Skill.hides) shows its own figure, not that row's.
-    return everySkill(skills).find((s) => s.code === code);
-  };
-  const skillShown = (...of: Parameters<typeof skillFor>) => {
-    const skill = skillFor(...of);
-    return skill ? (targetFigure(skill.shown, skill.chance?.sides)?.words ?? skill.shown) : '';
-  };
-  const saves = setting ? savesOf(figures.filled, setting.rulesSets, figures.notes, figures.typed) : [];
-  const readers = setting ? saveReaders(setting, character, figures) : null;
-  const saveOf = (fill: string) => saves.find((s) => fill === `saves.${s.key}`);
+  const { skillFor, skillShown, saveOf, readers, overShown } = markedFigures(setting, character, figures);
   // Creation stores what the rules filled for a save, a skill or the title: with no mark it is nobody's typing, and the
   // setting's figure stands (#1846), and so does the literacy of a class with one of its own (#2594), the attack and the hit dice (#2629). A hidden field's value is the GM's own.
   const followsRules = (f: FieldDefinition) => {
     const fill = f.fill?.trim() ?? '';
     if (figures.byRules.has(f.key)) return true;
     return !f.hidden && isTypedOverFill(fill) && figures.filled[fill] !== undefined && !(character.editedFields ?? []).includes(f.key);
-  };
-  /** A save, a skill or the title as the sheet shows it, typed or not. */
-  const overShown = (fill: string): string => {
-    if (fill === 'title') return titleOf(figures);
-    if (fill.startsWith('skills.')) return skillShown(fill.slice('skills.'.length), figures.filled, figures.typed);
-    const save = saveOf(fill);
-    return save ? savedFigure(save, readers?.working) : '';
   };
   const isAc = (f: FieldDefinition) => f.fill?.trim() === 'ac' || f.key === acField?.key;
 

@@ -101,6 +101,14 @@ for (const width of [1180, 375] as const) {
         await checked(page, `your-characters-${at}`);
       });
 
+      // Purpose (#2801): a save and the title on the card are those of the sheet at level 3, not what creation saved.
+      test('a save and the title on the card', async ({ page }) => {
+        await open(page, 'cards=figures', 'Your characters');
+        const line = cardOf(page, 'Playing, level 3').locator('.auth__meta').filter({ hasText: 'Title' });
+        await expect(line).toHaveText('Save vs mire 11, Title Warden');
+        await checked(page, `card-figures-${at}`);
+      });
+
       // Purpose 1, by keyboard: from Remove, Tab goes to Edit; Enter opens the form, and Cancel comes back to the card.
       test('Remove and Edit by keyboard', async ({ page }) => {
         await open(page, '', 'Your characters');

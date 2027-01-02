@@ -48,7 +48,8 @@ import { loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { attackNamed } from './attackNamed.ts';
 import { isOwnKindred, kindredAndClassNamed } from '../modules/characters/kindredAndClass.ts';
-import { acStyleOf, characterAcBonuses, characterClassAc, characterFigures, creationAcLines, creationAcParts, creationExplainer, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
+import { acStyleOf, characterAcBonuses, characterClassAc, creationAcLines, creationAcParts, creationExplainer, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
+import { cardValues } from './sheetDetails.ts';
 import { acDirectionStated } from '../modules/characters/play.ts';
 import { signedNumber } from '../modules/characters/modifierColumns.ts';
 import { pickedBonuses } from './pickedBonuses.ts';
@@ -2868,10 +2869,7 @@ export function PlayerCampaign({
 
   const onCard = (character: MyCharacter) => {
     const defs = fieldDefsFor(character);
-    // The figures as the sheet shows them: one that creation saved follows the class (#2629).
-    const { values, byRules } = characterFigures(setting, character, defs);
-    const fields = { ...(character.fields as Record<string, unknown>), ...Object.fromEntries([...byRules].map((key) => [key, values[key]])) };
-    const summary = fieldSummary(defs, fields, { onlyCard: true, lookup });
+    const summary = fieldSummary(defs, cardValues(setting, character, defs), { onlyCard: true, lookup });
     return summary ? <p className="auth__meta">{summary}</p> : null;
   };
 
