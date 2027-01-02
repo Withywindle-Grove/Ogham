@@ -25,6 +25,7 @@ import { SheetScope } from '../ui/Dialog.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import type { TreasureToGive } from './EncounterPanel.tsx';
+import { acStyleOf } from './fromSetting.ts';
 import { GiveSheet, treasureTakers } from './GiveSheet.tsx';
 import { useGiveToasts } from './giveToasts.tsx';
 import { hoardSettingOf, printedOf, treasureInfoOf } from './HoardSheet.tsx';
@@ -228,7 +229,7 @@ export function useEncounterTreasure({
   const item = open?.item ? stacks.find((s) => s.id === open.item) : undefined;
   const giving = open?.give ? stacks.filter(canGive).find((s) => s.id === open.give) : undefined;
   const entry = treasure && item ? entryOf(treasure, item) : undefined;
-  const fields = entry && read ? itemFields(entry, { rulesSets: read.rulesSets }) : null;
+  const fields = entry && read ? itemFields(entry, { rulesSets: read.rulesSets, acStyle: setting && acStyleOf(setting) }) : null;
   const { rows: magicRows, words: magicWords } = (treasure && item && magicOf(treasure, item)) || { rows: null, words: '' };
   // A row shown here is shown for the item wherever it is (#2090): on its sheet in the Pack once given, and for another
   // encounter with the same row.

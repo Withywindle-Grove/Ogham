@@ -293,7 +293,7 @@ for (const { width, height, scheme, textSize } of [
     }
     expect(await layoutProblems(page)).toEqual([]);
     await page.screenshot({ path: `test-results/layout-screens/${name}-after.png` });
-    // The next tap closes the pop-up (on a phone it stands over the line); the sign stays on the line.
+    // Escape closes the pop-up (on a phone it stands over the line); the sign stays on the line.
     await page.keyboard.press('Escape');
     await expect(tip).toHaveCount(0);
     await expect(line.locator('.warning-sign')).toBeVisible();

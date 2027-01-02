@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bonusErrors, bonusNameNotes, bonusOwners } from './pack-bonuses.mjs';
+import { bonusErrors, bonusNameNotes, bonusNotes, bonusOwners } from './pack-bonuses.mjs';
 import { formatNotes } from './pack-format.mjs';
 
 const pack = (race, more = {}) => ({
@@ -58,7 +58,7 @@ describe("pack:check on a pack's bonuses", () => {
 
   // Purpose: a score, a save or a weapon the pack lacks is a note; in a pack that needs another it may be that pack's.
   it('notes names the pack has nowhere', () => {
-    const race = { bonuses: [{ scores: { LUCK: 1 } }, { saves: { Q: 1 } }, { with: ['no-knife'], attack: 1 }, { columnSteps: { LUCK: { doors: 1 } } }] };
+    const race = { bonuses: [{ scores: { LUCK: 1 }, when: 'at dusk' }, { saves: { Q: 1 } }, { with: ['no-knife'], attack: 1 }, { columnSteps: { LUCK: { doors: 1 } } }] };
     expect(bonusNameNotes(pack(race))).toEqual([
       expect.stringMatching(/bonuses #1: scores names "LUCK", not among the rules sets' abilities/),
       expect.stringMatching(/bonuses #2: saves names "Q"/),
@@ -67,6 +67,23 @@ describe("pack:check on a pack's bonuses", () => {
     ]);
     expect(formatNotes(pack(race)).filter((n) => /bonuses #/.test(n))).toHaveLength(4);
     expect(bonusNameNotes(pack(race, { meta: { requires: [{ id: 'base' }] } }))).toEqual([]);
+  });
+
+  // Purpose: the app shows a change of a score only in a situation (#2600), so one without is refused, and nothing else is.
+  it('refuses a score change with no situation', () => {
+    const race = { bonuses: [{ when: 'with marsh traders', scores: { MUS: 2 } }, { scores: { MUS: 1 }, attack: 1 }, { columnSteps: { MUS: { doors: 1 } } }] };
+    expect(bonusErrors(pack(race))).toEqual([expect.stringMatching(/^races: "bog-folk": bonuses #2: scores with no when; the app shows it nowhere/)]);
+  });
+
+  // Purpose: the older field has no place for a situation (#2586), so one is noted, also in a pack that needs another, and
+  // in the list that the checker prints; "vs poison" in `when` reads well and is left alone.
+  it('notes an older saveBonus with a situation', () => {
+    const race = { saveBonus: [{ bonus: 1, when: 'vs bog gas' }, { bonus: 2, when: 'while the ward burns' }] };
+    const note = [expect.stringMatching(/^races: "bog-folk": saveBonus has a when, which the app reads as "vs"/)];
+    expect(bonusNotes(pack(race))).toEqual(note);
+    expect(bonusNotes(pack(race, { meta: { requires: [{ id: 'base' }] } }))).toEqual(note);
+    expect(formatNotes(pack(race)).filter((n) => /saveBonus has a when/.test(n))).toEqual(note);
+    expect(bonusNotes(pack({ saveBonus: [{ bonus: 1, when: 'vs bog gas' }, 2] }))).toEqual([]);
   });
 
   // Purpose: the command itself fails on a bad bonus and says it, and passes the pack without it.

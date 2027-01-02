@@ -241,6 +241,20 @@ describe('rolled, limited and overlay languages (cs-6)', () => {
     expect(numberedBlurb('', 'Coded talk')).toBe('Coded talk');
   });
 
+  // Purpose (#2659): the third form: the kinds it names are offered the language with the GM's leave and the pick is
+  // flagged; every other kind reads it as closed; a kindred with no creature type is offered it with that leave.
+  it('a language only some kinds may learn, and they with the GM’s leave', () => {
+    const r = rolledRules();
+    (r.languages as { list: Record<string, unknown>[] }).list.push({ id: 'moon-lisp', name: 'Moon lisp', learnableBy: { types: ['fae'], leave: true } });
+    const of = (creatureType?: string) => plan({ rulesSets: [r], race: null, klass: plain, ...(creatureType ? { creatureType } : {}) });
+    const leaveOf = (p: ReturnType<typeof of>) => p.offered.find((o) => o.id === 'moon-lisp')?.leave;
+    expect(leaveOf(of('fae'))).toBe('Only with the GM’s leave');
+    expect(languageApprovals(of('fae'), tapped(of('fae'), NO_LANGUAGE_PICKS, 'moon-lisp'))).toEqual([{ step: 'languages', entryId: 'moon-lisp', name: 'Moon lisp', requirement: 'Only with the GM’s leave' }]);
+    expect(leaveOf(of('mortal'))).toBeUndefined();
+    expect(of('mortal').closedRows.map((c) => c.id)).toEqual(['moon-lisp']);
+    expect(leaveOf(of())).toBe('Only with the GM’s leave');
+  });
+
   // Purpose (review of #386): a hard limit naming no type would hide a language from everyone; it limits nothing instead.
   it('a hard limit naming no creature type limits nothing', () => {
     const r = rolledRules();

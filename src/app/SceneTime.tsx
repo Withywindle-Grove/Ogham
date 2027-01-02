@@ -163,12 +163,13 @@ import { GmSceneMenu, type GmSceneMenuRows } from './GmSceneMenu.tsx';
 import { useTimersDoor } from './gmTimers.tsx';
 import { GiveXp } from './GiveXp.tsx';
 import { HooksAndRumours } from './HooksAndRumours.tsx';
+import { campMorning } from './campMorning.ts';
 import { campInfo } from './campView.ts';
 import { loadOpenCamps, openCamp, openCamps as openCampsIn, whyNoCamp } from '../modules/expedition/campPlay.ts';
 import { loadTravelGroups } from '../modules/expedition/travelPlay.ts';
 import { loadTravelMorning } from './travelView.ts';
 import { ordinal, watchesOf } from '../modules/expedition/camp.ts';
-import type { NightAsked } from '../modules/expedition/nightCheck.ts';
+import { nightChecksOf, type NightAsked } from '../modules/expedition/nightCheck.ts';
 import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
 import { ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { Icon as UiIcon } from '../ui/icons.tsx';
@@ -270,6 +271,8 @@ interface CardStep {
 }
 /** The most steps whose lines are kept for a clock that goes back. */
 const STEPS_KEPT = 100;
+/** Next day, when who slept in camp can't be read: nothing happened. */
+const CAMP_UNREAD = "Couldn't read who slept. Check your connection and try again.";
 const STEP_UNREAD = "This mode's step can't be read. Check its setting rules.";
 const STILL_SAVING = 'Still saving…';
 
@@ -1444,6 +1447,8 @@ function SceneTimeNow({
       handedIn: {
         travelMorning,
         count: countTreasureOnArrival,
+        campMorning: async (camps) => (setting ? campMorning(db, campaign.id, { setting, info: campRule, rule: nightRuleFor({ setting, mode, modes: exploration.modes, choices }), now }, camps) : null),
+        campUnread: CAMP_UNREAD,
         stepUnread: STEP_UNREAD,
       },
       sending: () => {
@@ -2453,7 +2458,7 @@ function SceneTimeNow({
   // Camp (M5b step 4, D13): the GM makes camp for the evening, for every group in play but those asleep (SB26: a
   // group's own night gives its morning, so a camp beside it would give a second); Quick camp is one tap when the pack's
   // quick camping rule is on. The groups' camp cards show the steps.
-  const campRule = expedition && mode && setting ? campInfo({ setting, mode, modes: exploration.modes, units, choices, gm }) : null;
+  const campRule = expedition && mode && setting ? campInfo({ setting, mode, modes: exploration.modes, units, choices, gm, season: date?.season ?? null }) : null;
   async function makeCamp(quick: boolean) {
     if (!expedition || !perStep || !campRule || heldBySave(true)) return;
     const day = expeditionDay(now, expedition.startedAt, perStep) ?? 0;
@@ -2470,7 +2475,7 @@ function SceneTimeNow({
     // No toast: each group's camp card shows the camp (92-7); each camp's Undo is in the log.
   }
   // Which watch? (D18): a hit of the camp's night check while the group camps asks which watch was awake.
-  const nightChecks = new Set((campRule?.steps ?? []).flatMap((s) => (s.part === 'night' && s.step?.checkId ? [s.step.checkId] : [])));
+  const nightChecks = nightChecksOf(campRule?.steps ?? []);
   const watchChoicesFor = (card: EncounterCard): string[] | null => {
     // An Encounter check during camp keys its line "now:check:mode:<id>" and names it "<check>, now" (card.ts; " · now"
     // on lines kept from before the sweep).

@@ -106,7 +106,8 @@ async function caster(
   entry('patron', 'lantern-saint', 'The Lantern Saint', {
     title: 'Warden of the last light',
     blurb: 'Keeper of the marsh lights.',
-    followers: { classes: ['reed-reader'] },
+    // Only the divine class follows it: an arcane caster it took would have a patron still to pick (#2681).
+    followers: { classes: [arcane ? 'lantern-warden' : 'reed-reader'] },
     holySymbol: 'A horn lantern, shuttered on one side.',
     holyGarb: [{ atSpellLevel: 0, text: 'A grey hood with a lantern badge' }],
     strictures: 'Never let a lit flame die by your neglect.',

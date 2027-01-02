@@ -12,7 +12,7 @@ import { morningLines, type CampEntry } from './camp.ts';
 import type { CampRow } from './campPlay.ts';
 import { isPartOfDay, morningStarts, partOfDay, type TimeUnits } from './clock.ts';
 import type { Mode } from './modes.ts';
-import { nightAnswers, nightPlan, type NightAsked } from './nightCheck.ts';
+import { checksOf, nightAnswers, nightBroke, nightPlan, type NightAsked } from './nightCheck.ts';
 import { clockWords, stepUnit, stepsFromOf, type Expedition, type ProcedureSummary } from './play.ts';
 import { stepSeconds } from './procedure.ts';
 import type { CheckResult } from './reminderPlay.ts';
@@ -108,6 +108,17 @@ export interface DowntimeStep {
   info: ReadonlyMap<string, ScheduleInfo>;
 }
 
+/** A camp that a step closes, as its morning is worked out from it. */
+export interface CampClosing {
+  /** Its group's characters. */
+  members: readonly string[];
+  entries: readonly CampEntry[];
+  /** The night check brought an encounter, and the camp has a Sleep step to mark in who slept well all the same. */
+  broken: boolean;
+  /** A quick camp has no Sleep step: no row of the pack says how anyone slept (csw-7). */
+  quick?: boolean;
+}
+
 export interface AdvancePlan {
   from: number;
   to: number;
@@ -116,6 +127,8 @@ export interface AdvancePlan {
   rest: RestApply | null;
   /** The camps to close, by id. */
   camps: string[];
+  /** The camps that give a morning: each group's newest of them (one left open from an evening before gives none beside it). */
+  campNights: CampClosing[];
   /** Whether the move starts a new day's travel (the screen reads the travel view and sends the days). */
   readsTravelDays: boolean;
   /** The town switches turn off (sw-3): the card's line; null when they stay. */
@@ -243,17 +256,16 @@ function advancePlan(scene: StepScene, step: AdvanceStep): AdvanceOutcome {
   // asks Which watch?; the next Next day moves on (clock, camps and morning, one Undo) without the night check again.
   // A night check recorded at this time (on any GM device, or before a reload) counts as answered; one recorded with
   // Encounter check (⋯) counts only after the camp was made (a midday one isn't the night's).
-  const answered = nightAnswers(
-    scene.nightResults.filter((r) => r.expeditionId === expedition.id && r.atSeconds === from),
-    campsNow.map((c) => c.camp),
-  );
+  const recorded = checksOf(scene.nightResults, expedition.id);
+  const answered = nightAnswers(recorded.filter((r) => r.atSeconds === from), campsNow.map((c) => c.camp));
   const night = nightPlan({ lines: step.lines, nightChecks: scene.nightChecks, camps: campsNow.map((c) => c.camp.id), from, asked: scene.nightAsked, answered });
   if ('stop' in night) return { stop: night.stop, asked: night.asked, toast: `The night check first, then ${step.command === 'advanceBy' ? 'Advance time' : step.title} again` };
   // A move into a new day starts each group's travel day with it (fix F86/F87); Move on and Next part of day don't.
   const readsTravelDays = step.command !== 'moveOn' && step.command !== 'partOfDay' && day(to) > day(from);
   // The morning's camp line: the fire out and the bundles used, who didn't eat, how the night went.
+  const membersOf = (group: number) => scene.groups.find((g) => g.number === group)?.ids ?? [];
   const camps: CardLine[] = campsNow.map((c) => {
-    const members = scene.groups.find((g) => g.number === c.camp.group)?.ids ?? [];
+    const members = membersOf(c.camp.group);
     const said = morningLines({ entries: c.entries, now: to, names, members, eating: scene.camp.eating, sleeping: scene.camp.sleeping });
     const who = scene.groups.length > 1 ? `, Group ${c.camp.group}` : '';
     return info(`camp:${c.camp.id}`, `Camp${who}, ${said.length ? said.join(', ') : 'the night passed'}`, 'rest', 'camp', c.camp.quick ? 'Quick camp' : null);
@@ -274,6 +286,7 @@ function advancePlan(scene: StepScene, step: AdvanceStep): AdvanceOutcome {
       seconds: to - from,
       rest: applying,
       camps: campsNow.map((c) => c.camp.id),
+      campNights: campsNow.filter((c) => !campsNow.some((o) => o.camp.group === c.camp.group && o.camp.day > c.camp.day)).map(({ camp, entries }) => ({ members: membersOf(camp.group), entries, broken: scene.camp.sleeping && nightBroke(recorded, scene.nightChecks, camp), ...(camp.quick ? { quick: true } : {}) })),
       readsTravelDays,
       town: townReset(scene, from, to),
       lines: { due: night.move, rest, camps },

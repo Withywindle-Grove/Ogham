@@ -256,7 +256,7 @@ describe('a patron crossed with the class alignment limit', () => {
     await next(user);
     expect(await tipSays(line)).toBeTruthy();
     expect(heading()).toBe('Patron');
-    // The pop-up takes the next tap: closed before the pick.
+    // Escape closes the pop-up before the pick.
     await closeTip(user);
     await pick(user, 'The Still Heron');
     await next(user);

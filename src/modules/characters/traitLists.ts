@@ -68,6 +68,8 @@ export interface TraitEntry {
   retainerLoyaltyBonus?: number;
   /** Its bonuses, one entry a situation (07 Bonuses, #2597; read by bonusList.ts); absent without. */
   bonuses?: unknown;
+  /** Its attacks of the body (07, #2601; read by bodyAttacks.ts); absent without. */
+  attacks?: unknown;
   /** Its better chances at skills, in the race shape (07 `skillTargets`, #2662); absent without. */
   skillTargets?: Record<string, unknown>;
   /**
@@ -119,6 +121,8 @@ export interface TraitAbility {
   /** The level it starts at (07 `fromLevel`), and its bonuses from then on (07 Bonuses, #2597); absent without. */
   fromLevel?: number;
   bonuses?: unknown;
+  /** Its attacks of the body, from then on (07, #2601); absent without. */
+  attacks?: unknown;
 }
 
 /** An entry's `abilities` as the pack gives them; ones without a name are left out. */
@@ -131,7 +135,7 @@ function traitAbilitiesOf(raw: unknown): TraitAbility[] {
     const spellId = text(a.spellId);
     const roll = abilityRollOf(a.roll);
     const fromLevel = whole(a.fromLevel);
-    return [{ name, note: text(a.note) || text(a.notes), ...(count !== null && count > 0 ? { uses: { count, per: text(uses!.per) } } : {}), ...(spellId ? { spellId } : {}), ...(roll ? { roll } : {}), ...(fromLevel !== null ? { fromLevel } : {}), ...(Array.isArray(a.bonuses) ? { bonuses: a.bonuses } : {}) }];
+    return [{ name, note: text(a.note) || text(a.notes), ...(count !== null && count > 0 ? { uses: { count, per: text(uses!.per) } } : {}), ...(spellId ? { spellId } : {}), ...(roll ? { roll } : {}), ...(fromLevel !== null ? { fromLevel } : {}), ...(Array.isArray(a.bonuses) ? { bonuses: a.bonuses } : {}), ...(Array.isArray(a.attacks) ? { attacks: a.attacks } : {}) }];
   });
 }
 
@@ -257,6 +261,7 @@ export function traitListsOf(entries: readonly SettingEntry[]): TraitList[] {
             ...(xpBonus !== null && xpBonus !== 0 ? { xpBonus } : {}),
             ...(loyalty !== null && loyalty !== 0 ? { retainerLoyaltyBonus: loyalty } : {}),
             ...(Array.isArray(raw.bonuses) ? { bonuses: raw.bonuses } : {}),
+            ...(Array.isArray(raw.attacks) ? { attacks: raw.attacks } : {}),
             ...(isRecord(raw.skillTargets) ? { skillTargets: raw.skillTargets } : {}),
             ...(isRecord(raw.grantsTempHp) ? { grantsTempHp: raw.grantsTempHp } : {}),
             ...(choose ? { choose } : {}),

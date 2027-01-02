@@ -42,14 +42,14 @@ const zine = (extra = {}) => ({
       id: 'rune-cutter',
       name: 'Rune cutter',
       hitDie: 'd6',
-      handsAllowed: 1, // T7
+      handsAllowed: [{ items: ['reed-quiver'], hands: 1 }], // T7
       // T5: a casting type of the pack's own, no spell slots.
       spellcasting: { listId: 'runes', type: 'book', castingType: 'rune', maxSpellLevel: 3, fromLevel: 2, firstSpells: { given: [], note: 'None at first.' } },
       // T11: bonus hit points by level.
       abilities: [{ name: 'Steady hand', note: 'Cuts true.', grantsTempHp: { byLevel: [{ level: 1, dice: '1d4' }, { level: 5, formula: 'level' }], duration: '1 turn' } }],
     },
   ],
-  races: [{ id: 'marshfolk', name: 'Marshfolk', handsAllowed: 2 }],
+  races: [{ id: 'marshfolk', name: 'Marshfolk', handsAllowed: [{ items: ['reed-quiver'], hands: 2 }] }],
   // F5's picks go into a sheet field, or they are never asked at creation nor kept (#2610).
   fieldTemplates: [{ id: 'mire-sheet', name: 'Mire sheet', fields: [{ key: 'knacks', label: 'Knacks', type: 'list', from: 'fen-knacks' }] }],
   traitLists: [

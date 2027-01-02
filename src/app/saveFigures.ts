@@ -9,7 +9,7 @@ export type SaveReader = (save: Save) => SaveWorking | null;
 /** What a save's Modifiers and its working read: the setting's figures, the kindred and class, the scores. */
 export function saveReaders(
   setting: CampaignSetting,
-  character: { fields: unknown; creation: unknown },
+  character: { level: number; fields: unknown; creation: unknown },
   figures: Pick<CharacterFigures, 'filled' | 'race' | 'raceName' | 'klass' | 'className' | 'abilityName' | 'pickedTraits'>,
 ): { modifiers: (save: Save) => readonly string[]; working: SaveReader } {
   const input: SaveModifierInput = {
@@ -21,7 +21,8 @@ export function saveReaders(
     className: figures.className,
     scores: scoresOf(setting, character.fields, character.creation),
     label: (k: string) => figures.abilityName(k).long,
-    // A picked trait's saveBonus, counted beside the kindred's (pp-14).
+    level: character.level,
+    // A picked trait's bonuses, counted beside the kindred's (pp-14).
     traits: figures.pickedTraits,
   };
   return { modifiers: (s) => saveModifierLines(s.key, input), working: (s) => saveWorking(s.key, input) };

@@ -8,6 +8,7 @@
 import { rowAtLevel } from '../library/byLevel.ts';
 import { conSaveBonus, saveKeyOf } from '../library/fills.ts';
 import { plainTrimmed } from '../library/linkMarks.ts';
+import { bodyAttacksOf } from './bodyAttacks.ts';
 import { acBonusesOf, saveBonusesOf, type PickedBonuses } from './bonuses.ts';
 
 /** The weapons a bonus is for: a kind, or the items by their ids. */
@@ -25,6 +26,8 @@ export interface Bonus {
   when: string | null;
   /** The weapons it is for; null for any. Only an attack or a damage bonus names them. */
   with: BonusWeapons | null;
+  /** The attacks of the character's body that `with` names (#2601), by id: no item has their names. */
+  bodyNames?: ReadonlyMap<string, string>;
   attack?: number;
   damage?: DamageBonus;
   reaction?: number;
@@ -144,7 +147,7 @@ type Giver = Pick<Bonus, 'source' | 'from'>;
 const older = (giver: Giver, when: string | null = null) => ({ ...giver, when, with: null });
 
 /** One entry of `bonuses` at a level; none when the format doesn't allow it, or when it changes nothing yet. */
-function bonusAt(raw: unknown, giver: Giver, level: number): Bonus[] {
+function bonusAt(raw: unknown, level: number): Omit<Bonus, keyof Giver>[] {
   if (!isRecord(raw) || bonusProblems(raw).length > 0) return [];
   const [attack, reaction, loyalty] = [raw.attack, raw.reaction, raw.loyalty].map((v) => amountAt(v, level));
   // A face, not a change to one: 0 is never surprised.
@@ -167,14 +170,15 @@ function bonusAt(raw: unknown, giver: Giver, level: number): Bonus[] {
   };
   if (Object.keys(numbers).length === 0) return [];
   const weapons = raw.with === 'melee' || raw.with === 'missile' ? raw.with : Array.isArray(raw.with) ? raw.with.map((id) => plainTrimmed(id)) : null;
-  return [{ ...giver, when: plainTrimmed(raw.when) || null, with: weapons, ...numbers }];
+  return [{ when: plainTrimmed(raw.when) || null, with: weapons, ...numbers }];
 }
 
-/** An owner's own `bonuses`, then those of each of its abilities the character's level has reached. */
-function newBonuses(owner: { bonuses?: unknown; abilities?: unknown }, giver: Giver, level: number): Bonus[] {
+/** An owner's own `bonuses`, then those of each of its abilities the character's level has reached; the giver is the caller's to name. */
+export function ownBonuses(owner: { bonuses?: unknown; abilities?: unknown }, level: number): Omit<Bonus, keyof Giver>[] {
   const reached = (Array.isArray(owner.abilities) ? owner.abilities : []).filter(isRecord).filter((a) => !isWhole(a.fromLevel) || a.fromLevel <= level);
-  return [owner, ...reached].flatMap((from) => (Array.isArray(from.bonuses) ? from.bonuses : [])).flatMap((raw: unknown) => bonusAt(raw, giver, level));
+  return [owner, ...reached].flatMap((from) => (Array.isArray(from.bonuses) ? from.bonuses : [])).flatMap((raw: unknown) => bonusAt(raw, level));
 }
+const newBonuses = (owner: { bonuses?: unknown; abilities?: unknown }, giver: Giver, level: number): Bonus[] => ownBonuses(owner, level).map((b) => ({ ...giver, ...b }));
 
 /** A `saveBonus`: its own condition is what the save is against. */
 const oldSaves = (field: unknown, giver: Giver): Bonus[] =>
@@ -200,6 +204,8 @@ export function bonusListOf({ race, klass, level, scores, picked }: BonusesFor):
   const nameOf = (data: Record<string, unknown> | null, fallback: string) => plainTrimmed(data?.name) || fallback;
   const kindred: Giver = { source: nameOf(race, 'Your kindred'), from: 'kindred' };
   const ofClass: Giver = { source: nameOf(klass, 'Your class'), from: 'class' };
+  const body = new Map(bodyAttacksOf({ race, klass, level, picked }).map((a) => [a.id, a.name]));
+  const named = (bonus: Bonus): Bonus => (Array.isArray(bonus.with) && bonus.with.some((id: string) => body.has(id)) ? { ...bonus, bodyNames: body } : bonus);
   const armour = (from: Bonus['from'], bonuses: ReturnType<typeof acBonusesOf>): Bonus[] => bonuses.map((b) => ({ ...older({ source: b.source, from }, b.when), armourClass: b.value }));
   return [
     ...armour('kindred', acBonusesOf(race, null, level)),
@@ -211,5 +217,5 @@ export function bonusListOf({ race, klass, level, scores, picked }: BonusesFor):
       const giver: Giver = { source: trait.name, from: 'trait' };
       return [...oldSaves(trait.saveBonus, giver), ...oldLoyalty(trait.retainerLoyaltyBonus, giver), ...newBonuses(trait, giver, level)];
     }),
-  ];
+  ].map(named);
 }

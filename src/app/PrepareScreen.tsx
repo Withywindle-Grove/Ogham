@@ -6,7 +6,7 @@ import { classSpellList } from '../modules/characters/firstSpells.ts';
 import { chooseSpells, firstSpellsOpen, nextReady, sameAsYesterday, type SavedChoice } from '../modules/characters/magicState.ts';
 import { chooseOneFewer, chooseOneMore, prepareView, type PrepareLevel, type PrepareStep, type PrepareView, type SpellCount } from '../modules/characters/magicView.ts';
 import { withSwaps } from '../modules/characters/patrons.ts';
-import { preparedProblem, slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
+import { preparedProblem, slotsOf, type CharacterPlay, type PreparedSpell } from '../modules/characters/playState.ts';
 import { powersOf } from '../modules/characters/powers.ts';
 import { spellsAtHand, spellsKnown } from '../modules/characters/spellBook.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -18,7 +18,7 @@ import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
-import { classListOf, patronInSetting } from './patronGarb.ts';
+import { classListOf, patronInSetting, replacedSpells } from './patronGarb.ts';
 import { cantripsOf, fullGroup, kindredMagic, nothingInBook, powersFrom } from './listLevelGroup.ts';
 import { registry } from './services.ts';
 import { spellFacts } from './spellFacts.ts';
@@ -108,7 +108,7 @@ export function prepareSource(setting: CampaignSetting, figures: Figures, charac
   const known = spellsKnown(character.spellBook);
   const powers = powersOf(powersFrom(setting, figures, character), known);
   const cantrips = powers ?? cantripsOf(casting, swapped.list, known, character.level, settledChoices(setting));
-  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips, kindred: kindredMagic(setting, figures, character) };
+  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips, replaced: replacedSpells(setting, character), kindred: kindredMagic(setting, figures, character) };
 }
 
 /**
@@ -169,13 +169,15 @@ export function PrepareScreen({
   const choiceOwner = { db, userId: user.id, campaignId: character.campaignId, characterId: character.id };
   const play = usePlayNow(choiceOwner, row);
   const slots = slotsOf(figures.filled);
-  const { facts, swapped, candidates, emptyBook, wholeList, cantrips } = prepareSource(setting, figures, character);
+  const { facts, swapped, candidates, emptyBook, wholeList, cantrips, replaced } = prepareSource(setting, figures, character);
   // A prepared cantrip group's room (MG1, SB-3): its level-0 choices fit up to its size; none for an always-ready one.
   const group = cantrips?.group.ready === 'prepared' ? cantrips.group : null;
   const glimmers = group ? { level: group.level, size: group.size, title: facts.levelTitle(group.level) } : null;
   // The first spells open (fsr-1): a choice is ready at once, and the words say so.
   const atOnce = firstSpellsOpen(play);
-  const state = { prepared: play.prepared, chosen: play.chosen };
+  // Without the spells the patron replaced (pcp-6): the rest takes them away, so they hold no place.
+  const stays = (list: PreparedSpell[]) => list.filter((p) => !replaced.has(p.spell));
+  const state = { prepared: stays(play.prepared), chosen: play.chosen && stays(play.chosen) };
   const view = prepareView(state, slots, candidates, facts.packSpells, { wholeList, cantrips: group });
   const choiceOf = (spell: string, level: number, inPack = true) => facts.choiceOf(spell, level, inPack);
   const nameOf = (spell: string, level: number, inPack = facts.packSpells.has(spell)) => {

@@ -3,6 +3,7 @@ import { everySkill, weaponBreakdown, weaponFigures, weaponRolls, NO_MAGIC, type
 import { proficiencyFor, weaponPenalty, weaponSkillsOf } from '../../modules/characters/weaponSkills.ts';
 import { fuelIds } from '../../modules/expedition/light.ts';
 import type { ActorFacts } from '../../modules/expedition/activities.ts';
+import { disallowedGearOf } from '../../modules/inventory/disallowedGear.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import { idsOfRef } from '../../modules/library/stack.ts';
 import type { ModeFigureParts, WeaponBreakdown, WeaponLine, WeaponRolls } from '../CarrierItems.tsx';
@@ -37,13 +38,16 @@ export function playerFigures({
   // The character's weapon skill for a weapon at hand (as-4, as-7): specialised, the penalty for one that isn't their skill
   // or their class's weapon, or both; nothing while the setting's weapon proficiency is off. Read from the line's pack entry.
   const proficiency = setting && figures.klass ? proficiencyFor(setting.rulesSets, figures.klass, campaignChoices(setting)) : null;
+  // The option for disallowed gear (#2643): its penalty to hit, whether the setting has weapon skills or not.
+  const disallowed = setting ? (disallowedGearOf(setting.rulesSets, campaignChoices(setting))?.attack || null) : null;
   const picks = weaponSkillsOf(character.weaponSkills);
   const skillFor = (item: Record<string, unknown>, mode: ModeFigureParts | undefined) =>
-    mode?.entryId && figures.klass ? weaponPenalty(picks, { packEntryId: mode.entryId, name: '', data: item }, figures.klass, proficiency, mode.classOk, mode.raceNot ?? null) : null;
-  // The bonuses that may hold for the weapon (#2598): by its own id and its base's, and those they replaced.
+    mode?.entryId && figures.klass ? weaponPenalty(picks, { packEntryId: mode.entryId, name: '', data: item }, figures.klass, proficiency, mode.classOk, mode.raceNot ?? null, disallowed) : null;
+  // The bonuses that may hold for the weapon (#2598): by its own id and its base's, and those they replaced. An attack
+  // of the body (#2601) goes by its own id alone.
   const bonusesFor = (item: Record<string, unknown>, mode: ModeFigureParts | undefined) => ({
     bonuses: figures.bonuses,
-    weaponIds: [mode?.entryId, item.baseId].flatMap((ref) => idsOfRef(setting?.all, 'item', ref)),
+    weaponIds: item.bodyAttack === true ? [String(item.id)] : [mode?.entryId, item.baseId].flatMap((ref) => idsOfRef(setting?.all, 'item', ref)),
   });
   // At hand's weapon figure and its parts (C3, sq-4), on the Player screen's At hand and the Pack's alike, with a weapon
   // mode's own parts (ah-1: its to-hit, its die's source).

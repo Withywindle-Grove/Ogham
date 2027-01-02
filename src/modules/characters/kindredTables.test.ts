@@ -1,7 +1,7 @@
 // A kindred's creation tables, pure (cs-1; kindredTables.ts), and creation.redo taking the trinket with its kindred
 // (redo.ts). Invented snippets; every name and number is invented.
 import { describe, expect, it } from 'vitest';
-import { cleanDetails, asksRoll, detailLines, detailsCount, usualDiceLines, usualOf, detailsEmpty, detailsOf, detailsStepExists, fromLabel, kindredTables, nameColumns, nameFrom, nameTablesOf, physicalOf, rowFor, shortTableName, trinketOf, DETAILS_KEY } from './kindredTables.ts';
+import { cleanDetails, asksRoll, detailLines, detailsCount, usualDiceLines, usualOf, detailsEmpty, detailsOf, detailsStepExists, fromLabel, kindredTables, nameColumns, nameFrom, nameTablesOf, physicalOf, rowFor, shortTableName, trinketOf, typedHint, DETAILS_KEY } from './kindredTables.ts';
 import { redoRecord } from './redo.ts';
 
 const table = (id: string, rows: Record<string, unknown>[], extra: Record<string, unknown> = {}) => ({ packEntryId: id, name: `Moss kin ${id}`, data: { die: 'd4', rows, ...extra } });
@@ -29,6 +29,15 @@ describe('the tables a kindred points at (cs-1)', () => {
     expect(detailsStepExists({ data: { age: '1d6 years' } }, none)).toBe(true);
     expect(detailsStepExists({ data: {} }, none)).toBe(false);
     expect(physicalOf(moss)).toEqual([{ key: 'age', label: 'Age', dice: '2d6 years' }]);
+  });
+
+  // Purpose (#564): a height that the book gives only in words makes its typed field, with the words alone under it and
+  // no figure guessed; one with dice still says to roll them at the table.
+  it('a height in words alone gets its field, with the words as its line', () => {
+    const [height] = physicalOf({ data: { height: 'About 4 to 4½ feet' } });
+    expect(height).toEqual({ key: 'height', label: 'Height', dice: 'About 4 to 4½ feet' });
+    expect(typedHint(height!)).toBe('About 4 to 4½ feet');
+    expect(typedHint({ dice: '4 ft + 2d6 in' })).toBe('4 ft + 2d6 in at the table');
   });
 });
 

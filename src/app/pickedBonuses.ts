@@ -21,6 +21,7 @@ export function pickedBonuses(setting: CampaignSetting, character: { fields: unk
     ...(entry.xpBonus !== undefined ? { xpBonus: entry.xpBonus } : {}),
     ...(entry.retainerLoyaltyBonus !== undefined ? { retainerLoyaltyBonus: entry.retainerLoyaltyBonus } : {}),
     ...(entry.bonuses !== undefined ? { bonuses: entry.bonuses } : {}),
+    ...(entry.attacks !== undefined ? { attacks: entry.attacks } : {}),
     ...(entry.abilities ? { abilities: entry.abilities } : {}),
     ...(entry.skillTargets ? { skillTargets: entry.skillTargets } : {}),
   }));

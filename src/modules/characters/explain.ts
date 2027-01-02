@@ -1,6 +1,7 @@
 // Tap HP, AC, attack or Level on the sheet for how each is worked out (ruled 2026-10-26, extending CS-8), and an
 // ability's modifiers in plain words. Pure: built from what the setting fills in, the class, the race and the XP
 // table. Rules-agnostic: every name and number comes from the pack.
+import type { HighestLevel } from './highestLevel.ts';
 import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { raceClassLimit } from '../library/classLimits.ts';
 import { CantRun, evaluate, ExpressionError, parseExpression } from '../library/expression.ts';
@@ -85,8 +86,12 @@ export interface Explaining {
   klassName: string | null;
   race: Record<string, unknown> | null;
   raceName: string | null;
-  /** The class's XP table's pack data, when there is one. */
+  /** The class's XP table's pack data, when there is one, with no row over the highest level. */
   xpTable: Record<string, unknown> | null;
+  /** The same with the rows over the highest level: what the GM's Give a level, and a level given, read (#2635). */
+  wholeXpTable?: Record<string, unknown> | null;
+  /** The highest level, the class's or the kindred's in it, and its line; null when neither sets one. */
+  highest?: HighestLevel | null;
   /** An ability key's long name in the setting ("Strength"), else the key. */
   abilityLabel?: (key: string) => string;
 }
@@ -153,7 +158,7 @@ export interface FigureContext {
   raceRef: string | null;
   /** What the race says beside a figure, by fill name (fills.ts raceNotes): "+3 to the roll vs poison". */
   notes?: Readonly<Record<string, string>>;
-  /** What the class says beside a figure (its `saveBonus`, cs-7; bonuses.ts saveBonusNotes). */
+  /** What the class says beside a figure (its `saveBonus`, cs-7; saveBonuses.ts saveBonusNotes). */
   classNotes?: Readonly<Record<string, string>>;
   /** The figure's name in the setting's words ("Hark", "Save vs mire"). */
   label: (name: string) => string;

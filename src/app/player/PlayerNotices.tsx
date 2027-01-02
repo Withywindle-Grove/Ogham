@@ -6,7 +6,7 @@ import type { NoLightView } from '../Darkness.tsx';
 import { useAppUpdateNotice } from '../AppUpdate.tsx';
 import { usePlayerView } from '../playerView.ts';
 import { useWeatherNotice, type HeldRoll } from '../WeatherCard.tsx';
-import { LEVEL_NOTICE_KEY, NoticesSheet, type Notice } from './NoticesSheet.tsx';
+import { LEVEL_NOTICE_KEY, PATRON_NOTICE_KEY, NoticesSheet, type Notice } from './NoticesSheet.tsx';
 import './PlayerNotices.css';
 
 /** The menu row's words: the count in words, never a badge; past 99, "99+ notices". */
@@ -124,10 +124,11 @@ export function PlayerNotices({
   // to the GM's own Notices.
   const app = useAppUpdateNotice();
   const all = orderNotices([...notices, ...(weather ? [weather] : []), ...sheetNotices, ...urgent, ...(app && !inView ? [app] : [])]);
-  const besideLevel = all.filter((n) => n.key !== LEVEL_NOTICE_KEY).length;
+  const counted = all.filter((n) => n.key !== PATRON_NOTICE_KEY);
+  const besideLevel = counted.filter((n) => n.key !== LEVEL_NOTICE_KEY).length;
   useEffect(() => {
-    onCount?.(all.length, besideLevel);
-  }, [onCount, all.length, besideLevel]);
+    onCount?.(counted.length, besideLevel);
+  }, [onCount, counted.length, besideLevel]);
   // No reset when this goes away: the kept Player tab lets it go on a turned tablet, and the bar keeps the last count
   // until Player opens again (PR 1182 delta review, nit).
   return held.open ? <NoticesSheet notices={all} onClose={close} /> : null;
