@@ -1,10 +1,10 @@
 // The pieces of `npm run db:dry-run` that can be tested without a database (scripts/db-dry-run.mjs).
 // The dry run lists the migrations a push to the MAIN project would apply, and applies nothing. It exists
-// as its own script because the deny list in .claude/settings.json blocks every `supabase db push --linked`
+// as its own script because the deny list in .claude/settings.json blocks every `supabase db push`
 // command, the dry run included; this script can only ever run the dry run.
 
 // The one command this script runs. Fixed: from the command line only `--include-all` may be added to it.
-export const DRY_RUN_COMMAND = 'npx supabase db push --linked --dry-run';
+export const DRY_RUN_COMMAND = 'npx supabase db push --remote --dry-run';
 
 // Every argument but exactly `--include-all` is refused, so `npm run db:dry-run -- <flags>` can never turn the dry run
 // into a push. `--include-all` is for a migration stamped older than main's newest: without it the CLI refuses the dry

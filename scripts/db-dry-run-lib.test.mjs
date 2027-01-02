@@ -22,7 +22,7 @@ const OUTPUT = [
 
 describe('db:dry-run', () => {
   it('only ever runs the dry run against the linked project', () => {
-    expect(DRY_RUN_COMMAND).toBe('npx supabase db push --linked --dry-run');
+    expect(DRY_RUN_COMMAND).toBe('npx supabase db push --remote --dry-run');
   });
 
   it('refuses any argument but exactly --include-all', () => {
@@ -32,7 +32,7 @@ describe('db:dry-run', () => {
     // file), and adds only that word to the fixed command.
     expect(refuseArguments(['--include-all'])).toBeNull();
     expect(refuseArguments(['--include-all', '--dry-run=false'])).toMatch(/takes no arguments but --include-all/);
-    expect(dryRunCommand(['--include-all'])).toBe('npx supabase db push --linked --dry-run --include-all');
+    expect(dryRunCommand(['--include-all'])).toBe('npx supabase db push --remote --dry-run --include-all');
     expect(dryRunCommand([])).toBe(DRY_RUN_COMMAND);
   });
 

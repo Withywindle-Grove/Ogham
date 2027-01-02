@@ -13,7 +13,7 @@
 //      has read it; every accepted pair is printed in the report;
 //   3. `npm run db:dry-run` (with `-- --include-all` when given): stops unless its list is exactly the named files;
 //   4. `npm run db:push -- [--include-all] --yes`;
-//   5. `npm run db:types`, then `npx supabase db advisors --linked`, then `npx supabase migration list --remote` (MAIN's
+//   5. `npm run db:types`, then `npx supabase db advisors --remote`, then `npx supabase migration list --remote` (MAIN's
 //      applied migrations, one file name a line, for grimoire-notes memory/main-db.md: dungeon maps retro, finding 1);
 //      each result is reported, a failure is not hidden;
 //      The advisor findings are compared with the known list, scripts/advisors-known.json (scripts/advisor-findings.mjs): only the new ones are
@@ -250,7 +250,7 @@ export function run(
   } else {
     report.push('5a. db:types: wrote src/core/database.types.ts. Next: npm run typecheck (CLI 3.4.0 fails it, #1180: then put the file back with git checkout -- src/core/database.types.ts).');
   }
-  const advisors = runner(['npx', 'supabase', 'db', 'advisors', '--linked', '--output-format', 'json']);
+  const advisors = runner(['npx', 'supabase', 'db', 'advisors', '--remote', '--output-format', 'json']);
   if (advisors.status !== 0) {
     failed = true;
     show('advisors', advisors);

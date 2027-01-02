@@ -51,7 +51,7 @@ for (const [label, flags] of [
   // Our own fixed flags only, so running it as one command line is safe.
   let script;
   try {
-    script = execSync(`npx supabase db dump --linked --dry-run ${flags.join(' ')}`, {
+    script = execSync(`npx supabase db dump --remote --dry-run ${flags.join(' ')}`, {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     });

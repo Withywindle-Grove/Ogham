@@ -1,11 +1,12 @@
 // The pure part of db:backup (scripts/db-backup.mjs), tested in db-backup-lib.test.mjs: the backup dumps whichever
 // project the Supabase CLI resolves and names its files main-…, so it goes on only when that is the main project.
 //
-// How the CLI picks the project for `db dump --linked` (read in its source, supabase/cli v2.119.0, the version in
-// package.json; review of #414): the --project-ref flag, then the SUPABASE_PROJECT_ID environment variable, then the
-// link file below, found by searching upward from the folder it runs in. So the link file alone isn't proof: the
-// backup also checks that the dump script the CLI prints (--dry-run) names the main project, in its database host
-// (db.<ref>.supabase.co) or, through the pooler, its user (<role>.<ref>).
+// How the CLI picks the project for `db dump --remote` (read in its source: supabase/cli v2.119.0, review of #414, and
+// v3.4.0, the version in package.json, #547, where a bare --remote is the linked project, as the old --linked was): the
+// --project-ref flag, then the SUPABASE_PROJECT_ID environment variable, then the link file below, found by searching
+// upward from the folder it runs in. So the link file alone isn't proof: the backup also checks that the dump script
+// the CLI prints (--dry-run) names the main project, in its database host (db.<ref>.supabase.co) or, through the
+// pooler, its user (<role>.<ref>).
 
 /** The main project's ref, the same one db:push:test refuses (scripts/db-push-test.mjs). */
 export const MAIN_PROJECT_REF = 'nplkqwzjdprpgpklatji';
@@ -43,7 +44,7 @@ function exportedValue(text, name) {
 /**
  * True when the script could set its host or user some way the reader above doesn't see (review of #438): a
  * `PGHOST=` or `PGUSER=` outside a plain export line, a `-h` or `--host` flag, or a connection URL. The CLI's own
- * dump scripts (v2.119.0, pkg/migration/scripts/dump_*.sh) have none of these.
+ * dump scripts (v2.119.0, pkg/migration/scripts/dump_*.sh, and v3.4.0) have none of these.
  */
 function hostSetElsewhere(text, ...names) {
   for (const name of names) {
@@ -55,7 +56,7 @@ function hostSetElsewhere(text, ...names) {
 }
 
 /**
- * Why the backup must stop, from the dump script the CLI printed (`db dump --linked --dry-run`), or null to go on. The
+ * Why the backup must stop, from the dump script the CLI printed (`db dump --remote --dry-run`), or null to go on. The
  * main project counts only where it names the target (#429): the whole host is db.<ref>.supabase.co, or, through the
  * pooler, the user is <role>.<ref>. The ref anywhere else (a password, a database name, a comment) does not. It holds
  * short-lived connection details, so the reason never repeats the script or any value in it.
