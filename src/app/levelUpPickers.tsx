@@ -13,7 +13,7 @@ import { levelNameOf } from '../modules/characters/levelNames.ts';
 import type { WornGear } from '../modules/characters/play.ts';
 import { powerWordOf } from '../modules/characters/powerWords.ts';
 import { spellBookRuleOf, withFirstSpells } from '../modules/characters/spellBookRule.ts';
-import { traitListsOf, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
+import { layoutHints, leftToTake, traitListsOf, traitSteps, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { fillName } from '../modules/library/fills.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -23,7 +23,7 @@ import { expertiseSetup, useExpertisePicker, type ExpertiseSetup } from './Exper
 import { characterFigures, scoresOf } from './fromSetting.ts';
 import { useFirstSpellsPicker } from './firstSpellsPicker.tsx';
 import { classListOf, patronInSetting } from './patronGarb.ts';
-import type { LevelUpPicks, OfferedSpells } from './levelUpConfirm.ts';
+import { heldTraits, type LevelUpPicks, type OfferedSpells } from './levelUpConfirm.ts';
 import { classRoll, growthRoll, type GrowthRoll } from './levelRolls.ts';
 import { levelLanguages } from './moreLanguages.ts';
 import { useLevelRollPicker } from './LevelRollPicker.tsx';
@@ -282,6 +282,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   });
   const traitLists = traitListsOf(setting.all);
   const classEntryFound = entryByRef(setting.all, 'class', character.classRef);
+  const heldOf = heldTraits(traitSteps(fieldDefs, traitLists, { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices }), character.fields);
   const full =
     read.choices.some((c) => c.kind === 'spell' || c.kind === 'known') && classEntryFound
       ? firstSpellsPlan(
@@ -342,6 +343,9 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
     choices: read.choices.flatMap((c) => {
       if (c.kind === 'growth' && !growth) return [];
       if (needsList(c)) return [{ ...named(c), sub: '' }];
+      // Every talent still on is the character's already: the level asks for none (#2817; sot-8).
+      const talents = c.kind === 'trait' ? traitLists.find((l) => l.id === c.listId) : undefined;
+      if (talents && c.kind === 'trait' && leftToTake(talents, heldOf(c.listId)) === 0) return [];
       const left = c.kind === 'spell' ? learnable : c.kind === 'known' ? (toKnow?.length ?? null) : null;
       const asked = left === null ? c : choiceFrom(c, left);
       return asked ? [named(asked)] : [];

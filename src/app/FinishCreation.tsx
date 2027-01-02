@@ -26,7 +26,7 @@ import { ExpertiseStep, doneWords, expertiseSetup, sameExpertise, type Expertise
 import { pointsUnspent, readExpertise, type Expertise } from '../modules/characters/expertise.ts';
 import { campaignChoices, setupApprovals, weaponSetup } from './weaponSetup.ts';
 import { TraitListStep } from './TraitListStep.tsx';
-import { laterKeepsPicks, layoutHints, listsWithoutField, nothingLeftToPick, traitPicksDue, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
+import { laterKeepsPicks, layoutHints, listsWithoutField, nothingLeftToPick, offPickProblem, traitPicksDue, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { abilityNames, classRace } from '../modules/characters/creation.ts';
 import { grantedWords, grantTraitGear, traitGearStands, traitUnchanged, undoTraitGear } from './traitGear.ts';
 import { entryRollPlan, powerSpell, rolledSpellOf, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
@@ -362,6 +362,7 @@ export function FinishCreation({
             list={openTrait.list}
             tables={setting.all}
             chosen={openPick}
+            keeps={!!approved}
             {...traitLines(openTrait.list)}
             help={traitHelp(openTrait.list)}
             itemName={(itemId) => resolveReplaced(setting.items, 'item', itemId)?.name}
@@ -372,7 +373,7 @@ export function FinishCreation({
             // Decide later again (pf-16): the picks made so far are kept, with the spell rolled under one; the step
             // stays on To finish. Nothing changed: nothing is saved (no gear given again, no toast, no log lines).
             onLater={(picks, rolled) =>
-              laterKeepsPicks(openTrait.list, picks) && !traitUnchanged(openTrait, openPick, picks, creation, rolled)
+              (laterKeepsPicks(openTrait.list, picks) || (!approved && offPickProblem(openTrait.list, openPick))) && !traitUnchanged(openTrait, openPick, picks, creation, rolled)
                 ? void saveTrait(openTrait, picks, rolled, false)
                 : setOpen(null)
             }

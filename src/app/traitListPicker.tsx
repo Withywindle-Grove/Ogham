@@ -7,6 +7,8 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { EMPTY_LEVEL_WORDS, spellBookEntry, type SpellChoice } from '../modules/characters/firstSpells.ts';
 import {
   addTraitOther,
+  picksOwed,
+  picksStillOn,
   picksToKeep,
   picksToOpen,
   rolledAgain,
@@ -27,13 +29,13 @@ import {
   takesTicks,
   withoutTake,
   type TraitEntry,
-  type TraitHeading,
   type TraitList,
   type TraitPick,
 } from '../modules/characters/traitLists.ts';
 import { rollTyped, spellRollHeading, spellRollProblem, type RolledSpell, type SpellRollPlan } from '../modules/characters/traitSpellRoll.ts';
-import { EntryPanel, OtherRow, PickGroup, PickRow, RolledNumber, TableFold, type EntrySection } from '../ui/creation.tsx';
-import { LinkInText } from '../ui/LinkInText.tsx';
+import { EntryPanel, OtherRow, PickGroup, PickRow, RolledNumber, TableFold } from '../ui/creation.tsx';
+import { offLine, offWhy } from '../modules/library/switchedOff.ts';
+import { withPowers } from './traitPowers.tsx';
 import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { TraitChoice } from './TraitChoice.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
@@ -44,6 +46,8 @@ export type TraitListPickerProps = {
   chosen: readonly TraitPick[];
   /** The picks an earlier level made on the list: a second choice among them is not taken again (#2107), nor an entry of a `distinct` list (#2675). */
   held?: readonly TraitPick[];
+  /** The picks are the character's for good (approved): one an optional rule has switched off since stays (#2817; sot-3). Left out, another is asked for (sot-6). */
+  keeps?: boolean;
   /** An item's name in the setting, for the gear an entry grants. */
   itemName?: (itemId: string) => string | undefined;
   /** An entry's spell roll in the setting (bq3-18), or null when it has none. */
@@ -77,6 +81,7 @@ export function useTraitListPicker({
   list: given,
   chosen,
   held,
+  keeps = false,
   itemName = () => undefined,
   rollPlan = () => null,
   powerSpell = () => null,
@@ -89,7 +94,7 @@ export function useTraitListPicker({
 }: TraitListPickerProps): TraitListPicker {
   // A refusal says why from the tapped button, until the next tap (page 92 part 2, 92-8), not in a toast.
   const { tip, refuse } = useRefusal();
-  const [picks, setLocal] = useState<TraitPick[]>(() => picksToOpen(given, chosen));
+  const [picks, setLocal] = useState<TraitPick[]>(() => picksToOpen(given, keeps ? chosen : picksStillOn(given, chosen)));
   // A row that says to roll again (#2571) stays among the picks while its rolls are made; `made` are the results alone.
   const { list, made, asked } = rolledAgain(given, picks);
   const pickedIds = (all: readonly TraitPick[]) => all.flatMap((p) => ('entryId' in p ? [p.entryId] : []));
@@ -140,7 +145,7 @@ export function useTraitListPicker({
   async function done() {
     if (busy) return;
     // Next stays tappable and says what's missing (cr-2): one pick, or how many are left (pf-16).
-    const missing = traitPicksProblem(list, made, !!onLater);
+    const missing = traitPicksProblem(list, made, !!onLater, held);
     if (missing) return refuse(missing);
     if (rollDue) return refuse(rollDue);
     const choice = traitChoicesProblem(list, picks, { held });
@@ -177,40 +182,6 @@ export function useTraitListPicker({
         asSheet
       />
     ) : null;
-  // The Powers list (mg-12; finding 6 of creation-entry-format sitting A, frame 70-A1): as the Advantages are, each
-  // power a bold lead-in and its uses, then "Casts <spell>." with the spell a Link in text to its entry; a spell the
-  // setting lacks is left out, the power's own words alone (review finding 9 of the magic loop: 68-E1 draws no words for it).
-  const withPowers = (entry: TraitEntry, h: TraitHeading): EntrySection =>
-    h.bullets
-      ? {
-          label: h.label,
-          bullets: h.bullets.map((p) => {
-            const spell = p.spellId ? powerSpell(p.spellId) : null;
-            return {
-              name: p.name,
-              effect: p.effect,
-              ...(spell
-                ? {
-                    after: (
-                      <>
-                        {' Casts '}
-                        <LinkInText
-                          text={`[[spell:x|${spell.name.replace(/\]/g, '')}]]`}
-                          canOpen={() => true}
-                          onOpen={() => {
-                            setCastFrom(entry);
-                            setOpened(`cast:${p.spellId}`);
-                          }}
-                        />
-                        .
-                      </>
-                    ),
-                  }
-                : {}),
-            };
-          }),
-        }
-      : h;
   const rollSpell = openRollRow ? spellBookEntry(openRollRow.spell, [pickedEntry?.spellRoll?.listId ?? ''], 1) : null;
   const spellPanel = openRollRow ? (
     <EntryPanel
@@ -236,19 +207,28 @@ export function useTraitListPicker({
   const panelMark = (takes: number) => (takes > 0 ? { pickedLabel: takesLabel(takes), pickedSpoken: takesSpoken(takes) } : {});
   // A list entry's headings, for its pop-up and its row's ⓘ (cef-9).
   const entryHeadings = (entry: TraitEntry) => traitHeadings(list, entry, itemName, entry.spellRoll ? rollPlan(entry)?.what : undefined);
+  // An entry an optional rule switches off (#2817): whether the character has it already, and so keeps it (sot-3).
+  const yours = (entryId: string) => takesOf([...(held ?? []), ...picks], entryId) > 0;
   const entryPanel = open ? (
     <EntryPanel
       name={open.name}
       meta={open.source || list.source || undefined}
-      headings={entryHeadings(open).map((h) => withPowers(open, h))}
+      headings={entryHeadings(open).map((h) => withPowers(h, powerSpell, (spellId) => {
+        setCastFrom(open);
+        setOpened(`cast:${spellId}`);
+      }))}
       picked={takesOf(picks, open.id) > 0}
       {...panelMark(takesOf(picks, open.id))}
-      onPick={() => {
-        // Unpick takes one take off (pf-16); Pick is the ✓'s tap. Refused, the entry stays open: the words stand at its button.
-        if (takesOf(picks, open.id) > 0 && !open.again) setPicks(withoutTake(picks, open.id));
-        else if (!tap(open.id)) return;
-        setOpened(null);
-      }}
+      {...(open.off
+        ? { closed: { why: offLine(open.off, yours(open.id)), note: offWhy(open.off, open.name, yours(open.id)) } }
+        : {
+            onPick: () => {
+              // Unpick takes one take off (pf-16); Pick is the ✓'s tap. Refused, the entry stays open: the words stand at its button.
+              if (takesOf(picks, open.id) > 0 && !open.again) setPicks(withoutTake(picks, open.id));
+              else if (!tap(open.id)) return;
+              setOpened(null);
+            },
+          })}
       onClose={() => setOpened(null)}
       // A sheet at every width (retest 4 T7): the step is one column; only Race and Class keep the pair beside.
       asSheet
@@ -283,7 +263,7 @@ export function useTraitListPicker({
       ''
     );
   const countLine = traitCountLine(list, made);
-  const left = list.rolls - made.length;
+  const left = picksOwed(list, made, held);
   const choiceDue = picks.find((p) => choiceMissing(list, p));
   const dueEntry = choiceDue && 'entryId' in choiceDue ? list.entries.find((e) => e.id === choiceDue.entryId) : undefined;
   const hint =
@@ -303,9 +283,11 @@ export function useTraitListPicker({
                 </>
               )
             : pickedWords
-        : onLater
-          ? 'Pick one, or Decide later'
-          : 'Pick one';
+        : left === 0
+          ? null
+          : onLater
+            ? 'Pick one, or Decide later'
+            : 'Pick one';
   // The roll opens under the pick (bq3-18): its rows numbered for the die, or the empty level's line (of-2).
   const rollGroup =
     pickedEntry && plan ? (
@@ -345,7 +327,14 @@ export function useTraitListPicker({
                 <PickRow
                   name={traitRowName(list, entry)}
                   blurb={entry.blurb}
-                  fit={entry.items.length > 0 ? [{ text: `starts with ${entry.items.map((i) => itemName(i.itemId) ?? i.itemId).join(', ')}` }] : undefined}
+                  fit={
+                    entry.off
+                      ? [{ text: offLine(entry.off, yours(entry.id)), warn: true }]
+                      : entry.items.length > 0
+                        ? [{ text: `starts with ${entry.items.map((i) => itemName(i.itemId) ?? i.itemId).join(', ')}` }]
+                        : undefined
+                  }
+                  closed={!!entry.off}
                   source={entry.source || undefined}
                   picked={takes > 0}
                   // The takes mark (no `distinct`, pf-16; the lead's rulings of 2026-11-13): one tick a take, Picked ✓✓,

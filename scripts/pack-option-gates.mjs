@@ -73,7 +73,7 @@ export function gatedAbilities(entry) {
 
 /**
  * Entries' `option` and `byOption` choices (of-3, of-12), and a class's, a kindred's or a trait-list entry's ability's
- * `option` (plf-11). entries: as the app's reader returns them ({ kind, packEntryId, data }). Races' byOption keys are
+ * `option` (plf-11), and a trait-list entry's own (#2817). entries: as the app's reader returns them ({ kind, packEntryId, data }). Races' byOption keys are
  * raceOptions.ts's; tables' onlyWithOption is pack-exploration.mjs's.
  */
 export function optionGateNotes(entries, library = false) {
@@ -92,6 +92,15 @@ export function optionGateNotes(entries, library = false) {
     for (const part of specParts(entry.kind === 'table' ? option : entryOptionSpec(entry.data))) {
       const note = partNote(`${where}: option`, part, known, library);
       if (note) notes.push(note);
+    }
+    // An entry of a trait list's own `option` (#2817): it stays in the list, which says why it can't be picked.
+    for (const row of entry.kind === 'traitList' && Array.isArray(entry.data.entries) ? entry.data.entries.filter(isObject) : []) {
+      const at = `${where}: entry "${isText(row.id) ? row.id.trim() : '?'}"`;
+      shapeNote(at, row.option);
+      for (const part of specParts(entryOptionSpec(row))) {
+        const note = partNote(`${at}: option`, part, known, library);
+        if (note) notes.push(note);
+      }
     }
     // An ability's `option` (plf-11): a class's, a kindred's or a trait-list entry's, read as an entry's is.
     for (const { at, ability } of gatedAbilities(entry)) {

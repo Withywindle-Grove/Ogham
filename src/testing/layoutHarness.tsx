@@ -96,6 +96,7 @@ import { addSetting } from './layoutSetting.ts';
 import { addWhoItGoesOn } from './layoutWhoItGoesOn.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { addPage124, creationStates, givenState, growthState, levelStates, rollHigh, sentBackState, twiceOn, waitingStates } from './layoutPage124.ts';
+import { offKnackAtCreation, offKnackAtLevelUp } from './layoutOffTalent.ts';
 import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.json?raw';
 import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { keepAppUpdated } from '../app/appUpdates.ts';
@@ -2338,6 +2339,8 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   }
   //   rolled: the witch's kit costs 20 gold and has a roll, so it can be rolled again when the coin is gone (#2111).
   if (states.includes('rolled')) more(entryOf('startingKit', 'witch-kit'), { costGp: 20, rolls: [{ name: 'Armour', die: 'd6', rows: [{ min: 1, max: 3, items: [] }, { min: 4, max: 6, items: [{ itemId: 'waxed-coat', qty: 1 }] }] }] });
+  // &page129=1 (#2817): a knack that an optional rule switches off (layoutOffTalent.ts).
+  offKnackAtCreation(world, entryOf('traitList', 'fen-backgrounds-stone-kin'), census, jo);
   if (states.includes('money')) {
     const list = entryOf('traitList', 'fen-backgrounds-stone-kin');
     more(list, { entries: (list.data as { entries: Record<string, unknown>[] }).entries.map((e) => (e.id === 'causeway-mason' ? { ...e, money: 15 } : e)) });
@@ -3160,6 +3163,8 @@ if (p1Page && p1Head) {
     const listsFlag = new URLSearchParams(window.location.search).get('lists');
     if (listsFlag) addLevelLists(world, listsFlag);
     if (twice) (await import('./layoutLevelRolls.ts')).takeKnacks(world, p1Id);
+    // &page129=1|mine (#2817): a knack that an optional rule switches off (layoutOffTalent.ts).
+    if (twice) offKnackAtLevelUp(world, p1Id);
     // &page124=levels|few|more|prays|challenge (layoutPage124.ts).
     levelStates(world);
   }
