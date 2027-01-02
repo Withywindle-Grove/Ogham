@@ -84,16 +84,19 @@ for (const size of SIZES) {
         await expect(bar(page)).toBeVisible();
       });
 
-      test('2b. the drawer\'s open Sections row is bold, and only that row (89-D2)', async ({ page }) => {
-        // Review of PR 1182, finding 4 (mpd-2): the open tab's row in Sections reads bold, the other rows not; the
-        // other groups' current rows keep their weight (89-D2 draws "Brannoch Fenward" plain).
+      test('2b. the drawer\'s picked rows are bold, the open section and the character in play, and no other row', async ({ page }) => {
+        // Review of PR 1182, finding 4 (mpd-2): the open tab's row in Sections reads bold, the other rows not. The
+        // character in play reads bold too: the sheet menu-player of #2527, approved by Francis 2026-12-29, draws it so,
+        // in place of 89-D2's plain "Brannoch Fenward".
         await open(page, '/layout.html?as=player&new=player&p1=1', /The Storm Lantern Road/);
         await bar(page).getByRole('button', { name: 'Menu' }).click();
         const drawer = page.locator('.dialog--drawer:not(.dialog--preview)');
         const sections = drawer.getByRole('region', { name: 'Sections' });
         await expect(sections.getByRole('button', { name: 'Player' })).toHaveCSS('font-weight', '700');
         await expect(sections.getByRole('button', { name: 'Scene' })).toHaveCSS('font-weight', '400');
-        await expect(drawer.getByRole('region', { name: 'Your characters' }).locator('[aria-current="page"]')).toHaveCSS('font-weight', '400');
+        const characters = drawer.getByRole('region', { name: 'Your characters' });
+        await expect(characters.locator('[aria-current="page"]')).toHaveCSS('font-weight', '700');
+        await expect(characters.getByRole('button', { name: 'Your characters' })).toHaveCSS('font-weight', '400');
       });
 
       test('4. "No light" is no strip in the head: the rings alone, the "!" on; lit from the "!", it goes quiet', async ({ page }) => {

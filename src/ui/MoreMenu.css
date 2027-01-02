@@ -1,5 +1,26 @@
 /* The ⋯ menu in the top bar. */
 
+/* In the standard look on every page that opens it (#2527): the book's faces, as `.book-faces` gives them. */
+.more-menu__panel,
+.more-sheet {
+  --font-body: var(--font-book-text);
+  --font-heading: var(--font-book-text);
+  --weight-heading: var(--weight-book-name);
+  font-family: var(--font-body);
+}
+
+/* A menu that holds This device (the app's own menu), its words one step larger, as the sheets of #2527 draw it; the
+   drawer sets the same two (shellMenu.css). The Scene's ⋯, a pack's and the others keep the size of their own frames. */
+:is(.more-menu__panel, .more-sheet, .creation-menu):has(.more-menu__section > .label) {
+  --menu-text: var(--text-weather-line);
+  --menu-sub: var(--text-16);
+}
+
+/* Its small panel stands on a raised tile's ground, as the sheets draw it. */
+.more-menu__panel:has(.more-menu__section > .label) {
+  background: var(--tile-fill);
+}
+
 .more-menu {
   position: relative;
 }
@@ -58,6 +79,25 @@
   gap: var(--space-2);
 }
 
+/* This device (#2527): a red heading as a section's, then Theme and Text size in bold ink over their rows. */
+.more-menu__section > p.label {
+  margin-block-end: var(--space-2);
+  color: var(--book-label);
+  font-family: var(--font-book-text);
+  font-variant: normal;
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.more-menu__section > p.auth__meta {
+  color: var(--ink);
+  font-weight: var(--weight-book-name);
+  font-size: var(--menu-text, var(--text-16));
+}
+
 /* The ⋯ menu's options (ruled 2026-10-26): 48 px rows with no gaps, a symbol in the accent colour beside the words. */
 .more-menu__section--items {
   gap: 0;
@@ -75,8 +115,9 @@
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: var(--text-16);
+  font-size: var(--menu-text, var(--text-16));
   text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -85,10 +126,12 @@
   background: var(--tint);
 }
 
-/* Where you are now (the phone drawer's active character, slice E): the Selected wash with its edge, ink text. */
+/* Where you are now (the drawer's open tab or active character): the Selected wash, bold words, no bar at the left
+   (#2527). */
 .more-menu__item--current {
+  border-radius: var(--radius-card);
   background: var(--selected);
-  box-shadow: inset var(--line-selected) 0 0 var(--selected-edge);
+  font-weight: var(--weight-bold);
 }
 
 /* Unavailable (#2466): the words muted, the icon grey; no fill and no edge, as every row. The tap still answers. */
@@ -157,7 +200,8 @@
 
 .more-menu__sub {
   color: var(--muted);
-  font-size: var(--text-14);
+  font-size: var(--menu-sub, var(--text-14));
+  font-weight: var(--weight-book-text);
 }
 
 /* ⋯ as a Sheet (plan m5b-players-screens-standard A1): the screen's own options, then the app's menu below a divider. */
