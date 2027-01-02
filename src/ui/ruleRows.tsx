@@ -41,10 +41,10 @@ import { abilityWords, type RowKindredLine } from '../modules/library/kindredLin
 import { partFold, type PartRow } from '../modules/library/partRows.ts';
 import { offAndUsedWords, usedByWords } from '../modules/library/pieceUsers.ts';
 import { fromSeveralPacks, switchChoices, type RuleChoice } from '../modules/library/ruleChoices.ts';
-import { pickCountWords, pickVisit, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
+import { moreUsedWords, pickCountWords, pickVisit, USED_SHOWN, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
-import { ButtonRow, InfoButton, Switch, WarningLine } from './parts.tsx';
+import { ButtonRow, InfoButton, Switch, WarningLine, WarningSign } from './parts.tsx';
 import './ruleRows.css';
 import { ButtonGroup } from './ButtonGroup.tsx';
 import { Icon } from './icons.tsx';
@@ -253,7 +253,32 @@ export function RuleRow({
   }
   // On a row of choices or a switch the description waits behind ⓘ (tf-3, sp-14), with each choice's notes.
   const compact = Boolean(labels || pair || chapter);
+  // The ▾ row on a phone: the description and the source line are one line of words (ds4-7; 62-5, #552).
+  const oneLine = Boolean(about) && !compact && !decided && choices.length > 1;
   const aboutBehindInfo = compact && Boolean(chapter || about || choices.some((c) => c.notes));
+  const lines = (
+    <>
+      {about && !compact && (
+        <span className="rule-row__about">
+          {about}
+          {/* Words with no mark at their end take a full stop where the source follows them on the same line. */}
+          {oneLine && !/[.!?…:;]["'”’)]*\s*$/.test(about) && <span className="rule-row__stop">.</span>}
+        </span>
+      )}
+      {oneLine && ' '}
+      {(source || changed) && (
+        <span className="rule-row__source">
+          {source}
+          {changed && (
+            <>
+              {', '}
+              <b className="rule-row__changed">changed</b> (the book: {bookName})
+            </>
+          )}
+        </span>
+      )}
+    </>
+  );
   return (
     <div className={asked ? 'rule-row rule-row--asked' : 'rule-row'} role="group" aria-label={unpicked ? `${name}, nothing picked yet` : name}>
       <div className="rule-row__text">
@@ -261,18 +286,7 @@ export function RuleRow({
           {name}
           {aboutBehindInfo && <InfoButton label={name} onOpen={() => setInfo(true)} />}
         </span>
-        {about && !compact && <span className="rule-row__about">{about}</span>}
-        {(source || changed) && (
-          <span className="rule-row__source">
-            {source}
-            {changed && (
-              <>
-                {', '}
-                <b className="rule-row__changed">changed</b> (the book: {bookName})
-              </>
-            )}
-          </span>
-        )}
+        {oneLine ? <span className="rule-row__lines">{lines}</span> : lines}
         {gives.map((line, index) => (
           // The kindreds' names bold, a colon after each (ka-9, C1); a cut line ends in the quiet link (ka-3, fl-1).
           <span key={index} className="rule-row__gives">
@@ -659,7 +673,7 @@ export function SupplementGroup({
 /**
  * A GM toolkit or Adventures kind's rows (C05, sp-12; mockup december/56, frame 56-3, approved 2026-11-30): one row per
  * article, the whole row a Switch (ds-1c) with its name and what it holds ("Reed Zine 2. 8 creatures, 1 table"), no ⓘ.
- * The allowed ones always show, with the first two; the rest fold under "28 more, none allowed" (C9, `partFold`), held as
+ * The allowed ones always show, with the first two and any off that characters use (#448; 60-6); the rest fold under "28 more, none allowed" (C9, `partFold`), held as
  * they were while that fold stays open. An allowed adventure's own rules sit under its row, one step further in, each
  * "From <adventure>" (sp-13, 56-3); switched off, they hide with it.
  */
@@ -679,8 +693,8 @@ export function PartRows({
   const [held, setHeld] = useState<string[] | null>(null);
   // A switch tapped: no toast (page 92 part 2, 92-6); its row glows once and its words change.
   const [glowing, glow] = useRowGlow();
-  const fold = partFold(rows, held);
   const used = (r: PartRow) => (r.allowed ? 0 : (users?.(r.part).length ?? 0));
+  const fold = partFold(rows, held, (r) => used(r) > 0);
   const row = (r: PartRow) => (
     <Fragment key={r.part.id}>
       <div className={glowing === r.part.id ? `rule-row part-row ${ROW_GLOW}` : 'rule-row part-row'}>
@@ -800,7 +814,8 @@ export function PickListRow({
   const [glowing, glow] = useRowGlow();
   const [info, setInfo] = useState(false);
   const count = pickCountWords(members.filter((m) => m.allowed).length, members.length);
-  // A member off that characters use (#328; 56-3): "Ash-kin is off and used by 2 characters" under the list's name.
+  // A member off that characters use (#328; 56-3): "Ash-kin is off and used by 2 characters" under the list's name, for
+  // the first two in the list's order, then "and 3 more off and in use" (#449; 60-7).
   const offAndUsed = members.filter((m) => !m.allowed && (m.usedBy?.length ?? 0) > 0);
   return (
     <div className={glowing ? `rule-row rule-pick ${ROW_GLOW}` : 'rule-row rule-pick'} role="group" aria-label={name}>
@@ -815,11 +830,18 @@ export function PickListRow({
             <WarningLine>{nobody}</WarningLine>
           </span>
         )}
-        {offAndUsed.map((m) => (
+        {offAndUsed.slice(0, USED_SHOWN).map((m) => (
           <span key={m.id} className="rule-row__used">
             <WarningLine>{offAndUsedWords(m.name, m.usedBy!.length)}</WarningLine>
           </span>
         ))}
+        {offAndUsed.length > USED_SHOWN && (
+          <span className="rule-row__used rule-row__used-more warning-line">
+            {/* Unseen: it keeps the room of the signs above, so the words line up (60-7). */}
+            <WarningSign />
+            <span>{moreUsedWords(offAndUsed.length - USED_SHOWN)}</span>
+          </span>
+        )}
       </div>
       <div className="rule-row__control">
         <button

@@ -6,7 +6,6 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
-import type { OptionalRule } from '../modules/library/options.ts';
 import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openTab } from '../testing/playerTabs.ts';
@@ -17,7 +16,6 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import { ENTRY_EDITOR_WORDS, EntryEditor } from './EntryEditor.tsx';
 import { FIELD_FORM_WORDS } from './FieldForm.tsx';
 import { FIELDS_WORDS } from './FieldsEditor.tsx';
-import { OptionalRules } from './OptionalRules.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -114,34 +112,6 @@ describe('the entry editor (R3-15, R4-25 to R4-27)', () => {
     expect(screen.queryByText(ENTRY_EDITOR_WORDS.detailed)).toBeNull();
     await user.click(screen.getByRole('button', { name: ENTRY_EDITOR_WORDS.detailed }));
     expect(within(await screen.findByRole('dialog', { name: 'Abilities 1: What it does' })).getByText(ENTRY_EDITOR_WORDS.detailed)).toBeTruthy();
-  });
-});
-
-describe('optional rules (R3-22)', () => {
-  const rule: OptionalRule = {
-    id: 'raft-building',
-    name: 'Raft building',
-    choices: [
-      { id: 'slow', name: 'Slow', notes: '' },
-      { id: 'quick', name: 'Quick', notes: '' },
-    ],
-    defaultChoice: 'slow',
-    changeLater: 'warn',
-    notes: '',
-    category: '',
-    source: '',
-    ruleKey: '',
-    extends: '',
-  };
-
-  // Purpose: the ask before a change mid-campaign draws Change it with the edit mark and Keep with the tick.
-  it('draws Change it and Keep with their icons', async () => {
-    const user = userEvent.setup();
-    render(<OptionalRules options={[rule]} choices={{}} attaching={false} onChange={() => {}} />);
-    await user.click(screen.getByRole('button', { name: /^Quick/ }));
-    const ask = within(screen.getByRole('alertdialog', { name: 'Change Raft building?' }));
-    hasIcon(ask.getByRole('button', { name: 'Change it' }), 'edit');
-    hasIcon(ask.getByRole('button', { name: 'Keep' }), 'check-mark');
   });
 });
 

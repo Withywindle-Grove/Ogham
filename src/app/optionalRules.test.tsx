@@ -26,7 +26,7 @@ const rule: OptionalRule = {
 
 describe('OptionalRules', () => {
   it('shows an option with the id "constructor" and no stored choice at its default, and counts no change', () => {
-    render(<OptionalRules options={[rule]} choices={{}} attaching onChange={() => {}} />);
+    render(<OptionalRules options={[rule]} choices={{}} packName="Fen Rules" onChange={() => {}} />);
     expect(screen.getByRole('button', { name: /^Slow/ }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('All defaults')).toBeTruthy();
   });

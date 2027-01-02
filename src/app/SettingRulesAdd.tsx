@@ -98,8 +98,7 @@ export function ChooseOptions({
   return (
     <div className="setting-rules setting-rules--page">
       <SectionHeading level={3}>Optional rules for {choosing.name}</SectionHeading>
-      <p className="gm__meta">Pick them now: some can't change once these rules are in the campaign.</p>
-      <OptionalRules options={choosing.options} choices={choosing.choices} attaching onChange={onChange} />
+      <OptionalRules options={choosing.options} choices={choosing.choices} packName={choosing.name} onChange={onChange} />
       <ErrorToast message={problem} />
       <div className="setting-rules__actions">
         <ButtonGroup className="setting-rules__foot">

@@ -63,6 +63,17 @@ describe('a rule row', () => {
     expect(onChoose).toHaveBeenCalledWith('gm');
   });
 
+  // Purpose (#552; 62-5): over the ▾ button the description and the page make one run of words, so a phone can set them on
+  // one line: a space between them, and a full stop (drawn on a phone only) where the description ends without a mark.
+  it.each([
+    ['What happens when rolls tie.', 'What happens when rolls tie. p. 9', 0],
+    ['What happens when rolls tie', 'What happens when rolls tie. p. 9', 1],
+  ])('the description and the page are one run of words: %s', (about, words, stops) => {
+    render(<RuleRow name="Initiative ties" about={about} source="p. 9" choices={[...TIES, { id: 'gm', name: 'The GM decides' }]} current="again" defaultChoice="again" onChoose={() => undefined} />);
+    expect(screen.getByText('p. 9').parentElement?.textContent).toBe(words);
+    expect(document.querySelectorAll('.rule-row__stop')).toHaveLength(stops);
+  });
+
   it('a long label without short: the ▾ button with "1 of 2"', () => {
     render(<RuleRow name="Armour class" source="Fen Rules" choices={[{ id: 'asc', name: 'Ascending armour class' }, { id: 'desc', name: 'Descending' }]} current="asc" defaultChoice="asc" onChoose={() => undefined} />);
     expect(screen.getByRole('button', { name: 'Armour class: Ascending armour class, 1 of 2. Change' })).toBeTruthy();
@@ -356,6 +367,19 @@ describe('a pick list (C3; 56-2)', () => {
     { id: 'stone', name: 'Stone-sleeper', source: 'Reed Zine 4', about: '', allowed: false },
     { id: 'toad', name: 'Toad-speaker', source: 'Reed Zine 4', about: '', allowed: true },
   ];
+
+  // Purpose (#449; 60-7): the row names the first two members off and in use, in the list's order; from the third on one
+  // last line counts the rest, so the row stays short. A member allowed is never among them.
+  it.each([
+    [2, ['Kin 1 is off and used by 1 character', 'Kin 2 is off and used by 1 character']],
+    [3, ['Kin 1 is off and used by 1 character', 'Kin 2 is off and used by 1 character', 'and 1 more off and in use']],
+    [5, ['Kin 1 is off and used by 1 character', 'Kin 2 is off and used by 1 character', 'and 3 more off and in use']],
+  ])('%i members off and in use: at most two lines, then the rest counted', (off, lines) => {
+    const members: PickMember[] = Array.from({ length: 6 }, (_, n) => ({ id: `k${n + 1}`, name: `Kin ${n + 1}`, source: '', about: '', allowed: n >= off, usedBy: ['Wren'] }));
+    render(<PickListRow name="Kin-classes" members={members} onChange={() => true} />);
+    expect([...document.querySelectorAll('.rule-row__used')].map((l) => l.textContent)).toEqual(lines);
+  });
+
   let told: string[] = [];
 
   /** The row over a list kept as its caller keeps it: each change saved at once, the members following. */
