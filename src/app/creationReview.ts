@@ -20,6 +20,14 @@ export interface ReviewLine {
 export interface StepCheck {
   step: string;
   problem: string | null;
+  /** The check of the hit points, which a character that was sent back may go without (#672). */
+  hitPoints?: boolean;
+}
+
+/** The card of a step: its own, or the first of the spells step, which has one for each source (#2644). */
+export function cardOf<T extends { id: string }>(parts: readonly T[], step: string): T | undefined {
+  const ids = [step, `trait:${step}`, ...(step === 'spells' ? ['powers', 'kindred'] : [])];
+  return parts.find((part) => ids.includes(part.id));
 }
 
 /** The first step whose check fails, with its message; null when every step passes. */

@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: the character creation loop, sitting C follow-up (issue #672): a sent-back character opens on the creation review and every step's Change works there (sb-1 to sb-6)
-absorbed-into: `docs/09-new/design-672-sent-back-review.md` (the 09 line); `docs/design/mockups/index.md` (page creation/18). Not yet absorbed: 05 (Characters, creation, Sent back) and 06 (Review step, Pinned note panel, Review screen), which the spec written later carries
+absorbed-into: `docs/09-new/design-672-sent-back-review.md` (the 09 line); `docs/design/mockups/index.md` (page creation/18). 05 (Characters, creation, Sent back) and 06 (The Resend pop-up, Review step, Pinned note panel, Review screen, Sent-back review), with the build of #672
 supersedes: none. Builds on clo-2 (`dec-creation-leftovers-2026-11-21.md`, frame 22-G5) and keeps the Resend pop-up of 2026-10-26 (05). clo-3 and clo-23 (the review in two columns on an iPad) stand and are not changed here
 ---
 

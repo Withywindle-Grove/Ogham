@@ -532,7 +532,7 @@ describe("the GM's Campaign screen", () => {
     await user.click(screen.getAllByRole('button', { name: 'Send to the GM' })[0]!);
     const asked = within(await screen.findByRole('dialog', { name: '1 thing still to do' }));
     expect(asked.getByText('Backstory: your GM asks for a change.')).toBeTruthy();
-    expect(asked.getByRole('button', { name: 'Send anyway' })).toBeTruthy();
+    expect(asked.getByRole('button', { name: 'Resend anyway' })).toBeTruthy();
     await user.click(asked.getByRole('button', { name: 'Fix backstory' }));
     await user.type(screen.getByLabelText('Backstory (optional)'), ' Grew up on the ferry.');
     await user.click(screen.getByRole('button', { name: 'Done' }));
@@ -1303,7 +1303,7 @@ describe('invites', () => {
   // M4b re-test, bug 1 (ruling 7): a tap on Gear before the setting was read said "can't be changed here"; Gear must
   // open the shopping; and Resend after shopping must send (it did nothing), landing on the campaign with a toast.
   it('a sent-back character: Gear opens the shopping straight away; after buying, Resend sends it and lands with a toast', async () => {
-    const { me, campaign } = fillWorld();
+    const { gm, me, campaign } = fillWorld();
     world.addMember(campaign, me, 'player');
     const rules = world.tables.library_entries.find((e) => e.id === 'entry-fen-rules')!;
     rules.data = { ...(rules.data as object), startingMoney: '2d6 gp', currency: [{ key: 'gp', label: 'Gold', valueInBase: 10 }] };
@@ -1316,6 +1316,8 @@ describe('invites', () => {
       classes: [{ classRef: 'lantern-warden', level: 1, xp: 0 }],
       creation: { method: null, rolled: { STR: 12 }, scores: { STR: 12 }, startingMoney: 8, spentBase: 0, gearDone: true },
     });
+    // The GM's send-back in the log: what the player changes after it is no longer asked about (#672).
+    world.tables.events.push({ id: 'reed-sent-back', seq: 1, campaign_id: campaign, type: 'character.review', target_table: 'actors', target_id: reed, actor_user_id: gm, before: { approval: 'pending' }, after: { approval: 'rejected' }, audience: 'all', reverts_event_id: null, created_at: '2026-10-19T12:00:00Z' });
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
@@ -1582,15 +1584,19 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: 'Open Reed' }));
     expect(await screen.findByText('Your GM asks for level 3.')).toBeTruthy();
-    await waitFor(() => expect(screen.getByText('River: 11')).toBeTruthy());
+    // On creation's review the rules' figures stand under Derived values (#672).
+    await waitFor(() => expect(screen.getByText('River').parentElement!.textContent).toContain('11'));
     // Resend stays tappable; what the GM asked for is explained (words batch 1, §8), with a way to fix it.
     await user.click(screen.getAllByRole('button', { name: 'Send to the GM' })[0]!);
     const asked = within(await screen.findByRole('dialog', { name: '1 thing still to do' }));
     expect(asked.getByText('Hit points: the GM asked you to roll again.')).toBeTruthy();
-    await user.click(asked.getByRole('button', { name: 'Fix hit points' }));
-    await user.type(within(screen.getByRole('dialog', { name: 'Hit points' })).getByLabelText('Hit points'), '14');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.click(screen.getAllByRole('button', { name: 'Send to the GM' })[0]!);
+    // Hit points are a field of Who they are, which Fix opens.
+    await user.click(asked.getByRole('button', { name: 'Fix Who they are' }));
+    const hp = await screen.findByRole('textbox', { name: 'Hit points' });
+    await user.clear(hp);
+    await user.type(hp, '14');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(await screen.findByRole('button', { name: 'Send to the GM' }));
     await waitFor(() => expect(world.tables.actors.find((a) => a.id === reed)).toMatchObject({ approval: 'pending', hp_max: 14, fields: { saveR: 11 } }));
   });
 
@@ -1605,8 +1611,7 @@ describe('invites', () => {
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: 'Open Reed' }));
-    await waitFor(() => expect(screen.getByText('River: 11')).toBeTruthy());
-    await user.click(screen.getByRole('button', { name: /^Change Who they are/ }));
+    await user.click(await screen.findByRole('button', { name: /^Change Who they are/ }));
     await user.click(await screen.findByRole('button', { name: 'More starting level' }));
     expect(await screen.findByText('Level 3 is the highest for a Lantern Warden.')).toBeTruthy();
   });

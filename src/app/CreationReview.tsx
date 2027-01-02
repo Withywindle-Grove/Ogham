@@ -5,10 +5,10 @@
 // one accent), which re-runs every step's check and lands on the first failing step with its message (cr-2); Save and
 // leave (quiet, here only). It reads the draft as saved, so it is the same whether the walk just ended or the draft
 // was reopened from Your characters. What the cards say and the checks come from CreateCharacter (`build`).
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import type { CurrentUser } from '../core/commands.ts';
-import { loadMyCharacters, type MyCharacter } from '../core/myCharacters.ts';
+import { loadMyCharacters, loadSentBack, type MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadInventory, loadInventorySettings, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
@@ -17,7 +17,10 @@ import { WarningLine } from '../ui/parts.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import type { EquipContext } from './equipAsItem.ts';
+import { cardOf } from './creationReview.ts';
 import { loadEquipContext } from './EquipWarning.tsx';
+import type { SentBackBuilt } from './sentBackReview.ts';
+import { StillToDoPopUp } from './StillToDoPopUp.tsx';
 import { Breakdown } from '../ui/parts.tsx';
 import { ToFinishCard } from '../ui/organisms.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -31,6 +34,8 @@ export interface ReviewData {
   equip: EquipContext | null;
   /** The GM's Carrying treasure switch (eq-3; C-D2): null follows the pack, as when it can't be read. */
   treasureSwitch: TreasureSwitch;
+  /** Sent back: who sent it, when, and what changed since. Null on a draft, or when the log can't be read. */
+  sentBack: Awaited<ReturnType<typeof loadSentBack>>;
 }
 
 export interface ReviewBuilt {
@@ -39,6 +44,8 @@ export interface ReviewBuilt {
   toFinish: { id: string; name: string }[];
   /** The first step whose check fails (Send lands there), or null. */
   problem: { step: string; message: string } | null;
+  /** Sent back by the GM (#672): how many cards are marked, and what is still to do. */
+  sentBack?: Pick<SentBackBuilt, 'marked' | 'todo'>;
 }
 
 /** A send that didn't go (proposal mockup creation/13): offline, or any other failure; the draft is kept either way. */
@@ -61,6 +68,8 @@ export function CreationReview({
   sendLabel,
   sendHint,
   onStartOver,
+  sentBack = false,
+  barActions,
 }: {
   db: Db;
   user: CurrentUser;
@@ -69,8 +78,8 @@ export function CreationReview({
   /** Bumped when a step changed the draft: the review reads it again. */
   version: number;
   counter?: { at: number; of: number };
-  /** The draft as read, just before the review draws it. */
-  onRead: (character: MyCharacter) => void;
+  /** The character as read, just before the review draws it. */
+  onRead: (data: ReviewData) => void;
   build: (data: ReviewData) => ReviewBuilt;
   /** Change, Do it now, and Send landing on a failing step. */
   onOpen: (step: string, data: ReviewData) => void;
@@ -82,6 +91,10 @@ export function CreationReview({
   sendHint: string;
   /** Start over (final drafts D): deletes the draft and opens creation again; false when it couldn't (said by the caller). */
   onStartOver?: (data: ReviewData) => Promise<boolean>;
+  /** The GM sent it back (18-A1): the foot counts the marked cards, then Back and Send; Send names what is still to do. */
+  sentBack?: boolean;
+  /** Before ⋯: Messages and the Log, which ⋯ does not hold. */
+  barActions?: ReactNode;
 }) {
   const [data, setData] = useState<ReviewData | null | 'error'>(null);
   const [retry, setRetry] = useState(0);
@@ -94,25 +107,28 @@ export function CreationReview({
   const [entry, setEntry] = useState<NonNullable<ReviewValue['entry']> | null>(null);
   // A derived field tapped (bq-2): its breakdown, the full sheet's words.
   const [breakdown, setBreakdown] = useState<NonNullable<ReviewValue['breakdown']> | null>(null);
+  const [asking, setAsking] = useState(false);
   const toast = useToast();
   // Start over asks once, in a sheet (final drafts D): the one confirm in creation.
   const [askingStartOver, setAskingStartOver] = useState(false);
   const tellRead = useEffectEvent(onRead);
   useEffect(() => {
     let current = true;
-    void Promise.all([loadMyCharacters(db, campaignId, user.id), loadInventory(db, campaignId), loadInventorySettings(db, campaignId), loadEquipContext(db, user.id, campaignId, characterId).catch(() => null), loadTreasureSwitch(db, characterId).catch(() => null)]).then(
-      ([mine, inventory, settings, equip, treasureSwitch]) => {
+    void Promise.all([loadMyCharacters(db, campaignId, user.id), loadInventory(db, campaignId), loadInventorySettings(db, campaignId), loadEquipContext(db, user.id, campaignId, characterId).catch(() => null), loadTreasureSwitch(db, characterId).catch(() => null), sentBack ? loadSentBack(db, characterId).catch(() => null) : null]).then(
+      ([mine, inventory, settings, equip, treasureSwitch, back]) => {
         if (!current) return;
         const character = mine?.find((c) => c.id === characterId);
-        if (character) tellRead(character);
-        setData(character ? { character, lines: (inventory?.lines ?? []).filter((l) => l.actorId === characterId), mode: settings?.mode ?? 'none', equip, treasureSwitch } : 'error');
+        if (!character) return setData('error');
+        const read = { character, lines: (inventory?.lines ?? []).filter((l) => l.actorId === characterId), mode: settings?.mode ?? 'none', equip, treasureSwitch, sentBack: back };
+        tellRead(read);
+        setData(read);
       },
       () => current && setData('error'),
     );
     return () => {
       current = false;
     };
-  }, [db, campaignId, user.id, characterId, version, retry]);
+  }, [db, campaignId, user.id, characterId, version, retry, sentBack]);
 
   if (data === 'error') {
     return (
@@ -129,7 +145,8 @@ export function CreationReview({
   if (!data) return <CreationLoading line="Opening the review…" />;
 
   const built = build(data);
-  async function send() {
+  const todo = built.sentBack?.todo ?? [];
+  async function send(anyway = false) {
     if (busy || !data || data === 'error') return;
     // Every step's check again (cr-2): the first failing one opens, with what its Next would say.
     if (built.problem) {
@@ -137,6 +154,7 @@ export function CreationReview({
       onOpen(built.problem.step, data);
       return;
     }
+    if (todo.length > 0 && !anyway) return setAsking(true);
     setBusy(true);
     setFailed(null);
     const sent = await onSend(data);
@@ -148,10 +166,11 @@ export function CreationReview({
   }
   // The foot (proposal mockup creation/13): a failed send, else the first unmet check with its card's name ("▲
   // Languages: Pick 1 more."), else what Send does. Send stays tappable and lands on the failing step (cr-2).
-  // The spells step has a card for each source (#2644): its first.
-  const cardsOf = (step: string) => [step, `trait:${step}`, ...(step === 'spells' ? ['powers', 'kindred'] : [])];
-  const problemCard = built.problem ? built.parts.find((p) => cardsOf(built.problem!.step).includes(p.id))?.title : undefined;
+  const problemCard = built.problem ? cardOf(built.parts, built.problem.step)?.title : undefined;
+  const marked = built.sentBack?.marked ?? 0;
+  const footHint = !sentBack ? sendHint : marked > 0 ? `${marked} ${marked === 1 ? 'part' : 'parts'} marked` : '';
   const stopLine = failed ?? (built.problem ? (problemCard ? `${problemCard}: ${built.problem.message}` : built.problem.message) : null);
+  const first = todo.find((item) => item.fix)?.fix;
   const n = built.toFinish.length;
   return (
     <CreationStep
@@ -163,24 +182,29 @@ export function CreationReview({
       onBack={() => onBack(data)}
       // One exit button (follow-up E, nit 4): the top's Save and leave, with the review's "saved" toast.
       onLeave={onLeave}
-      hint={stopLine ?? sendHint}
+      hint={stopLine ?? footHint}
       stop={!!stopLine}
       nextLabel={sendLabel}
       onNext={() => void send()}
       busy={busy}
+      waitWords={sentBack && busy ? 'Sending…' : undefined}
       waitsOnline
+      barActions={barActions}
       footQuiet={
-        <>
-          {/* Only a draft never sent can start over: it is deleted, not kept. Start over first, then Save and leave (cs-36). */}
-          {onStartOver && data.character.approval === 'draft' && (
-            <button type="button" className="button-secondary" onClick={() => setAskingStartOver(true)}>
-              Start over
+        // Sent back, Back stands beside Send: each step has saved its change (sb-6).
+        sentBack ? undefined : (
+          <>
+            {/* Only a draft never sent can start over: it is deleted, not kept. Start over first, then Save and leave (cs-36). */}
+            {onStartOver && data.character.approval === 'draft' && (
+              <button type="button" className="button-secondary" onClick={() => setAskingStartOver(true)}>
+                Start over
+              </button>
+            )}
+            <button type="button" className="button-secondary" onClick={onLeave}>
+              Save and leave
             </button>
-          )}
-          <button type="button" className="button-secondary" onClick={onLeave}>
-            Save and leave
-          </button>
-        </>
+          </>
+        )
       }
     >
       {failedSheet && (
@@ -206,7 +230,8 @@ export function CreationReview({
               className="button-primary"
               onClick={() => {
                 setFailedSheet(false);
-                void send();
+                // What was still to do has been asked already.
+                void send(true);
               }}
             >
               {/* #1133 R3-9 (Francis, 2026-12-19): icon left of each word. */}
@@ -215,6 +240,19 @@ export function CreationReview({
             </button>
           </div>
         </Dialog>
+      )}
+      {asking && (
+        <StillToDoPopUp
+          items={todo.map((item) => item.text)}
+          line="You can resend now; the GM will see these marked."
+          sendWords="Resend anyway"
+          onSend={() => {
+            setAsking(false);
+            void send(true);
+          }}
+          fix={first ? { words: `Fix ${first.title}`, onFix: () => (setAsking(false), onOpen(first.step, data)) } : null}
+          onClose={() => setAsking(false)}
+        />
       )}
       {askingStartOver && onStartOver && (
         <Dialog label="Start over?" onClose={() => setAskingStartOver(false)} noClose>

@@ -154,9 +154,23 @@ describe('the number of first spells (#2632)', () => {
     expect(withFirstSpells(byTable(), klass, { INT: 18 })).toBe(klass);
   });
 
-  // Purpose: only a caster who picks first spells for a book is asked: not a divine one, one with none to pick, or no caster.
-  it('is only for a caster from a book who picks first spells', () => {
-    for (const klass of [mage({ type: 'divine' }), mage({ firstSpells: { given: ['glimmer'] } }), mage({ firstSpells: { choose: 0 } }), { hitDie: 'd8' }]) expect(withFirstSpells(byTable(), klass, { INT: 9 })).toBe(klass);
+  // Purpose: only a caster who picks spells for a book is asked: not a divine one, one that never picks, one that rolls
+  // its first spells, or no caster.
+  it('is only for a caster from a book who picks spells', () => {
+    for (const klass of [mage({ type: 'divine' }), mage({ firstSpells: { given: ['glimmer'] }, learnByLevel: [] }), mage({ firstSpells: { choose: 0 }, learnByLevel: [] }), mage({ firstSpells: { rollTable: 'first-whispers' } }), { hitDie: 'd8' }]) expect(withFirstSpells(byTable(), klass, { INT: 9 })).toBe(klass);
+  });
+
+  // Purpose (#2811): a class that casts from level 1 and has no pick at creation learns the table's number on the first
+  // row that gives a spell, whatever the order of the rows.
+  it.each([
+    ['none given', { fromLevel: 1, firstSpells: { given: [] } }],
+    ['no first spells at all', { fromLevel: 1, firstSpells: undefined }],
+    ['one given, none to pick', { firstSpells: { choose: 0, given: ['glimmer'] } }],
+  ])('goes on the first level learned at, for a class with no pick at creation: %s', (_name, casting) => {
+    const rows = [{ level: 5, count: 1 }, { level: 2, count: 0 }, { level: 4, count: 1 }];
+    const learned = withFirstSpells(byTable(), mage({ ...casting, learnByLevel: rows }), { INT: 9 });
+    expect((learned.spellcasting as { learnByLevel: unknown }).learnByLevel).toEqual([{ level: 4, count: 3 }, { level: 5, count: 1 }, { level: 2, count: 0 }]);
+    expect(choose(learned) ?? 0).toBe(0);
   });
 
   // Purpose: a class that begins to cast later learns the table's number at that level; its later levels stay.

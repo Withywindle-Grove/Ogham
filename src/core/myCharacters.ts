@@ -192,7 +192,39 @@ export async function loadActiveCharacterId(db: Db, campaignId: string, userId: 
  * so the front of an email is never shown, nm-1) and the time of the newest send-back line in the log that was not
  * undone. Null with none, or if the log couldn't be read.
  */
-export async function loadSentBackBy(db: Db, characterId: string): Promise<{ name: string | null; at: string } | null> {
+export async function loadSentBackBy(db: Db, characterId: string): Promise<SentBackBy | null> {
+  return (await sentBackLine(db, characterId))?.by ?? null;
+}
+
+export interface SentBackBy {
+  name: string | null;
+  at: string;
+}
+
+/** The character's columns that were written since it was sent back: as they were then, and as they are now. */
+export interface SentBackChanges {
+  was: Record<string, unknown>;
+  now: Record<string, unknown>;
+}
+
+/**
+ * Who sent this character back (`loadSentBackBy`), with what changed on it since, from the log: so a change made before
+ * the player left, or on another device, is known (#672, sb-6). Null as there. Changes that can't be read count as none.
+ */
+export async function loadSentBack(db: Db, characterId: string): Promise<{ by: SentBackBy; changes: SentBackChanges } | null> {
+  const line = await sentBackLine(db, characterId);
+  if (!line) return null;
+  const { data } = await db.from('events').select('before, after').eq('target_table', 'actors').eq('target_id', characterId).gt('seq', line.seq).order('seq', { ascending: true });
+  const changes: SentBackChanges = { was: {}, now: {} };
+  for (const { before, after } of (data ?? []) as { before: Record<string, unknown> | null; after: Record<string, unknown> | null }[]) {
+    // The first line that holds a column says what it was.
+    changes.was = { ...before, ...changes.was };
+    changes.now = { ...changes.now, ...after };
+  }
+  return { by: line.by, changes };
+}
+
+async function sentBackLine(db: Db, characterId: string): Promise<{ by: SentBackBy; seq: number } | null> {
   const { data, error } = await db
     .from('events')
     .select('id, actor_user_id, after, created_at, seq, reverts_event_id')
@@ -201,15 +233,15 @@ export async function loadSentBackBy(db: Db, characterId: string): Promise<{ nam
     .eq('target_id', characterId)
     .order('seq', { ascending: false });
   if (error || !data) return null;
-  const rows = data as { id: string; actor_user_id: string | null; after: Record<string, unknown> | null; created_at: string; reverts_event_id: string | null }[];
+  const rows = data as { id: string; seq: number; actor_user_id: string | null; after: Record<string, unknown> | null; created_at: string; reverts_event_id: string | null }[];
   const reverted = rows.length > 0 ? await db.from('events').select('reverts_event_id').in('reverts_event_id', rows.map((r) => r.id)) : null;
   const undone = new Set(((reverted?.data ?? []) as { reverts_event_id: string }[]).map((e) => e.reverts_event_id));
   const line = rows.find((r) => !r.reverts_event_id && !undone.has(r.id) && r.after?.approval === 'rejected');
   if (!line) return null;
-  if (!line.actor_user_id) return { name: null, at: line.created_at };
+  if (!line.actor_user_id) return { by: { name: null, at: line.created_at }, seq: line.seq };
   const profile = await db.from('profiles').select('display_name, named_at').eq('id', line.actor_user_id).maybeSingle();
   const named = !profile.error && profile.data && profile.data.named_at !== null ? profile.data.display_name.trim() : '';
-  return { name: named || null, at: line.created_at };
+  return { by: { name: named || null, at: line.created_at }, seq: line.seq };
 }
 
 /** Reads a typed HP max: blank means "not yet" (undefined); otherwise a whole number of at least 1, or null if it isn't one. */
