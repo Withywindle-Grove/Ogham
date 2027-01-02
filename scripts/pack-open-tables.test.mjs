@@ -21,6 +21,7 @@ describe('pack:check on a table in a rules part (#553)', () => {
     const why = (more) => heldTableNotes(packOf([table('ways', more)])).join();
     expect(why({ uses: ['treasure.itemUse'] })).toContain("but it is a thing's own table, so");
     expect(why({ rows: [{ ...ROWS[0], note: 'It leaks', gmOnly: ['note'] }] })).toContain('but a part of it is marked for the GM, so');
+    expect(heldTableNotes({ ...packOf([table('ways')]), gmReference: [{ id: 'p', title: 'P', gmOnly: true, entries: [{ heading: 'H', text: 'T', tableId: 'ways' }] }] }).join()).toContain('but a GM-only panel names it, so');
     expect(heldTableNotes(null)).toEqual([]);
   });
 

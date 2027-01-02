@@ -9,8 +9,8 @@
 --          mark on such a table as a pack comes in (src/modules/library/openTables.ts); this file writes it on the tables
 --          stored before. NEW TO PLAYERS: those tables, whole, in each campaign that uses the pack.
 --          Left the GM's: a table with any word of its own in `gmOnly`, at its top or in a row, a hidden part, a title of its
---          own for players (`playerView`) or treasure in a row; a thing's own table; a table of rumours; one the pack no longer
---          has; one in a toolkit or adventure part, in a part the pack does not list, or in none.
+--          own for players (`playerView`) or treasure in a row; a thing's own table; one that a GM-only panel names (Francis,
+--          2 January 2027: "Keep these three closed"); a table of rumours; one the pack no longer has; one in a toolkit or adventure part, in a part the pack does not list, or in none.
 -- It replaces one function (same arguments and grants). It drops, renames and deletes no data. Nobody made these changes, so
 -- they have no log line. The way back for #553: take the mark off again, which closes the table at once. A table
 -- opened here looks like one that its pack opened, so the list of them is saved before the push.
@@ -96,7 +96,38 @@ begin
       select 1 from (select jsonb_path_query(e.data, 'lax $.uses[*]') as use union all select jsonb_path_query(e.data, 'lax $.use[*]')) used
       where used.use #>> '{}' in ('treasure.itemUse', 'treasure.itemFound', 'treasure.itemReference')
     )
-    and not jsonb_path_exists(e.data, 'lax $.**.gmOnly');
+    and not jsonb_path_exists(e.data, 'lax $.**.gmOnly')
+    -- One that a GM-only panel of the pack names (Francis, 2 January 2027): a panel at the top level, in a rules set, or in
+    -- what an optional rule changes. A rules set that lists `gmReference` keeps all its panels, and one that lists
+    -- `byOption` keeps those of its optional rules. A list on a top-level panel keeps its words only when it names `entries`.
+    and not exists (
+      select 1
+      from public.library_entries x
+      left join public.library_entry_secrets xs on xs.id = x.id
+      cross join lateral (select x.data || coalesce(xs.data, '{}'::jsonb) as whole) w
+      cross join lateral (
+        select w.whole as panel,
+          case when jsonb_typeof(w.whole -> 'gmOnly') = 'array' then (w.whole -> 'gmOnly') ? 'entries' else not private.panel_open_to_players(w.whole) end as closed
+        where x.kind = 'gmReferencePanel'
+        union all
+        select held.value, jsonb_typeof(w.whole -> 'gmOnly') = 'array' and (w.whole -> 'gmOnly') ? 'gmReference' or not private.panel_open_to_players(held.value)
+        from jsonb_array_elements(case when jsonb_typeof(w.whole -> 'gmReference') = 'array' then w.whole -> 'gmReference' else '[]'::jsonb end) held
+        where x.kind = 'rulesSet'
+        union all
+        select held.value, jsonb_typeof(w.whole -> 'gmOnly') = 'array' and (w.whole -> 'gmOnly') ?| array['gmReference', 'byOption'] or not private.panel_open_to_players(held.value)
+        from jsonb_each(case when jsonb_typeof(w.whole -> 'byOption') = 'object' then w.whole -> 'byOption' else '{}'::jsonb end) option
+        cross join lateral jsonb_array_elements(case when jsonb_typeof(option.value -> 'gmReference') = 'array' then option.value -> 'gmReference' else '[]'::jsonb end) held
+        where x.kind = 'rulesSet'
+      ) p
+      cross join lateral (
+        select jsonb_path_query(p.panel, 'lax $.**.tableId') as named
+        union all
+        select jsonb_path_query(p.panel, 'lax $.**.tableRef')
+      ) n
+      where x.pack_id = e.pack_id and x.kind in ('gmReferencePanel', 'rulesSet') and not x.removed
+        and p.closed
+        and private.stock_trim(regexp_replace(n.named #>> '{}', '^.*:', '')) = e.pack_entry_id
+    );
 
   -- Checks put off to the end run now, before the triggers come back.
   set constraints all immediate;

@@ -13,7 +13,7 @@ import { keptPictures, readBookPictures, readNamedArt, withArtWords, withBookPic
 import { ID, NAME_MAX, nameLength } from './entryId.ts';
 import { withPrintedSheets, type SheetPicture } from './printedSheet.ts';
 import { classReachNotes } from './raceReach.ts';
-import { withOpenTables } from './openTables.ts';
+import { panelOpenToPlayers, withOpenTables } from './openTables.ts';
 import { isRumoursTable } from './rumours.ts';
 import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
@@ -99,14 +99,7 @@ export const PLAYER_FACING: readonly EntryKind[] = ['class', 'race', 'item', 'sp
  */
 const GM_WHOLE_KINDS: readonly EntryKind[] = ['gmReferencePanel', 'table', 'statBlock', 'treasureType', 'npc', 'shop'];
 
-/**
- * Whether a GM reference panel reaches players (07 7c-18; 11 G-247, built by LR-10 #1054; private.panel_open_to_players
- * in the database): unless it carries `"gmOnly": true`. Read fail-closed: only a panel with no `gmOnly`, or `false`, is
- * open; any other value (`"true"`, 1) keeps it the GM's (hard rule 5).
- */
-export function panelOpenToPlayers(panel: unknown): boolean {
-  return isRecordValue(panel) && (panel.gmOnly === undefined || panel.gmOnly === false);
-}
+export { panelOpenToPlayers };
 
 /**
  * A rules set's `gmReference` as players read it (private.gm_reference_for_players): its open panels in order, each

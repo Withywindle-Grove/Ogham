@@ -64,6 +64,29 @@ describe('a table in a rules part (#553)', () => {
     expect(Object.keys(data)).toHaveLength(held.length);
   });
 
+  // Purpose: a table that a GM-only panel names stays the GM's, wherever the panel stands and also when an open panel names
+  // it too; the table's own opening mark wins, and a table that only an open panel names opens.
+  it('stays the GM\'s while a GM-only panel names it', () => {
+    const names = (tableId: string, more: Record<string, unknown> = {}) => ({ id: `of-${tableId}`, title: tableId, entries: [{ heading: 'H', text: 'T', tableId }], ...more });
+    const ids = ['top', 'top-entries', 'top-source', 'in-set', 'in-option', 'odd-mark', 'by-ref', 'both', 'listed', 'listed-option', 'open-panel', 'said-open'];
+    const tables = ids.map((id) => table(id, { part: 'callings', ...(id === 'said-open' ? { gmOnly: false } : {}) }));
+    const file = {
+      ...packOf(tables),
+      gmReference: [names('top', { gmOnly: true }), names('top-entries', { gmOnly: ['entries'] }), names('top-source', { gmOnly: ['source'] }), names('said-open', { gmOnly: true }), names('both'), names('open-panel')],
+      rulesSets: [
+        {
+          id: 'fen', name: 'Fen',
+          gmReference: [names('in-set', { gmOnly: true }), names('odd-mark', { gmOnly: 'yes' }), names('both', { gmOnly: true }), { id: 'r', title: 'R', gmOnly: true, entries: [{ heading: 'H', text: [{ tableRef: 'fen-pack:by-ref' }] }] }],
+          byOption: { 'hard=on': { gmReference: [names('in-option', { gmOnly: true })] } },
+        },
+        { id: 'weir', name: 'Weir', gmOnly: ['gmReference'], gmReference: [names('listed')] },
+        { id: 'rail', name: 'Rail', gmOnly: ['byOption'], gmReference: [names('open-panel')], byOption: { 'hard=on': { gmReference: [names('listed-option')] } } },
+      ],
+    };
+    const opened = (withOpenTables(file).tables as { id: string; gmOnly?: unknown }[]).filter((t) => t.gmOnly === false).map((t) => t.id);
+    expect(opened).toEqual(['top-source', 'open-panel', 'said-open']);
+  });
+
   // Purpose: the file given is not changed, and one with nothing to open comes back as it is.
   it('changes no file it is given', () => {
     const file = packOf([table('ways', { part: 'callings' })]);

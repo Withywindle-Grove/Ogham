@@ -4,7 +4,7 @@
 //
 // Purposes, each a test below:
 //   T1 A player reads a table in a rules part, straight from the table and through the campaign's library; a table marked for
-//      the GM at its top or in a row, one with treasure, a thing's own, one of rumours, and one in a toolkit part, an adventure part or no part stay the
+//      the GM at its top or in a row, one with treasure, a thing's own, one that a GM-only panel names, one of rumours, and one in a toolkit part, an adventure part or no part stay the
 //      GM's; an outsider reads none.
 //   T2 An Update that moves the table to a toolkit part closes it again.
 //   B1 A rules set whose gmOnly list names `byOption` gives a player none of it, at the entry and at the library; the GM has it.
@@ -50,10 +50,13 @@ const TABLES = (firstPart: string) => [
   table('half-kept', { part: 'callings', rows: [{ min: 1, max: 2, result: 'A reed boat', note: 'It leaks', gmOnly: ['note'] }] }),
   table('horn-sounds', { part: 'callings', uses: ['treasure.itemUse'] }),
   table('horn-finds', { part: 'callings', use: 'treasure.itemFound' }),
+  ...['panel-top', 'panel-entries', 'panel-set', 'panel-both', 'panel-odd', 'panel-option', 'panel-listed', 'panel-listed-option', 'panel-ref'].map((id) => table(id, { part: 'callings' })),
   table('marsh-finds', { part: 'marsh-tools' }),
   table('crypt-noises', { part: 'chapel' }),
   table('bog-meetings'),
 ];
+/** A GM reference panel whose entry names a table. */
+const panel = (tableId: string, more: Record<string, unknown> = {}) => ({ id: `of-${tableId}`, title: `Of ${tableId}`, entries: [{ heading: 'How', text: 'Roll it.', tableId }], ...more });
 function packOf(version: string, firstPart = 'callings') {
   const read = readPackJson(
     JSON.stringify({
@@ -64,6 +67,19 @@ function packOf(version: string, firstPart = 'callings') {
       rulesSets: [
         { id: 'heron-rules', name: 'Heron rules', gmOnly: ['byOption'], healing: { perDay: 1 }, byOption: BY_OPTION },
         { id: 'wren-rules', name: 'Wren rules', healing: { perDay: 1 }, byOption: BY_OPTION },
+        {
+          id: 'coot-rules', name: 'Coot rules',
+          gmReference: [panel('panel-set', { gmOnly: true }), panel('panel-both', { gmOnly: true }), panel('panel-odd', { gmOnly: 'yes' }), panel('reed-ways'), { id: 'ref', title: 'Ref', gmOnly: true, entries: [{ heading: 'H', text: [{ tableRef: 'heron-pack:panel-ref' }] }] }],
+          // The first override has no panels: the walk over them must not end there.
+          byOption: { 'a=on': { healing: { perDay: 2 } }, 'hard-nights=on': { gmReference: [panel('panel-option', { gmOnly: true })] } },
+        },
+        { id: 'rail-rules', name: 'Rail rules', gmOnly: ['byOption'], byOption: { 'hard-nights=on': { gmReference: [panel('panel-listed-option')] } } },
+        { id: 'tern-rules', name: 'Tern rules', gmOnly: ['gmReference'], gmReference: [panel('panel-listed')] },
+      ],
+      // The last two reach players, less their hidden part, so the table they name opens.
+      gmReference: [
+        panel('panel-top', { gmOnly: true }), panel('panel-entries', { gmOnly: ['entries'] }), panel('panel-both', { id: 'both-too' }),
+        panel('reed-ways', { id: 'open-too', provenance: 'Ours' }), panel('reed-ways', { id: 'open-three', gmOnly: ['source'], source: { page: 3 } }),
       ],
       tables: TABLES(firstPart),
     }),
