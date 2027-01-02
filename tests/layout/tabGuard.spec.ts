@@ -8,8 +8,9 @@
 //   4. The top row stays, and another tab opens and works; the Log closes.
 //   5. At 1,180 and 375, light and dark: nothing runs past the screen, no target is under 44 px, no text is too small,
 //      and no serious accessibility problem. The tabs that were not drawn have one tablet and one phone picture.
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
+import { breakPart } from './breakPart.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
@@ -41,18 +42,6 @@ const LOOKS: { size: Size; scheme: Scheme; undrawn: boolean }[] = [
   { size: 'phone', scheme: 'dark', undrawn: true },
 ];
 
-/** Serves the file with the part's first line a fault. */
-async function breakPart(page: Page, file: string, part: string) {
-  await page.route(`**/src/app/${file}*`, async (route) => {
-    const answer = await route.fetch();
-    const code = await answer.text();
-    const start = code.indexOf(`export function ${part}(`);
-    expect(start).toBeGreaterThan(-1);
-    const body = `export function ${part}() { throw new Error('${part} is broken'); }\nfunction ${part}Unbroken(`;
-    await route.fulfill({ response: answer, body: code.slice(0, start) + body + code.slice(start + `export function ${part}(`.length) });
-  });
-}
-
 for (const { size, scheme, undrawn } of LOOKS)
   for (const { id, as, tab, file, part, other, drawn, world } of TABS) {
     if (!drawn && !undrawn) continue;
@@ -60,7 +49,7 @@ for (const { size, scheme, undrawn } of LOOKS)
       const { width, height, top } = SIZES[size];
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       await page.setViewportSize({ width, height });
-      await breakPart(page, file, part);
+      await breakPart(page, `app/${file}`, part);
       await page.goto(`/layout.html?as=${as}&${world.url}`);
       await page.getByRole('button', { name: world.campaign }).click();
       await openTab(page, tab);

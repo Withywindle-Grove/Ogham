@@ -9,6 +9,7 @@ import type { BaseRole } from '../core/commands.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 
 const STORAGE_KEY = 'grimoire.placeOnReload';
+const BROKEN_KEY = 'grimoire.brokenCampaign';
 /** A place older than this isn't reopened: the person has long since moved on. */
 const KEPT_FOR_MS = 60 * 60 * 1000;
 
@@ -111,4 +112,35 @@ export function tabToRestore<T extends string>(campaignId: string, tabs: readonl
 /** The campaign's screen has opened on the restored tab: it isn't reopened again. */
 export function tabRestored(campaignId: string): void {
   if (tabToReopen?.campaignId === campaignId) tabToReopen = null;
+}
+
+// A campaign that could not open (#2696; CampaignGuard.tsx). Its Reload leaves a mark here, so the same fault after it
+// can say "still". With storage blocked there is no mark, and the first words show again.
+
+/** Just before the Reload of a campaign that could not open. */
+export function markBroken(campaignId: string): void {
+  try {
+    sessionStorage.setItem(BROKEN_KEY, campaignId);
+  } catch {
+    // No mark: the first words show again.
+  }
+}
+
+/** Whether this campaign could not open before the last Reload either. */
+export function wasBroken(campaignId: string): boolean {
+  try {
+    return sessionStorage.getItem(BROKEN_KEY) === campaignId;
+  } catch {
+    return false;
+  }
+}
+
+/** The campaign opened well: a later fault in it is a new one. Another campaign's mark stays. */
+export function openedWell(campaignId: string): void {
+  if (!wasBroken(campaignId)) return;
+  try {
+    sessionStorage.removeItem(BROKEN_KEY);
+  } catch {
+    // Nothing was kept.
+  }
 }

@@ -18,6 +18,7 @@ import { StickyProvider } from './stickyState.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { AppUpdateProvider } from './AppUpdate.tsx';
 import { AboutThisApp } from './AboutThisApp.tsx';
+import { AppGuard } from './AppGuard.tsx';
 
 // Everything after sign-in loads in its own pieces, so the sign-in screen shows without waiting for it.
 const SignedIn = lazyScreen(() => import('./SignedIn.tsx').then((m) => m.SignedIn), 'Opening');
@@ -96,8 +97,17 @@ function Shell({ header, welcome = false, children }: { header: boolean; welcome
   );
 }
 
-/** Shows sign-in until someone is signed in. People stay signed in until they sign out. */
+/** The app, with a guard round its own frame too (#2696). */
 export function Root({ db }: { db: Db }) {
+  return (
+    <AppGuard alone>
+      <Screens db={db} />
+    </AppGuard>
+  );
+}
+
+/** Shows sign-in until someone is signed in. People stay signed in until they sign out. */
+function Screens({ db }: { db: Db }) {
   // undefined = still checking this device for a saved session
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
 
@@ -165,20 +175,23 @@ export function Root({ db }: { db: Db }) {
         <AppUpdateProvider>
         {/* While the device checks for a saved session: the loading screen alone, no header (its wordmark is the name). */}
         <Shell header={userId === null || (!!userId && header)} welcome={userId === null}>
-          {userId === undefined ? (
-            <LoadingScreen />
-          ) : userId === null ? (
-            <SignIn db={db} />
-          ) : (
-            <SignedIn
-              key={userId}
-              db={db}
-              userId={userId}
-              libraryOpenerRef={openLibraryRef}
-              onLibraryReady={setLibraryReady}
-              onHeader={setHeader}
-            />
-          )}
+          {/* Keyed by person: Sign out, in the ⋯ over a broken screen, shows sign-in. */}
+          <AppGuard key={userId}>
+            {userId === undefined ? (
+              <LoadingScreen />
+            ) : userId === null ? (
+              <SignIn db={db} />
+            ) : (
+              <SignedIn
+                key={userId}
+                db={db}
+                userId={userId}
+                libraryOpenerRef={openLibraryRef}
+                onLibraryReady={setLibraryReady}
+                onHeader={setHeader}
+              />
+            )}
+          </AppGuard>
         </Shell>
         {aboutOpen && <AboutThisApp onClose={() => setAboutOpen(false)} />}
         </AppUpdateProvider>
