@@ -68,15 +68,24 @@ const undoStays = (entry: LogEntry): boolean =>
     (e) => e.targetTable === 'purses' || TOWN_UNDO_STAYS.has(e.targetTable) || (UNDONE_FOR_GOOD.has(e.targetTable) && e.after?.undone === true) || (e.targetTable === 'actors' && e.before?.status === 'dead'),
   );
 
+/** A character's line that took spells or powers out of the book, or the spell list off. */
+const takesPickBack = ({ targetTable, before, after }: LogEntry['events'][number]): boolean => {
+  if (targetTable !== 'actors') return false;
+  const listIn = (row: typeof before) => !!(row?.creation as { spellList?: unknown } | null | undefined)?.spellList;
+  return (!!after && 'spell_book' in after) || (listIn(before) && !listIn(after));
+};
+
 /**
  * Whether the database refuses a player this Undo of their own line, though the GM may do it: a first roll of charges
  * (Francis, 2026-11-21); the Undo of a forced march; and a rest called, or its answer's Undo, that wrote a group's
- * rests (#1895: when a player's Undo of a called rest works, 'rest.call' leaves this rule).
+ * rests (#1895: when a player's Undo of a called rest works, 'rest.call' leaves this rule); and the Undo of a pick that
+ * was owed (#2803): whether it still is, only a new pick asks.
  */
 function refusedToPlayer({ main, events }: LogEntry): boolean {
   if (main.type === 'inventory.setCharges') return events.some((e) => e.before !== null && e.before.charges_left === null);
   const undo = main.type === 'event.undo';
   if (undo && events.some((e) => e.targetTable === 'travel_groups')) return true;
+  if (undo && takesPickBack(main)) return true;
   return (undo || main.type === 'rest.call') && events.filter((e) => e.targetTable === 'character_rests').length > 1;
 }
 

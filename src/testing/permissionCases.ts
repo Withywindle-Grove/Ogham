@@ -198,6 +198,7 @@ import { divideStash } from '../modules/inventory/stashDivide.ts';
 import { redoCreation, type RedoChoice } from '../modules/characters/redo.ts';
 import { setSpellList } from '../modules/characters/spellListSet.ts';
 import { pickPatron, undoPickPatron } from '../modules/characters/patronPick.ts';
+import { pickOwed, type OwedPick } from '../modules/characters/pickOwed.ts';
 
 /** A growth rolled for an earlier level (#2569): any character has one to roll at level 1 while its details hold none. */
 const mossGrowth: EarlierPicks = { growth: ['Reeds behind the ears'], words: ['Moss growth: Reeds behind the ears'] };
@@ -397,6 +398,8 @@ export interface CaseWorld {
   freshClassedCharacter(owner: 'playerA' | 'playerB'): Promise<CharacterRef>;
   /** As `freshClassedCharacter`, Player A's, its class offered the patron "circle-ombrey" (#2681); `picked`: by Player A already. */
   freshPatronlessCharacter(picked?: boolean): Promise<CharacterRef>;
+  /** Player A's approved character whose class gives one spell since it was made, and that spell, not picked yet (#2803). */
+  freshOwedPick(): Promise<{ character: CharacterRef; pick: OwedPick }>;
   /** A training Player A just asked for a fresh classed character of theirs (alone, free, 2 weeks), waiting (LU7). */
   freshTraining(): Promise<Training>;
   /** A person (a fresh character of the campaign) the GM just marked a mentor, shown to players if asked (LU7). */
@@ -2581,6 +2584,12 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM undoes a player's pick of a patron", 'gm', undoPickPatron, async (w) => undoOfPick(w, await w.freshPatronlessCharacter(true)), true),
   rule("another player can't undo a pick of a patron", 'playerB', undoPickPatron, async (w) => undoOfPick(w, await w.freshPatronlessCharacter(true)), false),
   rule("an outsider can't undo a pick of a patron", 'outsider', undoPickPatron, async (w) => undoOfPick(w, await w.freshPatronlessCharacter(true)), false),
+
+  // What a class or a kindred gives since the character was made (#2803): its own player's; the GM has the GM's own way.
+  rule('a player picks what their approved character is owed', 'playerA', pickOwed, (w) => w.freshOwedPick(), true),
+  rule("another player can't pick what a character is owed", 'playerB', pickOwed, (w) => w.freshOwedPick(), false),
+  rule("the GM doesn't pick what a character is owed as its player", 'gm', pickOwed, (w) => w.freshOwedPick(), false),
+  rule("an outsider can't pick what a character is owed", 'outsider', pickOwed, (w) => w.freshOwedPick(), false),
 
   // M5b step 0c, follow-up C: Change › on Scores, Race or Class after the draft exists (cf-7).
   rule('a player redoes the scores, race or class of their draft', 'playerA', redoCreation, async (w) => ({ character: await w.freshCharacter('playerA', 'draft'), choice: redoChoice }), true),

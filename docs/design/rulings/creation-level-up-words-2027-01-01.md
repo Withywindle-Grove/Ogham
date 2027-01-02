@@ -1,13 +1,13 @@
 ---
-status: pending
+status: absorbed
 milestone: character creation and level up in the standard look (parent #2369)
-absorbed-into: none yet; `docs/05-features.md`, `docs/06-screens-and-design.md` and `docs/07-content-packs.md` change with each build
+absorbed-into: `docs/05-features.md`, `docs/06-screens-and-design.md` and `docs/07-content-packs.md`, with the builds of the seven tickets
 supersedes: none
 ---
 
 # Creation and level up: seven tickets (2027-01-01)
 
-Page 124, `docs/design/mockups/december/124-creation-and-level-up-words.html`, draws it. Tickets #2631, #2635, #2636, #2641, #2644, #2654 and #2657. **Francis approved the drawing on a card on 1 January 2027, 14:26 UTC: "Yes to all, with your advice".** The advice was clw-2 and clw-3 with clw-4. It is not a word to merge. The words are Claude's. Nothing is built.
+Page 124, `docs/design/mockups/december/124-creation-and-level-up-words.html`, draws it. Tickets #2631, #2635, #2636, #2641, #2644, #2654 and #2657. **Francis approved the drawing on a card on 1 January 2027, 14:26 UTC: "Yes to all, with your advice".** The advice was clw-2 and clw-3 with clw-4. It is not a word to merge. The words are Claude's. All seven are built.
 
 | Id | Ruling | Frame |
 |---|---|---|

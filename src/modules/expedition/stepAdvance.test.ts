@@ -58,7 +58,7 @@ async function inTheHall(): Promise<StepTable> {
 }
 
 const moveTo = (place: string, over: Partial<MoveOnStep> = {}): { moveOn: MoveOnStep } => ({
-  moveOn: { placeId: `place-${place}`, turns: 1, way: { by: 'walk', name: 'Walk' }, throughCheck: null, intoNone: false, method: null, opens: null, ask: null, line: 'Walk, 1 turn. Then Lurkers, 1 in 6.', ...over },
+  moveOn: { placeId: `place-${place}`, turns: 1, way: { by: 'walk', name: 'Walk' }, throughCheck: null, intoNone: false, hexTables: null, method: null, opens: null, ask: null, line: 'Walk, 1 turn. Then Lurkers, 1 in 6.', ...over },
 });
 
 type Moved = Extract<StepAdvanced, { result: 'moved' }>;

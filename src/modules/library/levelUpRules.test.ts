@@ -1,6 +1,6 @@
 // The level-up loop's pack shapes, read (spec level-up-loop, LU1, Seam 1). Invented packs only (hard rule 2).
 import { describe, expect, it } from 'vitest';
-import { abilityLevelsOf, hpGainOf, levelGatesOf, mentorOf, readGate, traitListLevelsOf, xpRulesOf, xpSourcesOf } from './levelUpRules.ts';
+import { abilityLevelsOf, challengeAt, hpGainOf, levelGatesOf, mentorOf, readGate, traitListLevelsOf, xpRulesOf, xpSourcesOf } from './levelUpRules.ts';
 
 describe('XP sources', () => {
   it('always has the three core sources first, even when a pack lists none', () => {
@@ -111,6 +111,20 @@ describe('levels on abilities, trait lists and progression rows', () => {
     const ability = { name: 'Reed song', fromLevel: 2, uses: { byLevel: [{ level: 2, count: 1 }, { level: 6, count: 2 }], per: 'day' }, byLevel: [{ level: 2, range: 'near' }, { level: 4, range: 'far' }, { level: 6, range: 'far' }] };
     expect(abilityLevelsOf(ability)).toEqual({ fromLevel: 2, changesAt: [4, 6] });
     expect(abilityLevelsOf({ name: 'Plain' })).toEqual({ fromLevel: null, changesAt: [] });
+  });
+
+  // Purpose (#2641): a first row above the level an ability comes at is a change; one at that level is not.
+  it('counts a first row above the ability’s own level as a change', () => {
+    const uses = { byLevel: [{ level: 5, count: 1 }], per: 'day' };
+    expect(abilityLevelsOf({ name: 'Call the heron', uses }).changesAt).toEqual([5]);
+    expect(abilityLevelsOf({ name: 'Call the heron', fromLevel: 5, uses }).changesAt).toEqual([]);
+  });
+
+  // Purpose (#2641, clw-8): a challenge is read on its own level alone, and only as words.
+  it('reads a level’s challenge', () => {
+    const klass = { progression: [{ level: 9, challenge: ' Win the great lantern. ' }, { level: 10, challenge: 3 }] };
+    expect(challengeAt(klass, 9)).toBe('Win the great lantern.');
+    expect([challengeAt(klass, 10), challengeAt(klass, 11), challengeAt(null, 9)]).toEqual([null, null, null]);
   });
 
   it('reads a trait list’s later levels with its classes, or none', () => {

@@ -38,6 +38,10 @@ export interface CheckLine {
   again: boolean;
   /** Check now (DG3): an ad-hoc check, logged as checking now; the regular schedule carries on. */
   now?: boolean;
+  /** An encounter check raised by a move into another hex: its tables and chance are the entered hex's (#2805). */
+  hexEntered?: true;
+  /** The check as it waited before each step that raised it again, whether or not the step changed it, oldest first: that step's Undo gives the last back. */
+  before?: CheckLine[];
 }
 
 export interface CardLine {
@@ -239,6 +243,62 @@ export function mergeCard(card: readonly CardLine[], fresh: readonly CardLine[])
     } else merged.push({ ...f });
   }
   return orderCard(merged);
+}
+
+/** The lines a move into another hex brought, its encounter checks marked so. */
+export function markHexEntered(lines: readonly CardLine[]): CardLine[] {
+  return lines.map((l) => (l.check?.encounter && !l.check.lost ? { ...l, check: { ...l.check, hexEntered: true as const } } : l));
+}
+
+/** Only these follow the party from hex to hex; any other check stays as it waited. */
+const followsHex = (check: CheckLine | null | undefined): check is CheckLine => !!check && (check.hexEntered === true || check.hit.regionTables);
+
+/**
+ * Whether the hit raised now is of another region than the one that waits. One with no region's table is not: a hut in the
+ * hex names none. Nor can the card tell that hut from a place elsewhere that names none, so the waiting check stays there
+ * too. The second region's table counts once both hits have read it (`regionsUnread`).
+ */
+function otherRegions(raised: HitPlan, waited: HitPlan): boolean {
+  if (raised.regionTable === null) return false;
+  const regions = (hit: HitPlan) => hit.candidates.filter((c) => c.why === 'region').map((c) => c.tableId).join(' ');
+  return raised.regionTable !== waited.regionTable || (!raised.regionsUnread && !waited.regionsUnread && regions(raised) !== regions(waited));
+}
+
+const byHand = (check: CheckLine): ModifierLine[] => check.modifiers.filter((m) => m.source === 'hand');
+/** The line with this check in its own's place; the GM's modifiers by hand that `check` has not counted are added. */
+const withCheck = (line: CardLine, check: CheckLine, hand: readonly ModifierLine[]): CardLine =>
+  hand.reduce<CardLine>((l, m) => addHandModifier(l, m.label, m.add ?? 0), { ...line, check });
+
+/**
+ * A step's fresh lines join the card (`mergeCard`). An encounter check that still waited, raised again by a move into
+ * another hex or once the party stands in another region, becomes that hex's: its tables and its chance (#2805).
+ */
+export function stepOnCard(card: readonly CardLine[], fresh: readonly CardLine[]): CardLine[] {
+  return mergeCard(card, fresh).map((line) => {
+    const waited = card.find((l) => l.key === line.key)?.check;
+    const raised = fresh.find((f) => f.key === line.key)?.check;
+    if (!waited || !followsHex(raised)) return line;
+    const { before = [], ...was } = waited;
+    const moved = raised.hexEntered === true || otherRegions(raised.hit, was.hit);
+    return moved ? withCheck(line, { ...raised, before: [...before, was] }, byHand(was)) : { ...line, check: { ...was, before: [...before, was] } };
+  });
+}
+
+/** What steps brought comes off the card (their Undo), each by its count; a check left there is again what it was before. */
+export function stepsOffCard(card: readonly CardLine[], taken: readonly CardLine[]): CardLine[] {
+  let left = [...card];
+  for (const line of taken) {
+    for (let i = 0; i < line.count; i += 1) left = takeOne(left, line.key);
+    if (followsHex(line.check)) left = left.map((l) => (l.key === line.key ? asBefore(l) : l));
+  }
+  return left;
+}
+
+function asBefore(line: CardLine): CardLine {
+  const before = line.check?.before ?? [];
+  const was = before.at(-1);
+  if (!line.check || !was) return line;
+  return withCheck(line, { ...was, before: before.slice(0, -1) }, byHand(line.check).slice(byHand(was).length));
 }
 
 /**

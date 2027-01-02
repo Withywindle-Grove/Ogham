@@ -46,7 +46,11 @@ import { RetiredBanner } from './Retired.tsx';
 import { aClass, GuidedCreation, guidedStepCount, kindredAsked, optionOn, type GuidedChoice, type GuidedStep } from './GuidedCreation.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { characterAcBonuses, characterClassAc, characterFigures, creationAcLines, creationAcParts, creationExplainer, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
+import { attackNamed } from './attackNamed.ts';
+import { isOwnKindred, kindredAndClassNamed } from '../modules/characters/kindredAndClass.ts';
+import { acStyleOf, characterAcBonuses, characterClassAc, characterFigures, creationAcLines, creationAcParts, creationExplainer, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
+import { acDirectionStated } from '../modules/characters/play.ts';
+import { signedNumber } from '../modules/characters/modifierColumns.ts';
 import { pickedBonuses } from './pickedBonuses.ts';
 import { classByBookRule } from './spellsLeft.ts';
 import { draftRollLabel, recordRoll } from '../core/rolls.ts';
@@ -58,7 +62,7 @@ import { ExpertiseStep, expertiseReviewLine, expertiseSetup, pointWords, sameExp
 import { pointsAllowed, pointsSpent, readExpertise, type Expertise } from '../modules/characters/expertise.ts';
 import { campaignChoices, setupApprovals, weaponSetup } from './weaponSetup.ts';
 import { FirstSpellsStep } from './FirstSpellsStep.tsx';
-import { NO_PICKS, bookOf, cleanPicks, firstSpellsPlan, firstSpellsProblem, picksFromBook, spellsStepTitle, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
+import { NO_PICKS, bookOf, cleanPicks, firstSpellsPlan, firstSpellsProblem, picksFromBook, spellsStepTitle, spellsStepWhy, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
 import { setSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
 import { pickedListOf, withSpellList } from '../modules/characters/spellListPick.ts';
 import { TraitListStep } from './TraitListStep.tsx';
@@ -77,11 +81,11 @@ import { entryRollPlan, rolledSpellOf, powerSpell, rolledSpellReview, type Rolle
 import { creationTablesOf, DetailsStep, OneTableSheet, useNameRoll } from './KindredTables.tsx';
 import { detailLines, detailsOf, detailsStepExists, isLong, nameTablesOf, NO_TABLES, physicalOf, rangeOf, rollWords, rowOf, rowWords, type CharacterDetails } from '../modules/characters/kindredTables.ts';
 import { APP_WHY, languageText, laterSteps, packWhy, requiredSteps, settingLanguages, stepGuide, toFinishName, toFinishOf, type GuideStep, withToFinish } from '../modules/characters/creationGuide.ts';
-import { abilityKeys, abilityNames, classKindredId, classLevelCap, classRace, holdsAbility, kindredAndClassNamed, raceAsPlayed, type CreationEntry } from '../modules/characters/creation.ts';
+import { abilityKeys, abilityNames, classKindredId, classLevelCap, classRace, holdsAbility, raceAsPlayed, type CreationEntry } from '../modules/characters/creation.ts';
 import { classItems, kindredItems } from '../modules/characters/startingGear.ts';
 import { GEAR_TITLE, coinsOf, kitsOffered, startingEquipment, startingPicks } from '../modules/characters/startingGear.ts';
 import { CreationReview, SEND_OFFLINE, type ReviewBuilt, type ReviewData } from './CreationReview.tsx';
-import { averageScoresLine, cantUseLine, exceptionsPart, firstProblem, gearGroups, gearLoadWords, moneyOf, scoresLine, spellLines, spellSources, type StepCheck } from './creationReview.ts';
+import { averageScoresLine, cantUseLine, exceptionsPart, firstProblem, gearGroups, gearLoadWords, moneyOf, scoresLine, type StepCheck } from './creationReview.ts';
 import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
 import { showFilled } from '../modules/library/fills.ts';
 import { entriesInPlay, fieldsInPlay, fieldsOffFor, fieldUnsure, type FieldFor } from '../modules/library/optionGate.ts';
@@ -127,6 +131,7 @@ import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { reviewDetails } from './reviewDetails.ts';
+import { creationAcOf, creationMagicOf, magicOf } from './reviewMagic.ts';
 import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
 import { FIXABLE, isReviewStep, reviewSections, SHOPPING, stepTitle, stillToDo, type ReviewStep, type StillToDo } from './reviewSections.ts';
 import { possessive } from '../core/nameWords.ts';
@@ -685,6 +690,9 @@ function CreateCharacterSteps({
   const acParts = setting && baseFills.ac === undefined && guidedFills.ac !== undefined ? creationAcParts(setting, guidedFills, (key) => abilityNames(setting.rulesSets, fieldDefs)(key).long, acBonuses, classAc) : null;
   // And what the race says beside a figure (a save's bonus by CON, a skill target in a situation; fills.ts raceNotes).
   const derivedNotes: Record<string, string> = { ...(settingFilled?.notes ?? {}), ...(acParts ? { ac: acParts } : {}) };
+  // The attack is named as the sheet names it: never by the descending word where a higher armour class is better (124-7).
+  const derivedDefs = attackNamed(setting, fieldDefs);
+  const derivedFills = setting && typeof guidedFills.attack === 'number' && acDirectionStated(setting.rulesSets, acStyleOf(setting)) === 'ascending' ? { ...guidedFills, attack: signedNumber(guidedFills.attack) } : guidedFills;
   // A derived field's breakdown (bq-2: every worked-out figure tappable wherever it appears): the full sheet's words,
   // from the draft's picks; AC worked out at creation reads as the AC tile's pop-up, nothing worn yet.
   const explainDraft = chosen && setting ? creationExplainer(setting, { level, scores: chosen.scores, classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null }, guidedFills, settingFilled, fieldDefs) : null;
@@ -1179,7 +1187,7 @@ function CreateCharacterSteps({
           : [];
       const title = patronLine.length > 0 ? `${raceTitle}, ${classTitle.toLowerCase()} and ${patronWord.said}` : `${raceTitle} and ${classTitle.toLowerCase()}`;
       // A kindred-class reads once (1c); each name read keeps its " (from <pack>)" when it has a namesake (1d).
-      const oneLine = `${kindredAndClassNamed(chosen.race, chosen.klass, fromWords)}, level ${c.level}`;
+      const oneLine = `${kindredAndClassNamed(chosen.race, chosen.klass, fromWords, isOwnKindred(chosen.klass, chosen.race))}, level ${c.level}`;
       // Two lines, each with its own Change (cw-11, Design 2026-11-06): the kindred's opens Kindred (a changed one walks
       // on through Class), the class's opens Class. A kindred-class (one pick) or no kindred: one line, one Change.
       // Plain text, no chips (R3-6, mockup creation/final/12): "Kindred: Stone kin".
@@ -1248,7 +1256,7 @@ function CreateCharacterSteps({
     // stays tappable, says why, and opens the Patron step (pt-10). So must a closed one kept from before (nit 1 of #665).
     checks.push({ step: 'patron', problem: patronProblemIn(setting?.all ?? [], c.classRef, creation, alignmentNames, setting?.rulesSets ?? [], atOnce) });
     // Only the fields with a value (ct-5): no "—".
-    const derived = derivedRows(fieldDefs, guidedFills, derivedNotes).filter((r) => r.value !== '');
+    const derived = derivedRows(derivedDefs, derivedFills, derivedNotes).filter((r) => r.value !== '');
     // Each one opens its breakdown (bq-2).
     if (derived.length > 0) {
       // Tiles (R3-6, mockup creation/final/12): the Score tile with the name, the figure and its parts under, no
@@ -1274,11 +1282,10 @@ function CreateCharacterSteps({
     for (const step of laterPlanned) {
       if (step === 'spells' && spellPlan) {
         const book = spellsKnown(c.spellBook);
-        const nameOf = (id: string) => entryByRef(setting?.all, 'spell', id)?.name ?? id;
-        // By source (cw-11): the spells over "From your kindred" or "From your class", a line for each source (106-5).
-        const kindred = { given: spellPlan.kindredGiven, rolled: spellPlan.rolls.flatMap((g) => (g.from === 'kindred' && !g.unreadable ? g.rows.flatMap((r) => r.spells) : [])) };
-        const bySource = spellLines(spellSources(book, kindred).map((s) => ({ name: nameOf(s.id), from: s.from })));
-        parts.push({ id: 'spells', title: spellsTitle(rs, spellPlan), lines: bySource.length > 0 ? bySource.map((l, n) => (n === 0 && putOff('spells') ? { ...l, why: putOff('spells') } : l)) : [{ text: 'None yet', why: putOff('spells') }], onChange: open('spells') });
+        // The words of the GM's card (#2644; clw-9): given, picked, rolled, or waiting; the kindred's powers under their list's name.
+        const magic = setting ? magicOf(setting, spellPlan, c.spellBook) : [];
+        for (const part of magic) parts.push({ id: part.id, title: part.title, lines: part.lines.map(({ lead, ...l }) => ({ ...l, ...(lead ? { lead: { text: `${lead}:`, quiet: true } } : {}) })), onChange: open('spells') });
+        if (magic.length === 0) parts.push({ id: 'spells', title: spellsTitle(rs, spellPlan), lines: [{ text: 'None yet', why: putOff('spells') }], onChange: open('spells') });
         if (!putOffs.includes('spells')) {
           const problem = firstSpellsProblem(spellPlan, picksFromBook(spellPlan, book));
           checks.push({ step, problem: problem ? `${problem}.` : null });
@@ -1632,7 +1639,7 @@ function CreateCharacterSteps({
           }}
           title={spellsTitle(setting.rulesSets, spellPlan)}
           counter={shellAt}
-          why={guide.why}
+          why={guide.why === APP_WHY.spells ? spellsStepWhy(spellPlan, guide.why) : guide.why}
           help={guide.help ?? APP_HELP.spells ?? null}
           level={level}
           onBack={() => back()}
@@ -1722,7 +1729,7 @@ function CreateCharacterSteps({
           why={guide.why === APP_WHY.languages ? languagesLine(guide.why, languagePlan, abilityNames(setting.rulesSets, fieldDefs)(languagePlan.ability).long) : guide.why}
           help={guide.help ?? APP_HELP.languages ?? null}
           counter={shellAt}
-          derived={languageDerived(fieldDefs, derivedRows(fieldDefs, guidedFills, derivedNotes), languagePlan.ability, chosen && classLiteracyAt(chosen.klass.data, level) !== null ? chosen.klass.name : null)}
+          derived={languageDerived(fieldDefs, derivedRows(derivedDefs, derivedFills, derivedNotes), languagePlan.ability, chosen && classLiteracyAt(chosen.klass.data, level) !== null ? chosen.klass.name : null)}
           onBack={() => back()}
           onSave={async (list, picks) => {
             const next = { ...fieldInputs, [languagesField.key]: languageText(list) };
@@ -2347,7 +2354,7 @@ function CreateCharacterSteps({
         />
       );
     };
-    const derived = derivedRows(fieldDefs, guidedFills, derivedNotes);
+    const derived = derivedRows(derivedDefs, derivedFills, derivedNotes);
     const derivedValues = (
       <DerivedFields
         rows={derived}
@@ -3364,7 +3371,7 @@ function CharacterReview({
     hpMax: typeof hpNow === 'number' ? hpNow : null,
     backstory,
     fields: typed.ok ? typed.values : character.fields,
-    fieldDefs,
+    fieldDefs: attackNamed(setting, fieldDefs),
     editedFields: character.editedFields,
     // A patron switched off by its option is hidden here, kept on the record (pt-9).
     creation: creationShown(setting, character.creation),
@@ -3374,6 +3381,8 @@ function CharacterReview({
     abilityName: (key) => abilityNames(setting?.rulesSets ?? [], fieldDefs)(key).long,
     traitLists: traitListsOf(setting?.all ?? []),
     coins: coinsOf(setting?.rulesSets ?? []),
+    armourClass: creationAcOf(setting, { ...character, level, fields: typed.ok ? typed.values : character.fields }, fieldDefs),
+    magic: creationMagicOf(setting, { ...character, level }),
   });
   const atOnce = draft && !!rules && joinsAtOnce(rules.settings, level, rules.lowest);
   // The sent-back screen's words (cs-53, 22-G5): "Send to the GM" whether sent before or not; "Add to the party" (cs-24).

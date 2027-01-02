@@ -40,12 +40,14 @@ import { RuleBookButton } from '../ui/RuleBookButton.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
+import { LevelUpChallenge, NO_LEVEL_PICKS } from './LevelUpChallenge.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
 import { heldTraits, hpChangeWords, hpGainOf, languageField, levelConfirmOf, levelGains, levelToastGains, levelToastWords, picksOfRecord, sendWithGarb, traitFields } from './levelUpConfirm.ts';
 import { campaignChoices } from './weaponSetup.ts';
 import { HpRollRow } from './HpRollRow.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
+import { useWornGear } from './EquipWarning.tsx';
 import { ChoicePicker, levelUpFor, offeredSpells, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
 import { useSpellListPick, type SpellListBy } from './SpellListPick.tsx';
 import { ChoiceRows, languagePicked, madeWords, ReadAbility, waitsForList, WhatChanges } from './levelUpPreviewParts.tsx';
@@ -56,13 +58,7 @@ export type { LevelUpCharacter, LevelUpPicks, LevelUpPickers } from './levelUpPi
 /** What Confirm says once everything is made where no command can run (the gallery; hard rule 10: tappable, says why). */
 export const CONFIRM_LATER = { title: 'Confirm comes next', why: 'Taking the level from here is on its way. Your picks are made; until then the level waits here, and nothing is lost.' };
 
-const NO_LEVEL_PICKS = (preview: Preview): LevelUpPicks => ({
-  hp: { text: preview.hp.kind === 'roll' ? String(preview.hp.average) : '', touched: false },
-  traits: {},
-  spells: [],
-  cantrips: [],
-  expertise: null,
-});
+const NOTHING_WORN: readonly [] = [];
 
 /** The sheet for one level (75-E1 to E3, P2). `preview` (the gallery's): drawn in place. */
 export function LevelUpSheet({
@@ -155,6 +151,7 @@ export function LevelUpSheet({
 
   const left = (
     <div className="level-up__col">
+      <LevelUpChallenge words={preview.challenge} level={to} />
       <section className="level-up__group" aria-labelledby={`level-up-hp-head-${to}`}>
         <SectionHeading level={3} id={`level-up-hp-head-${to}`}>
           Hit points
@@ -208,7 +205,7 @@ export function LevelUpSheet({
         <SectionHeading level={3} id={`level-up-choices-${to}`}>
           Choices <span className="level-up__say">{preview.choices.length === 0 ? 'none at this level' : `${preview.choices.length - choicesLeft} of ${preview.choices.length} made`}</span>
         </SectionHeading>
-        <ChoiceRows {...{ preview, made, picks, pickers, gm: listPick.gm }} onOpen={(c) => (waitsForList(c, pickers) ? listPick.tap() : setPicking(c))} />
+        <ChoiceRows {...{ preview, made, picks, pickers, mayPickList: listPick.may }} onOpen={(c) => (waitsForList(c, pickers) ? listPick.tap() : setPicking(c))} />
       </section>
     </div>
   );
@@ -240,7 +237,7 @@ export function LevelUpSheet({
         {blocked.sheet}
         {tip}
         {listPick.popUp}
-        {reading && <ReadAbility ability={reading} source={reading.from === 'garb' ? null : source} onClose={() => setReading(null)} />}
+        {reading && <ReadAbility ability={reading} source={reading.from === 'garb' || reading.from === 'power' ? null : source} onClose={() => setReading(null)} />}
         {picking && (
           <ChoicePicker
             choice={picking}
@@ -324,7 +321,10 @@ export function LevelUpPreview({
     if (moved) onClose();
   }, [moved, onClose]);
   const to = taking ? pinned : levels[step];
-  const built = useMemo(() => (to === undefined ? null : levelUpFor(setting, character, to, fieldDefs)), [setting, character, to, fieldDefs]);
+  // The armour class that changes (#2641) is the sheet's own, with what the character wears; the gallery's wears nothing.
+  const wornNow = useWornGear(taking?.db as Db, taking?.who.campaignId ?? '', actorId ?? '', 0, setting);
+  const worn = taking ? wornNow : NOTHING_WORN;
+  const built = useMemo(() => (to === undefined ? null : levelUpFor(setting, character, to, fieldDefs, worn)), [setting, character, to, fieldDefs, worn]);
   if (!built || to === undefined || !read || moved) return null;
   const steps = traitSteps([...(taking?.fieldDefs ?? [])], traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices: campaignChoices(setting) });
   const earlier = read.undoneFor(to);

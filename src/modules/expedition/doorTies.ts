@@ -10,12 +10,15 @@
 //     no point here hides each door that no way names by its point: the app can't tell which is its own (`guess`), so
 //     players are told of none of them. The GM's own marker is not stopped there (`walledDoors`). Such a tie only holds a
 //     door back: once the way is shown it finds no door that the file marks secret.
+//   * On a level that the app draws, the secret doors round the steps of a hidden way are that way's own (`steps`, #1864),
+//     though its point is on the other level or nowhere: else nobody would ever find them. One that another way names by
+//     its point stays that way's.
 //   * A hidden way from or to a place the pack doesn't have may be on any level, and so may its point: it counts on each,
 //     with no point.
 // Pure. Every example is invented.
 import type { GridDoor } from './dungeonMaps.ts';
 import { levelOf, type LevelPlace } from './levelFile.ts';
-import { doorOfRoute, readDoorPoint } from './levelMap.ts';
+import { doorOfRoute, readDoorPoint, type SquareRect } from './levelMap.ts';
 import { isHiddenWay } from './packWays.ts';
 import { wayType } from '../library/routes.ts';
 import type { SquarePoint } from './vttReader.ts';
@@ -54,8 +57,9 @@ function lost(id: string, byId: ReadonlyMap<string, LevelPlace>): boolean {
   return false;
 }
 
-/** The ties of a level's doors, in the order of the doors; a door has one for each way that names it. */
-export function doorTies(doors: readonly GridDoor[], levelId: string, places: ReadonlyMap<string, LevelPlace>, routes: readonly PackWay[]): DoorTie[] {
+/** The ties of a level's doors, in the order of the doors; a door has one for each way that names it. `steps`: on a level
+ *  that the app draws, the squares of the steps that each hidden way uses there (`hiddenSteps`). */
+export function doorTies(doors: readonly GridDoor[], levelId: string, places: ReadonlyMap<string, LevelPlace>, routes: readonly PackWay[], steps: readonly { route: string; squares: SquareRect }[] = []): DoorTie[] {
   const middles = doors.map((d) => ({ at: doorMiddle(d) }));
   /** Whether a way is, or may be, on this level (null: it is not), and whether its point is on this level. */
   const reads = (data: Record<string, unknown>, hidden: boolean): { point: boolean } | null => {
@@ -73,21 +77,35 @@ export function doorTies(doors: readonly GridDoor[], levelId: string, places: Re
   });
   /** The doors that a way names by its point: no other way's. */
   const named = new Set(here.flatMap(({ point }) => (point ? [doorOfRoute(point, middles)] : [])));
+  /** The secret doors round each hidden way's own steps. */
+  const own = new Map(
+    here.filter((way) => way.hidden).map(({ route }) => {
+      const under = steps.filter((s) => s.route === route).map((s) => s.squares);
+      const onSteps = ([x, y]: readonly [number, number]) => under.some((r) => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1);
+      return [route, doors.flatMap((d, door) => (d.secret && !named.has(door) && d.squares.some(onSteps) ? [door] : []))] as const;
+    }),
+  );
+  /** The doors whose way is known: no guess is made at one. */
+  const known = new Set([...named, ...[...own.values()].flat()]);
   const ties = here.flatMap(({ route, hidden, point }): DoorTie[] => {
-    if (!point) return [];
+    const ofSteps = (own.get(route) ?? []).map((door) => ({ door, route, hidden }));
+    if (!point) return ofSteps;
     const door = doorOfRoute(point, middles);
-    if (door !== null) return [{ door, route, hidden }];
+    if (door !== null) return [...ofSteps, { door, route, hidden }];
     if (!hidden) return [];
     // The squares that hold the point: both sides of a grid line it lies on.
     const holds = ([x, y]: readonly [number, number]) => x <= point.x && point.x <= x + 1 && y <= point.y && point.y <= y + 1;
-    return doors.flatMap((d, i): DoorTie[] => {
-      if (!d.squares.some(holds)) return [];
-      if (!d.secret) return [{ door: i, route, hidden }];
-      return named.has(i) ? [] : [{ door: i, route, hidden, guess: true }];
-    });
+    return [
+      ...ofSteps,
+      ...doors.flatMap((d, i): DoorTie[] => {
+        if (!d.squares.some(holds)) return [];
+        if (!d.secret) return [{ door: i, route, hidden }];
+        return known.has(i) ? [] : [{ door: i, route, hidden, guess: true }];
+      }),
+    ];
   });
   for (const { route, hidden, isDoor, point } of here)
-    if (hidden && isDoor && !point) doors.forEach((_, door) => named.has(door) || ties.push({ door, route, hidden, guess: true }));
+    if (hidden && isDoor && !point && !own.get(route)?.length) doors.forEach((_, door) => known.has(door) || ties.push({ door, route, hidden, guess: true }));
   return ties.sort((a, b) => a.door - b.door);
 }
 

@@ -142,7 +142,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const cardComing = fromPack && (reading ? reads.ahead === null : reads.entryComing || opening);
   const cardLines = useCardLines(db, campaign.id, settingUnread !== null);
 
-  const actions = usePlaceActions({ db, user, campaign, group, groupLabel, regionalTables, onChanged, explain: blocked.explain });
+  const actions = usePlaceActions({ db, user, campaign, group, groupLabel, regionalTables, standing: { expeditionId, from: place?.pack ?? null, places: packPlaces }, onChanged, explain: blocked.explain });
   const { editing, setEditing, who } = actions;
   const { linesRef, editPiece } = usePlayersLine(setEditing, () => blocked.explain(NO_WAY_YET.notRead.title, NO_WAY_YET.notRead.why, tappedButton()));
   const hoards = useHoards({ db, user, campaign, row: own, place: cardEntry?.data ?? null, from: cardEntry?.from ?? null, turns, onEdit: editPiece, onChanged });
@@ -252,7 +252,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   );
 
   // Out of the town, on the GM's word: Relocate at a place read ahead, which asks the turns first, or the caller's ask.
-  const relocate = useTownRelocate({ db, user, campaignId: campaign.id, expeditionId, group, groupLabel, away, placeId: place?.id ?? null, night, coming, units, places: packPlaces, chain: reads.chain, entries: cardLines?.read ?? null, move: actions.move, explain: blocked.explain, onChanged });
+  const relocate = useTownRelocate({ db, user, campaignId: campaign.id, expeditionId, group, groupLabel, away, placeId: place?.id ?? null, night, coming, units, places: packPlaces, chain: reads.chain, regionalTables, entries: cardLines?.read ?? null, move: actions.move, explain: blocked.explain, onChanged });
   const moveTo = (at: PackPlace, ask: string | null = null) => actions.move({ kind: 'pack', place: at }, undefined, ask);
   const moveNoTime = async (to: MoveRequest['to'], openLock: () => Promise<boolean>, ask: string | null = null): Promise<boolean> => {
     const far = placeAt(to);

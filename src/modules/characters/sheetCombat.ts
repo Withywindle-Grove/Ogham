@@ -97,6 +97,10 @@ export interface AttackFigures {
   ending: string;
 }
 
+/** The attack's name (sr-1, A4): the pack's field's, but never the descending word where a higher armour class is better. */
+export const attackLabelOf = (direction: AcDirection | null, fieldLabel: string | null | undefined): string =>
+  direction === 'ascending' && /thac0/i.test(fieldLabel ?? '') ? 'Attack' : fieldLabel || 'Attack';
+
 /**
  * The attack figure, its caption and breakdown (sr-1, sr-8). `typed` is a number written on the sheet by hand, which
  * wins, and the melee and missile totals follow it (H1). Descending AC (A4): the class's target number, which a score's modifier lowers; the to-hit row reads the
@@ -128,7 +132,7 @@ export function attackFigures(input: {
 }): AttackFigures {
   const { filled, direction } = input;
   const descending = direction === 'descending';
-  const label = descending || direction === null ? input.fieldLabel || 'Attack' : input.fieldLabel && !/thac0/i.test(input.fieldLabel) ? input.fieldLabel : 'Attack';
+  const label = attackLabelOf(direction, input.fieldLabel);
   const base = num(filled.attack);
   const show = (n: number) => (direction === null ? String(n) : descending ? acNumber(n) : signed(n));
   const typed = input.typed?.trim() ? input.typed.trim() : null;

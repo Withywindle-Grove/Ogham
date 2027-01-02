@@ -4,9 +4,14 @@
   align-items: center;
   gap: var(--space-3);
   margin: 0;
+  color: var(--book-label);
   font-family: var(--font-heading);
   font-size: var(--text-24);
   font-weight: var(--weight-bold);
+}
+
+.door-pop__state > .icon {
+  color: var(--ink);
 }
 
 .door-pop {
@@ -15,9 +20,14 @@
   gap: var(--space-4);
 }
 
-/* The Button group's row (la-4), its buttons a step taller. */
+.door-pop .obstacle-block__words {
+  font-size: var(--text-weather-line);
+}
+
+/* The Button group's row (la-4), its buttons as high as any pop-up's foot. */
 .door-pop__acts > .button-group > button {
-  min-block-size: var(--tap-step);
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-weather-line);
   padding-inline: var(--space-2);
 }
 

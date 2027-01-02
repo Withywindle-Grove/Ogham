@@ -319,6 +319,32 @@ describe('one Undo', () => {
   });
 });
 
+describe('the ground a move enters (#2808)', () => {
+  // Purpose: the database lets the move write the entered hex's terrain on the travel row in its own request, its one Undo
+  // puts the old terrain back, and no player reads a line of either: that line stays the GM's alone.
+  it.each(['Move on', 'Where now?'])('%s stores the hex’s terrain; one Undo puts the old one back; no player reads it', async (way) => {
+    const t = await freshTable();
+    const trip = must(await world.admin.from('expeditions').select('id').eq('campaign_id', t.campaignId).single()).id as string;
+    must(await world.admin.from('travel_groups').insert({ campaign_id: t.campaignId, expedition_id: trip, group_number: 1, day: 0, total: 12, terrain_id: 'bog', route_id: 'old-road' }).select());
+    const row = async () => must(await world.admin.from('travel_groups').select('terrain_id, route_id, total, spent').eq('campaign_id', t.campaignId).single());
+    const was = await row();
+    const ground = { expeditionId: trip, terrainId: 'crag' };
+    const requestId = crypto.randomUUID();
+    if (way === 'Move on') await ok(as(world.gm, moveOn, await rowing(t, 1, { ground }), requestId));
+    else await ok(as(world.gm, setPlace, { campaignId: t.campaignId, group: 1, name: '', placeId: t.gallery, ground }, requestId));
+    expect(await row()).toEqual({ ...was, terrain_id: 'crag' });
+    const lines = await eventsOf(requestId);
+    expect(lines.filter((e) => e.target_table === 'travel_groups')).toHaveLength(1);
+    const visit = lines.find((e) => e.target_table === 'group_places' && e.before === null)!;
+    await ok(as(world.gm, undoChange, { campaignId: t.campaignId, eventId: visit.id as string, authorUserId: world.gm.id }));
+    expect(await row()).toEqual(was);
+    expect((await visitOf(t.campaignId)).map((v) => v.place_id)).toEqual([t.stair]);
+    const read = async (person: Person) => must(await person.db.from('events').select('id').eq('campaign_id', t.campaignId).eq('target_table', 'travel_groups').not('before', 'is', null)).length;
+    expect(await read(world.gm)).toBe(2);
+    expect(await read(world.playerA)).toBe(0);
+  });
+});
+
 describe('who may', () => {
   it("a player and an outsider can't move the party: through the app, the function, or the table", async () => {
     const t = await freshTable();

@@ -62,6 +62,32 @@ describe('which door is which way', () => {
       expect(ground(doors, ...ways)).toEqual([{ door: 0, route: 'a', hidden: true }, { door: 1, route: 'b', hidden: true }]);
   });
 
+  it('ties the secret doors round a hidden stair’s own steps to it, so that showing the stair finds them', () => {
+    // Purpose (#1864): on a level that the app draws, a hidden stair stands behind secret doors, and its door point is on
+    // the other level or nowhere. With a guess alone, nobody would ever find those doors.
+    const doors = [door(2), door(4, true), door(7, true)];
+    const steps = [{ route: 'down', squares: { x0: 4, y0: 0, x1: 5, y1: 1 } }];
+    const drawn = (...routes: ReturnType<typeof way>[]) => doorTies(doors, 'gt-ground', PLACES, routes, steps);
+    for (const more of [{}, { door: { x: 30, y: 0.5 } }]) {
+      // From the cellar up to here: a point, where it has one, is written on the cellar.
+      const ties = drawn(way('down', { type: 'stairs', hidden: true, from: 'gt-cistern', to: 'gt-store', ...more }));
+      expect(ties).toEqual([{ door: 1, route: 'down', hidden: true }]);
+      expect([...unfoundDoors(doors, ties, new Set())]).toEqual([1, 2]);
+      expect([...unfoundDoors(doors, ties, new Set(['down']))]).toEqual([2]);
+    }
+    // A door that another way names by its point is that way's.
+    const other = drawn(way('down', { type: 'stairs', hidden: true }), way('b', { ...at(4), hidden: true }));
+    expect(other).toEqual([{ door: 1, route: 'b', hidden: true }]);
+    // A hidden way that the app can't place guesses at the other doors only, whichever comes first.
+    const lostDoor = way('a', { type: 'secret' });
+    const down = way('down', { type: 'stairs', hidden: true });
+    for (const ways of [[lostDoor, down], [down, lostDoor]]) expect(drawn(...ways).map((t) => [t.door, t.route, !!t.guess])).toEqual([[0, 'a', true], [1, 'down', false], [2, 'a', true]]);
+    // A point here that misses every door takes nothing from the steps.
+    expect(drawn(way('down', { ...at(5.9), type: 'stairs', hidden: true })).filter((t) => !t.guess)).toEqual([{ door: 1, route: 'down', hidden: true }]);
+    // A way the pack does not hide has no secret doors of its own.
+    expect(drawn(way('down', { type: 'stairs' }))).toEqual([]);
+  });
+
   it('ties a hidden door with no point to every door that no other way names by its point', () => {
     // Purpose: the app can't tell which door is its own; a door another way names isn't, whichever way comes first. A
     // hidden path or stair is no door, and hides none.

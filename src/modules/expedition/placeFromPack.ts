@@ -20,7 +20,7 @@ import { PLACE_TYPES } from './placeTree.ts';
 import { fromPackSentence } from './placeLog.ts';
 import { regionOfPlace } from './placeRegion.ts';
 
-export { alsoTablesOf, regionalTablesOf, regionalTablesOfRulesSets, regionOfPlace } from './placeRegion.ts';
+export { alsoTablesOf, hexTablesOf, regionalTablesOf, regionalTablesOfRulesSets, regionOfPlace } from './placeRegion.ts';
 
 /**
  * A pack's location as players may read it (a CampaignEntry of kind `location`): what a place is made from, read ahead

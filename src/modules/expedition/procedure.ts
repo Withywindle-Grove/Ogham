@@ -21,6 +21,7 @@ import { tickTimer, type StatusTimer } from './statusTimer.ts';
 import { runsNow, type TownSwitches } from './townSwitches.ts';
 import { usableActivities, type Usable } from './activities.ts';
 import type { PartyMember } from './partyModifiers.ts';
+import type { HexTables } from './placeRegion.ts';
 import { wayOfMethod, type WayOfExploring } from './wayOfExploring.ts';
 
 export interface Situation {
@@ -28,6 +29,8 @@ export interface Situation {
   season?: string | null;
   specialSeasons?: readonly string[];
   terrainId?: string | null;
+  /** The terrain the encounter checks use in `terrainId`'s place: that of the hex being entered (`enteringHex`). Absent: the same one. */
+  encounterTerrainId?: string | null;
   routeType?: string | null;
   region?: string | null;
   /** The tables the place names beside its region's (`alsoTablesOf`; #2434); null: the pack's place is unread. */
@@ -386,6 +389,12 @@ function checkContext(expedition: Expedition) {
   };
 }
 
+/** The context of this check: an encounter check's with the terrain of the hex being entered, when there is one (#2805). */
+function contextOf(expedition: Expedition, ctx: ReturnType<typeof checkContext>, check: Check, icon: Icon, source: 'mode' | 'location') {
+  const entered = expedition.situation?.encounterTerrainId;
+  return entered !== undefined && (source === 'location' || isEncounterCheck(check, icon)) ? { ...ctx, terrain: terrainOf(expedition.mode, entered) } : ctx;
+}
+
 /** One step of the procedure, or a jump with no step of its own (`runProcedure` false: timers only). */
 function run(expedition: Expedition, from: number, to: number, runProcedure: boolean): Advance {
   const { mode, rules, units, startedAt } = expedition;
@@ -415,7 +424,7 @@ function run(expedition: Expedition, from: number, to: number, runProcedure: boo
     const again = ran.has(key);
     ran.add(key);
     if (!again && (source === 'location' || isEncounterCheck(check, icon))) encounterRan = true;
-    return { count, again, ...checkPrompt(check, icon, rules, ctx) };
+    return { count, again, ...checkPrompt(check, icon, rules, contextOf(expedition, ctx, check, icon, source)) };
   };
   const promptFor = (check: Check, icon: Icon, source: 'mode' | 'location', stepId: string | null): Prompt | null => {
     const found = runCheck(check, icon, source);
@@ -574,13 +583,20 @@ export function checkNow(expedition: Expedition): Pick<Advance, 'prompts' | 'rem
   const wandering: { check: Check; icon: Icon; source: 'mode' | 'location' }[] = located
     ? runsNow(sit.locationCheck!.onlyWhen, sit.switches) && atThisHour(sit.locationCheck!) ? [{ check: sit.locationCheck!, icon: 'encounter', source: 'location' }] : []
     : checks.filter(({ check, icon }) => isEncounterCheck(check, icon) && atThisHour(check));
-  const prompts: Prompt[] = wandering.map(({ check, icon, source }) => ({ kind: 'check', stepId: null, source, count: 1, again: false, ...checkPrompt(check, icon, expedition.rules, ctx) }));
+  const prompts: Prompt[] = wandering.map(({ check, icon, source }) => ({ kind: 'check', stepId: null, source, count: 1, again: false, ...checkPrompt(check, icon, expedition.rules, contextOf(expedition, ctx, check, icon, source)) }));
   const reminders: Due[] = prompts.length
     ? []
     : (expedition.reminders ?? [])
         .filter((s) => s.kind === 'check' && s.encounterCheck)
         .map((s) => ({ id: s.id, name: s.name, kind: s.kind, group: s.group ?? 'gm', count: 1, nextAt: nextAfter(s.anchor, s.interval, expedition.now) }));
   return { prompts, reminders, rest: null, to: expedition.now };
+}
+
+/** The engine for a move into another hex: its encounter checks use the tables and the chance of the hex entered, not of the one left (#2805). */
+export function enteringHex<E extends Expedition>(expedition: E, hex: HexTables | null): E {
+  if (!hex) return expedition;
+  const { terrainId, ...tables } = hex;
+  return { ...expedition, situation: { ...expedition.situation, ...tables, encounterTerrainId: terrainId } };
 }
 
 /** The mode's one main advance (Next turn, or its own step): the procedure runs once. Null when the step can't be read. */

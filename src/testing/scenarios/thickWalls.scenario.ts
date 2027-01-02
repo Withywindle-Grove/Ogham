@@ -12,7 +12,8 @@ import type { Scenario, ScenarioContext } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20270102001070_maps_1590_1619_1863.sql';
 const BORDER_MIGRATION = 'supabase/migrations/20270102001350_maps_2619_border_doors.sql';
-const mirrors = { rule: `private.wall_edges in ${MIGRATION}, public.level_for_players in ${BORDER_MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' };
+const READ_MIGRATION = 'supabase/migrations/20270102002180_maps_1865_drawn_before_sent.sql';
+const mirrors = { rule: `private.wall_edges in ${MIGRATION}, public.level_for_players in ${READ_MIGRATION}`,test: 'supabase/tests/scenarios.test.ts (this scenario)' };
 
 /** A wall of the file from one point to another, cut into pieces as the app cuts it. */
 const line = (x0: number, y0: number, x1: number, y1: number): GridWall[] => wallPieces([{ from: { x: x0, y: y0 }, to: { x: x1, y: y1 } }], SIZE.width, SIZE.height);
@@ -109,7 +110,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: 'a secret door in the map’s own border, where the file draws no wall, is sent as a door once its way is shown',
-    mirrors: { ...mirrors, rule: `public.level_for_players in ${BORDER_MIGRATION}` },
+    mirrors: { ...mirrors, rule: `public.level_for_players in ${READ_MIGRATION}` },
     async run(ctx) {
       const hatch: GridDoor = { line: [[4.1, 0], [4.9, 0]], squares: [[4, 0]], closed: true, secret: true };
       const toMoor: Entry = { ...CISTERN_WAY, id: 'gt-hatch', to: 'gt-moor', door: { x: 4.5, y: 0 } };
