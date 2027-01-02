@@ -59,6 +59,7 @@ export function PlayersTopTiles({
   people,
   caller,
   own,
+  watching = false,
   gm,
   view,
   ownLight = null,
@@ -72,6 +73,8 @@ export function PlayersTopTiles({
   caller: string | null;
   /** The player's own character in this page's group, for whose group they call a vote (#2495); null for none. */
   own: Pick<SuggestPerson, 'id' | 'ownerUserId'> | null;
+  /** This Scene's player only watches the group (ssc-4; 108-1b; #2685): no Vote, and Notes takes its place. */
+  watching?: boolean;
   /** The campaign's GM looks (his view as a player): he may choose the caller here. */
   gm: boolean;
   view: PlayersSceneFactsView | null;
@@ -162,8 +165,8 @@ export function PlayersTopTiles({
       {open && gm && <CallerPicker db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setOpen(false)} onChoose={(id) => void choose(id)} />}
       {open && notesOf && (
         <RaisedTiles columns={2} label="Caller">
-          <RaisedTile icon={<Icon name="vote" size={TILE_ICON} />} tone="people" word="Vote" onClick={() => void callVote()} />
-          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} tone="rules" word="Notes" onClick={() => setWriting(true)} />
+          {!watching && <RaisedTile icon={<Icon name="vote" size={TILE_ICON} />} tone="people" word="Vote" onClick={() => void callVote()} />}
+          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} tone="rules" word="Notes" wide={watching} onClick={() => setWriting(true)} />
         </RaisedTiles>
       )}
       {writing && notesOf && <PlayerNotesSheet db={db} user={user} campaignId={campaignId} reads={notesOf === 'own' ? null : notesOf.player} onClose={() => setWriting(false)} />}

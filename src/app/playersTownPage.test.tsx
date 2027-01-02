@@ -10,7 +10,7 @@
 //   * none of the Scene's Caller, Light, Rules, Move on or Next turn;
 //   * the map: the town's shared one; else Places where a place is known; else a grey Map that says so;
 //   * a character moved to an inn has that inn's page, and the other player keeps the town's;
-//   * one who stays while the party is away keeps the town, without the party's map; one on an expedition into it has the page;
+//   * one who stays while the party is away keeps the town and its map, without the party's map; one on an expedition into it has the page;
 //   * an eye shut again takes its words off; offline the page stays, with a mark;
 //   * the GM's view as the player shows the same page.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -22,6 +22,7 @@ import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts'
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
 import { forgetPackPlaces, setPlace, toPlace } from '../modules/expedition/placePlay.ts';
 import { showTownPlace } from '../modules/expedition/townPlaces.ts';
+import { loadTownSpots } from '../modules/expedition/townSpots.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { goOnline } from '../testing/goOnline.ts';
@@ -59,6 +60,12 @@ const TOWN = {
     },
   },
 };
+// The spots' own read, watched: which town it is asked of.
+vi.mock('../modules/expedition/townSpots.ts', async (original) => {
+  const real = await original<typeof import('../modules/expedition/townSpots.ts')>();
+  return { ...real, loadTownSpots: vi.fn(real.loadTownSpots) };
+});
+
 const LOFT = { id: 'net-loft', name: 'The Net Loft', key: '3', type: 'location', parentId: 'reedmouth', offers: 'shop', gm: { text: { blocks: [{ id: 'nets', p: 'Nets hang from every beam.' }] } } };
 const HUT = { id: 'heron-hut', name: 'Heron Hut', type: 'location', gm: { text: { blocks: [{ id: 'door', p: 'The door is tied with reed.' }] } } };
 
@@ -304,10 +311,13 @@ describe('a player’s page of a town', () => {
     for (const secret of ['Net Loft', 'Nets hang']) expect(document.body.innerHTML).not.toContain(secret);
   });
 
-  // Purpose (TWN1, #2245): the one who stays reads the town; the party's map and Scene are not theirs. The other travels.
-  it('keeps the town for one who stays while the party is away', async () => {
+  // Purpose (TWN1, TWN14, #2245, #2751): the one who stays reads the town and its map, with the spots told to them; the
+  // party's map and Scene are not theirs. The other travels.
+  it('keeps the town and its map for one who stays while the party is away', async () => {
     await show('streets');
+    addMap('reedmouth', 'Reedmouth, drawn');
     await end();
+    const asked = vi.mocked(loadTownSpots);
     await go('jo', 'place:net-loft');
     await go('jo', null);
     const ash = world.tables.actors.find((a) => a.id === people.jo.actor)!;
@@ -316,8 +326,12 @@ describe('a player’s page of a town', () => {
     ash.status = 'active';
     addMap('heron-hut', 'The hut, drawn');
     await show('door', 'heron-hut');
-    await openAs('jo');
-    expect(document.querySelector('.map-tile')).toBeNull();
+    const jo = await openAs('jo');
+    await waitFor(() => expect(document.querySelectorAll('.map-tile')).toHaveLength(1));
+    await jo.click(await within(document.querySelector<HTMLElement>('.town-page__map')!).findByRole('button', { name: /map/i }));
+    // The spots are asked of the town they stay in, not of the group.
+    await waitFor(() => expect(asked.mock.calls.at(-1)?.[4]).toBe(placeRow('reedmouth').id));
+    await jo.keyboard('{Escape}');
     for (const secret of ['Heron Hut', 'tied with reed', 'The hut, drawn']) expect(document.body.innerHTML).not.toContain(secret);
     cleanup();
     world.signInAs(people.sam.user);

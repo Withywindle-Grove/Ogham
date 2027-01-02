@@ -122,7 +122,7 @@ describe("the players' map, as the database sends it (P5)", () => {
     await showHere();
     expect(await raw(world.playerA)).toEqual([]);
     await eye(true);
-    expect(await raw(world.playerA)).toEqual([{ group_number: 1, asset_id: assetId, title: CHART }]);
+    expect(await raw(world.playerA)).toEqual([{ group_number: 1, asset_id: assetId, title: CHART, town: null }]);
     expect(await loadPlayersMaps(asDb(world.playerA), campaignId)).toEqual(new Map([[1, { assetId, title: CHART }]]));
     const everything = JSON.stringify(await raw(world.playerA));
     for (const never of ['drowned-harbour', 'the-jetty', 'harbour-chart', CHART_ALT, 'p. 12', 'maps/']) expect(everything, never).not.toContain(never);
@@ -135,13 +135,13 @@ describe("the players' map, as the database sends it (P5)", () => {
   it('stays through a move to a place not shown, is the one copy at the next Location, and none where there is no map', async () => {
     await eye(true);
     await goTo('the-wreck', false);
-    expect(await raw(world.playerA)).toEqual([{ group_number: 1, asset_id: assetId, title: CHART }]);
+    expect(await raw(world.playerA)).toEqual([{ group_number: 1, asset_id: assetId, title: CHART, town: null }]);
     await goTo('the-wreck', true);
-    expect(await raw(world.playerA)).toEqual([{ group_number: 1, asset_id: assetId, title: CHART }]);
+    expect(await raw(world.playerA)).toEqual([{ group_number: 1, asset_id: assetId, title: CHART, town: null }]);
     await goTo('salt-flats', true);
     expect(await raw(world.playerA)).toEqual([]);
     await goTo('the-jetty', true);
-    expect(await raw(world.playerA)).toEqual([{ group_number: 1, asset_id: assetId, title: CHART }]);
+    expect(await raw(world.playerA)).toEqual([{ group_number: 1, asset_id: assetId, title: CHART, town: null }]);
   });
 
   // Purpose: another group's map, shown to that group with its eye open, reaches that group's player and never player A,
@@ -156,9 +156,9 @@ describe("the players' map, as the database sends it (P5)", () => {
     await ok(as(world.gm, setPlaceMap, { campaignId, place: (await loadGroupPlaces(asDb(world.gm), campaignId, tripId))!.get(2)!.place!, assetId: weirMap }));
     await ok(as(world.gm, shareMap, { campaignId, assetId: weirMap, shown: true }));
     // Player B's group reads its own map (the read works for them), and nothing of group 1's.
-    expect(await raw(world.playerB)).toEqual([{ group_number: 2, asset_id: weirMap, title: 'The Heron Weir, a sketch' }]);
+    expect(await raw(world.playerB)).toEqual([{ group_number: 2, asset_id: weirMap, title: 'The Heron Weir, a sketch', town: null }]);
     // Player A's group reads its own (the harbour chart, eye open since the last test), never the weir's.
-    expect(await raw(world.playerA)).toEqual([{ group_number: 1, asset_id: assetId, title: CHART }]);
+    expect(await raw(world.playerA)).toEqual([{ group_number: 1, asset_id: assetId, title: CHART, town: null }]);
     expect(JSON.stringify(await raw(world.playerA))).not.toContain('Heron');
     expect(await raw(world.outsider)).toEqual([]);
   });
@@ -186,7 +186,7 @@ describe("the players' map, as the database sends it (P5)", () => {
     const stepsMap = await ok(as(world.gm, addPlaceMap, { campaignId: otherId, place: visit.place!, title: 'The Salt Steps, a sketch', image: new Blob(['a sketch'], { type: 'image/png' }) }));
     await ok(as(world.gm, setPlaceMap, { campaignId: otherId, place: (await loadGroupPlaces(asDb(world.gm), otherId, trip.id))!.get(1)!.place!, assetId: stepsMap }));
     await ok(as(world.gm, shareMap, { campaignId: otherId, assetId: stepsMap, shown: true }));
-    expect(await raw(world.playerB, otherId)).toEqual([{ group_number: 1, asset_id: stepsMap, title: 'The Salt Steps, a sketch' }]);
+    expect(await raw(world.playerB, otherId)).toEqual([{ group_number: 1, asset_id: stepsMap, title: 'The Salt Steps, a sketch', town: null }]);
     expect(await raw(world.playerA, otherId)).toEqual([]);
     expect(await raw(world.outsider, otherId)).toEqual([]);
     await world.admin.from('campaigns').delete().eq('id', otherId);

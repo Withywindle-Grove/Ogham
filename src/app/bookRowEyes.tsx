@@ -32,6 +32,8 @@ export interface BookRowEyesAt {
   placeId: string | null;
   /** Makes that place in the campaign; `key` names it, so its eyes stay the same ones once it is made. */
   make?: { key: string; place: () => Promise<CommandResult<{ id: string }>> };
+  /** Read ahead, at a place inside a town (#2751): makes it in the campaign before its first open eye, so that the arrival in the town can show its lines. */
+  first?: (() => Promise<CommandResult<{ id: string }>>) | undefined;
   group: number;
 }
 
@@ -79,6 +81,11 @@ export function useBookRowEyes({ db, user, campaignId, at, book, explain }: { db
     const row = { campaignId, group: at.group, rowId, ...(tableRow === null ? {} : { tableRow }) };
     const ahead = at.placeId === null && !at.make;
     const tap = async (show: boolean) => {
+      if (ahead && show && at.first && !made.current.has(here(at))) {
+        const first = await at.first();
+        if (!first.ok) return first;
+        made.current.set(here(at), first.value.id);
+      }
       if (ahead) return runCommand(registry, db, user, show ? readyBookRow : unreadyBookRow, { ...row, ...book });
       const place = await placeOf(at);
       if (!place.ok) return place;

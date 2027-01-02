@@ -218,6 +218,6 @@ describe("a pack's map tied to its places with no tap (Francis, 2026-11-24)", ()
 
     // The eye opened: now (and only now) the player's group reads it.
     await ok(as(world.gm, shareMap, { campaignId, assetId, shown: true }));
-    expect(must(await world.playerA.db.rpc('map_for_players', { campaign: campaignId }))).toEqual([{ group_number: 1, asset_id: assetId, title: 'The Drowned Harbour' }]);
+    expect(must(await world.playerA.db.rpc('map_for_players', { campaign: campaignId }))).toEqual([{ group_number: 1, asset_id: assetId, title: 'The Drowned Harbour', town: null }]);
   }, 180_000);
 });

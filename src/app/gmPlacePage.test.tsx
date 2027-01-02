@@ -1066,6 +1066,57 @@ describe('the trail and reading ahead (SB5)', () => {
     expect(reads()).toBe(1);
   });
 
+  // Purpose (review of #2751, finding 3): the first open eye ahead inside a town that cannot make the place says so, goes
+  // back to shut, and leaves nothing waiting; the next tap tries again.
+  it('reading ahead inside a town, an eye whose place cannot be made says why and stays shut', async () => {
+    const town = { id: 'reed-town', name: 'Reed Town', type: 'location', parentId: 'saltwick', settlement: { size: 'Village' } };
+    const inn = { id: 'eel-inn', key: '4', name: 'The Eel Inn', type: 'location', parentId: 'reed-town', gm: { text: { blocks: [{ p: 'A low room with a wet floor.', id: 'floor' }] } } };
+    for (const data of [town, inn]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt({ ...ANCHORAGE, id: 'anchorage' });
+    page(trip, row);
+    const areas = await openSheet(user, 'Saltwick Island', 'Areas');
+    await user.click(within(areas).getByRole('button', { name: /Reed Town/ }));
+    await user.click(await screen.findByRole('button', { name: /The Eel Inn/ }));
+    const card = await screen.findByRole('region', { name: 'Reading ahead: 4. The Eel Inn' });
+    const eye = () => within(card).findByRole('switch', { name: /A low room/ });
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    const made = vi.spyOn(world.db as unknown as { rpc: typeof rpc }, 'rpc').mockImplementation((name, args) => (name === 'make_place_from_pack' ? Promise.resolve({ data: null, error: { message: 'That place could not be made.', code: 'P0001' } }) : rpc(name, args)));
+    await user.click(await eye());
+    expect(await screen.findByText(/That place could not be made\./)).toBeTruthy();
+    await waitFor(async () => expect((await eye()).getAttribute('aria-checked')).toBe('false'));
+    expect(world.tables.place_rows_ahead).toEqual([]);
+    made.mockRestore();
+    await user.click(await eye());
+    await waitFor(() => expect(world.tables.place_rows_ahead.map((r) => [r.row_id, r.waiting])).toEqual([['floor', true]]));
+  });
+
+  // Purpose (#2751, point 4): the first eye opened ahead at a place inside a town makes that place in the campaign, once,
+  // so that the arrival in the town can open the line; the eye stands open on that page after it, and the line no longer
+  // waits. At a place that is in no town nothing is made (the test above reads the places' count).
+  it('reading ahead inside a town, the first open eye makes the place, and the arrival in the town opens the line', async () => {
+    const town = { id: 'reed-town', name: 'Reed Town', type: 'location', parentId: 'saltwick', settlement: { size: 'Village' } };
+    const inn = { id: 'eel-inn', key: '4', name: 'The Eel Inn', type: 'location', parentId: 'reed-town', gm: { text: { blocks: [{ p: 'A low room with a wet floor.', id: 'floor' }, { p: 'The stove smokes.', id: 'stove' }] } } };
+    for (const data of [town, inn]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt({ ...ANCHORAGE, id: 'anchorage' });
+    page(trip, row);
+    const areas = await openSheet(user, 'Saltwick Island', 'Areas');
+    await user.click(within(areas).getByRole('button', { name: /Reed Town/ }));
+    await user.click(await screen.findByRole('button', { name: /The Eel Inn/ }));
+    const card = await screen.findByRole('region', { name: 'Reading ahead: 4. The Eel Inn' });
+    const eye = (words: RegExp) => within(card).findByRole('switch', { name: words });
+    const inns = () => world.tables.places.filter((p) => p.pack_entry_id === 'eel-inn');
+    expect(inns()).toEqual([]);
+    await user.click(await eye(/^Show players: A low room/));
+    await user.click(await eye(/^Show players: The stove/));
+    await waitFor(() => expect(world.tables.place_rows_ahead.map((r) => [r.row_id, r.waiting])).toEqual([['floor', true], ['stove', true]]));
+    expect([inns().length, world.tables.place_row_shows]).toEqual([1, []]);
+    await partyAt(town, trip);
+    expect(world.tables.place_rows_ahead.some((r) => r.waiting)).toBe(false);
+    expect(world.tables.place_row_shows.map((s) => [s.place_id, s.group_number, s.row_id, s.shown])).toEqual([[inns()[0]!.id, 0, 'floor', true], [inns()[0]!.id, 0, 'stove', true]]);
+  });
+
   // Purpose (#1671, #2388): reading ahead, a tap on a danger box or on a treasure's opens a pop-up that says to do it once
   // the party arrives (never a disabled button). Nothing is written.
   it('reading ahead, a tap on a danger box or a treasure’s explains in a pop-up and writes nothing', async () => {

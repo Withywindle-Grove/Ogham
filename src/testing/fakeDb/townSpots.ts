@@ -1,10 +1,10 @@
 // The stand-in's copy of where the places that a player can name stand on the town's map they are shown (#2250). The map,
 // the town and the names are the stand-in's own three reads, as the database's are its three; held to the database by
 // src/testing/scenarios/townSpots.scenario.ts. The copy, checked by the function-lineage check:
-// mirrors: public.town_spots_for_players from 20270102002000_town_2250_spots_on_the_map.sql
+// mirrors: public.town_spots_for_players from 20270102002230_town_2751_stayers_map_and_eyes.sql
 
 type Row = Record<string, unknown>;
-type Tables = Record<'assets' | 'library_entries' | 'library_entry_secrets', Row[]>;
+type Tables = Record<'assets' | 'places' | 'library_entries' | 'library_entry_secrets', Row[]>;
 
 const onPicture = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 100;
 
@@ -24,7 +24,8 @@ export function townSpots(tables: Tables, { shownMaps, townOfGroup, namesTo, key
     shownMaps(campaign, as_player).flatMap((shown) => {
       const copy = tables.assets.find((a) => a.id === shown.asset_id);
       const map = tables.library_entries.find((e) => e.id === copy?.map_entry_id && e.kind === 'map');
-      const town = townOfGroup(campaign, Number(shown.group_number));
+      // The town of the group, or the one where the reader's character stays (#2751).
+      const town = shown.town ? tables.places.find((p) => p.id === shown.town) : townOfGroup(campaign, Number(shown.group_number));
       if (!map || !town || town.pack_id !== map.pack_id) return [];
       const { pins } = { ...((map.data ?? {}) as Row), ...((tables.library_entry_secrets.find((s) => s.id === map.id)?.data ?? {}) as Row) };
       const pinned = (Array.isArray(pins) ? (pins as (Row | null)[]) : []).flatMap((pin) =>
@@ -36,7 +37,7 @@ export function townSpots(tables: Tables, { shownMaps, townOfGroup, namesTo, key
         .sort()
         .flatMap((key) => {
           const pin = pinned.find((p) => p.key === key);
-          return pin ? [{ group_number: shown.group_number, entry_key: key, x: pin.x, y: pin.y }] : [];
+          return pin ? [{ group_number: shown.group_number, entry_key: key, x: pin.x, y: pin.y, stays_in: shown.town ?? null }] : [];
         });
     });
 }

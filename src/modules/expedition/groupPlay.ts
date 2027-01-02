@@ -18,6 +18,15 @@ export async function loadGroupMembers(db: Db, campaignId: string): Promise<Grou
 }
 
 /**
+ * The group a player watches since their only character died (ssc-1; #2685), or null: nobody's, and when it couldn't be
+ * read. `asPlayer`: that player's, for the campaign's GM.
+ */
+export async function loadWatchedGroup(db: Db, campaignId: string, asPlayer?: string): Promise<number | null> {
+  const { data, error } = await db.rpc('watched_group', { campaign: campaignId, ...(asPlayer === undefined ? {} : { as_player: asPlayer }) });
+  return !error && typeof data === 'number' ? data : null;
+}
+
+/**
  * The groups Move on counts, as public.move_between_places counts them: the party's own, group 1, and each group an
  * approved, active character or hireling is in. A group that joined up keeps its last visit open, so an open visit
  * (`visited`: their group numbers) alone says nothing of who is there. Null if it couldn't be loaded. With group 1's

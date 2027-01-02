@@ -5,7 +5,7 @@ import { askCoins, cancelCoins, giveCoins, storeCoins, takeCoins } from '../../m
 import { sentences } from './buying.ts';
 import { CHANGER, type Changing } from './changing.ts';
 import { everything } from './heron.ts';
-import { logRead, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { logRead, newParts, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { everyRead } from './stiltMarket.ts';
 import { ask, cancel, done, give, morning, readStore, readStores, refTo, store, storing, take, these, time, undo, WREN } from './storing.ts';
 
@@ -37,7 +37,7 @@ export const scenarios: Scenario[] = [
       const m = await storing(ctx);
       let before = await allOf(ctx, 'playerB', m);
       const same = async (when: string) => {
-        for (const [at, text] of (await allOf(ctx, 'playerB', m)).entries()) expect(text.split(/(?=[{[])/).filter((part) => !before[at]!.includes(part)), `read ${at}, ${when} (${ctx.side})`).toEqual([]);
+        for (const [at, text] of (await allOf(ctx, 'playerB', m)).entries()) expect(newParts(before[at]!, text),`read ${at}, ${when} (${ctx.side})`).toEqual([]);
       };
       const deposit = await done(ctx, store(ctx, 'playerA', these(m, 61)));
       await same('stored');

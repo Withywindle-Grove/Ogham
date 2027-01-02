@@ -5,9 +5,10 @@
 // mirrors: private.entry_id_now from 20270102001572_scene_2388_eyes_ahead.sql
 // mirrors: private.rows_shown_at from 20270102001730_town_2244_eyes.sql
 // mirrors: public.place_rows_ready from 20270102001572_scene_2388_eyes_ahead.sql
-// mirrors: public.ready_place_row from 20270102001572_scene_2388_eyes_ahead.sql
+// mirrors: public.ready_place_row from 20270102002230_town_2751_stayers_map_and_eyes.sql
 // mirrors: private.show_ways_of_row from 20270102001572_scene_2388_eyes_ahead.sql
-// mirrors: private.show_rows_ahead from 20270102001730_town_2244_eyes.sql
+// mirrors: private.places_opened_at from 20270102002230_town_2751_stayers_map_and_eyes.sql
+// mirrors: private.show_rows_ahead from 20270102002230_town_2751_stayers_map_and_eyes.sql
 // mirrors: private.take_rows_ahead_back from 20270102001572_scene_2388_eyes_ahead.sql
 import { keyedName } from '../../modules/expedition/placeTree.ts';
 import { liveShows, locationNow, placeInTown, rowMoment, rowWords, type BookRowTables } from './bookRowShows.ts';
@@ -57,11 +58,22 @@ export function rowsAhead<Tag>(tables: RowsAheadTables, parts: RowsAheadParts<Ta
       return !!place && s.campaign_id === campaign && [0, group].includes(Number(s.group_number)) && s.shown === true && live(s) && idNow(pack, place.pack_entry_id) === entry;
     });
 
-  /** The group stands at the place of this row now. */
+  /** private.places_opened_at: the place, and in a town every place inside that town, each by the id its entry has now. */
+  const openedAt = (here: Row): { place: Row; entry: string }[] => {
+    const own = { place: here, entry: idNow(here.pack_id, here.pack_entry_id) };
+    const isTown = here.safety != null || here.settlement != null;
+    const town = isTown ? own.entry : placeInTown(tables, here) ? idNow(here.pack_id, here.pack_parent_id) : null;
+    const inside = tables.places
+      .filter((p) => town !== null && p.campaign_id === here.campaign_id && p.pack_id === here.pack_id && !p.undone && p.id !== here.id && p.pack_entry_id && p.pack_parent_id != null && idNow(p.pack_id, p.pack_parent_id) === town)
+      .map((place) => ({ place, entry: idNow(place.pack_id, place.pack_entry_id) }));
+    return [own, ...inside.filter((p) => p.entry !== own.entry)];
+  };
+
+  /** The group is where this row opens now: at its place, or in the town that the place is in. */
   const isThere = (a: Row) => {
     const visit = parts.currentVisit(a.campaign_id, Number(a.group_number));
     const here = visit && tables.places.find((p) => p.id === visit.place_id && p.pack_id === a.pack_id);
-    return !!here && idNow(a.pack_id, here.pack_entry_id) === idNow(a.pack_id, a.pack_entry_id);
+    return !!here && openedAt(here).some((o) => o.entry === idNow(a.pack_id, a.pack_entry_id));
   };
 
   const rpcs = {
@@ -132,11 +144,11 @@ export function rowsAhead<Tag>(tables: RowsAheadTables, parts: RowsAheadParts<Ta
 
   /** The trigger show_rows_ahead: a group's new visit shows it what waits there. */
   function arrived(visit: Row, tag: Tag) {
-    const place = tables.places.find((p) => p.id === visit.place_id);
-    if (!place?.pack_id || !place.pack_entry_id) return;
-    const entry = idNow(place.pack_id, place.pack_entry_id);
+    const here = tables.places.find((p) => p.id === visit.place_id);
+    if (!here?.pack_id || !here.pack_entry_id) return;
     const group = Number(visit.group_number);
-    for (const ahead of ofGroup(visit.campaign_id, place.pack_id, entry, group).filter((a) => a.waiting)) {
+    const opened = openedAt(here).flatMap(({ place, entry }) => ofGroup(visit.campaign_id, here.pack_id, entry, group).filter((a) => a.waiting).map((ahead) => ({ ahead, place, entry })));
+    for (const { ahead, place, entry } of opened) {
       const tapped = (ahead.table_row as number | null) ?? null;
       // In a town the row is open to everyone, under the number 0 (#2244).
       const target = placeInTown(tables, place) ? 0 : group;

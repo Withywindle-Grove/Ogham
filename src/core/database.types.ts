@@ -10540,6 +10540,10 @@ export type Database = {
           place_number: string
         }[]
       }
+      watched_group: {
+        Args: { as_player?: string; campaign: string }
+        Returns: number
+      }
       places_to_suggest: {
         Args: { as_player?: string; campaign: string }
         Returns: {
@@ -13285,6 +13289,7 @@ export type Database = {
               asset_id: string
               group_number: number
               title: string
+              town: string
             }[]
           }
         | {
@@ -13293,6 +13298,7 @@ export type Database = {
               asset_id: string
               group_number: number
               title: string
+              town: string
             }[]
           }
       map_ways_for_players: {
@@ -15851,6 +15857,7 @@ export type Database = {
         Returns: {
           entry_key: string
           group_number: number
+          stays_in: string
           x: number
           y: number
         }[]
