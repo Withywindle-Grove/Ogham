@@ -6,14 +6,12 @@
 //     (the picture is made smaller as a pack's map is, MAP_SIZE on its longest side), the walls cut into pieces of one
 //     square (DM-C's note: the players' read sends a piece only beside a square they know, so a long wall never shows
 //     its whole line into the dark), and the doors, each with the squares it touches, the pack's secret ones marked;
-//   * the pack's secret doors on a level (07 §3 `door`), and the GM's read of a level's file (the pack's `vtt` block,
-//     its routes, and whether the level keeps a grid already).
-// Pure but for the two reads at the end. Every example is invented.
-import type { Db } from '../../core/supabase.ts';
-import { readEntries, rowsOf } from '../library/entryRead.ts';
+//   * whether a file is left out, because the app draws the level better itself (crosshatch-maps CM6; dam-1, dam-4);
+//   * the pack's secret doors on a level (07 §3 `door`). The GM's read of a level's file is levelFileRead.ts's.
+// Pure. Every example is invented.
 import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
-import { doorOfRoute, readDoorPoint, readLevelMap } from './levelMap.ts';
-import { idNow, isHiddenWay, keptAsHidden, ROUTE_FIELDS, withEndsNow } from './packWays.ts';
+import { doorOfRoute, readDoorPoint } from './levelMap.ts';
+import { isHiddenWay } from './packWays.ts';
 import type { Door, SquarePoint, VttPicture, VttRead, Wall } from './vttReader.ts';
 
 type MapRead = Extract<VttRead, { kind: 'map' }>;
@@ -155,6 +153,26 @@ export function levelFileLines(read: MapRead, secrets: readonly SquarePoint[]): 
   ];
 }
 
+// A file that is left out (crosshatch-maps CM6, #1866) --------------------------------------------------------------
+
+/** Under this many of the picture's points a square, a map is blurry (Francis, 2 Jan 2027; dam-4). */
+export const BLURRY_UNDER = 30;
+
+/** The pop-up's line for a file that is left out (146-1, 146-2). */
+export const FILE_BLURRY = 'The app draws this level: the picture is blurry.';
+export const FILE_NO_FIT = 'The app draws this level: the file’s grid doesn’t fit the pack’s.';
+
+/**
+ * Why a picked file is left out on a level whose map the app draws (`drawn`: the pack's squares each way), in the pop-up's
+ * words; null where it is used. The file's own points a square count, so a large map that the app makes smaller when it
+ * keeps it is never blurry. A level that the app doesn't draw (`drawn` null) takes any file: it has no better map.
+ */
+export function fileLeftOut({ grid, origin }: Pick<MapRead, 'grid' | 'origin'>, drawn: { columns: number; rows: number } | null): string | null {
+  if (!drawn) return null;
+  if (grid.columns !== drawn.columns || grid.rows !== drawn.rows || (origin && (origin.x !== 0 || origin.y !== 0))) return FILE_NO_FIT;
+  return grid.pixelsPerSquare < BLURRY_UNDER ? FILE_BLURRY : null;
+}
+
 /** What place.addGrid keeps, but the place and the copy (added by the caller); or the words why it can't be kept. */
 export interface LevelFileGrid {
   width: number;
@@ -215,63 +233,6 @@ export function secretDoorsOn(levelId: string, places: readonly LevelPlace[], ro
     const [from, to] = [data.from, data.to].map((id) => (typeof id === 'string' ? levelOf(id, byId) : null));
     return door && isHiddenWay(data) && (from ?? to) === levelId ? [door] : [];
   });
-}
-
-// The GM's read -------------------------------------------------------------------------------------------------------
-
-/** A level's map file as the GM's place page reads it. */
-export interface LevelFile {
-  /** The file's name, as the pack writes its path's last part ("gull-ground.uvtt"); null on a level that the app draws
-   *  and whose pack names none (#1864). */
-  file: string | null;
-  /** Feet a square from the pack, when it gives one. */
-  squareFeet: number | null;
-  /** The pack's secret doors on this level. */
-  secrets: SquarePoint[];
-  /** The pack writes room outlines on this level. */
-  rooms: boolean;
-  /** The grid the level keeps (place.addGrid or place.drawGrid, not undone) and its feet a square; null when it keeps
-   *  none. `drawn`: the app's own, so a map file can still be added. */
-  grid: { id: string; feet: number; drawn: boolean } | null;
-}
-
-/** Whether the level's page has the tile: for a map file still to add, or for a map whose size the pack doesn't give. */
-export const levelFileShows = ({ file, grid, squareFeet }: LevelFile): boolean => (file !== null && (!grid || grid.drawn)) || (!!grid && !squareFeet);
-
-/**
- * The level's map file: 'none' when the place is not a level with a `vtt` block, or its level names no file and
- * keeps no grid (there is nothing to add; crosshatch-maps CM1); null when it couldn't be read. The GM's
- * alone (a place entry, its routes and the level's grid are the GM's to read).
- */
-export async function loadLevelFile(db: Db, place: { id: string; pack?: { packId: string; entryId: string } | null }): Promise<LevelFile | 'none' | null> {
-  if (!place.pack) return 'none';
-  const { packId, entryId } = place.pack;
-  const [locations, wholeRoutes, openRoutes, grids] = await Promise.all([
-    readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'replaces'], hidden: true }).then(rowsOf),
-    readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS, hidden: true }).then(rowsOf),
-    readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS }).then(rowsOf),
-    db.from('level_grids').select('id, feet, asset_id').eq('place_id', place.id).eq('replaced', false).eq('undone', false).limit(1),
-  ]);
-  if (!locations || !wholeRoutes || !openRoutes || grids.error) return null;
-  const now = idNow(locations);
-  const [kept] = grids.data ?? [];
-  // The place keeps the id it was made with; the pack may call it something else by now.
-  const levelId = now(entryId);
-  const own = locations.find((row) => row.packEntryId === levelId && row.packId === packId);
-  const level = own ? readLevelMap(own.data) : null;
-  if (!own || !level || (!level.file && !kept)) return 'none';
-  const places = locations.map((row) => ({
-    id: row.packEntryId,
-    parentId: now(row.data.parentId),
-    vtt: readLevelMap(row.data) !== null,
-  }));
-  return {
-    file: level.file ? level.file.split('/').pop() || level.file : null,
-    squareFeet: level.squareFeet,
-    secrets: secretDoorsOn(own.packEntryId, places, keptAsHidden(wholeRoutes, openRoutes).map((route) => withEndsNow(route, now))),
-    rooms: level.rooms.length > 0,
-    grid: kept ? { id: String(kept.id), feet: Number(kept.feet), drawn: kept.asset_id === null } : null,
-  };
 }
 
 /**

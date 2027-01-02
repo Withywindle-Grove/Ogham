@@ -429,6 +429,11 @@
   font-family: var(--font-book-text);
 }
 
+.level-file__why {
+  margin: 0;
+  font-weight: 700;
+}
+
 .level-file__found li {
   margin-block: var(--space-2);
   overflow-wrap: anywhere;

@@ -5,6 +5,7 @@
 //   * the pop-up of a file with a grid: the file's name over "What the file holds", its four lines, then "Pick another
 //     file" and "Use this map", each 44 px high;
 //   * the pop-up of a picture with no grid: "This file has no grid", "Pick another file" and "Use it as a picture";
+//   * the pop-up of a file that is left out because the app draws the level (#1866, page 146): why, then one button;
 //   * nothing scrolls sideways and axe finds no serious problem, at 375 px and 1180 px, light and dark.
 // Each drawn state is saved to test-results/layout-screens/ for the pull request's pictures beside 82-7.
 import { expect } from '@playwright/test';
@@ -129,6 +130,27 @@ for (const size of [
         await expect(box).toHaveValue('1');
         expect(await layoutProblems(page)).toEqual([]);
         await shot('refused');
+      });
+
+      // Purpose (#1866, page 146): a file that is left out because the app draws the level says why in bold over its four
+      // lines, and its one button, 44 px high, picks another file.
+      test('the pop-up: a file that is left out', async ({ page }) => {
+        for (const [state, why] of [
+          ['levelFileBlurry', 'The app draws this level: the picture is blurry.'],
+          ['levelFileNoFit', 'The app draws this level: the file’s grid doesn’t fit the pack’s.'],
+        ] as const) {
+          await page.goto(`/layout.html?mapParts=${state}`);
+          const dialog = page.getByRole('dialog', { name: 'What the file holds' });
+          await expect(dialog.getByText(why)).toHaveCSS('font-weight', '700');
+          const [said, list] = [(await dialog.getByText(why).boundingBox())!, (await dialog.getByRole('list').boundingBox())!];
+          expect(said.y + said.height).toBeLessThanOrEqual(list.y);
+          await expect(dialog.getByRole('listitem')).toHaveCount(4);
+          await expect(dialog.getByRole('button')).toHaveCount(2);
+          expect((await dialog.getByRole('button', { name: 'Pick another file' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          expect(await layoutProblems(page)).toEqual([]);
+          expect(await accessibilityProblems(page)).toEqual([]);
+          await page.screenshot({ path: `test-results/layout-screens/level-file-${state === 'levelFileBlurry' ? 'blurry' : 'no-fit'}-${size.width}-${scheme}.png` });
+        }
       });
 
       // Purpose (82-7): a picture with no grid says so and offers "Pick another file" and "Use it as a picture".

@@ -8,7 +8,8 @@ import { loadLevelForPlayers, placeParty, revealGrid, stepParty, type GridDoor, 
 import { revealWay, setDoorState } from '../../modules/expedition/dungeonTurn.ts';
 import { setGroupPlan, type TurnPart } from '../../modules/expedition/groupPlans.ts';
 import { sendDoors } from '../../modules/expedition/levelDoors.ts';
-import { levelFileGrid, loadLevelFile } from '../../modules/expedition/levelFile.ts';
+import { levelFileGrid } from '../../modules/expedition/levelFile.ts';
+import { loadLevelFile } from '../../modules/expedition/levelFileRead.ts';
 import { openSquares } from '../../modules/expedition/levelReach.ts';
 import { advanceTime, loadScene } from '../../modules/expedition/play.ts';
 import { CISTERN_DOOR, CISTERN_WAY, keepMap, level, linesOf, PLACES, ROAD, sendCopy, sendTies, SIZE, STAIR, STORE_DOOR, STORE_WAY, tower, TUNNEL, upright, walkIn, WALLS, type Entry, type Tower } from './gullTower.ts';

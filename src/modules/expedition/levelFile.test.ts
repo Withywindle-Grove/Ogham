@@ -1,7 +1,7 @@
 // Adding a level's map file (dungeon-maps DM1, DM3; frame 82-7; DM-D #956): what the app says it read, and what
 // place.addGrid keeps. Every map here is invented ("The Gull Tower", gull-ground.uvtt).
 import { describe, expect, it } from 'vitest';
-import { levelFileGrid, levelFileLines, pictureSize, secretDoorsOn, wallPieces } from './levelFile.ts';
+import { BLURRY_UNDER, FILE_BLURRY, FILE_NO_FIT, fileLeftOut, levelFileGrid, levelFileLines, pictureSize, secretDoorsOn, wallPieces } from './levelFile.ts';
 import type { VttRead } from './vttReader.ts';
 
 const base64Of = (bytes: number[]) => btoa(String.fromCharCode(...bytes));
@@ -108,6 +108,38 @@ describe('what the file holds (frame 82-7)', () => {
       'A picture, 2400 by 1600',
     ]);
     expect(levelFileLines(gullGround(), [])[2]).toBe('Doors: 2');
+  });
+});
+
+describe('a file that is left out, because the app draws the level better (CM6, #1866)', () => {
+  const PACK = { columns: 24, rows: 16 };
+  const of = (columns: number, rows: number, pixelsPerSquare: number, origin = { x: 0, y: 0 }) => gullGround({ grid: { columns, rows, pixelsPerSquare }, origin } as Partial<Extract<VttRead, { kind: 'map' }>>);
+
+  // Purpose: the limit is 30 points a square (Francis, 2 Jan 2027): 30 is sharp, a little less is blurry.
+  it('calls a picture blurry under 30 points a square', () => {
+    expect(fileLeftOut(of(24, 16, 30), PACK)).toBeNull();
+    expect(fileLeftOut(of(24, 16, 33.4), PACK)).toBeNull();
+    expect(fileLeftOut(of(24, 16, 29.9), PACK)).toBe(FILE_BLURRY);
+  });
+
+  // Purpose: the points of the file itself count, not those of the smaller copy that the app keeps: a large, sharp map of
+  // many squares is never called blurry.
+  it('doesn’t call a large map blurry because its kept copy is smaller', () => {
+    const large = { ...of(120, 80, 70), picture: { type: 'image/png', base64: pngOf(8400, 5600) } };
+    const kept = levelFileGrid(large, [], 2400);
+    expect('pixels' in kept && kept.pixels).toBeLessThan(BLURRY_UNDER);
+    expect(fileLeftOut(large, { columns: 120, rows: 80 })).toBeNull();
+  });
+
+  // Purpose: the pack's squares must sit on the file's: another size, or a grid away from the picture's corner, doesn't fit;
+  // and that is said first, because a sharper picture of the same map would not help.
+  it('says that the grid doesn’t fit, before blurry', () => {
+    for (const read of [of(23, 16, 100), of(24, 17, 100), of(16, 24, 100), of(24, 16, 100, { x: 1, y: 0 }), of(24, 16, 100, { x: 0, y: 0.5 }), of(20, 16, 12)]) expect(fileLeftOut(read, PACK)).toBe(FILE_NO_FIT);
+  });
+
+  // Purpose: where the app doesn't draw the level, no file is left out.
+  it('leaves nothing out on a level that the app doesn’t draw', () => {
+    expect(fileLeftOut(of(20, 16, 12), null)).toBeNull();
   });
 });
 
