@@ -38,13 +38,18 @@ export const refreshedCountWords = (n: number): string => `${count(n)} ${n === 1
 /** Where they are: up to three campaigns by name, more counted. */
 export const refreshedWhereWords = (campaigns: readonly string[]): string => (campaigns.length > 3 ? `In ${count(campaigns.length)} campaigns` : `In ${listWords(campaigns)}`);
 
+/** "Old notes emptied in 2" (#2472; 134-5), and its pop-up's title and ⓘ (134-6). */
+export const emptiedCountWords = (n: number): string => `${EMPTIED_TITLE} in ${count(n)}`;
+export const EMPTIED_TITLE = 'Old notes emptied';
+export const EMPTIED_WHY = 'An older import copied lines of the book into your notes. The place’s page shows those lines itself now, so the copies go. A note with a word of yours in it stays.';
+
 /** "2 keep your words". */
 export const keptCountWords = (n: number): string => `${count(n)} ${n === 1 ? 'keeps' : 'keep'} your words`;
 
-/** A kept place's line: its campaign, "Book’s words changed.", and the parts players saw that keep theirs (p58-10). */
-export function keptLineWords(campaignName: string, shownKept: number): string {
+/** A kept place's line: its campaign, "Book’s words changed.", the parts players saw that keep theirs (p58-10), and its old notes emptied (#2472). */
+export function keptLineWords(campaignName: string, shownKept: number, notesEmptied = false): string {
   const seen = shownKept > 0 ? ` ${count(shownKept)} ${shownKept === 1 ? 'part' : 'parts'} players saw kept.` : '';
-  return `${campaignName}. Book’s words changed.${seen}`;
+  return `${campaignName}. Book’s words changed.${seen}${notesEmptied ? ` ${EMPTIED_TITLE}.` : ''}`;
 }
 
 /** A campaign whose GM is someone else (story 25). */

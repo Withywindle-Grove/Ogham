@@ -13,7 +13,7 @@
 //   6. Every field hidden: Add a field with its ⓘ beside it (R4-21); Hidden fields with its ⓘ after the fold's words,
 //      outside the fold's button; Show and Delete with their icons, one height (R3-17, R4-22).
 //   7. The rules' pop-ups: "Change …?" with Change to and Not now (R3-20), "Reset to the books' defaults?" with Reset
-//      and Not now (R3-21), and an optional rule's ask with Change it and Keep (R3-22).
+//      and Not now (R3-21).
 //   8. The entry editor with words it can't show: a label and its ⓘ with no box, a duration different for each class,
 //      and a row's cell that is only an ⓘ (R4-27).
 //   9. Roll for a name over two tables: the list with no "tables give names" line (R4-53).
@@ -175,13 +175,6 @@ for (const size of SIZES) {
       await iconLeft(resetting.getByRole('button', { name: 'Not now' }), `Not now, ${size.name}`);
       expect(await layoutProblems(page)).toEqual([]);
       await shot(page, 'rules-reset', size.name);
-
-      await page.goto('/layout.html?la1133cB=ask');
-      await page.getByRole('button', { name: 'Quick' }).click();
-      await iconLeft(page.getByRole('button', { name: 'Change it' }), `Change it, ${size.name}`);
-      await iconLeft(page.getByRole('button', { name: 'Keep' }), `Keep, ${size.name}`);
-      expect(await layoutProblems(page)).toEqual([]);
-      await shot(page, 'rules-ask', size.name);
     });
 
     test('8: the entry editor with words it can’t show', async ({ page }) => {

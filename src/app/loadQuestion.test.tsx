@@ -95,7 +95,7 @@ async function addAlmanac() {
 async function carryingRow() {
   const tap = await open('rules');
   await tap.click(await screen.findByRole('button', { name: /^Optional rules: The Reed Almanac/ }));
-  return { tap, row: () => within(screen.getByRole('group', { name: 'Carrying' })) };
+  return { tap, row: () => within(screen.getByRole('group', { name: /^Carrying(, nothing picked yet)?$/ })) };
 }
 const chosen = (row: { getAllByRole: (role: string) => HTMLElement[] }) => row.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
 
@@ -406,6 +406,20 @@ describe("the rule's row says what the campaign uses (#2100)", () => {
     await tap.click(row().getByRole('button', { name: 'Slots' }));
     await waitFor(() => expect(mode()).toBe('slot'));
     await waitFor(() => expect(chosen(row())).toEqual(['Slots']));
+  });
+
+  // Purpose (#2634; 134-4): where the stored choice is one the pack no longer has, "Until then" names the way the campaign
+  // really counts, not the pack's default; and a tap on that same way is saved and takes the line away.
+  it('names the campaign’s own way while the stored choice is no longer in the pack', async () => {
+    almanac([SLOTS, COINS], {}, { choices: { carrying: 'stones' }, priority: 1 });
+    const { tap, row } = await carryingRow();
+    expect(chosen(row())).toEqual([]);
+    expect(row().getByText('Your choice is no longer in the pack. Pick again. Until then: Coin weight.')).toBeTruthy();
+    await tap.click(row().getByRole('button', { name: 'Coin weight' }));
+    await waitFor(() => expect(reedLink()!.option_choices).toEqual({ carrying: 'coins' }));
+    await waitFor(() => expect(chosen(row())).toEqual(['Coin weight']));
+    expect(row().queryByText(/no longer in the pack/)).toBeNull();
+    expect(mode()).toBe('coin');
   });
 
   // Purpose: the same where that rule asks first: the preview opens, and nothing moves before the yes.

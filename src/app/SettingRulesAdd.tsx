@@ -1,6 +1,7 @@
-import { useState, type ChangeEvent } from 'react';
+import { useMemo, useState, type ChangeEvent } from 'react';
 import type { LibraryPack } from '../modules/library/library.ts';
 import type { Choices, OptionalRule } from '../modules/library/options.ts';
+import { ruleWordsOf } from '../modules/library/ruleWords.ts';
 import type { Adding } from './LoadQuestion.tsx';
 import { OptionalRules } from './OptionalRules.tsx';
 import { wholeCounts } from './SettingRulesPack.tsx';
@@ -88,18 +89,20 @@ export function ChooseOptions({
   onAdd,
   onCancel,
 }: {
-  choosing: Pick<Choosing, 'packId' | 'name' | 'options' | 'choices' | 'imported'>;
+  choosing: Pick<Choosing, 'packId' | 'name' | 'options' | 'choices' | 'imported' | 'entries'>;
   busy: boolean;
   problem: string | null;
   onChange: (choices: Choices) => void;
   onAdd: () => void;
   onCancel: () => void;
 }) {
+  const { packId, entries, options } = choosing;
+  // The book's words of its own rules; one that names a rule of another pack shows once the two are in the campaign.
+  const words = useMemo(() => ruleWordsOf([{ packId, entries, rules: options }], () => undefined).get(packId), [packId, entries, options]);
   return (
     <div className="setting-rules setting-rules--page">
       <SectionHeading level={3}>Optional rules for {choosing.name}</SectionHeading>
-      <p className="gm__meta">Pick them now: some can't change once these rules are in the campaign.</p>
-      <OptionalRules options={choosing.options} choices={choosing.choices} attaching onChange={onChange} />
+      <OptionalRules options={choosing.options} choices={choosing.choices} packName={choosing.name} words={words} onChange={onChange} />
       <ErrorToast message={problem} />
       <div className="setting-rules__actions">
         <ButtonGroup className="setting-rules__foot">

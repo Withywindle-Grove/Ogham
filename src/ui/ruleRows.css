@@ -102,6 +102,16 @@
   overflow-wrap: anywhere;
 }
 
+/* What a rule does and its source line: two lines. On a phone, over the ▾ button, they are one line of words (ds4-7;
+   62-5, #552): below. */
+.rule-row__lines {
+  display: contents;
+}
+
+.rule-row__stop {
+  display: none;
+}
+
 /* The kindred abilities a rule gives (ka-1 to ka-3; 73-A1, 73-P1): one line each under the source line, body text in
    ink, the kindreds' names bold; it wraps inside the row. A cut line ends in "and N more ›", a quiet link in the
    sentence whose tap area is 44 px tall without moving the line (`.button-quiet--inline`), kept whole: on a phone it
@@ -173,6 +183,15 @@
     flex: 1 1 100%;
   }
 
+  .rule-row__lines {
+    display: block;
+    color: var(--muted);
+  }
+
+  .rule-row__lines .rule-row__stop {
+    display: inline;
+  }
+
   /* A two-state rule's bare Switch (sp-14) stays at the row's right on a phone too (56-6): only buttons drop under. */
   .rule-row__control.rule-row__control--switch {
     flex: none;
@@ -233,6 +252,11 @@
   padding-inline-start: var(--space-4);
 }
 
+/* Under the book's words (#2493): as far off as the next piece of the book. */
+.rule-sheet__notes--after-book {
+  margin-top: var(--space-5);
+}
+
 .rule-row__decided {
   display: inline-block;
   color: var(--muted);
@@ -242,6 +266,17 @@
 .rule-sheet__about {
   white-space: pre-line;
   margin: 0 0 var(--space-3);
+}
+
+/* What Off does, under the pack's words (#595; 134-1): smaller and muted. */
+.rule-sheet__off {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.rule-sheet__off--after {
+  margin-block-start: var(--space-3);
 }
 
 .rule-sheet__choices {
@@ -489,6 +524,17 @@
   overflow-wrap: anywhere;
 }
 
+/* "and 3 more off and in use" (#449; 60-7): no sign of its own, its words under the words of the lines above. */
+.rule-row__used-more > .warning-sign {
+  visibility: hidden;
+}
+
+/* "2 to pick again" under a fold's name (#2634; 134-4): a line of its own, clear of the count beside the name. */
+.rule-pick-again {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 /* Pick lists side by side (sp-23; 56-1, 56-6): one column of buttons, every one the widest's width, at the rows' right
    on a tablet; on a phone under their words, at the left, still one width. Each row is a subgrid of the group's. */
 .supplement__picks {
@@ -608,4 +654,11 @@
 
 .rule-card__head > .info-button {
   flex: none;
+}
+
+/* A lost choice on a shared topic (#2634): under the name's words, clear of the arrow. */
+.rule-card__gone {
+  padding-inline-start: var(--space-5);
+  padding-block-end: var(--space-2);
+  overflow-wrap: anywhere;
 }

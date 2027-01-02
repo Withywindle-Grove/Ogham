@@ -228,6 +228,7 @@ describe('the Update preview (frame 56-5, #318)', () => {
     name: 'The Sunken Mill',
     campaignName: 'The Marsh Road',
     shownKept: 0,
+    notesEmptied: false,
     compare: () => [{ label: 'What the players see', mine: 'A tall mill, its wheel still.', book: [{ text: 'A tall mill ', changed: false }, { text: 'on stilts.', changed: true }] }],
     ...over,
   });
@@ -239,6 +240,8 @@ describe('the Update preview (frame 56-5, #318)', () => {
       places: {
         refreshed: [{ placeId: 'place-lock', name: 'The Fen Lock', campaignName: 'The Marsh Road' }],
         refreshedIn: ['The Marsh Road'],
+        emptied: [],
+        emptiedIn: [],
         kept: [place(), place({ placeId: 'place-shed', name: '4. The Customs Shed', campaignName: 'Winter at Reedholm', shownKept: 2 })],
         others: [{ campaignId: 'c-hollow', campaignName: 'Reed Hollow', gmName: 'Ada' }],
       },
@@ -253,10 +256,44 @@ describe('the Update preview (frame 56-5, #318)', () => {
     expect(screen.getByRole('dialog').textContent).toContain('The Fen Lock');
   });
 
+  // Purpose (#2472; 134-5, 134-6): the card says in how many places, and where, old notes are emptied, a kept place's line
+  // too; its pop-up names them, and why is behind its ⓘ.
+  it('says which places have their old notes emptied, and why', () => {
+    const shed = { placeId: 'place-shed', name: 'The Customs Shed', campaignName: 'Winter at Reedholm' };
+    update({
+      places: {
+        refreshed: [],
+        refreshedIn: [],
+        emptied: [shed, { placeId: 'place-mill', name: 'The Sunken Mill', campaignName: 'The Marsh Road' }],
+        emptiedIn: ['Winter at Reedholm', 'The Marsh Road'],
+        kept: [place({ notesEmptied: true })],
+        others: [],
+      },
+    });
+    expect(screen.queryByText(/new words/)).toBeNull();
+    expect(screen.getByText('The Marsh Road. Book’s words changed. Old notes emptied.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Old notes emptied in 2, In Winter at Reedholm and The Marsh Road$/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Old notes emptied' });
+    expect(within(dialog).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['The Customs ShedWinter at Reedholm', 'The Sunken MillThe Marsh Road']);
+    expect(dialog.textContent).not.toContain('An older import');
+    fireEvent.click(within(dialog).getByRole('button', { name: /^An older import copied/ }));
+    expect(screen.getByText('An older import copied lines of the book into your notes. The place’s page shows those lines itself now, so the copies go. A note with a word of yours in it stays.')).toBeTruthy();
+  });
+
+  // Purpose (#2472): an Update whose only change to the places is emptied notes still draws the section, and one that
+  // empties none has no row about notes.
+  it('draws the section for emptied notes alone, and no such row without any', () => {
+    const { unmount } = update({ places: { refreshed: [], refreshedIn: [], emptied: [{ placeId: 'p', name: 'The Fen Lock', campaignName: 'The Marsh Road' }], emptiedIn: ['The Marsh Road'], kept: [], others: [] } });
+    expect(screen.getByRole('button', { name: 'Old notes emptied in 1, In The Marsh Road' })).toBeTruthy();
+    unmount();
+    update({ places: { refreshed: [], refreshedIn: [], emptied: [], emptiedIn: [], kept: [place()], others: [] } });
+    expect(screen.queryByText(/Old notes emptied/)).toBeNull();
+  });
+
   // Purpose (sitting C of #476, 4 Dec, ruled A; p58 Empty row): the places' section is not drawn when the only campaign
   // with places is one another GM runs; the reader's own campaigns made none.
   it('draws no places section when the only campaign with places is another GM’s', () => {
-    update({ places: { refreshed: [], refreshedIn: [], kept: [], others: [{ campaignId: 'c-hollow', campaignName: 'Reed Hollow', gmName: 'Ada' }] } });
+    update({ places: { refreshed: [], refreshedIn: [], emptied: [], emptiedIn: [], kept: [], others: [{ campaignId: 'c-hollow', campaignName: 'Reed Hollow', gmName: 'Ada' }] } });
     expect(screen.queryByRole('heading', { name: 'Places in your campaigns' })).toBeNull();
     expect(screen.queryByText(/Reed Hollow is run by/)).toBeNull();
   });
@@ -267,6 +304,8 @@ describe('the Update preview (frame 56-5, #318)', () => {
       places: {
         refreshed: [],
         refreshedIn: [],
+        emptied: [],
+        emptiedIn: [],
         kept: [place()],
         others: [
           { campaignId: 'c-hollow-1', campaignName: 'Reed Hollow', gmName: 'Ada' },
@@ -289,7 +328,7 @@ describe('the Update preview (frame 56-5, #318)', () => {
   // Purpose (58-6, critique 4): Compare shows the GM's words beside the book's, the book's changed words underlined and
   // said to a screen reader.
   it('opens Compare with the GM’s words beside the book’s, the changes underlined', () => {
-    update({ places: { refreshed: [], refreshedIn: [], kept: [place()], others: [] } });
+    update({ places: { refreshed: [], refreshedIn: [], emptied: [], emptiedIn: [], kept: [place()], others: [] } });
     fireEvent.click(screen.getByRole('button', { name: 'Compare The Sunken Mill, The Marsh Road' }));
     const dialog = screen.getByRole('dialog', { name: 'The Sunken Mill' });
     expect(dialog.textContent).toContain('A tall mill, its wheel still.');
@@ -300,7 +339,7 @@ describe('the Update preview (frame 56-5, #318)', () => {
   // Purpose (#1133 C, R4-14): Compare's "The book's changed words are underlined." is gone from its face and opens from
   // the ⓘ beside the book's head.
   it('says what the underline means behind the ⓘ beside the book’s words, not on the face', () => {
-    update({ places: { refreshed: [], refreshedIn: [], kept: [place()], others: [] } });
+    update({ places: { refreshed: [], refreshedIn: [], emptied: [], emptiedIn: [], kept: [place()], others: [] } });
     fireEvent.click(screen.getByRole('button', { name: 'Compare The Sunken Mill, The Marsh Road' }));
     const dialog = screen.getByRole('dialog', { name: 'The Sunken Mill' });
     expect(within(dialog).queryByText('The book’s changed words are underlined.')).toBeNull();
@@ -329,7 +368,7 @@ describe('the Update preview (frame 56-5, #318)', () => {
 
   // Purpose (58's Empty state): no places made from the pack and no changelog draw no section at all.
   it('draws no places or why section when there are none', () => {
-    update({ places: { refreshed: [], refreshedIn: [], kept: [], others: [] }, changelog: [] });
+    update({ places: { refreshed: [], refreshedIn: [], emptied: [], emptiedIn: [], kept: [], others: [] }, changelog: [] });
     expect(screen.queryByRole('heading', { name: 'Places in your campaigns' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Why it changed' })).toBeNull();
   });

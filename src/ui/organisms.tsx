@@ -201,7 +201,7 @@ export interface RuleGroup {
    * folded with "23 rules · 2 changed", sharing the screen's open groups; every row, in an order that holds while
    * it stays open (tf-2, tf-5).
    */
-  source?: { count: string; rows: RuleSourceRow[]; top?: ReactNode };
+  source?: { count: string; rows: RuleSourceRow[]; top?: ReactNode; again?: string };
   /** A supplement's group (`SupplementGroup`, C2): drawn in place of the fold, its name a heading (56-3); its kinds fold themselves. */
   supplement?: ReactNode;
   /** Drawn above the group's header whether it's open or not (the `ruleKey` clash callout before the sources). */

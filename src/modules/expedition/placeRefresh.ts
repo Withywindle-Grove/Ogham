@@ -52,6 +52,10 @@ export type PlaceRefresh =
       keptShown: number;
       /** Its words are the GM's own, kept from the book's new ones: only the notes an old import wrote are emptied. */
       keptEdited: boolean;
+      /** The notes an old import wrote are emptied (#2363), for the Update's card to say (#2472). */
+      notesEmptied: boolean;
+      /** It takes the book's words; false where only those notes change. */
+      newWords: boolean;
     };
 
 const asPackPiece = (p: StoredPackPiece): PackPiece => ({
@@ -223,7 +227,7 @@ export function placeRefresh(place: StoredPackPlace, oldEntry: PackPlaceEntry, n
   if (!slots && !packNotes) return { outcome: 'kept-edited' };
   if (!slots || sameBook) {
     const own = place.pieces.map((was) => ({ id: was.id, shown: was.shown, piece: asPackPiece(was) }));
-    return { outcome: 'refresh', name: place.name, playersName: place.playersName, notes: after.notes, pieces: own, keptShown: 0, keptEdited: !sameBook };
+    return { outcome: 'refresh', name: place.name, playersName: place.playersName, notes: after.notes, pieces: own, keptShown: 0, keptEdited: !sameBook, notesEmptied: packNotes, newWords: false };
   }
 
   const pairs = pairPieces(slots, after.pieces);
@@ -244,7 +248,7 @@ export function placeRefresh(place: StoredPackPlace, oldEntry: PackPlaceEntry, n
     keptShown += 1;
     pieces.push({ id: was.id, shown: true, piece: asPackPiece(was) });
   }
-  return { outcome: 'refresh', name: newEntry.name, playersName: after.details.players_name, notes: after.notes, pieces, keptShown, keptEdited: false };
+  return { outcome: 'refresh', name: newEntry.name, playersName: after.details.players_name, notes: after.notes, pieces, keptShown, keptEdited: false, notesEmptied: packNotes, newWords: true };
 }
 
 /** A place an Update keeps the GM's words in, for the preview's list (each with Compare ›): by name. */

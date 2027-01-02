@@ -39,7 +39,8 @@ import {
   type RuleSource,
   choiceName,
 } from '../modules/library/ruleGroups.ts';
-import { bookDefault, isChanged } from '../modules/library/renamedChoices.ts';
+import { bookDefault, isChanged, isGone, ownChoice } from '../modules/library/renamedChoices.ts';
+import { goneWords, pickAgainWords } from '../modules/library/goneChoices.ts';
 import { stackOrder } from '../modules/library/stack.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
@@ -53,11 +54,12 @@ import { picksByPack } from '../modules/library/joinedPicks.ts';
 import { pickMembers, supplementLayout, supplementRow, type PickMember } from '../modules/library/supplementList.ts';
 import { kindsIn, pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
-import { withMoved, withoutKept, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
+import { adventureDefaults, withMoved, withoutKept, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
 import { inChapters, type SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
 import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadInUse, loadMethodOf, loadStackOf, loadSwitchesOf } from './loadMethod.ts';
+import { ruleBook } from './ruleBook.tsx';
 import { usePhone } from './useWide.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -501,7 +503,15 @@ export function RulesForCampaign({
   // choice in force (`packChoiceOf`, from the settled choices; Francis 2026-12-08), so the line says what is in play now.
   const lineCurrent = (source: RuleSource, option: OptionalRule): string =>
     (setting && decidedAbove(clashes, source.packId, option) ? packChoiceOf(setting, option.id, source.packId) : undefined) ?? choiceOf(option, source.choices);
-  const whyBlocked = (option: OptionalRule) => (retired ? RETIRED_WORDS : option.changeLater === 'lock' ? `${option.name} can't change once the campaign has started.` : undefined);
+  // The rules whose stored choice their pack no longer has (#2634; 134-4), by pack, read as stored; one that another pack
+  // decides asks nothing. The choice that counts until the GM picks is the one the row reads as in use.
+  const storedIn = (packId: string): Choices => stored.find((s) => s.packId === packId)?.choices ?? {};
+  const goneIn = new Map(shown.map((s) => [s.packId, new Set(s.rules.filter((r) => isGone(r, storedIn(s.packId)) && !decidedAbove(clashes, s.packId, r)).map((r) => r.id))]));
+  const goneHere = (packId: string, option: OptionalRule) => goneIn.get(packId)?.has(option.id) ?? false;
+  const goneLine = (source: RuleSource, option: OptionalRule, choices = option.choices) =>
+    goneHere(source.packId, option) ? goneWords(loadUnmet.includes(option.id) ? ENCUMBRANCE_WORDS[campaignLoad].name : choiceName({ ...option, choices }, choiceOf(option, source.choices))) : undefined;
+  // A locked rule opens again for the one pick that replaces a choice its pack no longer has.
+  const whyBlocked = (option: OptionalRule, packId: string) => (retired ? RETIRED_WORDS : option.changeLater === 'lock' && !goneHere(packId, option) ? `${option.name} can't change once the campaign has started.` : undefined);
 
   // A change of choices as it would be saved: each pack's (an add-on it hides back to its default, A1), the rules it
   // moves, and the load method when the setting's moves with it (A3: read as at set-up, loadMethod.ts).
@@ -524,15 +534,19 @@ export function RulesForCampaign({
     [...plan.moves.map((m) => `${m.name}: ${m.to}`), ...(plan.mode ? [`Load method: ${ENCUMBRANCE_WORDS[plan.mode.next].name}`] : [])].join(', ');
 
   function chooseOption(link: CampaignPack, option: OptionalRule, choiceId: string, button?: Element | null, pick?: OptionsPlan['pick']) {
-    const why = whyBlocked(option);
+    const why = whyBlocked(option, link.packId);
     if (why) return refuse(why, button);
-    const choices = sources.find((s) => s.packId === link.packId)?.choices ?? link.optionChoices;
+    const inUse = sources.find((s) => s.packId === link.packId)?.choices ?? link.optionChoices;
+    // A choice the pack no longer has is read as stored, so that picking the one that counts until then is saved too.
+    const gone = goneHere(link.packId, option);
+    const kept = ownChoice(storedIn(link.packId), option.id);
+    const choices = gone ? { ...Object.fromEntries(Object.entries(inUse).filter(([id]) => id !== option.id)), ...(kept === undefined ? {} : { [option.id]: kept }) } : inUse;
     const same = choiceId === choiceOf(option, choices);
     const picks = pick ? { ...groupPicks, [pick.ruleKey]: pick.packId } : groupPicks;
     const forLoad = loadUnmet.includes(option.id) || (pick !== undefined && loadSwitchesOf(loadStackOf(sources, entriesOf, picks)).includes(option.id));
-    if (busy || (same && !forLoad && !pick)) return;
+    if (busy || (same && !forLoad && !pick && !gone)) return;
     const next = { ...choices, [option.id]: choiceId };
-    const changes = changesWith(sources, { [link.packId]: next });
+    const changes = changesWith(gone ? sources.map((s) => (s.packId === link.packId ? { ...s, choices } : s)) : sources, { [link.packId]: next });
     // The choice the pack has already, chosen so that the campaign counts load its way: only the load method moves.
     const plan: OptionsPlan = { ...planOf(changes.length > 0 ? changes : [{ packId: link.packId, previous: choices, next }], picks, forLoad), pick };
     if (changes.length === 0 && !plan.mode) {
@@ -562,6 +576,7 @@ export function RulesForCampaign({
       key={option.id}
       name={option.name}
       about={withFieldsAdded(option.notes, fieldsAddedBy(setting?.all ?? [], option.id))}
+      book={ruleBook(source.ruleWords?.[option.id], option.name, withFieldsAdded('', fieldsAddedBy(setting?.all ?? [], option.id)))}
       source={[
         own.source ?? [source.shortName, option.source, WHEN_WORDS[option.changeLater]].filter(Boolean).join(', '),
         loadUnmet.includes(option.id) ? `This campaign counts load another way: ${ENCUMBRANCE_WORDS[campaignLoad].name}` : '',
@@ -569,14 +584,15 @@ export function RulesForCampaign({
         .filter(Boolean)
         .join('. ')}
       choices={own.choices ?? option.choices}
-      current={loadUnmet.includes(option.id) ? ENCUMBRANCE_WORDS[campaignLoad].name : choiceOf(option, source.choices)}
+      gone={goneLine(source, option, own.choices)}
+      current={goneHere(source.packId, option) ? '' : loadUnmet.includes(option.id) ? ENCUMBRANCE_WORDS[campaignLoad].name : choiceOf(option, source.choices)}
       defaultChoice={own.defaultChoice ?? bookDefault(option)}
       decided={decidedAbove(clashes, source.packId, option, loadUnmet)}
       manual={option.manual}
       chapter={own.chapter}
       pageAndWhen={pageAndWhen(option)}
       gives={kindreds?.lines(source.packId, { id: option.id, name: option.name, choices: own.choices ?? option.choices }, lineCurrent(source, option))}
-      blocked={whyBlocked(option)}
+      blocked={whyBlocked(option, source.packId)}
       onBlocked={refuse}
       onChoose={(choiceId) => chooseOption(source.link, option, choiceId)}
     />
@@ -589,12 +605,13 @@ export function RulesForCampaign({
           <RuleKeyCard
             key={clash.ruleKey}
             topic={clash.topic}
+            gone={goneLine(clash.winner.source, clash.winner.rule)}
             packs={clash.offers.map((offer) => ({
               label: offer.source.shortName,
               choices: offer.rule.choices,
-              ticked: offer === clash.winner && !loadUnmet.includes(offer.rule.id) ? offer.choiceId : null,
+              ticked: offer === clash.winner && !loadUnmet.includes(offer.rule.id) && !goneHere(offer.source.packId, offer.rule) ? offer.choiceId : null,
               onPick: (choiceId: string, button: Element) => {
-                const why = whyBlocked(offer.rule);
+                const why = whyBlocked(offer.rule, offer.source.packId);
                 if (why) return refuse(why, button);
                 const previous = groupPicks[clash.ruleKey] ?? null;
                 // The pick waits for the choice's own save, or for the GM's yes where the rule asks first.
@@ -622,6 +639,7 @@ export function RulesForCampaign({
           <SettingGroup
             title={source.name}
             tree={tree}
+            gone={goneIn.get(source.packId)}
             top={presets}
             phone={single}
             ruleRow={(row) => rowOf(source, row.rule, { source: row.line, chapter: single ? 'phone' : 'tablet' })}
@@ -655,6 +673,7 @@ export function RulesForCampaign({
           <SupplementGroup
             title={source.name}
             layout={layout}
+            gone={goneIn.get(source.packId)}
             top={presets}
             ruleRow={(item) => rowOf(source, item.rule, supplementRow(item, source, shown))}
             onAllowPart={(part, allowed) => allowPart(source.link, part, allowed)}
@@ -685,6 +704,7 @@ export function RulesForCampaign({
         count: countLine(source.rules.length, changedCount),
         rows: source.rules.map((option) => ({ id: option.id, changed: isChanged(option, source.choices), row: rowOf(source, option) })),
         top: presets,
+        again: pickAgainWords(source.rules, goneIn.get(source.packId)),
       },
     });
   });
@@ -721,10 +741,15 @@ export function RulesForCampaign({
     if (retired) return refuse(RETIRED_WORDS, button);
     if (busy) return;
     const edits: Record<string, Choices> = {};
-    for (const { packId, rules, choices } of sources) {
+    for (const { packId, rules, choices, supplement } of sources) {
+      // An adventure's own rules go back to on, as they start with it (sp-4; #446).
+      const starts = adventureDefaults(choices, supplement?.parts ?? [], supplement?.entries ?? []);
       const open = rules.filter((r) => r.changeLater !== 'lock' && !r.noDefault);
       const next = withoutKept(choices, open.map((o) => o.id));
-      for (const o of open) if (isChanged(o, choices)) next[o.id] = o.defaultChoice;
+      for (const o of open) {
+        const start = starts[o.id] ?? o.defaultChoice;
+        if (choiceOf(o, choices) !== start || goneHere(packId, o)) next[o.id] = start;
+      }
       edits[packId] = next;
     }
     const plan = planOf(changesWith(sources, edits));

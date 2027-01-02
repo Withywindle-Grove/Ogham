@@ -13,6 +13,8 @@
 //     kindreds' core rule (two off); its two adventures after the last chapter, one with an 85-letter name, the other
 //     allowed on the Rules tab with its own rule; and "Fen Rules, Marsh Country", an add-on that needs Advanced (its
 //     `requires` only), with a 70-letter pick list of 999 classes, none allowed.
+//   Page 134 (#595, #2634; approved 2027-01-02): "Advice for the party" and "Classes and levels" have the book's words,
+//     "Spell lists and spells" has none; with ?setting=gone two rules hold a choice the pack no longer has (134-4).
 //   With ?setting=joined (cl-2, #606): also "The Reed Zine, issue 2", which requires Advanced, its two classes in
 //     Advanced's "Allowed classes" (one off, with a 70-letter name).
 import type { FakeWorld } from './fakeDb.ts';
@@ -40,6 +42,7 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
   const off = state === 'off';
   const setUp = state === 'setup';
   const none = state === 'none';
+  const gone: Record<string, string> = state === 'gone' ? { carrying: 'by-the-bundle', charging: 'with-a-long-spear' } : {};
   let rows = 0;
   // The rows' ids keep the file's order: the app reads entries by id.
   const entry = (pack: string, kind: string, id: string, data: Record<string, unknown>) =>
@@ -66,11 +69,11 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
     ],
     $parts: [
       ...core('characters', ['Making characters']),
-      { id: 'classes', name: 'Classes and levels', kind: 'rules', group: 'characters', blurb: 'What the book says about it.', source: 'p. 20' },
+      { id: 'classes', name: 'Classes and levels', kind: 'rules', group: 'characters', blurb: 'Each character has a class: what they are trained to do, how hard they are to kill, and what they gain with each level.', source: 'p. 20' },
       ...core('kindreds', ['Kindreds and their traits']),
       ...core('equipment', ['Weapons and armour']),
       ...core('adventuring', ['Time, weight and moving']),
-      { id: 'advice', name: 'Advice for the party', kind: 'toolkit', group: 'adventuring', startsOn: true },
+      { id: 'advice', name: 'Advice for the party', kind: 'toolkit', group: 'adventuring', startsOn: true, blurb: 'What a careful party does before it goes into the fen: who carries the light, who walks last, and when to turn back.', notes: 'Read it to new players before the first expedition, or let them find it out.', source: 'p. 148' },
       { id: 'wounds', name: 'Wounds, healing and death', kind: 'rules', group: 'adventuring', blurb: 'What happens at no hit points.' },
       ...core('magic', MAGIC_CORE),
       { id: 'spells', name: 'Spell lists and spells', kind: 'toolkit', group: 'magic', startsOn: true },
@@ -84,6 +87,7 @@ export function addSetting(world: FakeWorld, { gm, campaign, carrier, state }: {
     '$part:hoards': 'on',
     '$part:river': 'on',
     'rising-water': 'on',
+    ...gone,
     ...Object.fromEntries((none ? CLASSES.map((name) => name.toLowerCase().replace(/ /g, '-')) : ['reed-witch', 'eel-catcher', 'mud-friar']).map((id) => [`$pick:${id}`, 'off'])),
     ...Object.fromEntries(['kindreds-1-race-3', 'kindreds-1-race-4'].map((id) => [`$pick:${id}`, 'off'])),
     ...(off ? { '$part:spells': 'off' } : {}),

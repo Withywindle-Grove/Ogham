@@ -1,10 +1,9 @@
-// The layout page's scenes for #1133 part C, group b (`?la1133cB=<scene>`): states of the GM's entry editor, the
-// optional rules and character creation that no world of the layout page reaches, drawn alone so their icons and ⓘ
-// can be pictured for Francis (tests/layout/la1133cB.spec.ts; review of PR 1446, finding 1). Invented names only.
+// The layout page's scenes for #1133 part C, group b (`?la1133cB=<scene>`): states of the GM's entry editor and
+// of character creation that no world of the layout page reaches, drawn alone so their icons and ⓘ can be pictured for
+// Francis (tests/layout/la1133cB.spec.ts; review of PR 1446, finding 1). Invented names only.
 //   kept     the entry editor of a spell whose range is more detailed than the form (a label and its ⓘ, no box) and
 //            whose duration differs by class, then a stat block whose ability's note is no plain words (a row's cell
 //            that is only an ⓘ)
-//   ask      an optional rule that warns: its other choice tapped asks "Change it" or "Keep" (R3-22)
 //   names    Roll for a name over two name tables: the list with no "tables give names" line (R4-53)
 //   parts    Roll for a name over one table of four parts and 20 rows, longer than the pop-up: every part's button shows,
 //            and one pick counts of the first three (`oneOf`)
@@ -13,10 +12,8 @@
 //   nodetail creation's Details step with no describing table and no Body: its one sentence (R4-54)
 import { useState } from 'react';
 import { tableOf, physicalOf, type CreationTable } from '../modules/characters/kindredTables.ts';
-import type { Choices, OptionalRule } from '../modules/library/options.ts';
 import { EntryEditor } from '../app/EntryEditor.tsx';
 import { DetailsStep, NameRoll } from '../app/KindredTables.tsx';
-import { OptionalRules } from '../app/OptionalRules.tsx';
 import { CreationLeave } from '../ui/creation.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 
@@ -39,22 +36,6 @@ const lurker = {
   packEntryId: 'bog-lurker',
   name: 'Bog lurker',
   data: { id: 'bog-lurker', name: 'Bog lurker', abilities: [{ name: 'Mire grip', note: 42 }] },
-};
-
-const rule: OptionalRule = {
-  id: 'raft-building',
-  name: 'Raft building on the drowned causeway',
-  choices: [
-    { id: 'slow', name: 'Slow', notes: '' },
-    { id: 'quick', name: 'Quick', notes: '' },
-  ],
-  defaultChoice: 'slow',
-  changeLater: 'warn',
-  notes: '',
-  category: '',
-  source: '',
-  ruleKey: '',
-  extends: '',
 };
 
 const nameTable = (id: string, name: string, first: string, second: string) =>
@@ -81,11 +62,6 @@ function Names({ tables }: { tables: readonly CreationTable[] }) {
       <NameRoll tables={tables} name={name} onName={setName} />
     </section>
   );
-}
-
-function Ask() {
-  const [choices, setChoices] = useState<Choices>({});
-  return <OptionalRules options={[rule]} choices={choices} attaching={false} onChange={setChoices} />;
 }
 
 export function La1133cBScene({ scene }: { scene: string }) {
@@ -121,7 +97,6 @@ export function La1133cBScene({ scene }: { scene: string }) {
             <EntryEditor kind="statBlock" entry={lurker} entries={[]} usedIds={new Set(['bog-lurker'])} onSave={saved} onCancel={nothing} />
           </>
         )}
-        {scene === 'ask' && <Ask />}
         {scene === 'names' && <Names tables={[nameTable('heron-names', 'Heron first names', 'Wren', 'Teal'), nameTable('marsh-names', 'Marsh family names', 'Reedwick', 'Mireford')]} />}
         {/* In creation's own wrappers, so the pop-up has creation's type and book look (#2741). */}
         {scene === 'parts' && (

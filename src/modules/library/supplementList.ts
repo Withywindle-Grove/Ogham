@@ -364,6 +364,12 @@ export function pickMembers(
 /** A pick list's state, on its row's button and at its pop-up's head: "3 of 16 allowed" (56's words table). */
 export const pickCountWords = (allowed: number, of: number): string => `${allowed} of ${of} allowed`;
 
+/** The members off and in use that a pick list's row names, one line each (#449; 60-7). */
+export const USED_SHOWN = 2;
+
+/** The line after them, for the rest: "and 3 more off and in use" (60-7). */
+export const moreUsedWords = (n: number): string => `and ${n} more off and in use`;
+
 /** A visit's net change: the members allowed at its close and not at its opening, and the other way round, by id. */
 export function pickVisit(before: readonly string[], after: readonly string[]): { added: string[]; removed: string[] } {
   return { added: after.filter((id) => !before.includes(id)), removed: before.filter((id) => !after.includes(id)) };

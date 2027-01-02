@@ -29,16 +29,28 @@ export interface KeptPlaceLine {
   campaignName: string;
   /** Parts players saw that keep their words (p58-10); 0 for a place the GM edited. */
   shownKept: number;
+  /** The notes an old import wrote in it are emptied (#2472). */
+  notesEmptied: boolean;
   /** Compare's parts, worked out when Compare opens: the preview lists every kept place, and few are opened (#568). */
   compare: () => ComparePart[];
 }
 
-/** The preview's places: none of the three lists drawn means no Places section (58's Empty state). */
+/** A place as the preview names it. */
+export interface NamedPlace {
+  placeId: string;
+  name: string;
+  campaignName: string;
+}
+
+/** The preview's places: none of the lists drawn means no Places section (58's Empty state). */
 export interface UpdatePlaces {
   /** The places that take the book's new words whole, by name and campaign, A to Z. */
-  refreshed: { placeId: string; name: string; campaignName: string }[];
+  refreshed: NamedPlace[];
   /** Their campaigns, each once, in the places' order. */
   refreshedIn: string[];
+  /** The places whose notes an old import wrote, emptied by the Update (#2472; 134-5, 134-6), A to Z: a kept one and one with no new words too. */
+  emptied: NamedPlace[];
+  emptiedIn: string[];
   kept: KeptPlaceLine[];
   others: OtherGmCampaign[];
 }
@@ -47,18 +59,23 @@ export interface UpdatePlaces {
 export function updatePlaces(places: readonly CampaignPackPlace[], before: readonly PackEntry[], after: readonly PackEntry[], others: readonly OtherGmCampaign[]): UpdatePlaces {
   const summary = placesRefreshed(places, before, after);
   const keptOf = new Map(summary.kept.map((k) => [k.placeId, k]));
-  const refreshing = new Set(summary.refreshes.map((r) => r.placeId));
+  const newWords = new Set(summary.refreshes.filter((r) => r.refresh.newWords).map((r) => r.placeId));
+  const notesEmptied = new Set(summary.refreshes.filter((r) => r.refresh.notesEmptied).map((r) => r.placeId));
   // Walked over the places themselves, so each line has its place: no lookup that could miss.
-  const refreshed = places
-    .filter((p) => refreshing.has(p.id) && !keptOf.has(p.id))
-    .map((p) => ({ placeId: p.id, name: p.name, campaignName: p.campaignName }))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.campaignName.localeCompare(b.campaignName));
+  const named = (wanted: (placeId: string) => boolean): NamedPlace[] =>
+    places
+      .filter((p) => wanted(p.id))
+      .map((p) => ({ placeId: p.id, name: p.name, campaignName: p.campaignName }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.campaignName.localeCompare(b.campaignName));
+  const campaignsOf = (list: readonly NamedPlace[]) => [...new Set(list.map((p) => p.campaignName))];
+  const refreshed = named((id) => newWords.has(id) && !keptOf.has(id));
+  const emptied = named((id) => notesEmptied.has(id));
   const keptPlaces = new Map(places.filter((p) => keptOf.has(p.id)).map((p) => [p.id, p]));
   const kept = summary.kept.flatMap((k) => {
     const place = keptPlaces.get(k.placeId);
-    return place ? [{ placeId: k.placeId, name: k.name, campaignName: place.campaignName, shownKept: k.shownKept, compare: () => comparePlace(place, k.entry) }] : [];
+    return place ? [{ placeId: k.placeId, name: k.name, campaignName: place.campaignName, shownKept: k.shownKept, notesEmptied: notesEmptied.has(k.placeId), compare: () => comparePlace(place, k.entry) }] : [];
   });
-  return { refreshed, refreshedIn: [...new Set(refreshed.map((r) => r.campaignName))], kept, others: [...others] };
+  return { refreshed, refreshedIn: campaignsOf(refreshed), emptied, emptiedIn: campaignsOf(emptied), kept, others: [...others] };
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');

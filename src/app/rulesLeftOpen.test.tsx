@@ -177,24 +177,14 @@ describe("a pack's rules under Setting rules", () => {
 });
 
 describe('adding a pack to a running campaign', () => {
-  // Purpose: an open rule has no "Default: …" line, it is not counted, and Use all defaults leaves it as picked.
+  // Purpose: an open rule never says "changed", it is not counted, and Use all defaults leaves it as picked.
   it('marks, counts and puts back only the rules that have a default', async () => {
     const onChange = vi.fn();
-    render(<OptionalRules options={rules} choices={{ 'ferry-order': 'lots', 'reed-songs': 'on' }} attaching onChange={onChange} />);
-    expect(row('Who boards first').textContent).not.toMatch(/default/i);
-    expect(row('Reed songs').textContent).toContain('Default: Off');
+    render(<OptionalRules options={rules} choices={{ 'ferry-order': 'lots', 'reed-songs': 'on' }} packName="River" onChange={onChange} />);
+    expect(row('Who boards first').textContent).not.toMatch(/changed|the book:|default/i);
+    expect(row('Reed songs').textContent).toContain('changed (the book: Off)');
     expect(screen.getByText('1 choice changed from the defaults')).toBeTruthy();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Use all defaults' }));
     expect(onChange).toHaveBeenCalledWith({ 'hold-room': 'baskets', 'ferry-order': 'lots', 'lost-current': 'told', 'reed-songs': 'off' });
-  });
-
-  // Purpose: the question before Use all defaults names only the rule it changes.
-  it('does not name an open rule in the question', async () => {
-    const asksFirst = rules.map((r) => ({ ...r, changeLater: 'warn' as const }));
-    render(<OptionalRules options={asksFirst} choices={{ 'ferry-order': 'lots', 'reed-songs': 'on' }} attaching={false} onChange={() => {}} />);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Use all defaults' }));
-    const question = screen.getByRole('alertdialog', { name: 'Use all defaults?' });
-    expect(question.textContent).toContain('This changes Reed songs.');
-    expect(question.textContent).not.toContain('Who boards first');
   });
 });

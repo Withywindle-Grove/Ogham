@@ -79,6 +79,8 @@ export interface ChoiceFold {
 export interface PickRow {
   kind: 'pick';
   group: SupplementGroup;
+  /** The core rule it limits, whose words its ⓘ says first (#595; 134-2); on set-up too. */
+  core?: SupplementPart;
   /** "Changes Classes and levels"; '' on set-up, where core rules are not listed (critique finding 3 of page 62), or with no core rule. */
   line: string;
   of: PickOf;
@@ -228,7 +230,7 @@ function settingReader(settled: readonly RuleSource[], source: RuleSource & { su
     const inList = members.filter((m) => allows(m.packEntryId)).length + joined.filter((e) => e.allowed).length;
     const all = members.length + joined.length;
     const nobody = inList === 0 && all > 0 && !anyAllowed.has(group.of) ? nobodyWords(group.of) : '';
-    const row: PickRow = { kind: 'pick', group, line: core && !setUp ? `Changes ${core.name}` : '', of: group.of, members: all, allowed: inList, nobody };
+    const row: PickRow = { kind: 'pick', group, ...(core ? { core } : {}), line: core && !setUp ? `Changes ${core.name}` : '', of: group.of, members: all, allowed: inList, nobody };
     return [{ row, core }];
   });
   const starting = startingParts(parts, source.kind);

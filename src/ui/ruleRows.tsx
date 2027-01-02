@@ -8,6 +8,7 @@
 //     "Decided above" when a clash callout decides it; a blocked rule stays tappable and says why (never disabled);
 //     an option the app doesn't apply yet (`manual`, ex-7) says "Run by hand ›" (a link) · "the app doesn't apply this yet", and
 //     that line opens its rules (one tap); its choice is saved as any other.
+//     Where a pack marks the book's words of the rule, its ⓘ holds them whole, in place of the description (#2493, `book`).
 //     In a setting's chapter (`chapter`; 57-1) it says only its line, its ⓘ holding the rest (settingGroup.tsx); run by
 //     hand, "The app cannot play it yet. Run by hand ›" (57-3).
 //   RuleChoiceSheet: a rule's choices in a sheet, the book's default marked in words, each choice's notes; on a rule
@@ -41,10 +42,11 @@ import { abilityWords, type RowKindredLine } from '../modules/library/kindredLin
 import { partFold, type PartRow } from '../modules/library/partRows.ts';
 import { offAndUsedWords, usedByWords } from '../modules/library/pieceUsers.ts';
 import { fromSeveralPacks, switchChoices, type RuleChoice } from '../modules/library/ruleChoices.ts';
-import { pickCountWords, pickVisit, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
+import { moreUsedWords, pickCountWords, pickVisit, USED_SHOWN, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
+import { pickAgainWords } from '../modules/library/goneChoices.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
-import { ButtonRow, InfoButton, Switch, WarningLine } from './parts.tsx';
+import { ButtonRow, InfoButton, Switch, WarningLine, WarningSign } from './parts.tsx';
 import './ruleRows.css';
 import { ButtonGroup } from './ButtonGroup.tsx';
 import { Icon } from './icons.tsx';
@@ -154,6 +156,7 @@ export const MANUAL_CHAPTER_NOTE = 'The app cannot play it yet.';
 export function RuleRow({
   name,
   about,
+  book,
   source,
   choices,
   current,
@@ -167,10 +170,16 @@ export function RuleRow({
   pageAndWhen,
   gives = [],
   asked = false,
+  gone,
 }: {
   name: string;
   /** What it does, in the pack's words (its `notes`). */
   about?: string;
+  /**
+   * The book's whole words of the rule (#2493, `ruleBook`), for its ⓘ: they stand there in place of `about`, and a row with
+   * them always has its ⓘ. Left out where no pack marks any.
+   */
+  book?: ReactNode;
   /** "Fen Rules · p. 12 · can't change once the campaign starts". */
   source: string;
   choices: readonly RuleChoice[];
@@ -198,6 +207,11 @@ export function RuleRow({
    * `current` empty nothing is picked, and the row says so aloud.
    */
   asked?: boolean;
+  /**
+   * The Warning line of a rule whose stored choice its pack no longer has (`goneWords`, #2634; 134-4), with `current` empty:
+   * nothing is marked as chosen, a Switch draws as its two choices, and the row does not count as changed.
+   */
+  gone?: string;
   /** In a setting's chapter: its page and when it can change, said in its ⓘ, not on the row (sitting C of #459). */
   pageAndWhen?: string;
   /**
@@ -223,7 +237,7 @@ export function RuleRow({
   const unpicked = !currentChoice && (asked || current === '');
   const currentName = unpicked ? 'Pick one' : currentChoice ? (fromOther ? `${currentChoice.name}, ${fromOther}` : currentChoice.name) : current;
   const bookName = choices.find((c) => c.id === defaultChoice)?.name ?? defaultChoice;
-  const changed = !decided && !chapter && defaultChoice !== undefined && current !== defaultChoice;
+  const changed = !decided && !chapter && !gone && defaultChoice !== undefined && current !== defaultChoice;
   // A two-state rule is the bare Switch beside its ⓘ (sp-14, tg-1); up to 3 short choices are segments (tf-3).
   // None of its choices in use (#2100): a Switch would read as off, so a two-state rule draws segments, none chosen.
   const pair = decided || asked || !currentChoice ? null : switchChoices(choices);
@@ -251,9 +265,35 @@ export function RuleRow({
       </button>
     );
   }
-  // On a row of choices or a switch the description waits behind ⓘ (tf-3, sp-14), with each choice's notes.
+  // On a row of choices or a switch the description waits behind ⓘ (tf-3, sp-14), with each choice's notes. The book's whole
+  // words wait there on every row (#2493).
   const compact = Boolean(labels || pair || chapter);
-  const aboutBehindInfo = compact && Boolean(chapter || about || choices.some((c) => c.notes));
+  // The ▾ row on a phone: the description and the source line are one line of words (ds4-7; 62-5, #552).
+  const oneLine = Boolean(about) && !compact && !decided && choices.length > 1;
+  const aboutBehindInfo = Boolean(book) || (compact && Boolean(chapter || about || choices.some((c) => c.notes)));
+  const lines = (
+    <>
+      {about && !compact && (
+        <span className="rule-row__about">
+          {about}
+          {/* Words with no mark at their end take a full stop where the source follows them on the same line. */}
+          {oneLine && !/[.!?…:;]["'”’)]*\s*$/.test(about) && <span className="rule-row__stop">.</span>}
+        </span>
+      )}
+      {oneLine && ' '}
+      {(source || changed) && (
+        <span className="rule-row__source">
+          {source}
+          {changed && (
+            <>
+              {', '}
+              <b className="rule-row__changed">changed</b> (the book: {bookName})
+            </>
+          )}
+        </span>
+      )}
+    </>
+  );
   return (
     <div className={asked ? 'rule-row rule-row--asked' : 'rule-row'} role="group" aria-label={unpicked ? `${name}, nothing picked yet` : name}>
       <div className="rule-row__text">
@@ -261,16 +301,10 @@ export function RuleRow({
           {name}
           {aboutBehindInfo && <InfoButton label={name} onOpen={() => setInfo(true)} />}
         </span>
-        {about && !compact && <span className="rule-row__about">{about}</span>}
-        {(source || changed) && (
-          <span className="rule-row__source">
-            {source}
-            {changed && (
-              <>
-                {', '}
-                <b className="rule-row__changed">changed</b> (the book: {bookName})
-              </>
-            )}
+        {oneLine ? <span className="rule-row__lines">{lines}</span> : lines}
+        {gone && (
+          <span className="rule-row__used">
+            <WarningLine>{gone}</WarningLine>
           </span>
         )}
         {gives.map((line, index) => (
@@ -327,17 +361,20 @@ export function RuleRow({
               <b>{MANUAL_WORDS}.</b> Play it as its rules say; your choice is saved.
             </p>
           )}
-          {about && <p className="rule-sheet__about">{about}</p>}
+          {book ?? (about && <p className="rule-sheet__about">{about}</p>)}
           {chapter && pageAndWhen && <p className="rule-sheet__about">{pageAndWhen}</p>}
-          <ul className="rule-sheet__notes">
-            {choices.map((c) => (
-              <li key={c.id}>
-                <b>{c.name}</b>
-                {c.id === defaultChoice && <span className="rule-sheet__default">, the book's default</span>}
-                {c.notes && <> — {c.notes}</>}
-              </li>
-            ))}
-          </ul>
+          {/* Under the book's words, a ▾ row's choices with no words of their own are left to its own list (#2493). */}
+          {(compact || !book || choices.some((c) => c.notes)) && (
+            <ul className={book ? 'rule-sheet__notes rule-sheet__notes--after-book' : 'rule-sheet__notes'}>
+              {choices.map((c) => (
+                <li key={c.id}>
+                  <b>{c.name}</b>
+                  {c.id === defaultChoice && <span className="rule-sheet__default">, the book's default</span>}
+                  {c.notes && <> — {c.notes}</>}
+                </li>
+              ))}
+            </ul>
+          )}
         </Dialog>
       )}
       {moreLine && (
@@ -405,6 +442,7 @@ export function RuleSourceGroup({
   onToggle,
   rows,
   top,
+  again,
 }: {
   title: string;
   /** "23 rules · 2 changed", or "none". */
@@ -414,6 +452,8 @@ export function RuleSourceGroup({
   rows: readonly RuleSourceRow[];
   /** Shown first while it's open, before the rows: the pack's presets (`RulePresets`, A8). */
   top?: ReactNode;
+  /** "2 to pick again" (`PickAgain`), open or folded. */
+  again?: string;
 }) {
   const id = useId();
   // The order as the group opened (null while folded): set during render when it opens, cleared when it folds.
@@ -442,6 +482,7 @@ export function RuleSourceGroup({
           </span>
           <span className="rule-group__label">
             <span className="rule-group__title">{title}</span><span className="rule-group__count">, {count}</span>
+            <PickAgain words={again} />
           </span>
         </button>
       </h2>
@@ -456,6 +497,19 @@ export function RuleSourceGroup({
 }
 
 /**
+ * "2 to pick again" under a fold's name, open or closed (#2634; rsm-5; 134-4): `pickAgainWords` of the rules in it. A screen
+ * reader hears it as a sentence after the count.
+ */
+function PickAgain({ words }: { words: string | undefined }) {
+  return words ? (
+    <span className="rule-pick-again">
+      <span className="visually-hidden">. </span>
+      <WarningLine>{words}</WarningLine>
+    </span>
+  ) : null;
+}
+
+/**
  * A group's fold line (lr-7): the chevron, the name, then the quiet words after a comma ("Time and calendar, 4
  * settings, none changed"). The topic groups of Rules for this campaign and the rule cards (rc-fold) share it.
  */
@@ -467,6 +521,7 @@ export function GroupToggle({
   when,
   topic = false,
   info,
+  again,
 }: {
   name: string;
   count: string;
@@ -481,6 +536,8 @@ export function GroupToggle({
    * drawn beside the button, which still says it.
    */
   info?: ReactNode;
+  /** "2 to pick again" (`PickAgain`), under the name. */
+  again?: string;
 }) {
   if (info)
     return (
@@ -509,6 +566,7 @@ export function GroupToggle({
       <span className="campaign-rules__label">
         <span className="campaign-rules__name">{name}</span>
         <span className="campaign-rules__count">, {count}</span>
+        <PickAgain words={again} />
         {when && open && (
           <span className="campaign-rules__when">
             <span className="visually-hidden">.</span>{' '}
@@ -540,6 +598,7 @@ export function SupplementGroup({
   onAllowPart,
   partUsers,
   top,
+  gone,
 }: {
   title: string;
   layout: SupplementLayout;
@@ -554,9 +613,12 @@ export function SupplementGroup({
   partUsers?: (part: SupplementPart) => readonly string[];
   /** Under the head: the pack's presets (`RulePresets`, A8). */
   top?: ReactNode;
+  /** The rules whose stored choice the pack no longer has, by id (#2634): each fold with one says "1 to pick again". */
+  gone?: ReadonlySet<string>;
 }) {
   const id = useId();
   const rules = layout.rules;
+  const againIn = (items: readonly SupplementItem[]) => pickAgainWords(items.flatMap((i) => (i.kind === 'rule' ? [i.rule] : [])), gone);
   const [openKinds, setOpenKinds] = useState<string[]>(startOpen ? ['rules', 'toolkit', 'adventure'] : []);
   const kindToggle = (kind: string) => () => setOpenKinds((kinds) => (kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind]));
   const kindOpen = openKinds.includes('rules');
@@ -587,7 +649,7 @@ export function SupplementGroup({
     <>
       {rules && (
         <div className="supplement__kind">
-          <GroupToggle name="Optional rules" count={rules.count} open={kindOpen} onToggle={kindToggle('rules')} />
+          <GroupToggle name="Optional rules" count={rules.count} open={kindOpen} onToggle={kindToggle('rules')} again={againIn([...rules.loose, ...rules.topics.flatMap((t) => t.items)])} />
           {kindOpen && (
             <>
               {rules.loose.length > 0 && <div className="supplement__rows">{rows(rules.loose)}</div>}
@@ -601,6 +663,7 @@ export function SupplementGroup({
                         name={topic.name}
                         count={topic.count}
                         when={topic.when}
+                        again={againIn(topic.items)}
                         open={open}
                         onToggle={() => setOpenTopics((keys) => (keys.includes(topic.key) ? keys.filter((k) => k !== topic.key) : [...keys, topic.key]))}
                       />
@@ -608,6 +671,7 @@ export function SupplementGroup({
                       <h3 className="supplement__topic-head">
                         <span className="campaign-rules__name">{topic.name}</span>
                         <span className="campaign-rules__count">, {topic.count}</span>
+                        <PickAgain words={againIn(topic.items)} />
                         {topic.when && (
                           <span className="campaign-rules__when">
                             <span className="visually-hidden">.</span>{' '}
@@ -630,7 +694,7 @@ export function SupplementGroup({
         const open = openKinds.includes(kind);
         return (
           <div key={kind} className="supplement__kind">
-            <GroupToggle name={kind === 'toolkit' ? 'GM toolkit' : 'Adventures'} count={parts.count} open={open} onToggle={kindToggle(kind)} />
+            <GroupToggle name={kind === 'toolkit' ? 'GM toolkit' : 'Adventures'} count={parts.count} open={open} onToggle={kindToggle(kind)} again={againIn(parts.rows.flatMap((r) => (r.allowed ? r.rules : [])))} />
             {open && <PartRows rows={parts.rows} onAllow={onAllowPart} users={partUsers} ruleRow={ruleRow} />}
           </div>
         );
@@ -659,7 +723,7 @@ export function SupplementGroup({
 /**
  * A GM toolkit or Adventures kind's rows (C05, sp-12; mockup december/56, frame 56-3, approved 2026-11-30): one row per
  * article, the whole row a Switch (ds-1c) with its name and what it holds ("Reed Zine 2. 8 creatures, 1 table"), no ⓘ.
- * The allowed ones always show, with the first two; the rest fold under "28 more, none allowed" (C9, `partFold`), held as
+ * The allowed ones always show, with the first two and any off that characters use (#448; 60-6); the rest fold under "28 more, none allowed" (C9, `partFold`), held as
  * they were while that fold stays open. An allowed adventure's own rules sit under its row, one step further in, each
  * "From <adventure>" (sp-13, 56-3); switched off, they hide with it.
  */
@@ -679,8 +743,8 @@ export function PartRows({
   const [held, setHeld] = useState<string[] | null>(null);
   // A switch tapped: no toast (page 92 part 2, 92-6); its row glows once and its words change.
   const [glowing, glow] = useRowGlow();
-  const fold = partFold(rows, held);
   const used = (r: PartRow) => (r.allowed ? 0 : (users?.(r.part).length ?? 0));
+  const fold = partFold(rows, held, (r) => used(r) > 0);
   const row = (r: PartRow) => (
     <Fragment key={r.part.id}>
       <div className={glowing === r.part.id ? `rule-row part-row ${ROW_GLOW}` : 'rule-row part-row'}>
@@ -760,6 +824,23 @@ export function useRowGlow(): [string | null, (id: string) => void] {
   return [glowing, glow];
 }
 
+/**
+ * The words behind a part's or a pick list's ⓘ (#595; page 134, 134-1 to 134-3, approved 2027-01-02): the pack's own, a
+ * paragraph each, its page last; then what Off does, smaller. With no words in the pack, what Off does stands alone.
+ */
+export function RuleThenOff({ about, off }: { about: readonly string[]; off?: string }) {
+  return (
+    <>
+      {about.map((words, i) => (
+        <p key={i} className="rule-sheet__about">
+          {words}
+        </p>
+      ))}
+      {off && <p className={about.length > 0 ? 'rule-sheet__off rule-sheet__off--after' : 'rule-sheet__off'}>{off}</p>}
+    </>
+  );
+}
+
 /** A pick list's change, as its caller saves it: these members allowed or not. False when it did not save (they go back). */
 export type PickChange = (memberIds: readonly string[], allowed: boolean) => boolean | void | Promise<boolean>;
 
@@ -771,7 +852,7 @@ export type PickChange = (memberIds: readonly string[], allowed: boolean) => boo
  * again undoes, and each change has its Undo in the log. Blocked (a retired campaign), a tap says why from the button
  * and opens nothing.
  *   In a setting's chapters (page 62, 62-1 and 62-3, approved 2026-12-04) it says what it changes under its name
- * (`line`, "Changes Classes and levels") and has its ⓘ (`about`, critique finding 2 of page 62).
+ * (`line`, "Changes Classes and levels") and has its ⓘ (`about`, then `off`: critique finding 2 of page 62; #595).
  */
 export function PickListRow({
   name,
@@ -780,15 +861,18 @@ export function PickListRow({
   blocked,
   onBlocked,
   line,
-  about,
+  about = [],
+  off,
   nobody,
 }: {
   name: string;
   members: readonly PickMember[];
   /** Under its name, as an optional rule's: "Changes Classes and levels". */
   line?: string;
-  /** Its ⓘ's words, after its name; no ⓘ without them (page 56's rows have none). */
-  about?: string;
+  /** Its ⓘ's words, after its name: the pack's, of the core rule it limits (#595; 134-2). No ⓘ without them or `off` (page 56's rows have neither). */
+  about?: readonly string[];
+  /** What Off does, last in its ⓘ and smaller. */
+  off?: string;
   /** A Warning line under its line while none of it is allowed: "No class is allowed: nobody can make a character." (62-4). */
   nobody?: string;
   onChange: PickChange;
@@ -800,14 +884,15 @@ export function PickListRow({
   const [glowing, glow] = useRowGlow();
   const [info, setInfo] = useState(false);
   const count = pickCountWords(members.filter((m) => m.allowed).length, members.length);
-  // A member off that characters use (#328; 56-3): "Ash-kin is off and used by 2 characters" under the list's name.
+  // A member off that characters use (#328; 56-3): "Ash-kin is off and used by 2 characters" under the list's name, for
+  // the first two in the list's order, then "and 3 more off and in use" (#449; 60-7).
   const offAndUsed = members.filter((m) => !m.allowed && (m.usedBy?.length ?? 0) > 0);
   return (
     <div className={glowing ? `rule-row rule-pick ${ROW_GLOW}` : 'rule-row rule-pick'} role="group" aria-label={name}>
       <div className="rule-row__text">
         <span className="rule-row__name">
           {name}
-          {about && <InfoButton label={name} onOpen={() => setInfo(true)} />}
+          {(about.length > 0 || off) && <InfoButton label={name} onOpen={() => setInfo(true)} />}
         </span>
         {line && <span className="rule-row__source">{line}</span>}
         {nobody && (
@@ -815,11 +900,18 @@ export function PickListRow({
             <WarningLine>{nobody}</WarningLine>
           </span>
         )}
-        {offAndUsed.map((m) => (
+        {offAndUsed.slice(0, USED_SHOWN).map((m) => (
           <span key={m.id} className="rule-row__used">
             <WarningLine>{offAndUsedWords(m.name, m.usedBy!.length)}</WarningLine>
           </span>
         ))}
+        {offAndUsed.length > USED_SHOWN && (
+          <span className="rule-row__used rule-row__used-more warning-line">
+            {/* Unseen: it keeps the room of the signs above, so the words line up (60-7). */}
+            <WarningSign />
+            <span>{moreUsedWords(offAndUsed.length - USED_SHOWN)}</span>
+          </span>
+        )}
       </div>
       <div className="rule-row__control">
         <button
@@ -835,9 +927,9 @@ export function PickListRow({
           </span>
         </button>
       </div>
-      {info && about && (
+      {info && (
         <Dialog label={name} onClose={() => setInfo(false)}>
-          <p className="rule-sheet__about">{about}</p>
+          <RuleThenOff about={about} off={off} />
         </Dialog>
       )}
       {open && (
@@ -965,7 +1057,7 @@ export const countingWords = (choice: string, pack: string): string => `${choice
  * from the start where the GM is meant to pick (`startOpen`, the new campaign's step). Plain component state, nothing
  * stored: a pick inside never folds it shut.
  */
-export function RuleKeyCard({ topic, packs, startOpen = false }: { topic: string; packs: readonly RuleKeyPack[]; startOpen?: boolean }) {
+export function RuleKeyCard({ topic, packs, startOpen = false, gone }: { topic: string; packs: readonly RuleKeyPack[]; startOpen?: boolean; /** The line of a counting rule whose stored choice its pack no longer has (#2634). */ gone?: string }) {
   const many = COUNT_WORDS[packs.length] ?? String(packs.length);
   const counting = packs.flatMap((pack) => pack.choices.filter((c) => c.id === pack.ticked).map((choice) => ({ pack: pack.label, choice: choice.name })))[0];
   const [open, setOpen] = useState(startOpen || !counting);
@@ -977,6 +1069,12 @@ export function RuleKeyCard({ topic, packs, startOpen = false }: { topic: string
         <GroupToggle name={capital(topic)} count={counting ? countingWords(counting.choice, counting.pack) : 'nothing picked yet'} open={open} onToggle={() => setOpen((o) => !o)} />
         <InfoWords title={capital(topic)} words={`${many} packs offer it; one choice counts.`} />
       </div>
+      {/* Outside the head: a long line there pushes the ⓘ away from the name. */}
+      {gone && (
+        <div className="rule-card__gone">
+          <WarningLine>{gone}</WarningLine>
+        </div>
+      )}
       {open && (
         <div className="creation-callout rule-key" role="group" aria-label={`Choice for ${topic}`}>
           {packs.map((pack) => (

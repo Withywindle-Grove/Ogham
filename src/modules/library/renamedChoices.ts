@@ -46,6 +46,12 @@ export function pickedChoice(rule: OptionalRule, choices: Choices): string | und
   return rule.choices.some((c) => c.id === made) ? made : undefined;
 }
 
+/**
+ * Whether the choice made for a rule is one the rule no longer has (#2634): the pack renamed or dropped it, or the pack that
+ * brought it has left. The default counts until the GM picks again; the stored choice stays as it is (rsm-9).
+ */
+export const isGone = (rule: OptionalRule, choices: Choices): boolean => madeChoice(choices, rule) !== undefined && pickedChoice(rule, choices) === undefined;
+
 /** The choice the book prefers; undefined for a rule its book leaves open (`noDefault`, brl-2): no screen calls a choice of it the book's. */
 export const bookDefault = (rule: OptionalRule): string | undefined => (rule.noDefault ? undefined : rule.defaultChoice);
 
