@@ -127,12 +127,15 @@ describe('the gliding mark', () => {
     await act(async () => screen.getByRole('button', { name: 'Log' }).click());
     expect(screen.getByRole('button', { name: 'Log' }).getAttribute('aria-current')).toBe('page');
     expect(screen.queryByText('The ferry is late.')).toBeNull();
+    // The bar says that the page is on its way, and then no longer.
+    expect(screen.getByRole('navigation').hasAttribute('data-going')).toBe(true);
     expect(moved).toMatchObject([{ part: 'Log', mark: '::after' }]);
     await act(async () => {
       ready();
       await words;
     });
     expect(screen.getByText('The ferry is late.')).toBeTruthy();
+    expect(screen.getByRole('navigation').hasAttribute('data-going')).toBe(false);
     expect(screen.getByRole('button', { name: 'Log' }).getAttribute('aria-current')).toBe('page');
     expect(moved).toHaveLength(1);
   });

@@ -69,7 +69,8 @@ export function SectionNav<T extends string>({
     });
   };
   return (
-    <nav ref={ref} className="section-nav" aria-label={label}>
+    // `data-going`: the tapped tab's page is not drawn yet. The layout tests wait for its end (playerTabs.ts).
+    <nav ref={ref} className="section-nav" aria-label={label} data-going={shown === current ? undefined : ''}>
       {tabs.map((tab) => (
         <button
           key={tab.id}
