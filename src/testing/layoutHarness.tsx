@@ -34,6 +34,7 @@
 //   ?playersMap=plain|long|rock|doors  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
 //   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly|nospeed|rate|fast|spent|unread|asleep  the GM's
 //               dungeon map (#1792; page 97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
+//               `drawn`, `drawnLong`, `drawnOne`, `drawnWays`, `drawnLarge`, `drawnStair`, `drawnNone`: levels the app draws; `drawnPlayers…`: a player's (#1864, #1865; src/testing/drawnMapLayout.tsx)
 //   ?print=app  the whole app on the Print pop-up's database, for its Print rows (#1980, #2578), as its player or `&as=gm`
 //   ?print=two|many|nopages  the Print pop-up of a character's official sheet (#1979; frames 101-5 to 101-10), for its
 //               player or `&as=gm` (src/testing/printLayout.tsx)
@@ -3701,7 +3702,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // the room named in 45 letters. Use with &session=running for the band's Next turn, and &check=none so the setting's
   // check is the one on the tile (else the harbour's own, on every move, stands in).
   const dungeonFlag = placePageFlag === 'spot' ? new URLSearchParams(window.location.search).get('dungeon') : null;
-  if (dungeonFlag === '1' || dungeonFlag === 'long') {
+  if (dungeonFlag === '1' || dungeonFlag === 'long' || dungeonFlag === 'drawn') {
     // No load tracked here, so every character moves at the setting's speed (120) and the map's foot shows its feet,
     // "120 of 120 ft left" (review of #973, Important 2).
     const own = world.tables.campaigns.find((c) => c.id === campaign)!;
@@ -4317,8 +4318,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     world.tables.knowledge_shares.push({ id: 'layout-share-wreck', campaign_id: campaign, group_number: 1, pack_id: 'pack-reed', entry_id: 'the-wreck', section_at: 0, heading: 'The cog’s last cargo', body: 'She went down with a hold of salt and one iron chest.', shared: true, shared_clock: 0, place_name: 'The wreck', undone: false });
   if (placePageFlag === 'spots' || placePageFlag === 'spot') {
     const bare = placePageFlag === 'spot' && new URLSearchParams(window.location.search).get('bare') === '1';
-    const data = placePageFlag === 'spots' ? harbour : bare ? { ...spots[0]!, playerView: {}, treasure: [] } : spots[0]!;
+    // &dungeon=drawn (#1864; 98-4): the jetty as a room of a level that the app draws; &marker=1: the party's marker in it; &level=file|feet: the
+    // page of the level itself, whose pack names a map file, or gives no size.
+    const drawn = dungeonFlag === 'drawn' ? await import('./drawnMapLayout.tsx') : null;
+    const cellar = drawn?.onTheCellar(world, 'pack-reed', spots[0]!, new URLSearchParams(window.location.search).get('level'));
+    const data = cellar ?? (placePageFlag === 'spots' ? harbour : bare ? { ...spots[0]!, playerView: {}, treasure: [] } : spots[0]!);
     await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: data.id, name: data.name, data } });
+    if (drawn && new URLSearchParams(window.location.search).has('marker')) await drawn.standInTheStore(world, world.db, gm, campaign, { packId: 'pack-reed', entryId: 'the-jetty' });
     const row = started.data ? (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1) : undefined;
     if (placePageFlag === 'spots' && row) for (const piece of row.pieces.slice(0, 2)) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece });
     if (waysFlag && row?.pieces[0]) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece: row.pieces[0] });
@@ -5657,7 +5663,7 @@ if (print) {
   // The GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W, 82-2 D, 82-2 K, 82-12): the app's DungeonMap
   // opened at once on the invented Gull Tower (src/testing/bigMapLayout.tsx).
   const { openBigMap } = await import('./bigMapLayout.tsx');
-  const map = await openBigMap(world, gm, campaign, bigMap, harnessDb(world.db));
+  const map = bigMap.startsWith('drawn') ? await (await import('./drawnMapLayout.tsx')).openDrawnMap(world, gm, campaign, bigMap, harnessDb(world.db)) : await openBigMap(world, gm, campaign, bigMap, harnessDb(world.db));
   // The pop-up draws in a portal, so the page under it holds a heading (the layout checks wait for #root to draw).
   createRoot(root).render(
     <StrictMode>

@@ -9,6 +9,7 @@
 //   * what is sent leaves the marker's square out and names only doors that players see.
 import { describe, expect, it } from 'vitest';
 import type { GridWall, PlayersLevel, Square } from './dungeonMaps.ts';
+import type { LevelDrawing } from './levelDrawing.ts';
 import { drawOn, letGo, lineFrom, type DrawnLine } from './planLine.ts';
 import { lineAsk, lineWords, playersDoors, playersLineLevel, sentFrom, startsAt } from './playersLine.ts';
 import type { SceneSuggestion } from './sceneSuggestions.ts';
@@ -44,6 +45,19 @@ describe('what stops a player’s line', () => {
     expect(ends(drawn(dark, [1, 2], [6, 2]))).toEqual([6, 2]);
     const far = level({ squares: columns(0, 2) });
     expect(ends(drawn(far, [1, 2], [6, 2]))).toEqual([6, 2]);
+  });
+
+  // Purpose (#1865): on a level that the app draws the read sends no squares and no walls, so the drawing's own floor and
+  // walls stop the line, and only between two squares of its floor.
+  it('stops at a wall of the drawing with its floor on each side, and nowhere in its rock', () => {
+    const sent = { ...level({ squares: [], walls: [] }) };
+    const drawing = (length: number): LevelDrawing => ({ floor: Array.from({ length: 6 }, (_, y) => [0, y, length] as const), walls: [[4, 0, 4, 6]], caves: [], rounds: [], ends: [], stairs: [], features: [] });
+    const to = (length: number) => {
+      const now = playersLineLevel(sent, drawing(length));
+      return ends(letGo(drawOn(lineFrom([1, 2]), mid([1, 2]), mid([6, 2]), now), mid([6, 2]), now));
+    };
+    expect(to(8)).toEqual([3, 2]);
+    expect(to(4)).toEqual([6, 2]);
   });
 
   // Purpose (reading 8): a door that players see shut stops it, whether or not they see what is behind.

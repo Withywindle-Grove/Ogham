@@ -7,9 +7,9 @@ import './PlaceRows.css';
 
 export const PARTY_HERE = 'Party here';
 
-/** The rows' list; `inside`: the places of the row above it, set in from it. */
-export function PlaceRows({ inside = false, children }: { inside?: boolean; children: ReactNode }) {
-  return <ul className={`place-rows${inside ? ' place-rows--inside' : ''}`}>{children}</ul>;
+/** The rows' list; `inside`: the places of the row above it, set in from it; `tile`: on one raised tile (the key of the GM's dungeon map, #1864). */
+export function PlaceRows({ inside = false, tile = false, children }: { inside?: boolean; tile?: boolean; children: ReactNode }) {
+  return <ul className={`place-rows${inside ? ' place-rows--inside' : ''}${tile ? ' tile-surface place-rows--tile' : ''}`}>{children}</ul>;
 }
 
 /**

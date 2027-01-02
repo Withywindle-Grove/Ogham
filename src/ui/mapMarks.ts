@@ -2,6 +2,8 @@
 // a room's number clear of the markers and the lines, two lines that share their squares side by side, and the stair's
 // small group clear of the stair and the zoom buttons. Pure: points in the frame's pixels.
 import type { Point } from '../modules/expedition/mapView.ts';
+import type { DrawnTileLevel } from '../modules/expedition/drawnViews.ts';
+import type { LevelDrawing } from '../modules/expedition/levelDrawing.ts';
 import type { LevelRoom } from '../modules/expedition/levelMap.ts';
 
 /** The words on the map: never under 14 px on the screen, larger where the squares are (97-G60). */
@@ -13,6 +15,16 @@ export const ringSize = (squarePx: number) => Math.max(5, Math.min(9, squarePx *
 
 /** What a number keeps clear of: a disc, or a line's stretch. */
 export type Mark = { at: Point; r: number } | { from: Point; to: Point; r: number };
+
+/** What the app's own drawing puts in a room, for its number to keep clear of (98-1): a pit, a well, a pool. */
+export function featureMarks(features: LevelDrawing['features'], screen: (squares: Point) => Point, squarePx: number): Mark[] {
+  return features.map((feature): Mark => {
+    if ('at' in feature) return { at: screen(feature.at), r: squarePx * (feature.kind === 'well' ? 0.62 : feature.kind === 'pillar' ? 0.24 : 0.5) };
+    const { x0, y0, x1, y1 } = feature.squares;
+    const half = Math.min(x1 - x0, y1 - y0) / 2;
+    return { from: screen({ x: x0 + half, y: y0 + half }), to: screen({ x: x1 - half, y: y1 - half }), r: half * squarePx };
+  });
+}
 
 const span = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 function awayFrom(p: Point, mark: Mark): number {
@@ -83,4 +95,26 @@ export function calloutSpot({ stair, half, size, frame, zoom }: { stair: Point; 
   const side = under + size.height <= floor || over < gap ? 'under' : 'over';
   const y = side === 'under' ? Math.max(gap, Math.min(under, floor - size.height)) : over;
   return { x, y, side, arrow: Math.max(20, Math.min(stair.x - x, size.width - 20)) };
+}
+
+// A drawn level's tile ------------------------------------------------------------------------------------------------
+
+/** Pixels a square on the tile (98-4). */
+export const TILE_SQUARE = 24;
+/** A room's number there: its size, and its disc's radius, in px. */
+export const TILE_WORDS = 14;
+export const TILE_DISC = 12;
+/** A level shown whole has numbers only from this many px a square: under it a disc covers a small room. */
+export const TILE_NUMBERS_FROM = 12;
+/** Room round a level that is shown whole, in squares. */
+const WHOLE_EDGE = 1;
+
+/** The part of the level in the tile, in squares, and how many pixels a square has there. Pure. */
+export function tilePart({ map: { width, height }, markers, group, place }: DrawnTileLevel, size: { width: number; height: number }): { square: number; x0: number; y0: number; x1: number; y1: number } {
+  const own = markers.find((marker) => marker.group === group);
+  const about = own ? { x: own.at[0] + 0.5, y: own.at[1] + 0.5 } : place;
+  const square = about ? TILE_SQUARE : Math.min(TILE_SQUARE, size.width / (width + 2 * WHOLE_EDGE), size.height / (height + 2 * WHOLE_EDGE));
+  const middle = about ?? { x: width / 2, y: height / 2 };
+  const [across, down] = [size.width / square / 2, size.height / square / 2];
+  return { square, x0: middle.x - across, y0: middle.y - down, x1: middle.x + across, y1: middle.y + down };
 }

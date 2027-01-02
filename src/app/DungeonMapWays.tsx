@@ -18,6 +18,7 @@ import { readableEntryAtHand, setPlace } from '../modules/expedition/placePlay.t
 import { useToast } from '../ui/ToastHost.tsx';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { registry } from './services.ts';
+import { drawGrids } from './useDrawnGrids.ts';
 import { whyNotUndone } from './undoWords.ts';
 
 /** Who a toast names: the party, or a group of a split party. */
@@ -39,8 +40,11 @@ function seenFrom(level: BigMapLevel, now: LevelNow, at: Square, radius: number 
  * feet, no time). Gives back the placing for the move's Undo; null where there is nothing to set down (not a room on
  * a level with a grid, or the read or the command failed).
  */
-export async function markAtRoom(db: Db, user: CurrentUser, campaignId: string, group: number, pack: { packId: string; entryId: string }): Promise<{ name: string; target: ChangeTarget | null } | null> {
-  const found = await loadBigMapLevels(db, campaignId, { pack });
+export async function markAtRoom(db: Db, user: CurrentUser, campaignId: string, group: number, pack: { packId: string; entryId: string }, regionalTables?: Record<string, unknown>): Promise<{ name: string; target: ChangeTarget | null } | null> {
+  let found = await loadBigMapLevels(db, campaignId, { pack });
+  if (!found || found === 'none') return null;
+  // A level that the app draws gets its grid now, so that the party has its marker from the first step (#1864).
+  if ((await drawGrids(db, user, campaignId, found.packId, found.levels.slice(found.at, found.at + 1), regionalTables)).kept > 0) found = await loadBigMapLevels(db, campaignId, { pack });
   if (!found || found === 'none') return null;
   const level = found.levels[found.at];
   const room = level?.rooms.find((r) => r.entryId === found.entryId);

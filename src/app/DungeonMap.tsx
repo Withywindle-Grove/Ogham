@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { dimRuns, exploredOn, loadRevealed, markersOf, waysAt } from '../modules/expedition/bigMap.ts';
-import { BIG_MAP_WORDS, feetLeft, squaresWithin, type PlanStop } from '../modules/expedition/bigMapWords.ts';
+import { BIG_MAP_WORDS, feetLeft, squaresWithin, type PlanStop, levelWithoutGrid, wayWithoutGrid } from '../modules/expedition/bigMapWords.ts';
 import { levelNow } from '../modules/expedition/doorsStanding.ts';
 import type { Square } from '../modules/expedition/dungeonMaps.ts';
 import { setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
@@ -44,6 +44,8 @@ import { useLiveReveals, useMapEyes } from './mapEyes.tsx';
 import type { PartyMemberShown } from './PartyFigures.tsx';
 import { registry } from './services.ts';
 import { useCloseAfterTurn } from './useCloseAfterTurn.ts';
+import { besideUnseen } from '../modules/expedition/drawnViews.ts';
+import { useDrawnLevel } from './useDrawnLevel.ts';
 import { useGmDoor } from './useGmDoor.tsx';
 import { useGridPicture } from './useGridPicture.ts';
 import { DOORS_FAILED_WORDS } from './useLevelDoors.ts';
@@ -157,6 +159,8 @@ export function DungeonMap({
   const sources = level?.pictures ?? KEPT_SOURCES;
   const linked = useGridPicture(db, campaignId, grid, seen ? sources.players : sources.gm, seen ? 'players' : 'gm');
   const picture = usePlayersPicture({ db, campaignId, level: seen?.found ? level : null, moves: loaded?.moves ?? null, reveals, group, make: makeCopy });
+  const shownNow = revealed && revealed.gridId === grid?.id ? revealed.value : null;
+  const drawn = useDrawnLevel({ level, read: loaded, revealed: shownNow, side: seen ? 'players' : 'gm', group, missing: linked.none });
   const sends = useMapSends({ db, user, campaignId, read: loaded, make: makeCopy, onReadAgain: again });
 
   const now = useMemo(() => (loaded && level ? levelNow(level, loaded.levels.packDoors, loaded.doors) : null), [loaded, level]);
@@ -277,7 +281,7 @@ export function DungeonMap({
               direction: way.direction,
               chosen,
               onPick: (button) => {
-                if (!far.grid) return blocked.explain(far.name, BIG_MAP_WORDS.wayNoGrid(far.name), button);
+                if (!far.grid) return blocked.explain(far.name, wayWithoutGrid(far), button);
                 const path = [...(toldLine?.path ?? [])];
                 keep(speaks, chosen && path.length === 0 ? null : { group: speaks, gridId: grid.id, path, way: chosen ? null : way.routeId });
               },
@@ -315,7 +319,6 @@ export function DungeonMap({
   }
 
   const explored = grid ? exploredOn(moves, grid.id) : [];
-  const shownNow = revealed?.gridId === grid?.id ? (revealed?.value ?? []) : [];
   const notes = seen
     ? []
     : [
@@ -326,6 +329,8 @@ export function DungeonMap({
         ...(sends.doorsFailed ? [DOORS_FAILED_WORDS] : []),
       ];
   const { unfound, walled } = level;
+  const seenNow = [...explored, ...(shownNow ?? [])];
+  const unseen = besideUnseen(seenNow);
   return (
     <>
       <GmDungeonMap
@@ -335,8 +340,8 @@ export function DungeonMap({
           setDrawing(null);
         }}
         levelEye={eyes.level}
-        source={picture?.src ? { src: picture.src, alt: `${level.name}, the map` } : { src: linked.src, alt: `${level.name}, the map`, failed: linked.failed }}
-        emptyWords={!grid ? BIG_MAP_WORDS.noGrid : linked.none ? BIG_MAP_WORDS.noPlayersPicture : undefined}
+        source={drawn ? { src: null, alt: `${level.name}, the map`, drawn } : picture?.src ? { src: picture.src, alt: `${level.name}, the map` } : { src: linked.src, alt: `${level.name}, the map`, failed: linked.failed }}
+        emptyWords={!grid ? levelWithoutGrid(level) : linked.none && !drawn ? BIG_MAP_WORDS.noPlayersPicture : undefined}
         grid={
           !grid || !now
             ? null
@@ -352,7 +357,7 @@ export function DungeonMap({
                   dim: picture?.src ? [] : dimRuns(grid.width, grid.height, picture?.cleared ?? seen.squares),
                   fog: 'dark',
                 }
-              : { width: grid.width, height: grid.height, pixels: linked.pixels, doors: now.grid.doors.map((d, i) => ({ ...d, broken: gmDoor.doors[i]?.shown === 'broken' })), unfound: walled, rooms: linked.labelled ? [] : level.rooms, dim: dimRuns(grid.width, grid.height, [...explored, ...shownNow]), fog: 'dim' }
+              : { width: grid.width, height: grid.height, pixels: drawn ? grid.pixels : linked.pixels, doors: now.grid.doors.map((d, i) => ({ ...d, broken: gmDoor.doors[i]?.shown === 'broken', unseen: !!drawn && unseen(d) })), unfound: walled, rooms: linked.labelled ? [] : level.rooms, dim: dimRuns(grid.width, grid.height, seenNow), fog: 'dim' }
         }
         level={seen ? null : now}
         markers={seen ? seen.markers : markers}

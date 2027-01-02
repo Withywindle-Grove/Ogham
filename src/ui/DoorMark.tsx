@@ -13,10 +13,10 @@ const wideAt = (squarePx: number) => (width: number, least: number) => round(squ
 
 /** The doorway of a door that stands open: the wall under it, opened. Drawn under the dim, so that it is no brighter than
  *  the floor beside it. */
-export function DoorGap({ line, pixels, squarePx }: { line: GridDoor['line']; pixels: number; squarePx: number }) {
+export function DoorGap({ line, pixels, squarePx, unseen = false }: { line: GridDoor['line']; pixels: number; squarePx: number; /** On a level that the app draws: beside floor the party hasn't explored. */ unseen?: boolean | undefined }) {
   const [from, to] = [line[0], line[line.length - 1]];
   if (!from || !to) return null;
-  return <line className="door-mark__gap" x1={from[0] * pixels} y1={from[1] * pixels} x2={to[0] * pixels} y2={to[1] * pixels} strokeWidth={round((wideAt(squarePx)(8, 2.5) * pixels) / UNIT)} />;
+  return <line className={`door-mark__gap${unseen ? ' door-mark__gap--unseen' : ''}`} x1={from[0] * pixels} y1={from[1] * pixels} x2={to[0] * pixels} y2={to[1] * pixels} strokeWidth={round((wideAt(squarePx)(8, 2.5) * pixels) / UNIT)} />;
 }
 
 export function DoorMark({ line, look, columns, pixels, squarePx }: {
