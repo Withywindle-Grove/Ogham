@@ -162,7 +162,8 @@ describe('Where? (DG1)', () => {
     await endAtSettlement(user);
     await openEndCard(user);
     await user.click(await screen.findByRole('button', { name: 'Done' }));
-    await user.click(await (await openDepart(user)).findByRole('button', { name: 'Reed Hollow' }));
+    const visited = within(await (await openDepart(user)).findByRole('region', { name: 'Recently visited' }));
+    await user.click(visited.getByRole('button', { name: /^Reed Hollow/ }));
     expect((await wayOfExploring(user)).getByRole('button', { pressed: true }).textContent).toBe('Waterborne');
   });
 

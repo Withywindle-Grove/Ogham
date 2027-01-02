@@ -50,7 +50,7 @@ export function FirstScene({ db, campaignId, modes, recent, onReadRules, when, o
           db={db}
           campaignId={campaignId}
           title="Where?"
-          locations
+          start
           picked={from ?? null}
           recent={recent}
           current={null}

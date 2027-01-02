@@ -1,6 +1,6 @@
 // Places from packs in the gallery (M8b slice 0, pull request 2; mockup design/mockups/places/01-place-picker.html):
-// the picker's content (the sections, a pack's group unfolded two levels), its search with shared names, its empty
-// state, and the parts that draw a place's facts, watch and headed prose from its pack. Invented places only; nothing
+// the picker's content (the tree of places, Near here, Recently visited, New place), its empty
+// states, and the parts that draw a place's facts, watch and headed prose from its pack. Invented places only; nothing
 // here writes. The old place card's specimens went with the card (#1693).
 import type { ReactElement, ReactNode } from 'react';
 import { PlacePickerBody } from '../app/PlacePicker.tsx';
@@ -62,6 +62,15 @@ const MANY: PackPlace[] = [
   ...Array.from({ length: 44 }, (_, i) => fen(`hex-${500 + i}`, `Hex ${500 + i} of the fen`, 'location', 'region', { key: String(500 + i), hex: String(500 + i) })),
 ];
 
+// An adventure's Region: an Area that names an arrival place, and one that names none. // words: names
+const ARRIVE: PackPlace[] = [
+  fen('isle', 'Saltwick Island', 'region', null), // words: names
+  fen('mill', 'The Sunken Mill', 'area', 'isle', { arrivalId: 'mill-0' }), // words: names
+  fen('mill-0', 'Arrival', 'location', 'mill', { key: '0' }), // words: names
+  fen('hole', 'Fenwick Hole', 'area', 'isle'), // words: names
+  fen('pool', 'The Pool', 'location', 'hole'), // words: names
+];
+
 const none = () => undefined;
 
 // December piece 2c: an invented river town as a pack writes it (pf-3 … pf-5). // words: names
@@ -98,17 +107,20 @@ const FALLING_IN = ruleBlocks({
 export function PlacesSpecimens({ Specimen }: { Specimen: (props: { name: string; children: ReactNode }) => ReactElement }) {
   return (
     <>
-      <Specimen name="Place picker: Near here, Recently visited (a typed place says so, a long name wraps), one folded group per pack; the square plus / minus only unfolds">
+      <Specimen name="Place picker: the party's place is known: its path, Near here, Recently visited (a typed place says so, a long name wraps), New place">
         <PlacePickerBody places={PLACES} recent={RECENT} current={here} onPick={none} />
       </Specimen>
-      <Specimen name="Place picker: nothing picked yet (no Near here), the packs folded, Other… last">
+      <Specimen name="Place picker: no place yet: World open, a Region that goes in, a place of another pack">
         <PlacePickerBody places={PLACES} recent={[]} current={null} allowUnnamed onPick={none} />
       </Specimen>
-      <Specimen name="Place picker: a pack's group open, the region unfolded with its hexes by map number, a hex unfolded with its sites indented, the current place marked here now, Show N more">
-        <PlacePickerBody places={MANY} recent={[]} current={here} initialOpen={['pack:pack-fen', 'pack-fen:region', 'pack-fen:hex-0412']} onPick={none} />
+      <Specimen name="Place picker: where to start: the level of the place picked, ticked; the hex first, what each place is at the end of its row">
+        <PlacePickerBody places={PLACES} recent={[]} current={null} start picked={PLACES[3]!} onPick={none} />
       </Specimen>
-      <Specimen name="Place picker: a search with results, two places sharing a name told apart by their parent, the source pack quieter, Other… with the words">
-        <PlacePickerBody places={PLACES} recent={[]} current={null} initialQuery="fish" onPick={none} />
+      <Specimen name="Place picker: a Region of many hexes by map number, Show N more">
+        <PlacePickerBody places={MANY} recent={[]} current={null} start picked={MANY[11]!} onPick={none} />
+      </Specimen>
+      <Specimen name="Place picker: an Area with Arrive on its row">
+        <PlacePickerBody places={ARRIVE} recent={[]} current={null} start picked={ARRIVE[1]!} onPick={none} />
       </Specimen>
       <Specimen name="Place picker: no packs with places; loading; offline">
         <PlacePickerBody places={[]} recent={[]} current={null} onPick={none} />
