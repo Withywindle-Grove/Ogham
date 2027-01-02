@@ -4620,11 +4620,13 @@ if (playersTownFlag !== null) {
 
 // ?importFails=1 (FX2-15; the #764 review, V3): the pack's save (`import_pack`) is refused, so the Rules library's import
 // card shows its failed state. ?importFails=lost (#2206): no answer comes (status 0), as on a dropped connection.
+// ?importFails=second (#507): only the second save is refused, so a run of several files stops at its second.
 const importFails = new URLSearchParams(window.location.search).get('importFails');
 if (importFails) {
+  let packSaves = 0;
   const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
   (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
-    name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' }, status: importFails === 'lost' ? 0 : 500 }) : real(name, args);
+    name === 'import_pack' && (importFails !== 'second' || ++packSaves === 2) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' }, status: importFails === 'lost' ? 0 : 500 }) : real(name, args);
 }
 
 // ?asksFail=1 (#1681, SB16): the players' suggestions can't be read, as on a dropped link, so the GM's Travel says so.
@@ -5013,6 +5015,13 @@ if (new URLSearchParams(window.location.search).get('fx3') === '1') {
     weight_coin: 0,
     item_data: { id: 'drowned-bell', name: bell, description: 'A green bronze bell no bigger than a thumb, worn on a cord.', slot: 'worn', category: 'magic-misc', weightCoin: 0 },
   });
+}
+// An item its pack no longer holds (#466; page 61, frame 61-2), only with ?removedItem=1: Wren's Reed cutter, which an
+// Update of River Rules left out, kept because she carries it. Her Wield says why it can't be held.
+if (new URLSearchParams(window.location.search).get('removedItem') === '1') {
+  const cutter = { id: 'reed-cutter', name: 'Reed cutter', description: 'A hooked blade on a short haft.', slot: 'hand', hands: 1, category: 'weapon', weightCoin: 30 };
+  world.tables.library_entries.push({ id: 'entry-reed-cutter', pack_id: 'pack-river', kind: 'item', pack_entry_id: cutter.id, name: cutter.name, data: cutter, removed: true });
+  line('line-reed-cutter', wren, cutter.name, { category: 'weapon', weight_coin: 30, pinned: true, source_pack_id: 'pack-river', source_entry_id: cutter.id, item_data: cutter });
 }
 
 // The Pack's item rows (FX3-16, #867; pir-1, pir-2; page 76, frames 76-B1, 76-P1), only with ?pir=1: Wren's things with

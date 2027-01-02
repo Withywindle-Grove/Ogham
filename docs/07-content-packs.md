@@ -104,7 +104,7 @@ The format ID "tabletop-pack" is frozen. It does not change if the product is re
 
 `meta.id` (every pack kind, from M8b): a stable slug that never changes with the pack's name. References to a pack use it; a pack without one falls back to the slug of its `shortName`.
 
-`meta.replaces` (optional, every pack kind; ruled 2026-10-30): `["<old id>", …]`, the ids this pack used before. It lets a pack change its `meta.id` without becoming a new pack. `pack:check` reads it, and so does Update all from several files (#319, spec supplement-import; its screen waits for page 58): there a file answers to its `meta.id` and its old ids, both to pair it with its library pack and to meet another file's `requires`; a file with no `meta.id` is skipped, its old ids unread. The single Update, the library's `requires` check and overlay links don't read it yet (`11` G-249).
+`meta.replaces` (optional, every pack kind; ruled 2026-10-30): `["<old id>", …]`, the ids this pack used before. It lets a pack change its `meta.id` without becoming a new pack. `pack:check` reads it, and so does **Import files** with several files (#319, #507; 05, Rules library): there a file answers to its `meta.id` and its old ids, both to pair it with its library pack and to meet another file's `requires`; a file with no `meta.id` is skipped, and its old ids don't pair it with a library pack or count it as the same pack as another file. One file picked under Import files is paired the same way, and opens that pack's Update. The Update on a pack's own row, the library's `requires` check and overlay links don't read it yet (`11` G-249).
 
 | Where | A replaced id… |
 |---|---|
@@ -114,7 +114,7 @@ The format ID "tabletop-pack" is frozen. It does not change if the product is re
 | Overlay `links[].packId` (Encounters and fights) | The same: an old id finds the replacing pack. |
 | `npm run pack:check` | Checks `replaces`: a list of ids, never the pack's own `meta.id`, and never the id of another pack in your library (one that isn't the pack being replaced). It reads one file, so it can't see the library, and says so. |
 
-*What the app does with it* (`meta`): the importer keeps `name`, `version`, `kind`, `source` and `notes` itself, and every other meta key with the pack as written, listed under "About this file" (`shortName` as "Short name"). `shortName` names the pack in a rules pop-up's source line; `meta.id` (else the slug of `shortName`, else of the name) is how another pack's `requires` finds it. `meta.replaces` is read by `pack:check` and by Update all's order and pairing (#319) only: a single update is the pack you pick, and a `requires` or overlay link naming an old id finds nothing outside Update all (the table above is the ruling, built for Update all alone).
+*What the app does with it* (`meta`): the importer keeps `name`, `version`, `kind`, `source` and `notes` itself, and every other meta key with the pack as written, listed under "About this file" (`shortName` as "Short name"). `shortName` names the pack in a rules pop-up's source line; `meta.id` (else the slug of `shortName`, else of the name) is how another pack's `requires` finds it. `meta.replaces` is read by `pack:check` and by Update all's order and pairing (#319) only: an Update on a pack's own row is the pack you pick, and a `requires` or overlay link naming an old id finds nothing outside Update all (the table above is the ruling, built for Update all alone).
 
 `meta.prefers` (optional, every pack kind; sp-9, loop 7): `"<pack id>"`, the setting a supplement was written for. Beside `meta.requires`, which stays a hard need: `prefers` never blocks and never resolves anything. *What the app does with it:* reads it into the pack's meta and keeps it with the pack; the words ("Written for <setting>", and on another setting "Written for <setting>; some rules may not fit") come with spec C's screens. `pack:check` notes a `prefers` naming the pack's own `meta.id`.
 
@@ -1448,7 +1448,7 @@ die: d6
 
 Kinds: `item`, `light`, `class`, `xp`, `condition`, `statblock`, `field`, `rules`, `calendar`, `table`. Unknown keys on a stat block become `fields`. The importer shows a preview and lists anything it couldn't parse before saving. Parsing is lenient on format and strict on meaning: key case, extra spaces and trailing punctuation are ignored; units written after numbers are accepted ("50 coins", "6 turns", "1 gp"); synonyms and abbreviations are not guessed. Unknown keys on stat blocks become fields; on other kinds they appear as warnings in the preview and are never dropped silently. Nothing is saved until the preview is confirmed.
 
-*What the app does with it* (Structured Markdown): Import a file reads a Markdown file with the same parser (its ten kinds) into a version 1 pack and shows the same preview as a JSON file.
+*What the app does with it* (Structured Markdown): an import reads a Markdown file with the same parser (its ten kinds) into a version 1 pack and shows the same preview as a JSON file.
 
 ## In-app editor
 

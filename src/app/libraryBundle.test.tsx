@@ -47,7 +47,7 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
     vi.unstubAllGlobals();
   });
 
-  /** Picks the file under "Import a file" and saves the preview. */
+  /** Picks the file under "Import files" and saves the preview. */
   const importFile = async (file: File) => {
     const user = userEvent.setup();
     render(
@@ -55,7 +55,7 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
         <LibraryScreen db={world.db} user={{ id: gm, roles: {} }} onBack={() => {}} />
       </ToastHost>,
     );
-    await user.upload(await screen.findByLabelText('Import a file'), file);
+    await user.upload(await screen.findByLabelText('Import files'), file);
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     return user;
   };

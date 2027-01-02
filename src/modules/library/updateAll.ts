@@ -1,7 +1,6 @@
 // Update all from several files (spec supplement-import, B4, ticket #319; I2, p58-1, p58-3). The library owner picks
 // several pack files; this file says the order they run in, which library pack each updates, and what can't run and
-// why, then runs them. Data and logic only: the screen (the order step, each preview in turn, the one toast) waits for
-// page 58's approval (B-3 A).
+// why, then saves them one by one. Its screens: src/app/UpdateAllSteps.tsx (page 58, 58-2, 58-3 and 58-10; #507).
 //
 // The order comes from each pack's `meta.requires`, never from file names (story 19). A need is met by another file of
 // the run (which then goes first) or by the library; a pack's old ids (`meta.replaces`) answer for it (07, Update's
@@ -10,10 +9,11 @@
 // file two library packs answer to are each named and skipped; a pack that needs a skipped one is skipped too. The rest run.
 //
 // The run saves each pack by the same command as a single Update (or Import, for a pack not in the library), in
-// order, and stops at the first failure with what was done (what is saved stays: each save is whole on its own).
-import { runCommand, type CommandRegistry, type CurrentUser } from '../../core/commands.ts';
+// order. What is saved stays: each save is whole on its own, and carries its own Undo for the run's one Undo (p58-3).
+import { failed, runCommand, type CommandRegistry, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { importPack, updatePack, type LibraryPack } from './library.ts';
+import { listWords } from '../../core/nameWords.ts';
+import { deletePack, importOnce, loadPackUses, updateWithUndo, type LibraryPack, type UpdateUndo } from './library.ts';
 import { requiredIds } from './libraryList.ts';
 import type { PackKind, ReadPack } from './packFile.ts';
 import { writtenMetaId } from './packMeta.ts';
@@ -34,12 +34,22 @@ export interface PlannedPack<T = LibraryTarget> {
   target: T | null;
 }
 
-/** A file that won't run, and why, in words for the library owner. `name` is the pack's, null when it couldn't be read. */
+/**
+ * A file that won't run, and why, in words for the library owner. `name` is the pack's, null when it couldn't be read.
+ * `subject` and `reason` make one sentence; files skipped for one cause (a cycle, two of one pack) carry the same one.
+ */
 export interface SkippedFile {
   file: string;
   name: string | null;
+  subject: string;
   reason: string;
 }
+
+/** The reason of a file that holds no rules at all (58-2). */
+export const NOT_RULES = 'is not a rules file.';
+
+/** The reader's message as a reason: no rules at all, or what the reader says is wrong with them. */
+const unreadable = (message: string) => (/^(That file isn't|A Markdown pack starts|That \.zip holds no pack file)/.test(message) ? NOT_RULES : `could not be read: ${message}`);
 
 export interface UpdateAllPlan<T = LibraryTarget> {
   /** In the order they run. */
@@ -58,17 +68,16 @@ function oldIds(extra: unknown): string[] {
 /** Every id a pack answers to: its `meta.id` and its old ids. */
 const answersTo = (extra: unknown): string[] => [...(writtenMetaId(extra) ? [writtenMetaId(extra)!] : []), ...oldIds(extra)];
 
-/** "A", "A and B", "A, B and C". */
-const listed = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-
 /** The order the picked files run in, the library pack each updates, and what is skipped and why. Pure. */
 export function planUpdateAll<T extends LibraryTarget>(files: readonly ReadFile[], library: readonly T[]): UpdateAllPlan<T> {
   const skipped = new Map<number, string>();
+  // The names a shared reason speaks of, in place of the file's own (a cycle's packs, the files of one pack).
+  const subjects = new Map<number, string>();
   const read = files.flatMap((f, at) => (f.read.ok ? [{ at, file: f.file, pack: f.read.pack }] : []));
   const nameOf = (at: number) => files[at]!.read.ok ? (files[at]!.read as { pack: ReadPack }).pack.meta.name : null;
 
   // A file with no `meta.id` can't say which pack it is: it is skipped, never imported as new nor matched by name (#464).
-  for (const r of read) if (!writtenMetaId(r.pack.meta.extra)) skipped.set(r.at, "It has no pack id, so it can't say which pack it is.");
+  for (const r of read) if (!writtenMetaId(r.pack.meta.extra)) skipped.set(r.at, "has no id, so the app can't tell which rules it holds.");
 
   // Two files of one pack (one id they both answer to: a `meta.id`, or an old id one's `meta.replaces` names): neither
   // file's order may pick, so both are skipped.
@@ -79,8 +88,11 @@ export function planUpdateAll<T extends LibraryTarget>(files: readonly ReadFile[
   }
   for (const ats of byId.values()) {
     if (ats.length < 2) continue;
-    const reason = `${ats.length === 2 ? 'Two' : String(ats.length)} files are the same pack: ${listed(ats.map((at) => files[at]!.file))}.`;
-    for (const at of ats) skipped.set(at, reason);
+    const same = listWords(ats.map((at) => files[at]!.file));
+    for (const at of ats) {
+      skipped.set(at, "hold the same rules, so the app can't tell which to use.");
+      subjects.set(at, same);
+    }
   }
 
   // Each file's library pack: the one its `meta.id` or old ids name; two that answer is a guess, so it is skipped.
@@ -92,7 +104,7 @@ export function planUpdateAll<T extends LibraryTarget>(files: readonly ReadFile[
       const libId = writtenMetaId(lib.extraMeta);
       return libId !== null && ids.includes(libId);
     });
-    if (found.length > 1) skipped.set(r.at, `It matches ${found.length === 2 ? 'two' : String(found.length)} packs in your library: ${listed(found.map((lib) => lib.name))}.`);
+    if (found.length > 1) skipped.set(r.at, `matches ${found.length === 2 ? 'two' : String(found.length)} in your library: ${listWords(found.map((lib) => lib.name))}.`);
     else targets.set(r.at, found[0] ?? null);
   }
 
@@ -114,7 +126,7 @@ export function planUpdateAll<T extends LibraryTarget>(files: readonly ReadFile[
       if (at !== undefined) waits.push(at);
       else if (!inLibrary.has(id) && !skipped.has(r.at)) {
         const other = skippedRun.get(id);
-        skipped.set(r.at, other !== undefined ? `It needs ${nameOf(other)}, which is skipped.` : `It needs "${id}", which is in neither your library nor these files.`);
+        skipped.set(r.at, other !== undefined ? `needs ${nameOf(other)}, which is skipped.` : `needs ${id}, which is not in your library or in these files.`);
       }
     }
     needs.set(r.at, waits);
@@ -136,8 +148,8 @@ export function planUpdateAll<T extends LibraryTarget>(files: readonly ReadFile[
   for (const at of needs.keys()) {
     if (skipped.has(at) || !reaches(at, at)) continue;
     const ring = [...needs.keys()].filter((other) => reaches(at, other) && reaches(other, at)).sort((a, b) => a - b);
-    const names = ring.map((other) => nameOf(other)!);
-    skipped.set(at, ring.length === 1 ? `${names[0]} needs itself, so it can never go first.` : `${listed(names)} need each other, so neither can go first.`);
+    subjects.set(at, listWords(ring.map((other) => nameOf(other)!)));
+    skipped.set(at, ring.length === 1 ? 'needs itself, so it can never go first.' : ring.length === 2 ? 'each need the other, so neither can go first.' : 'need each other, so none can go first.');
   }
 
   // The order: a file runs once every file it waits on has run. A file that waits on a skipped one is skipped too.
@@ -154,7 +166,7 @@ export function planUpdateAll<T extends LibraryTarget>(files: readonly ReadFile[
   for (;;) {
     for (const at of left) {
       const waitingOn = (needs.get(at) ?? []).find((other) => skipped.has(other));
-      if (waitingOn !== undefined) skipped.set(at, `It needs ${nameOf(waitingOn)}, which is skipped.`);
+      if (waitingOn !== undefined) skipped.set(at, `needs ${nameOf(waitingOn)}, which is skipped.`);
     }
     left = left.filter((at) => !skipped.has(at));
     const next = left.filter((at) => (needs.get(at) ?? []).every((other) => done.has(other))).sort(ready)[0];
@@ -164,50 +176,75 @@ export function planUpdateAll<T extends LibraryTarget>(files: readonly ReadFile[
     run.push({ file: files[next]!.file, pack: (files[next]!.read as { pack: ReadPack }).pack, target: targets.get(next) ?? null });
   }
 
-  for (const [at, f] of files.entries()) if (!f.read.ok) skipped.set(at, f.read.message);
+  for (const [at, f] of files.entries()) if (!f.read.ok) skipped.set(at, unreadable(f.read.message));
   return {
     run,
-    skipped: [...skipped.entries()].sort(([a], [b]) => a - b).map(([at, reason]) => ({ file: files[at]!.file, name: nameOf(at), reason })),
+    skipped: [...skipped.entries()].sort(([a], [b]) => a - b).map(([at, reason]) => ({ file: files[at]!.file, name: nameOf(at), subject: subjects.get(at) ?? nameOf(at) ?? files[at]!.file, reason })),
   };
 }
 
-/** A pack the run saved: its library id, its name, and whether it was an Update (else an Import). */
+/** A pack the run saved: its library id, its name, and how to take it back: an Update's own Undo, or null for a new one. */
 export interface SavedInRun {
-  file: string;
   name: string;
   packId: string;
-  updated: boolean;
-}
-
-export interface UpdateAllResult {
-  /** What was saved, in order; it stays saved whatever came after. */
-  done: SavedInRun[];
-  /** The pack whose save failed, with the command's own words; null when none failed. */
-  failed: { file: string; name: string; message: string } | null;
-  /** True when the run was ended before its last pack (✕, p58-3). */
-  ended: boolean;
+  ownerUserId: string;
+  /** Null for a pack the run added to the library: its Undo takes it out again. */
+  undo: UpdateUndo | null;
 }
 
 /**
- * Saves each planned pack in order, by the same commands as a single Update and Import, and stops at the first
- * failure. `goOn` is asked before each pack (its preview shown in turn, p58-3); false ends the run there.
+ * Saves one planned pack, by the same commands as a single Update and Import. The screen calls it file by file, in the
+ * plan's order, each on a tap (58-3), and stops at the first that fails.
  */
-export async function runUpdateAll(
+export async function saveInRun(
   registry: CommandRegistry,
   db: Db,
   user: CurrentUser,
-  run: readonly PlannedPack<Pick<LibraryPack, 'id' | 'ownerUserId'>>[],
-  goOn: (next: PlannedPack<Pick<LibraryPack, 'id' | 'ownerUserId'>>) => Promise<boolean> = async () => true,
-): Promise<UpdateAllResult> {
-  const done: SavedInRun[] = [];
-  for (const planned of run) {
-    if (!(await goOn(planned))) return { done, failed: null, ended: true };
-    const { target, pack } = planned;
-    const saved = target
-      ? await runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, pack })
-      : await runCommand(registry, db, user, importPack, { pack });
-    if (!saved.ok) return { done, failed: { file: planned.file, name: pack.meta.name, message: saved.message }, ended: false };
-    done.push({ file: planned.file, name: pack.meta.name, packId: typeof saved.value === 'string' ? saved.value : saved.value.packId, updated: target !== null });
+  { target, pack }: Pick<PlannedPack<Pick<LibraryPack, 'id' | 'ownerUserId'>>, 'target' | 'pack'>,
+): Promise<CommandResult<SavedInRun>> {
+  if (!target) {
+    const added = await importOnce(registry, db, user, pack);
+    return added.ok ? { ...added, value: { name: pack.meta.name, packId: added.value, ownerUserId: user.id, undo: null } } : added;
   }
-  return { done, failed: null, ended: false };
+  const updated = await updateWithUndo(registry, db, user, target, pack);
+  return updated.ok ? { ...updated, value: { name: pack.meta.name, packId: target.id, ownerUserId: target.ownerUserId, undo: updated.value } } : updated;
+}
+
+/**
+ * The run's one Undo (p58-3): each pack's own, the last saved first. A pack the run added leaves the library again, unless a
+ * campaign uses it by now: deleting it there would take its rules from the table. One that can't be undone does not stop
+ * the others; each is given back with why.
+ */
+export async function undoRun(
+  registry: CommandRegistry,
+  db: Db,
+  user: CurrentUser,
+  saved: readonly SavedInRun[],
+  saving: { isBusy: () => boolean; setBusy: (busy: boolean) => void },
+): Promise<{ name: string; message: string }[]> {
+  const left: { name: string; message: string }[] = [];
+  for (const { name, packId, ownerUserId, undo } of [...saved].reverse()) {
+    const result = await (undo ? undone(undo) : takeOut(packId, ownerUserId));
+    if (!result.ok) left.push({ name, message: result.message });
+  }
+  return left;
+
+  async function undone(undo: UpdateUndo): Promise<CommandResult<unknown>> {
+    let result: CommandResult<unknown> = failed("Couldn't undo that.");
+    await undo({ ...saving, onDone: (made) => (result = made) });
+    return result;
+  }
+
+  async function takeOut(packId: string, ownerUserId: string): Promise<CommandResult<unknown>> {
+    while (saving.isBusy()) await new Promise((next) => setTimeout(next, 100));
+    saving.setBusy(true);
+    const uses = await loadPackUses(db, packId);
+    const result = !uses
+      ? failed("Couldn't undo that. Check your connection and try again.")
+      : uses.length > 0
+        ? failed('A campaign uses it now.')
+        : await runCommand(registry, db, user, deletePack, { packId, ownerUserId });
+    saving.setBusy(false);
+    return result;
+  }
 }

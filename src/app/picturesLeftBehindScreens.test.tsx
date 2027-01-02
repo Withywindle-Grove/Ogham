@@ -60,7 +60,7 @@ const kept = () => [...world.files.keys()].filter((key) => key.startsWith('pack-
 const doneCard = async (heading = 'The Sunken Mill is in your library.') => (await screen.findByRole('heading', { name: heading })).closest<HTMLElement>('.import-card')!;
 
 describe("the Rules library: Pictures left behind, at the import's card's top (B3)", () => {
-  /** Picks the file under "Import a file" and saves the preview. */
+  /** Picks the file under "Import files" and saves the preview. */
   const importFile = async (file: File) => {
     const user = userEvent.setup();
     render(
@@ -68,7 +68,7 @@ describe("the Rules library: Pictures left behind, at the import's card's top (B
         <LibraryScreen db={world.db} user={{ id: gm, roles: {} }} onBack={() => {}} />
       </ToastHost>,
     );
-    await user.upload(await screen.findByLabelText('Import a file'), file);
+    await user.upload(await screen.findByLabelText('Import files'), file);
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     return user;
   };
@@ -205,7 +205,7 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
         <LibraryScreen db={world.db} user={{ id: gm, roles: {} }} onBack={() => {}} />
       </ToastHost>,
     );
-    await user.upload(await screen.findByLabelText('Import a file'), await zipOf(pictures));
+    await user.upload(await screen.findByLabelText('Import files'), await zipOf(pictures));
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Imported: The Sunken Mill' })).getByRole('button', { name: 'Close' }));
     await user.click(within(await doneCard()).getByRole('button', { name: 'Close' }));
@@ -276,7 +276,7 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
         <LibraryScreen db={world.db} user={{ id: gm, roles: {} }} onBack={() => {}} />
       </ToastHost>,
     );
-    await user.upload(await screen.findByLabelText('Import a file'), packFile());
+    await user.upload(await screen.findByLabelText('Import files'), packFile());
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     expect(within(await doneCard()).queryByRole('button', { name: 'Undo' })).toBeNull();
   });

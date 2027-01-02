@@ -122,6 +122,20 @@ describe("a class that can't use a thing: the pop-up says the rule once (tfw-4, 
     expect(popup.querySelector('.blocked-sheet__why')?.textContent).toBe("Marsh bow is off under Wheel guns: it can't be worn, held or used.");
   });
 
+  // Purpose (#466, frame 61-2): an item its pack no longer holds says so, with what can still be done; it was called "off
+  // under no longer in Fen Rules", as if that were a choice's name.
+  it('an item its pack no longer holds says so, and what can still be done with it', async () => {
+    wardenWorld({ mode: 'any' }, { more: [{ id: 'marsh-bow', kind: 'item', name: 'Marsh bow', category: 'weapon', slot: 'hand', weaponTags: ['Missile'], weapon: { damage: '1d6' } }] });
+    world.tables.library_entries.find((e) => e.pack_entry_id === 'marsh-bow')!.removed = true;
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    const pinned = within(await screen.findByRole('region', { name: 'Pinned' }));
+    await user.click(await pinned.findByRole('button', { name: 'Wield Marsh bow' }));
+    const popup = await screen.findByRole('dialog', { name: "Can't wield the Marsh bow" });
+    expect(popup.querySelector('.blocked-sheet__why')?.textContent).toBe("The Marsh bow is no longer in Fen Rules, so it is off. It can't be worn, held or used. You can still drop it or give it away.");
+  });
+
   it("a blocked Wear's pop-up is titled by the rule, the note under it and nothing else, OK the way on", () => {
     const why = 'The Iron rule allows martial classes; Reed Witch is gentle.';
     render(

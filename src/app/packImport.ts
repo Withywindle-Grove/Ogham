@@ -42,7 +42,11 @@ export type ChosenPack = { ok: true; pack: ReadPack; file: string; bundle?: Chos
 export async function readChosenPack(event: ChangeEvent<HTMLInputElement>): Promise<ChosenPack | null> {
   const file = event.target.files?.[0];
   event.target.value = '';
-  if (!file) return null;
+  return file ? readPickedFile(file) : null;
+}
+
+/** Reads one picked file, for `readChosenPack` and for a run of several (UpdateAllSteps.tsx, #507). */
+export async function readPickedFile(file: File): Promise<ChosenPack> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!isZip(bytes)) {
     const read = readPackFile(file.name, await file.text());

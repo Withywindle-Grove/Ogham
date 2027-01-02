@@ -2,7 +2,7 @@
 // Invented packs only.
 import { describe, expect, it } from 'vitest';
 import type { PackEntry } from './packFile.ts';
-import { renamedStillNamed, stillNamedLine, stillNamedLines, type NamingPack } from './renamedStillNamed.ts';
+import { renamedStillNamed, stillNamedLine, stillNamedNotes, stillNamedWords, type NamingPack } from './renamedStillNamed.ts';
 
 const entry = (kind: PackEntry['kind'], data: Record<string, unknown>): PackEntry => ({ kind, packEntryId: String(data.id), name: String(data.name), data });
 const zine: NamingPack = { name: 'Mire zine', entries: [entry('statBlock', { id: 'fen-lurker', name: 'Fen lurker', replaces: ['bog-lurker'] })] };
@@ -61,9 +61,42 @@ describe('an id renamed by replaces that another pack still names', () => {
   // names), and leaves out what concerns only the other packs.
   it("keeps the preview's notes to the pack being imported", () => {
     const named = setting({ statBlockIds: ['bog-lurker'] });
-    expect(stillNamedLines(zine, [named])).toHaveLength(1);
-    expect(stillNamedLines(named, [zine])).toHaveLength(1);
+    expect(stillNamedNotes(zine, [named])).toHaveLength(1);
+    expect(stillNamedNotes(named, [zine])).toHaveLength(1);
     const bystander: NamingPack = { name: 'Heath rules', entries: [] };
-    expect(stillNamedLines(bystander, [zine, named])).toEqual([]);
+    expect(stillNamedNotes(bystander, [zine, named])).toEqual([]);
+  });
+});
+
+describe("the preview's words for it (#463, frames 61-1 and 61-6)", () => {
+  const wordsFor = (pack: NamingPack) => stillNamedWords(renamedStillNamed([pack, zine])[0]!);
+  const tables = (...names: string[]): NamingPack => ({ name: 'Fen setting', entries: names.map((n) => entry('table', { id: n.toLowerCase(), name: n, rows: [{ statBlockIds: ['bog-lurker'] }] })) });
+
+  // Purpose: one thing is named by its kind and name, with "uses": no file key, no id.
+  it('names one thing', () => {
+    expect(wordsFor(tables('Mist'))).toEqual({ before: 'Fen lurker has a new id in Mire zine. In Fen setting: the table Mist', more: null, after: ' still uses its old id.' });
+  });
+
+  // Purpose: exactly four things are all named, with "use"; the cut starts at five, not before.
+  it('names four things whole, and cuts five to three and a count', () => {
+    expect(wordsFor(tables('Mist', 'Mud', 'Reeds', 'Weir'))).toEqual({
+      before: 'Fen lurker has a new id in Mire zine. In Fen setting: the table Mist, the table Mud, the table Reeds and the table Weir',
+      more: null,
+      after: ' still use its old id.',
+    });
+    expect(wordsFor(tables('Mist', 'Mud', 'Reeds', 'Weir', 'Causeway'))).toEqual({
+      before: 'Fen lurker has a new id in Mire zine. In Fen setting: the table Mist, the table Mud, the table Reeds ',
+      more: 'and 2 more',
+      after: ' still use its old id.',
+    });
+  });
+
+  // Purpose: a kind the naming pack has its own word for ("kindred" for a race) is said in that word.
+  it("uses the pack's own word for a kind", () => {
+    const own: NamingPack = {
+      name: 'Fen setting',
+      entries: [entry('rulesSet', { id: 'fen-rules', name: 'Fen rules', creationGuide: { race: { title: 'Kindred' } } }), entry('race', { id: 'eel-folk', name: 'Eel folk', foes: ['bog-lurker'] })],
+    };
+    expect(wordsFor(own).before).toBe('Fen lurker has a new id in Mire zine. In Fen setting: the kindred Eel folk');
   });
 });

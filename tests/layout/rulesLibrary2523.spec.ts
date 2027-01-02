@@ -5,7 +5,7 @@
 //   2. An open pack, the previews, the import's card, the delete question, a kind's list, an empty library and a preview
 //      with skipped entries: the standard look; Cancel at the left (or on top), the main button at the right (or below),
 //      one size, 56 px high.
-//   3. On a phone the bar with Import a file covers a pack's three dots, at the top and at the end of the scroll.
+//   3. On a phone the bar with Import files covers a pack's three dots, at the top and at the end of the scroll.
 //   Each at 1180 and 375 px, light and dark; the list and a preview in Larger text too. Saves
 //   `test-results/layout-screens/2523-<state>-<width>-<scheme>.png`.
 import { expect, type Page } from '@playwright/test';
@@ -118,7 +118,7 @@ for (const size of SIZES) {
       // Purpose 1: the wash; purpose 2: the import's preview and its card.
       test('an import: its preview, then its card and the new pack’s wash', async ({ page }) => {
         await openLibrary(page);
-        await page.getByLabel('Import a file').setInputFiles(file('mill.json', mill));
+        await page.getByLabel('Import files').setInputFiles(file('mill.json', mill));
         await pair(page, /^Save to your library$/);
         await check(page, 'import');
         await page.getByRole('button', { name: 'Save to your library' }).click();
@@ -196,7 +196,7 @@ for (const size of SIZES) {
         expect(size16).toBe('16px');
         expect(color).toBe(muted);
         await check(page, 'empty');
-        await page.getByLabel('Import a file').first().setInputFiles(file('long.json', faulty));
+        await page.getByLabel('Import files').first().setInputFiles(file('long.json', faulty));
         await expect(page.getByRole('heading', { name: 'Skipped' })).toBeVisible();
         await pair(page, /^Save to your library$/);
         await check(page, 'import-skipped');
@@ -212,7 +212,7 @@ for (const size of SIZES) {
       await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
       await openLibrary(page);
       await check(page, 'library-larger');
-      await page.getByLabel('Import a file').setInputFiles(file('long.json', faulty));
+      await page.getByLabel('Import files').setInputFiles(file('long.json', faulty));
       await pair(page, /^Save to your library$/);
       await check(page, 'import-larger');
     });

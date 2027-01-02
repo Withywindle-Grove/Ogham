@@ -167,6 +167,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // A request's note tapped (#2417): its link, so that the pop-up gives the focus back there; only after the tap, never on
   // open and never a field.
   '/src/ui/RequestNotes.tsx': 1,
+  // One file of several (#507): its preview's title (a heading, tabindex -1) as the next file takes the last one's place,
+  // so a screen reader hears it; only after the tap on Start or Update, never a field.
+  '/src/app/PackPreview.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

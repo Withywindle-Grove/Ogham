@@ -1,7 +1,7 @@
 // The Pack bench's browser steps (ticket #321; scripts/bench-steps.mjs; docs/testing.md, The Pack bench), tried for
 // real on the layout page's Rules library with an invented bundle, as `npm run bench:run` drives the app on the test
 // project. What it checks, in plain words:
-//   * an invented bundle (a pack and its pictures in one .zip) imports through the app's own "Import a file";
+//   * an invented bundle (a pack and its pictures in one .zip) imports through the app's own "Import files";
 //   * a picture is saved for each named screen, in the bench's order, and nothing else (a picture that can't be
 //     saved fails the step);
 //   * the same file a second time goes in as an Update of the pack already there, not a second copy, also when the

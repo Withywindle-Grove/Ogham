@@ -1,9 +1,11 @@
 // A carried line as the campaign's choices make it now (of-13, bq3-17): the patches in play applied to the line's own
 // copy of its item, and whether the entry is off. Read from the setting in play (src/modules/library/settingInPlay.ts);
 // moved here from src/app/campaignSetting.ts, which keeps only the loading, the device's copy and the cache (SP7, #845).
+import { withTheStart } from '../core/nameWords.ts';
 import { cameFromEntry, withEntryBlocks } from '../modules/inventory/lineItem.ts';
 import { applyPatches, deltaAt } from '../modules/library/patches.ts';
 import { choiceWords, entryByRef, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { removedOffLabel } from '../modules/library/stack.ts';
 
 /** What a carried line's item is now (bq3-17): its details with the patches in play applied, and why it's off. */
 export interface LineInPlay {
@@ -70,8 +72,15 @@ export function lineInPlay(
   return { details: withToldBonus(current.details, line), lines: [...lineLines, ...entryLines], off, damageDelta: deltaAt(asEntry, setting.patches, 'weapon.damage'), armourBefore: armourBeforePatches(line.details.armour, copy.armour, current.details.armour) };
 }
 
-/** Why a line that is off now (`lineInPlay`'s `off`, "Off: <choice>") can't be used: the words a blocked tap says. */
+/** How a kept, removed entry's mark starts, whatever its pack ("Off: no longer in "). */
+const REMOVED = removedOffLabel('');
+
+/**
+ * Why a line that is off now (`lineInPlay`'s `off`, "Off: <choice>") can't be used: the words a blocked tap says. An item
+ * its pack no longer holds says so, and what can still be done with it (#466; page 61, frame 61-2, ⚑ 3 A).
+ */
 export function offReasonOf(name: string, off: string | null): string | null {
+  if (off?.startsWith(REMOVED)) return `${withTheStart(name)} is no longer in ${off.slice(REMOVED.length)}, so it is off. It can't be worn, held or used. You can still drop it or give it away.`;
   return off ? `${name} is off under ${off.replace(/^Off: /, '')}: it can't be worn, held or used.` : null;
 }
 

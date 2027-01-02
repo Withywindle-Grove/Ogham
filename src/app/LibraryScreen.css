@@ -30,7 +30,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The title and Import a file: side by side from 600 px (top right, 06); on a phone the button is the bottom bar. */
+/* The title and Import files: side by side from 600 px (top right, 06); on a phone the button is the bottom bar. */
 .library__head {
   display: contents;
 }
@@ -157,6 +157,62 @@
   overflow-wrap: anywhere;
 }
 
+/* One file of several (58-3): its place in the run at the end of the title's row. */
+.library__preview-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gap);
+}
+
+.library__preview-title:focus {
+  outline: none;
+}
+
+.library__preview-count {
+  flex: none;
+  font-size: var(--text-16);
+  color: var(--muted);
+}
+
+/* The files that can't run (58-2): the warning sign, the name in its color, the reason in ink. */
+/* A pop-up's sentences, close under one another; its rows with thin lines between them only (look.md, Line). */
+.library__pop-words {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.library__pop-words p {
+  margin: 0;
+}
+
+.library__pop-list .list-row:last-child {
+  border-block-end: 0;
+}
+
+.library__skipped {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library__skipped li {
+  display: flex;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.library__skipped svg {
+  flex: none;
+  margin-block-start: var(--space-1);
+}
+
+.library__skipped svg,
+.library__skipped strong {
+  color: var(--warning);
+}
+
 .library__notes,
 .library__update-part,
 .library__changed {
@@ -250,6 +306,14 @@
 
 .library__preview .list-row__sub {
   font-size: var(--text-16);
+}
+
+/* A renamed id's old and new id (61-1): one a line, quiet under the note; a long id wraps. */
+.library__ids {
+  display: block;
+  font-size: var(--text-16);
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 /* A kind's list (58-4): a rename's old name and who uses it, quiet under its new name; a kind over 50 finds. */

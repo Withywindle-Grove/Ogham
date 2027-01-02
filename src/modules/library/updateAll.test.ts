@@ -1,7 +1,7 @@
 // Update all from several files (spec supplement-import, B4, ticket #319; I2, p58-1): the order the files run in, from
 // the packs' `requires` and never from file names; each file paired with its library pack or marked new; what can't
-// run named with its reason. Then the runner: each pack saved by the same command as a single Update (or Import), in
-// order, stopping at the first failure with what was done. Data and logic only: its screen waits for page 58 (B-3 A).
+// run named with its reason, in the words of 58-2 (#507). Then the run: each pack saved by the same command as a single
+// Update (or Import), and the run's one Undo. Its screens: src/app/updateAllSteps.test.tsx.
 // Invented packs only.
 import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
@@ -9,8 +9,8 @@ import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { loadCurrentUser } from '../../core/currentUser.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { importPack, type LibraryPack } from './library.ts';
-import type { PackKind, ReadPack } from './packFile.ts';
-import { planUpdateAll, runUpdateAll, type PlannedPack, type ReadFile } from './updateAll.ts';
+import { readPackJson, type PackKind, type ReadPack } from './packFile.ts';
+import { NOT_RULES, planUpdateAll, saveInRun, undoRun, type PlannedPack, type ReadFile, type SavedInRun } from './updateAll.ts';
 
 /** A read pack file: its name, kind, `meta.id`, and what it needs and replaces (both kept in its extra meta). */
 function pack(name: string, kind: PackKind, extra: Record<string, unknown> = {}): ReadPack {
@@ -75,7 +75,7 @@ describe('planUpdateAll: what is skipped, and why (stories 18 and 19)', () => {
     const hollow = pack('Moth Hollow', 'adventure', { id: 'moth-hollow', requires: ['moth-rules'] });
     const plan = planUpdateAll([file('hollow.json', hollow), file('setting.json', setting)], []);
     expect(order(plan.run)).toEqual(['The Fen Rules']);
-    expect(plan.skipped).toEqual([{ file: 'hollow.json', name: 'Moth Hollow', reason: 'It needs "moth-rules", which is in neither your library nor these files.' }]);
+    expect(plan.skipped).toEqual([{ file: 'hollow.json', name: 'Moth Hollow', subject: 'Moth Hollow', reason: 'needs moth-rules, which is not in your library or in these files.' }]);
   });
 
   // Purpose: two packs that need each other are each named, the cycle said, and both skipped; the rest still run.
@@ -85,15 +85,22 @@ describe('planUpdateAll: what is skipped, and why (stories 18 and 19)', () => {
     const plan = planUpdateAll([file('bog.json', bog), file('mud.json', mud), file('setting.json', setting)], []);
     expect(order(plan.run)).toEqual(['The Fen Rules']);
     expect(plan.skipped).toEqual([
-      { file: 'bog.json', name: 'Bog Lurkers', reason: 'Bog Lurkers and Mud Step need each other, so neither can go first.' },
-      { file: 'mud.json', name: 'Mud Step', reason: 'Bog Lurkers and Mud Step need each other, so neither can go first.' },
+      { file: 'bog.json', name: 'Bog Lurkers', subject: 'Bog Lurkers and Mud Step', reason: 'each need the other, so neither can go first.' },
+      { file: 'mud.json', name: 'Mud Step', subject: 'Bog Lurkers and Mud Step', reason: 'each need the other, so neither can go first.' },
     ]);
+  });
+
+  // Purpose: three packs in a ring are named together, in words that fit more than two.
+  it('names the three packs of a longer cycle', () => {
+    const ring = [pack('Bog', 'adventure', { id: 'bog', requires: ['mud'] }), pack('Mud', 'adventure', { id: 'mud', requires: ['fog'] }), pack('Fog', 'adventure', { id: 'fog', requires: ['bog'] })];
+    const { skipped } = planUpdateAll(ring.map((p) => file(`${p.meta.name}.json`, p)), []);
+    expect(new Set(skipped.map((s) => `${s.subject} ${s.reason}`))).toEqual(new Set(['Bog, Mud and Fog need each other, so none can go first.']));
   });
 
   // Purpose: a pack that needs itself is a cycle of one, named and skipped.
   it('names a pack that needs itself', () => {
     const self = pack('Bog Lurkers', 'adventure', { id: 'bog-lurkers', requires: ['bog-lurkers'] });
-    expect(planUpdateAll([file('bog.json', self)], []).skipped).toEqual([{ file: 'bog.json', name: 'Bog Lurkers', reason: 'Bog Lurkers needs itself, so it can never go first.' }]);
+    expect(planUpdateAll([file('bog.json', self)], []).skipped).toEqual([{ file: 'bog.json', name: 'Bog Lurkers', subject: 'Bog Lurkers', reason: 'needs itself, so it can never go first.' }]);
   });
 
   // Purpose: a pack that needs a skipped one is skipped too, named with the pack it waits on, rather than run
@@ -103,21 +110,32 @@ describe('planUpdateAll: what is skipped, and why (stories 18 and 19)', () => {
     const after = pack('Moth Hollow tales', 'adventure', { id: 'moth-tales', requires: ['moth-hollow'] });
     const plan = planUpdateAll([file('tales.json', after), file('hollow.json', hollow)], []);
     expect(plan.run).toEqual([]);
-    expect(plan.skipped).toContainEqual({ file: 'tales.json', name: 'Moth Hollow tales', reason: 'It needs Moth Hollow, which is skipped.' });
+    expect(plan.skipped).toContainEqual({ file: 'tales.json', name: 'Moth Hollow tales', subject: 'Moth Hollow tales', reason: 'needs Moth Hollow, which is skipped.' });
   });
 
-  // Purpose: a file the app can't read is named with the reader's own reason, and the rest still run.
+  // Purpose: a file the app can't read is named by its file name with the reader's own reason, and the rest still run.
   it('names an unreadable file with its reason', () => {
-    const plan = planUpdateAll([{ file: 'torn.json', read: { ok: false, message: "This file isn't a pack file." } }, file('setting.json', setting)], []);
+    const plan = planUpdateAll([{ file: 'torn.json', read: { ok: false, message: 'Its "items" part is not a list.' } }, file('setting.json', setting)], []);
     expect(order(plan.run)).toEqual(['The Fen Rules']);
-    expect(plan.skipped).toEqual([{ file: 'torn.json', name: null, reason: "This file isn't a pack file." }]);
+    expect(plan.skipped).toEqual([{ file: 'torn.json', name: null, subject: 'torn.json', reason: 'could not be read: Its "items" part is not a list.' }]);
+  });
+
+  // Purpose: a file that holds no pack at all is said to be no rules file, by the real reader's own answer (so a changed
+  // message of the reader can't pass unseen).
+  it('says a file that is no pack is not a rules file', () => {
+    for (const words of ['not json', '{"hello": 1}']) {
+      const read = readPackJson(words);
+      expect(read.ok).toBe(false);
+      expect(planUpdateAll([{ file: 'photo.json', read: read as ReadFile['read'] }], []).skipped).toEqual([{ file: 'photo.json', name: null, subject: 'photo.json', reason: NOT_RULES }]);
+    }
   });
 
   // Purpose: two files that are the same pack (one `meta.id`) are both named and skipped: neither file's order may pick.
   it('skips two files that are the same pack', () => {
     const plan = planUpdateAll([file('fen-1.json', setting), file('fen-2.json', setting)], []);
     expect(plan.run).toEqual([]);
-    expect(plan.skipped.map((s) => s.reason)).toEqual(['Two files are the same pack: fen-1.json and fen-2.json.', 'Two files are the same pack: fen-1.json and fen-2.json.']);
+    const same = "fen-1.json and fen-2.json hold the same rules, so the app can't tell which to use.";
+    expect(plan.skipped.map((s) => `${s.subject} ${s.reason}`)).toEqual([same, same]);
   });
 
   // Purpose: two files of one pack under its old and new ids (one's `meta.replaces` names the other's `meta.id`) are
@@ -126,7 +144,8 @@ describe('planUpdateAll: what is skipped, and why (stories 18 and 19)', () => {
     const renamed = pack('The Fen Rules', 'setting', { id: 'fen-rules-2', replaces: ['fen-rules'] });
     const plan = planUpdateAll([file('fen-old.json', setting), file('fen-new.json', renamed)], []);
     expect(plan.run).toEqual([]);
-    expect(plan.skipped.map((s) => s.reason)).toEqual(['Two files are the same pack: fen-old.json and fen-new.json.', 'Two files are the same pack: fen-old.json and fen-new.json.']);
+    const same = "fen-old.json and fen-new.json hold the same rules, so the app can't tell which to use.";
+    expect(plan.skipped.map((s) => `${s.subject} ${s.reason}`)).toEqual([same, same]);
   });
 
   // Purpose: a need met only by a file of this run that is itself skipped says so, never that the pack is in neither the
@@ -134,7 +153,7 @@ describe('planUpdateAll: what is skipped, and why (stories 18 and 19)', () => {
   it('says a need met by a skipped file is skipped', () => {
     const plan = planUpdateAll([file('zine.json', zine), file('fen-1.json', setting), file('fen-2.json', setting)], []);
     expect(plan.run).toEqual([]);
-    expect(plan.skipped).toContainEqual({ file: 'zine.json', name: 'The Reed Zine', reason: 'It needs The Fen Rules, which is skipped.' });
+    expect(plan.skipped).toContainEqual({ file: 'zine.json', name: 'The Reed Zine', subject: 'The Reed Zine', reason: 'needs The Fen Rules, which is skipped.' });
   });
 });
 
@@ -167,7 +186,7 @@ describe('planUpdateAll: paired with the library, or new (story 17)', () => {
     const plan = planUpdateAll([file('zine.json', zine), file('plain.json', plain), file('setting.json', setting)], [inLibrary('lib-fen', 'The Fen Rules', { id: 'fen-rules' })]);
     expect(order(plan.run)).toEqual(['The Fen Rules', 'The Reed Zine']);
     expect(plan.run[0]!.file).toBe('setting.json');
-    expect(plan.skipped).toEqual([{ file: 'plain.json', name: 'The Fen Rules', reason: "It has no pack id, so it can't say which pack it is." }]);
+    expect(plan.skipped).toEqual([{ file: 'plain.json', name: 'The Fen Rules', subject: 'The Fen Rules', reason: "has no id, so the app can't tell which rules it holds." }]);
   });
 
   // Purpose: a file with old ids (`meta.replaces`) but no `meta.id` of its own is skipped too: it still can't say which
@@ -177,8 +196,8 @@ describe('planUpdateAll: paired with the library, or new (story 17)', () => {
     const plan = planUpdateAll([file('plain.json', plain), file('zine.json', zine)], []);
     expect(plan.run).toEqual([]);
     expect(plan.skipped).toEqual([
-      { file: 'plain.json', name: 'The Fen Rules', reason: "It has no pack id, so it can't say which pack it is." },
-      { file: 'zine.json', name: 'The Reed Zine', reason: 'It needs The Fen Rules, which is skipped.' },
+      { file: 'plain.json', name: 'The Fen Rules', subject: 'The Fen Rules', reason: "has no id, so the app can't tell which rules it holds." },
+      { file: 'zine.json', name: 'The Reed Zine', subject: 'The Reed Zine', reason: 'needs The Fen Rules, which is skipped.' },
     ]);
   });
 
@@ -188,7 +207,7 @@ describe('planUpdateAll: paired with the library, or new (story 17)', () => {
     const plain = pack('The Fen Rules (draft)', 'setting', { replaces: ['fen-rules'] });
     const plan = planUpdateAll([file('plain.json', plain), file('setting.json', setting)], []);
     expect(plan.run.map((p) => p.file)).toEqual(['setting.json']);
-    expect(plan.skipped).toEqual([{ file: 'plain.json', name: 'The Fen Rules (draft)', reason: "It has no pack id, so it can't say which pack it is." }]);
+    expect(plan.skipped).toEqual([{ file: 'plain.json', name: 'The Fen Rules (draft)', subject: 'The Fen Rules (draft)', reason: "has no id, so the app can't tell which rules it holds." }]);
   });
 
   // Purpose: a file that two library packs both answer to is named and skipped, never paired by a guess.
@@ -196,12 +215,12 @@ describe('planUpdateAll: paired with the library, or new (story 17)', () => {
     const renamed = pack('The Fen Rules', 'setting', { id: 'fen-rules-2', replaces: ['fen-rules'] });
     const library = [inLibrary('lib-old', 'Old Fen Rules', { id: 'fen-rules' }), inLibrary('lib-new', 'Fen Rules (copy)', { id: 'fen-rules-2' })];
     expect(planUpdateAll([file('setting.json', renamed)], library).skipped).toEqual([
-      { file: 'setting.json', name: 'The Fen Rules', reason: 'It matches two packs in your library: Old Fen Rules and Fen Rules (copy).' },
+      { file: 'setting.json', name: 'The Fen Rules', subject: 'The Fen Rules', reason: 'matches two in your library: Old Fen Rules and Fen Rules (copy).' },
     ]);
   });
 });
 
-describe('runUpdateAll: the run (story 15, p58-3)', () => {
+describe('the run: saveInRun and undoRun (story 15, p58-3)', () => {
   async function world() {
     const made = createFakeDb();
     const gm = made.addPerson('wren@reeds.example', 'Wren');
@@ -213,45 +232,55 @@ describe('runUpdateAll: the run (story 15, p58-3)', () => {
     const library = [{ ...inLibrary(first.value, 'The Fen Rules', { id: 'fen-rules' }), ownerUserId: user.id }];
     return { made, user, registry, library };
   }
+  const saving = { isBusy: () => false, setBusy: () => undefined };
 
-  // Purpose: each planned pack is saved in order, an Update through the library's update command and a new one
-  // through its import, and the run says what was done.
-  it('updates and imports in order, and says what was done', async () => {
-    const { made, user, registry, library } = await world();
-    const plan = planUpdateAll([file('zine.json', zine), file('setting.json', setting)], library);
-    const result = await runUpdateAll(registry, made.db, user, plan.run);
-    expect(result.failed).toBeNull();
-    expect(result.done.map((d) => [d.name, d.updated])).toEqual([
-      ['The Fen Rules', true],
-      ['The Reed Zine', false],
+  /** The Fen Rules updated to a third version, then The Reed Zine added, as the screen saves them: one by one. */
+  async function savedBoth() {
+    const w = await world();
+    const newer = { ...setting, meta: { ...setting.meta, version: '3' } };
+    const saved: SavedInRun[] = [];
+    for (const planned of planUpdateAll([file('zine.json', zine), file('setting.json', newer)], w.library).run) {
+      const result = await saveInRun(w.registry, w.made.db, w.user, planned);
+      if (!result.ok) throw new Error(result.message);
+      saved.push(result.value);
+    }
+    return { ...w, saved, packs: () => w.made.tables.packs.map((p) => `${String(p.name)} ${String(p.version)}`).sort() };
+  }
+
+  // Purpose: a pack of the library is saved by its Update and carries that Update's Undo; a new one is added, and is
+  // told apart by having none.
+  it('updates a pack of the library and adds a new one', async () => {
+    const { library, saved, packs } = await savedBoth();
+    expect(saved.map((s) => [s.name, s.undo === null ? 'added' : 'updated'])).toEqual([
+      ['The Fen Rules', 'updated'],
+      ['The Reed Zine', 'added'],
     ]);
-    expect(result.done[0]!.packId).toBe(library[0]!.id);
-    expect(made.tables.packs.map((p) => p.name).sort()).toEqual(['The Fen Rules', 'The Reed Zine']);
+    expect(saved[0]!.packId).toBe(library[0]!.id);
+    expect(packs()).toEqual(['The Fen Rules 3', 'The Reed Zine 2']);
   });
 
-  // Purpose: the run stops at the first failure: what came before stays saved and is said, the failed pack is named
-  // with the command's own words, and nothing after it is tried.
-  it('stops at the first failure and says what was done', async () => {
-    const { made, user, registry, library } = await world();
-    const plan = planUpdateAll([file('setting.json', setting), file('zine.json', zine), file('overlay.json', overlay)], library);
-    // The zine's update is refused: it names a library pack this person does not own.
-    const run = plan.run.map((p) => (p.pack === zine ? { ...p, target: { id: 'someone-elses', ownerUserId: 'someone-else' } } : p));
-    const result = await runUpdateAll(registry, made.db, user, run);
-    expect(result.done.map((d) => d.name)).toEqual(['The Fen Rules']);
-    expect(result.failed).toMatchObject({ name: 'The Reed Zine', file: 'zine.json' });
-    expect(result.failed!.message).toBeTruthy();
-    expect(made.tables.packs.map((p) => p.name)).not.toContain('Lantern overlay');
-  });
-
-  // Purpose: ✕ before a pack ends the run there (p58-3): what is saved stays, nothing after is tried, and no
-  // failure is said.
-  it('ends when asked, keeping what is saved', async () => {
-    const { made, user, registry, library } = await world();
-    const plan = planUpdateAll([file('setting.json', setting), file('zine.json', zine)], library);
-    const result = await runUpdateAll(registry, made.db, user, plan.run, async (next) => next.pack !== zine);
-    expect(result.done.map((d) => d.name)).toEqual(['The Fen Rules']);
-    expect(result.failed).toBeNull();
-    expect(result.ended).toBe(true);
+  // Purpose: a save that is refused gives back the command's own words, and nothing is saved.
+  it("gives a refused save's words", async () => {
+    const { made, user, registry } = await world();
+    const result = await saveInRun(registry, made.db, user, { pack: zine, target: { id: 'someone-elses', ownerUserId: 'someone-else' } });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.message).toBeTruthy();
     expect(made.tables.packs.map((p) => p.name)).toEqual(['The Fen Rules']);
+  });
+
+  // Purpose: the one Undo takes the whole run back: the updated pack has its earlier version, the added one is gone.
+  it('undoes the whole run', async () => {
+    const { made, user, registry, saved, packs } = await savedBoth();
+    expect(await undoRun(registry, made.db, user, saved, saving)).toEqual([]);
+    expect(packs()).toEqual(['The Fen Rules 2']);
+  });
+
+  // Purpose: a pack the run added that a campaign uses by now stays, named with why, and the rest is still undone.
+  it('leaves an added pack a campaign uses by now, and says so', async () => {
+    const { made, user, registry, saved, packs } = await savedBoth();
+    const campaignId = made.addCampaign('The Ash Barrows', user.id);
+    made.tables.campaign_packs.push({ id: 'link-zine', campaign_id: campaignId, pack_id: saved[1]!.packId, pack_name: 'The Reed Zine', option_choices: {}, overrides: {}, priority: 1 });
+    expect(await undoRun(registry, made.db, user, saved, saving)).toEqual([{ name: 'The Reed Zine', message: 'A campaign uses it now.' }]);
+    expect(packs()).toEqual(['The Fen Rules 2', 'The Reed Zine 2']);
   });
 });

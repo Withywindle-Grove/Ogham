@@ -7,7 +7,10 @@
 // note while another pack still has an entry of that kind with the old id: the name still finds that one.
 // The walk doesn't know what a value stands for: a value equal to the old id is named whatever its field. Notes only.
 // Read by `pack:check --stack` (scripts/check-pack.mjs) and the import preview's "Good to know" (PackPreview). Pure.
-import { PACK_PARTS, type PackEntry } from './packFile.ts';
+import { listWords } from '../../core/nameWords.ts';
+import { KIND_WORDS } from './kindWords.ts';
+import { packWords } from './libraryList.ts';
+import { PACK_PARTS, type EntryKind, type PackEntry } from './packFile.ts';
 import { replacedBy } from './replaces.ts';
 
 /** A pack as the checker's stack and the preview's attached packs hold it: its name and its read entries. */
@@ -19,11 +22,15 @@ export interface NamingPack {
 export interface StillNamed {
   /** The pack whose entry renames the id. */
   renamedIn: string;
+  /** The renamed entry's own name now. */
+  name: string;
   oldId: string;
   newId: string;
   /** The pack that still names the old id, and where: its entries, as `tables: "Wandering marsh"`. */
   namedIn: string;
   at: string[];
+  /** The same entries in a table's words: "the class Lantern Warden", the kind's word the pack's own where it gives one. */
+  places: string[];
 }
 
 const fileKey = new Map<string, string>(Object.entries(PACK_PARTS).map(([part, kind]) => [kind, part]));
@@ -47,6 +54,13 @@ function namedBy(entry: PackEntry): Set<string> {
   return found;
 }
 
+/** A pack's own words for its kinds ("kindred" for a race), from its rules sets' creation guides. */
+const wordsOf = (pack: NamingPack): ReturnType<typeof packWords> =>
+  Object.assign({}, ...pack.entries.filter((e) => e.kind === 'rulesSet').map((e) => packWords(e.data.creationGuide))) as ReturnType<typeof packWords>;
+
+/** "the class Lantern Warden". */
+const placeWords = (kind: EntryKind, name: string, words: ReturnType<typeof packWords>) => `the ${(words[kind] ?? KIND_WORDS[kind])[0]} ${name}`;
+
 /**
  * The renames of the packs at `renamers` that the packs at `namers` (never the renamer itself) still name, in the
  * packs' order. Each entry is walked once, however many renames there are (a rebuild may rename hundreds of ids).
@@ -58,21 +72,32 @@ function notes(packs: readonly NamingPack[], renamers: readonly number[], namers
   const found: StillNamed[] = [];
   for (const i of renamers) {
     // Old id → its new id, left out while another pack still has an entry of that kind with the old id.
-    const renamed = new Map<string, string>();
+    const renamed = new Map<string, PackEntry>();
     for (const [key, entry] of replacedBy(packs[i]!.entries)) {
       if (has.some((ids, j) => j !== i && ids.has(key))) continue;
-      renamed.set(key.slice(key.indexOf('/') + 1), entry.packEntryId);
+      renamed.set(key.slice(key.indexOf('/') + 1), entry);
     }
     if (renamed.size === 0) continue;
     for (const j of namers.filter((j) => j !== i)) {
-      const at = new Map<string, string[]>();
+      const at = new Map<string, PackEntry[]>();
       namesOf(j).forEach((ids, k) => {
         const entry = packs[j]!.entries[k]!;
-        for (const oldId of ids) if (renamed.has(oldId)) at.set(oldId, [...(at.get(oldId) ?? []), `${fileKey.get(entry.kind) ?? entry.kind}: "${entry.name}"`]);
+        for (const oldId of ids) if (renamed.has(oldId)) at.set(oldId, [...(at.get(oldId) ?? []), entry]);
       });
-      for (const [oldId, newId] of renamed) {
+      if (at.size === 0) continue;
+      const words = wordsOf(packs[j]!);
+      for (const [oldId, entry] of renamed) {
         const where = at.get(oldId);
-        if (where) found.push({ renamedIn: packs[i]!.name, oldId, newId, namedIn: packs[j]!.name, at: where });
+        if (!where) continue;
+        found.push({
+          renamedIn: packs[i]!.name,
+          name: entry.name,
+          oldId,
+          newId: entry.packEntryId,
+          namedIn: packs[j]!.name,
+          at: where.map((e) => `${fileKey.get(e.kind) ?? e.kind}: "${e.name}"`),
+          places: where.map((e) => placeWords(e.kind, e.name, words)),
+        });
       }
     }
   }
@@ -85,7 +110,7 @@ export function renamedStillNamed(packs: readonly NamingPack[]): StillNamed[] {
   return notes(packs, all, all);
 }
 
-/** One note in words: `Mire zine renames "bog-lurker" to "fen-lurker"; Fen setting still names "bog-lurker" in tables: "Wandering marsh".` */
+/** One note in the pack checker's words, its file keys for whoever makes the pack: `Mire zine renames "bog-lurker" to "fen-lurker"; Fen setting still names "bog-lurker" in tables: "Wandering marsh".` */
 export function stillNamedLine(note: StillNamed): string {
   const shown = note.at.length > 4 ? [...note.at.slice(0, 3), `${note.at.length - 3} more`] : note.at;
   const where = shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`;
@@ -93,8 +118,26 @@ export function stillNamedLine(note: StillNamed): string {
 }
 
 /** The import preview's notes for one pack (first) against the packs it would sit with: its renames, and theirs it still names. */
-export function stillNamedLines(pack: NamingPack, others: readonly NamingPack[]): string[] {
+export function stillNamedNotes(pack: NamingPack, others: readonly NamingPack[]): StillNamed[] {
   const packs = [pack, ...others];
   const rest = others.map((_, i) => i + 1);
-  return [...notes(packs, [0], rest), ...notes(packs, rest, [0])].map(stillNamedLine);
+  return [...notes(packs, [0], rest), ...notes(packs, rest, [0])];
+}
+
+/** More places than this are the first three and "and N more", which opens the whole list (61-1, 61-6). */
+const PLACES_SHOWN = 4;
+
+/**
+ * One note in the preview's words (#463; page 61, frame 61-1, ⚑ 1 A): "Bog lurker has a new id in The Reed Zine. In Fen
+ * Rules: the class Lantern Warden and the spell list Lamp lore still use its old id." Cut round the "and 3 more" that
+ * opens the whole list; `more` is null when every place is named.
+ */
+export function stillNamedWords({ name, renamedIn, namedIn, places }: StillNamed): { before: string; more: string | null; after: string } {
+  const cut = places.length > PLACES_SHOWN;
+  const shown = cut ? places.slice(0, 3).join(', ') : listWords(places);
+  return {
+    before: `${name} has a new id in ${renamedIn}. In ${namedIn}: ${shown}${cut ? ' ' : ''}`,
+    more: cut ? `and ${places.length - 3} more` : null,
+    after: ` still ${places.length === 1 ? 'uses' : 'use'} its old id.`,
+  };
 }
