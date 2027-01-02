@@ -11,7 +11,8 @@ import { describe, expect, it } from 'vitest';
 import { walkArgs } from './pack-walk.mjs';
 import { CHECKOUT } from './pack-paths.mjs';
 
-const walk = (...args) => spawnSync(process.execPath, [join(CHECKOUT, 'scripts/pack-walk.mjs'), ...args], { cwd: CHECKOUT, encoding: 'utf8', env: { ...process.env, INIT_CWD: CHECKOUT } });
+// Colours on, as on GitHub: the runner then puts colour codes before each line that the command reads.
+const walk = (...args) => spawnSync(process.execPath, [join(CHECKOUT, 'scripts/pack-walk.mjs'), ...args], { cwd: CHECKOUT, encoding: 'utf8', env: { ...process.env, CI: 'true', FORCE_COLOR: '1', INIT_CWD: CHECKOUT } });
 
 describe('pack:walk', () => {
   it('reads what was typed', () => {

@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { stripVTControlCharacters } from 'node:util';
 import { reportLines } from '../src/testing/packWalk/report.ts';
 import { readPackFile } from '../src/modules/library/packMarkdown.ts';
 import { readPackOrBundle } from './pack-bundle.mjs';
@@ -63,7 +64,9 @@ function run(paths, optionsOn) {
     stdio: ['ignore', 'pipe', 'ignore'],
   });
   let report = null;
-  createInterface({ input: child.stdout }).on('line', (line) => {
+  createInterface({ input: child.stdout }).on('line', (printed) => {
+    // With colours on (GitHub, some terminals) the runner puts their codes before the line.
+    const line = stripVTControlCharacters(printed);
     const at = /^PACK-WALK-AT (\d+) (\d+)$/.exec(line);
     if (at) console.error(`${at[1]} of ${at[2]} characters`);
     else if (line.startsWith('PACK-WALK ')) report = JSON.parse(line.slice('PACK-WALK '.length));
