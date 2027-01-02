@@ -5,7 +5,7 @@ import { loadMoneyChangerForGm } from '../../modules/requests/moneyChanger.ts';
 import { sentences } from './buying.ts';
 import { asked, change, changed, CHANGER, changing, fee, readChanger, undoChange, type Changing } from './changing.ts';
 import { everything } from './heron.ts';
-import { logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { logRead, newestLine, readText, tableRows, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { everyRead } from './stiltMarket.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2266 (…_town_2266_money_changer.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2266-change-coins.test.ts' });
@@ -19,7 +19,7 @@ const allOf = async (ctx: ScenarioContext, who: Who, m: Changing): Promise<strin
   readText(await logRead(ctx, who, m.h.campaign.id)),
   await ctx.read(who, async (db) => {
     const campaignId = m.h.campaign.id;
-    const tables = await Promise.all((['events', 'purses', 'requests', 'messages', 'town_shop_marks', 'character_settlements'] as const).map(async (table) => (await db.from(table as 'events').select('*').eq('campaign_id', campaignId)).data));
+    const tables = await Promise.all((['events', 'purses', 'requests', 'messages', 'town_shop_marks', 'character_settlements'] as const).map(async (table) => tableRows((await db.from(table as 'events').select('*').eq('campaign_id', campaignId)).data)));
     return readText([tables, (await db.rpc('town_whereabouts', { campaign: campaignId })).data]);
   }),
 ];

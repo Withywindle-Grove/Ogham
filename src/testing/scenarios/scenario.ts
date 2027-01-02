@@ -149,6 +149,12 @@ export const readText = (read: unknown): string =>
     value instanceof Map ? [...value.entries()].sort(([a], [b]) => byKey(a, b)) : value instanceof Set ? [...value].sort(byKey) : value,
   );
 
+/** The rows of a table, in one order: a table read without an order may answer in another one each time. The app's own reads keep theirs. */
+export const tableRows = (value: unknown): unknown =>
+  Array.isArray(value) && value.length > 0 && value.every((row: unknown) => typeof row === 'object' && row !== null && 'campaign_id' in row)
+    ? value.map((row) => JSON.stringify(row)).sort().map((row) => JSON.parse(row) as unknown)
+    : value;
+
 /**
  * A read (as text) cut at every bracket, each part without the brackets and commas around it: a list that a table answers
  * with no order may come in another one, and then the same rows end with other marks.
