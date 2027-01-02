@@ -1,0 +1,1 @@
+- 2027-01-02 — [testing] `src/testing/setup.ts` unmounts the last page at the end of each test file — Why: an answer that came after the file's window was gone failed a GitHub run whose tests had all passed ("window is not defined", PR 2848) — Claude (technical ownership)
