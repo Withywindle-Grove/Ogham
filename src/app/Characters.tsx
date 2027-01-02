@@ -56,6 +56,7 @@ import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
 import { ExpertiseStep, expertiseReviewLine, expertiseSetup, pointWords, sameExpertise } from './ExpertiseStep.tsx';
 import { pointsAllowed, pointsSpent, readExpertise, type Expertise } from '../modules/characters/expertise.ts';
+import { printedBoxesInPlay } from './printedCharacter.ts';
 import { campaignChoices, setupApprovals, weaponSetup } from './weaponSetup.ts';
 import { FirstSpellsStep } from './FirstSpellsStep.tsx';
 import { NO_PICKS, bookOf, cleanPicks, firstSpellsPlan, firstSpellsProblem, picksFromBook, spellsStepTitle, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
@@ -2687,6 +2688,7 @@ function CreateCharacterSteps({
         onField={setField}
         traitLists={lists}
         abilities={abilityKeys(setting?.rulesSets ?? [])}
+        sheet={setting ? printedBoxesInPlay(setting, rules?.settings) : null}
         portrait={<PortraitPicker db={db} campaignId={campaign.id} name={name} currentAssetId={null} choice={portrait} onChoice={setPortraitChoice} asButton />}
         sendWords={atOnce ? 'Add to the party' : 'Send to the GM'}
         sending={busy}

@@ -10,6 +10,11 @@
   gap: var(--space-3);
 }
 
+/* "Not on the sheet": the heading's own 24 and 8 px, the page's 12 px gaps counted in. */
+.freeform-page > .section-heading {
+  margin-block: calc(var(--space-5) - var(--space-3)) calc(var(--space-2) - var(--space-3));
+}
+
 .freeform-row__hint {
   margin: 0;
   color: var(--muted);

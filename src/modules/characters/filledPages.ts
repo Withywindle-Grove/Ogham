@@ -8,7 +8,7 @@
 import { isHeading, lead, linesOf, type Measure, type Paragraph, paragraph, type Piece, splitWords, toSentenceEnd } from './brokenLines.ts';
 import { contentsOf, type ThingKind } from './printedContents.ts';
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
-import { isPrintedList, type Paper, PAPERS, type PrintedBox, type PrintedSheet } from '../library/printedSheet.ts';
+import { boxesInForce, isPrintedList, type Paper, PAPERS, type PrintedBox, type PrintedSheet } from '../library/printedSheet.ts';
 
 export type { ThingKind };
 
@@ -198,7 +198,7 @@ interface RanOver {
 /** Every page of the sheet with the character's words on it, and as many plain pages after it as the rest needs. */
 export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, measure: Measure, inForce: (option: unknown) => boolean = () => true): FilledPage[] {
   const pages: FilledPage[] = sheet.pages.map(({ imageId, paper }) => ({ paper, imageId, words: [], portraits: [], rule: null }));
-  const boxes = sheet.boxes.filter((box) => (box.option === undefined || inForce(box.option)) && (!box.loadBy || box.loadBy.includes(character.loadBy)));
+  const boxes = boxesInForce(sheet, character.loadBy, inForce);
   const put = (box: PrintedBox, words: PlacedWords[]) => pages[box.page - 1]?.words.push(...words);
   const over: RanOver[] = [];
   const contents = contentsOf(boxes, character);

@@ -6,7 +6,7 @@
 //   3. `printedCharacter` turns that into words, each from the function that the app's own screens use.
 // src/testing/scenarios/printedSheet.scenario.ts prints one character as the GM and as its player and compares the two.
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
-import type { EncumbranceMode } from '../core/campaignSettings.ts';
+import { type EncumbranceMode, encumbranceModeOf } from '../core/campaignSettings.ts';
 import { loadCharacterSheet, type SheetCharacter } from '../core/characterSheet.ts';
 import { loadCompanies } from '../core/companies.ts';
 import { loadOpenNotesAbout } from '../core/notes.ts';
@@ -46,9 +46,9 @@ import { type Coins, readPurse } from '../modules/inventory/purse.ts';
 import { readTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { loadKnownItems } from '../modules/library/campaignPacks.ts';
 import { plainLinks, playersWords } from '../modules/library/linkMarks.ts';
-import { entriesInPlay, fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
+import { entriesInPlay, fieldsInPlay, fieldsOffFor, optionSpecOn } from '../modules/library/optionGate.ts';
 import { entriesAsPlayersRead } from '../modules/library/playersEntries.ts';
-import { type PrintedSheet, readPrintedSheet } from '../modules/library/printedSheet.ts';
+import { boxesInForce, type PrintedBox, type PrintedSheet, readPrintedSheet } from '../modules/library/printedSheet.ts';
 import { type CampaignSetting, settingInPlay } from '../modules/library/settingInPlay.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import { loadCampaignPacksAndEntries, type PacksAndEntries } from './campaignSetting.ts';
@@ -173,6 +173,12 @@ export function printedSheetOf(setting: Pick<CampaignSetting, 'all' | 'packs'>):
   });
   const own = new Set(setting.packs.filter((pack) => pack.kind === 'setting' && !pack.prefers && !pack.requires?.length).map(({ packId }) => packId));
   return found.find(({ packId }) => own.has(packId)) ?? found[0] ?? null;
+}
+
+/** That sheet's boxes that count with the campaign's choices and its way of counting load (`settings`); null with no sheet. */
+export function printedBoxesInPlay(setting: CampaignSetting, settings: unknown): PrintedBox[] | null {
+  const found = printedSheetOf(setting);
+  return found && boxesInForce(found.sheet, encumbranceModeOf(settings), (option) => optionSpecOn(option, campaignChoices(setting)));
 }
 
 /** The words of a printed sheet's boxes. Each figure is the one that the app shows; the function is named beside it. */
