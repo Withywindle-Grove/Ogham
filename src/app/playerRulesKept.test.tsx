@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 // The delta review of PR 1208 (speed-table), finding 1: the Player screen reads its setting rules again on each forget
 // (the rules epoch). Invented names only (hard rule 2). Purpose:
-//   An open player screen whose rules are forgotten and whose read again is refused keeps what its rules gave (here
-//   the Magic tab, drawn from the class's spells), never a screen with no rules, which would not heal until the next
-//   read.
-import { act, cleanup, render, screen } from '@testing-library/react';
+//   1. An open player screen whose rules are forgotten and whose read again gets no answer keeps what its rules gave
+//      (here the Magic tab, drawn from the class's spells), never a screen with no rules, which would not heal until
+//      the next read.
+//   2. The same when the rules are forgotten while the tab is still opening, and it opens before that read again gets
+//      no answer (#1271).
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -13,13 +15,25 @@ import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
-/** While set, each read of the setting rules is refused (no answer, as a read that failed online). */
-let refuse = false;
+/**
+ * The reads of the setting rules: how many were answered, and, while `silent`, how many were asked and got no answer
+ * (null, as a read that failed online), each once `until` lets it end.
+ */
+const reads = vi.hoisted(() => ({ silent: false, answered: 0, unanswered: 0, until: Promise.resolve() }));
 vi.mock('./campaignSetting.ts', async (load) => {
   const real = await load<typeof import('./campaignSetting.ts')>();
   return {
     ...real,
-    loadCampaignSetting: (...args: Parameters<typeof real.loadCampaignSetting>) => (refuse ? Promise.resolve(null) : real.loadCampaignSetting(...args)),
+    loadCampaignSetting: async (...args: Parameters<typeof real.loadCampaignSetting>) => {
+      if (reads.silent) {
+        reads.unanswered += 1;
+        await reads.until;
+        return null;
+      }
+      const found = await real.loadCampaignSetting(...args);
+      reads.answered += 1;
+      return found;
+    },
   };
 });
 vi.mock('./services.ts', async () => {
@@ -31,7 +45,7 @@ let world: FakeWorld;
 let campaign = '';
 
 beforeEach(() => {
-  refuse = false;
+  Object.assign(reads, { silent: false, answered: 0, unanswered: 0, until: Promise.resolve() });
   world = createFakeDb();
   forgetFileLinks();
   forgetCampaignSetting();
@@ -64,21 +78,55 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  refuse = false;
 });
 
-describe('an open player screen whose rules are read again and refused (delta review of PR 1208, finding 1)', () => {
+describe('a player screen whose rules are read again with no answer (delta review of PR 1208, finding 1; #1271)', () => {
   it('keeps what its rules gave: the Magic tab still lists the spell', async () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Magic');
     expect(await screen.findByRole('button', { name: /^Marsh light, / })).toBeTruthy();
-    refuse = true;
+    reads.silent = true;
     await act(async () => {
       forgetCampaignSetting(campaign);
       await new Promise((done) => setTimeout(done, 50));
     });
+    expect(reads.unanswered).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /^Marsh light, / })).toBeTruthy();
+  });
+
+  it('keeps them when they are forgotten while the tab is still opening', async () => {
+    // The tab stays at "Opening…" until its own read is let through.
+    let letTabOpen = () => {};
+    const tabMayOpen = new Promise<void>((done) => (letTabOpen = done));
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) =>
+      name === 'player_tab_for_players' ? tabMayOpen.then(() => rpc(name, args)) : rpc(name as never, args)) as unknown as typeof world.db.rpc);
+    let endSilence = () => {};
+    reads.until = new Promise<void>((done) => (endSilence = done));
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await screen.findAllByText('Opening…');
+    await waitFor(() => expect(reads.answered).toBeGreaterThan(0));
+    // Forgotten now: the read again is asked, and gets no answer for a while. Later reads are answered.
+    reads.silent = true;
+    await act(async () => {
+      forgetCampaignSetting(campaign);
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(reads.unanswered).toBeGreaterThan(0);
+    reads.silent = false;
+    letTabOpen();
+    await screen.findByRole('region', { name: 'Vitals' });
+    await act(async () => {
+      endSilence();
+      await new Promise((done) => setTimeout(done, 50));
+    });
+    // Open, with its rules: no error line, and the tab that only the rules give is there.
+    expect(screen.queryByRole('alert')).toBeNull();
+    await openTab(user, 'Magic');
+    expect(await screen.findByRole('button', { name: /^Marsh light, / })).toBeTruthy();
   });
 });

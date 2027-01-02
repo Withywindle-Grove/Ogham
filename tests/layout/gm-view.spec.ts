@@ -9,6 +9,8 @@
 //      top row's "‹ Players" stays whole, never cut: the title alone takes the cut (M3d).
 //   3. The GM's own character (Ash, ?give=1): the band is one line, "Your view of Ash".
 //   4. The Scene tab: the same band and way back (what the Scene shows is row C15f's).
+//   5. A cast whose read after it gets no answer (#2116; page 71's line, ruled 30 Dec 2026): "The server didn't answer."
+//      with Try again tops the Magic tab over its last content, and goes at the next answer.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { expectTab, openTab } from './playerTabs.ts';
@@ -18,10 +20,10 @@ const LONG_C = 'Ashwin Thistlewood of the Long Stair, called the Lantern-Bearer'
 // Long enough that the band's name line overflows on a tablet held sideways in every browser (about 1050 px there).
 const LONG_P = 'Bartholomew Featherstone-Quillfeather the Younger, Keeper of the Lamps of the Seventh Sluice-Gate';
 
-async function openView(page: Page, width: number, height: number, scheme: 'light' | 'dark', door: string) {
+async function openView(page: Page, width: number, height: number, scheme: 'light' | 'dark', door: string, flags = '') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height });
-  await page.goto('/layout.html?as=gm&new=pack&magic=1&view=long&give=1');
+  await page.goto(`/layout.html?as=gm&new=pack&magic=1&view=long&give=1${flags}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Players');
   await page.getByRole('button', { name: door }).click();
@@ -86,6 +88,26 @@ for (const size of [
       await page.screenshot({ path: `test-results/layout-screens/gm-view-long-${size.width}-${scheme}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
+    });
+
+    test(`a cast whose read after it gets no answer: the line tops the Magic tab, its content stays (${size.name}, ${scheme})`, async ({ page }) => {
+      await openView(page, size.width, size.height, scheme, 'Open Wren of the Lantern Wardens’ magic', '&refusable=1');
+      const cast = page.getByRole('button', { name: /^Cast / }).first();
+      await expect(cast).toBeVisible();
+      await page.screenshot({ path: `test-results/layout-screens/gm-view-magic-answered-${size.width}-${scheme}.png` });
+      await page.evaluate(() => void (window.__refused = ['character_play']));
+      await cast.click();
+      const line = page.getByRole('alert').filter({ hasText: 'The server didn’t answer.' });
+      await expect(line).toBeVisible();
+      await expect(cast).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `test-results/layout-screens/gm-view-magic-no-answer-${size.width}-${scheme}.png` });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.evaluate(() => void (window.__refused = []));
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(line).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Cast / }).first()).toBeVisible();
     });
 
     test(`the GM's own character: one line, "Your view of Ash" (${size.name}, ${scheme})`, async ({ page }) => {

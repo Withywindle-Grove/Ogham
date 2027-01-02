@@ -10,6 +10,8 @@
 //      has the +; the player has neither.
 //   3. The GM's act in the view (hit points) happens at once with no toast, as the player's own, logged as the GM's;
 //      the log's Undo gives it back.
+//      A cast whose read after it gets no answer keeps the Magic tab and shows page 71's line with Try again, until a
+//      read is answered (#2116).
 //   4. The GM pins, moves a pin and unpins in the view, each logged as his, with no toast; the log's Undo gives back an
 //      unpin and a pin (pg32-9).
 //   5. "Take back" in the notices opens "Only Sam can take back this change" with M3f's line, writes no event, and
@@ -325,6 +327,64 @@ describe('the GM’s Cast in the view (C15c; M3h)', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect((await undoNewestFromLog(world, { id: gm, roles: { [campaign]: 'gm' } }, campaign, 'character.castSpell')).ok).toBe(true);
     await waitFor(() => expect(world.tables.character_play[0]!.spells_cast ?? {}).toEqual({}));
+  });
+
+  it('keeps the Magic tab and says the server didn’t answer when the read after a cast fails; the line goes at the next answer (#2116)', async () => {
+    const campaign = world.addCampaign('The Reed Marches', gm);
+    world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+    world.tables.library_entries.push(
+      { id: 'entry-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules', data: { id: 'fen-rules', name: 'Fen rules' } },
+      { id: 'entry-witch', pack_id: 'pack-fen', kind: 'class', pack_entry_id: 'reed-witch', name: 'Reed witch', data: { id: 'reed-witch', name: 'Reed witch', spellcasting: { listId: 'witch-list', type: 'arcane', castingType: 'arcane' }, progression: [{ level: 1, hitDice: '1d4', spellSlots: [2] }] } },
+      { id: 'entry-lamp', pack_id: 'pack-fen', kind: 'spell', pack_entry_id: 'mire-lamp', name: 'Mire lamp', data: { id: 'mire-lamp', name: 'Mire lamp', range: '30 paces' } },
+      { id: 'entry-list', pack_id: 'pack-fen', kind: 'spellList', pack_entry_id: 'witch-list', name: 'Witch spells', data: { id: 'witch-list', name: 'Witch spells', levels: [{ level: 1, spells: ['mire-lamp'] }] } },
+    );
+    world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
+    const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
+    Object.assign(world.tables.actors.find((a) => a.id === wren)!, { level: 1, hp_current: 4, hp_max: 4, classes: [{ classRef: 'reed-witch', level: 1, xp: 0 }] });
+    world.addMember(campaign, sam, 'player', wren);
+    world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared: [{ spell: 'mire-lamp', level: 1 }, { spell: 'mire-lamp', level: 1 }], uses_spent: {}, ac_override: null, form_id: null, version: 1 });
+    // While `silent`, a read of what is ready, cast and used gets no answer.
+    const plays = { silent: false, unanswered: 0 };
+    const from = world.db.from.bind(world.db);
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table as never) as unknown as { select: (...args: unknown[]) => unknown };
+      if (table !== 'character_play') return query;
+      const select = query.select.bind(query);
+      query.select = (...args) => {
+        const rows = select(...args) as { maybeSingle: () => PromiseLike<unknown> };
+        const one = rows.maybeSingle.bind(rows);
+        rows.maybeSingle = () => {
+          if (!plays.silent) return one();
+          plays.unanswered += 1;
+          return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
+        };
+        return rows;
+      };
+      return query;
+    }) as unknown as typeof world.db.from);
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
+    await openTab(user, /^Players/);
+    await user.click(await screen.findByRole('button', { name: "Open Wren’s magic" }));
+    const cast = await screen.findByRole('button', { name: 'Cast Mire lamp' });
+    plays.silent = true;
+    await user.click(cast);
+    await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:mire-lamp': 1 }));
+    await waitFor(() => expect(plays.unanswered).toBeGreaterThan(0));
+    expect((await screen.findByRole('alert')).textContent).toBe('The server didn’t answer.');
+    expect(screen.getByRole('button', { name: 'Cast Mire lamp' })).toBeTruthy();
+    // Try again with no answer: the line and the content stay.
+    const before = plays.unanswered;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(plays.unanswered).toBeGreaterThan(before));
+    expect(screen.getByRole('alert').textContent).toBe('The server didn’t answer.');
+    expect(screen.getByRole('button', { name: 'Cast Mire lamp' })).toBeTruthy();
+    plays.silent = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Cast Mire lamp' })).toBeTruthy();
   });
 });
 

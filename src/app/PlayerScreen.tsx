@@ -428,9 +428,10 @@ export function PlayerScreen({
     void loadCampaignSetting(db, user.id, campaign.id).then(
       (found) => {
         if (!current) return;
-        // Once opened, a read again that fails keeps the last good rules (delta review of PR 1208): the error line is
-        // for the first read only, so dropping them here would leave the tab without its rules until the next read.
-        if (found || !opened) setSetting(found);
+        // A read again that fails keeps the last good rules (delta review of PR 1208), also one asked before the tab
+        // opened (#1271): until then `settingRead` alone shows the error line, and after it dropping them would leave the
+        // tab without its rules until the next read.
+        if (found) setSetting(found);
         setSettingRead(found ? 'read' : 'failed');
       },
       () => current && setSettingRead('failed'),
@@ -438,8 +439,6 @@ export function PlayerScreen({
     return () => {
       current = false;
     };
-    // `opened` is read, not watched: it turning true asks for no read.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, user.id, campaign.id, readAgain, rulesEpoch]);
 
   useEffect(() => {
@@ -448,7 +447,8 @@ export function PlayerScreen({
     void loadCharacterPlay(db, character.id).then(
       (found) => {
         if (!current) return;
-        setPlay(found);
+        // A read again that fails keeps what was last read, and the line says so (`playUnread`, #2116).
+        if (found) setPlay(found);
         setPlayFailed(found === null);
       },
       () => current && setPlayFailed(true),
@@ -905,8 +905,11 @@ export function PlayerScreen({
   // The tabs drawn so far (SB-5): a Scene or a Pack showing the Error line alone (D2) is not drawn until it shows.
   const showing = current === 'player' || current === 'magic' || !lineAlone ? current : null;
   if (showing && !drawn.has(showing)) setDrawn(new Set([...drawn, showing]));
-  const lineOnTop = noAnswer && !lineAlone && !(current === 'player' && !opened);
-  const noAnswerLine = <PlayerStateLine state={{ kind: 'no-answer', onTryAgain: retryReads }} />;
+  // Off the store (the GM's view), a read again of what is ready, cast and used that got no answer: the same line over
+  // the last content, until a read is answered (#2116; page 71's line, ruled 30 Dec 2026). Its Try again reads that alone.
+  const playUnread = !onStore && ownPlayFailed && ownPlay !== null && online;
+  const lineOnTop = (noAnswer || playUnread) && !lineAlone && !(current === 'player' && !opened);
+  const noAnswerLine = <PlayerStateLine state={{ kind: 'no-answer', onTryAgain: onStore ? retryReads : playChanged }} />;
   // The tab's Error line: the store's (pst-4), or the Player tab's own first-open error with Try again (dec-13 C11). The
   // store's read got no answer, online: page 71's words (pst-4); so does the setting rules' read that failed online (P8
   // #731 ⚑3). Offline, or another read outside the store, as built ("Check your connection"). On a landscape tablet
