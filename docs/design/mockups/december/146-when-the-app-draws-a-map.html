@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 146, when the app draws a level whose map file can't be used. approved by Francis 2027-01-02.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on page 103. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); max-width:580px; }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .phone img { width:375px; }
+  .clip img { width:600px; border-radius:var(--radius); }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+</style>
+</head>
+<body>
+<h1>Page 146: when the app draws a level whose map file can't be used</h1>
+
+<div class="note"><p><b>Approved by Francis on 2 January 2027</b> (card, 19:25 UTC: "30 points a square, page as drawn"; ruling file <code>when-the-app-draws-a-map-2027-01-02.md</code>).</p><p><b>Ticket #1866.</b> The pop-up &ldquo;What the file holds&rdquo; (82-7) opens when the GM picks a level's map file. This page shows it when the app draws the level itself, because the picture is blurry or the file's grid does not fit.</p><p><b>What goes, in these two cases only:</b> &ldquo;Use this map&rdquo;, because the app would not show the map; and the ⓘ, because its words are about a file that is used. <b>What comes:</b> one line in bold. With a file that is sharp and fits, and with any file on a level that the pack gives no complete squares for, the pop-up is as today.</p><p><b>How it was drawn.</b> The running app at 4cc621bc (<code>main</code>), on the layout page's invented tower. The change was put in by hand. Nothing is built.</p></div>
+
+<h2>146-1 · The picture is blurry</h2>
+<div class="note"><ul><li>The bold line says what the app does and why.</li><li>Nothing is saved. The level stays as the app drew it, with the part that the party has explored.</li></ul></div>
+
+<div class="row" data-frame="146-1"><div class="frame half"><p class="cap">146-1 · tablet 1180, light</p><img src="png/146-1-1180-light.png" alt="The picture is blurry, tablet 1180, light"></div><div class="frame half"><p class="cap">146-1 · tablet 1180, dark</p><img src="png/146-1-1180-dark.png" alt="The picture is blurry, tablet 1180, dark"></div><div class="frame phone"><p class="cap">146-1 · phone 375, light</p><img src="png/146-1-375-light.png" alt="The picture is blurry, phone 375, light"></div><div class="frame phone"><p class="cap">146-1 · phone 375, dark</p><img src="png/146-1-375-dark.png" alt="The picture is blurry, phone 375, dark"></div></div>
+
+<h2>146-2 · The grid does not fit</h2>
+<div class="note"><ul><li>For a file whose columns or rows are not the pack's, or whose grid does not start at the picture's corner.</li></ul></div>
+
+<div class="row" data-frame="146-2"><div class="frame half"><p class="cap">146-2 · tablet 1180, light</p><img src="png/146-2-1180-light.png" alt="The grid does not fit, tablet 1180, light"></div><div class="frame half"><p class="cap">146-2 · tablet 1180, dark</p><img src="png/146-2-1180-dark.png" alt="The grid does not fit, tablet 1180, dark"></div><div class="frame phone"><p class="cap">146-2 · phone 375, light</p><img src="png/146-2-375-light.png" alt="The grid does not fit, phone 375, light"></div><div class="frame phone"><p class="cap">146-2 · phone 375, dark</p><img src="png/146-2-375-dark.png" alt="The grid does not fit, phone 375, dark"></div></div>
+
+<h2>Critique (by Claude)</h2>
+<div class="note"><ol><li>The four lines describe a file that is not used. They stay, because they tell the GM what was wrong with it.</li><li>&ldquo;Pick another file&rdquo; is plain: it is not the thing to do next, and the ✕ is as good an answer.</li><li>On a phone the last word of the blurry line stands alone on the second line.</li><li>Checked at 375 px, light and dark: nothing is cut, and the button is 56 px high. Not drawn: 1024 px and the PC, where the pop-up is the same.</li></ol></div>
+</body>
+</html>
