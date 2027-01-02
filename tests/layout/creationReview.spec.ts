@@ -230,8 +230,7 @@ for (const { width, height, scheme } of VIEWS) {
       const titles = await page.locator('.creation-review .section-heading').allTextContents();
       expect(titles).toEqual(['Kindred, class and patron', 'Scores', 'Who they are', 'First spells', 'Gear', 'Languages', 'Weapon skills', 'Stone kin backgrounds', 'Details']);
       const spells = page.getByRole('region', { name: 'First spells' });
-      await expect(spells.locator('.creation-review__line')).toHaveText(['Glimmer, Reed whisper, Mire grip, Damp wick, Frog chorus, Dry boots']);
-      await expect(spells.getByText('From your class')).toHaveCount(1);
+      await expect(spells.locator('.creation-review__line')).toHaveText(['From the class: Glimmer', 'Picked: Reed whisper, Mire grip, Frog chorus, Dry boots', 'Rolled: Damp wick']);
       expect(await linesUnderLast(page)).toEqual([]);
 
       // The foot's three: one height, one width, 8 px apart; on a phone two halves, then Send in the row under them.

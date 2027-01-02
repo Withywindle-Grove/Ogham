@@ -137,7 +137,7 @@ export function replacesKindredTraits(klass: Record<string, unknown> | null | un
  * optional abilities, score changes, skills, saves, AC, vision, weapon limits, first spells, starting items, class
  * limits) comes from the class.
  */
-export const KINDRED_KEEPS = ['id', 'name', 'blurb', 'source', 'notes', 'languages', 'tables', 'size', 'creatureType', 'age', 'height', 'weight', 'lifespan', 'shareable'] as const;
+export const KINDRED_KEEPS = ['id', 'name', 'blurb', 'source', 'notes', 'languages', 'tables', 'size', 'creatureType', 'age', 'height', 'weight', 'lifespan', 'usual', 'shareable'] as const;
 
 /** A race's data as a character of this class plays it (cs-4): its own, or only what it keeps when the class replaces its traits. */
 export function raceDataAsPlayed(race: Record<string, unknown> | null, raceId: string | readonly string[] | null | undefined, klass: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
@@ -378,19 +378,4 @@ export function readScore(text: string): number | null {
   if (!/^\d{1,2}$/.test(text.trim())) return null;
   const n = Number(text.trim());
   return n >= 1 ? n : null;
-}
-
-/** "Bog folk Lantern Warden"; a kindred-class named as its kindred reads once ("Elf", not "Elf Elf"; F49). */
-export function kindredAndClassWords(kindred: string | null, klass: string): string {
-  return kindred && kindred.trim().toLowerCase() !== klass.trim().toLowerCase() ? `${kindred} ${klass}` : klass;
-}
-
-/**
- * The review's one-line kindred and class (plan dec-1 1d on 1c): the raw names decide whether the kindred is read
- * (so "Elf (from Fen rules) Elf" never comes back), then each name read gets its source words, `fromWords(entry)`
- * (" (from Fen rules)" for a namesake, else ""): "Bog folk (from Fen rules) Lantern Warden".
- */
-export function kindredAndClassNamed<E extends { name: string }>(kindred: E | null | undefined, klass: E, fromWords: (entry: E) => string): string {
-  const named = (entry: E) => `${entry.name}${fromWords(entry)}`;
-  return kindred && kindredAndClassWords(kindred.name, klass.name) !== klass.name ? `${named(kindred)} ${named(klass)}` : named(klass);
 }

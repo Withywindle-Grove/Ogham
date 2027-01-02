@@ -1,10 +1,10 @@
 // The powers a kindred gives, for the layout checks (07 `races[].firstSpells`), with &kindred=… beside
 // &magic=1&embers=none&magicTab=1: `held`, a fighter with no magic of its own whose kindred gave it one power; `owed`, the
-// same fighter with none picked yet, approved, so that only the GM may pick; `pick`, the same with First spells left for
-// later, so that its player may; `caster`, the same for a class that casts from a book: one spell given, two of
+// same fighter with none picked yet, approved; `pick`, the same with First spells left for later; `caster`,
+// the same for a class that casts from a book: one spell given, two of
 // fourteen to pick; `messy`, two held, one with a long name and a long limit, one with a word that cannot
 // break; `glimmers`, no power of the kindred, but a caster from a book whose level-0 spells came by a rule switched on
-// after it was made, approved; `glimmers-pick`, the same before approval, so that its player may pick. With &powers=… too, the class's own powers stand first. Every word is invented.
+// after it was made, approved; `glimmers-pick`, the same before approval. With &powers=… too, the class's own powers stand first. Every word is invented.
 import type { FakeWorld } from './fakeDb.ts';
 
 type Drawn = { name: string; icon?: string; notes: string; text?: string };

@@ -11,6 +11,7 @@ import { patronNameOf } from '../modules/characters/patrons.ts';
 import { traitLookup, type TraitList } from '../modules/characters/traitLists.ts';
 import type { ReviewSection } from '../ui/organisms.tsx';
 import type { ReviewDetails } from './reviewDetails.ts';
+import type { MagicPart } from './reviewMagic.ts';
 
 export const REVIEW_STEPS = [
   { id: 'who', title: 'Who they are' },
@@ -60,6 +61,10 @@ export interface ReviewInput {
    * the GM's Approve confirms. Given on the GM's card only; null or left out (a class with one list), no line.
    */
   spellList?: string | null;
+  /** The armour class with nothing worn (`creationAcOf`; #2644); null or left out, no section. */
+  armourClass?: number | null;
+  /** The first spells and powers: given, picked, rolled, or waiting (`creationMagicOf`; clw-9). */
+  magic?: readonly MagicPart[];
   /** What the patron's line is headed: the patron's own word (`PatronWords.tile`). */
   patronTile: string;
 }
@@ -113,6 +118,10 @@ export function reviewSections(input: ReviewInput): ReviewSection[] {
   // An average left as it was prefilled (final drafts A5, C: the record's `hpAverage` flag) says so.
   const average = creation.hpAverage === true ? ', the average, not rolled' : '';
   sections.push({ id: 'hp', title: stepTitle('hp'), lines: [{ text: input.hpMax === null ? 'Not entered yet' : `HP ${input.hpMax}${average}` }] });
+
+  // Worked out, and picked in a step of its own: read here, never changed or ticked from here.
+  if (input.armourClass !== undefined && input.armourClass !== null) sections.push({ id: 'ac', title: 'Armour class', readOnly: true, lines: [{ text: String(input.armourClass), why: 'with nothing worn' }] });
+  for (const part of input.magic ?? []) sections.push({ ...part, readOnly: true });
 
   const lists = input.traitLists ?? [];
   const lookup = traitLookup(lists);

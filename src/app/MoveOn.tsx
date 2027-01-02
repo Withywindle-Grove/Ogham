@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { WAY_LOG_WORDS } from '../core/moveWords.ts';
 import type { Db } from '../core/supabase.ts';
-import { intoNoneOf, lockNameOf, methodChangeOf, throughOf, wayMoveOf, wayOf, type MethodNow } from '../modules/expedition/moveOnRows.ts';
+import { hexEnteredOf, intoNoneOf, lockNameOf, methodChangeOf, throughOf, wayMoveOf, wayOf, type MethodNow } from '../modules/expedition/moveOnRows.ts';
 import { moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import { farEntryOf, loadMoveOnChecked } from '../modules/expedition/moveOnOpen.ts';
 import type { MoveCheck } from '../modules/expedition/moveOn.ts';
@@ -55,6 +55,7 @@ export function moveRequestOf(read: MoveOnRead, destinationId: string, key: stri
     way: way.by ? { by: way.by, name: way.name } : null,
     throughCheck: throughOf(read, link.barrier?.through ?? null)?.check ?? null,
     intoNone: intoNoneOf(read, destinationId),
+    hex: hexEnteredOf(read, destinationId),
     method: methodChangeOf(read, destinationId, method),
     opens: link.locked ? { route: link.route.id, label: lockName, words: WAY_LOG_WORDS.isOpen(lockName) } : null,
     // What follows the move, "Then …", for the toast's second line (SL2b, #1055; 81-4 T).

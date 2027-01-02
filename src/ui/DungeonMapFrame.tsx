@@ -2,17 +2,20 @@
 // the level's picture moved and zoomed as the map pop-up's (mapView.ts), and over it, in the picture's own pixels, the
 // grid, the squares players don't see and the doors. What stands at one size at any zoom (numbers, markers, lines) is
 // drawn over it by each map, at `screenAt`.
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { DimRun } from '../modules/expedition/bigMap.ts';
 import type { GridDoor, Square } from '../modules/expedition/dungeonMaps.ts';
 import { wheelFactor, type Point } from '../modules/expedition/mapView.ts';
 import type { PatchGrid } from '../modules/expedition/wallPatches.ts';
 import type { DoorLook } from '../modules/expedition/doorShape.ts';
+import type { DrawnMap } from '../modules/expedition/drawnViews.ts';
+import { CrosshatchMap } from './CrosshatchMap.tsx';
 import { DoorGap, DoorMark } from './DoorMark.tsx';
 import { useLoad, useMapKeys, useMapView, type MapSource } from './MapParts.tsx';
 import { PaintedWalls } from './PaintedWalls.tsx';
 import './MapParts.css';
 import './DungeonMapParts.css';
+import './DrawnLevel.css';
 
 /** A group's marker on the level. */
 export interface MapMarker {
@@ -29,7 +32,7 @@ export interface MapGrid {
   height: number;
   /** The picture's pixels a square. */
   pixels: number;
-  doors: readonly (Pick<GridDoor, 'line' | 'closed'> & { broken?: boolean })[];
+  doors: readonly (Pick<GridDoor, 'line' | 'closed'> & { broken?: boolean; unseen?: boolean })[];
   /** The indexes of the doors drawn as secret: known to be so and not found yet (`walledDoors`). */
   unfound: ReadonlySet<number>;
   dim: readonly DimRun[];
@@ -112,16 +115,39 @@ export function useMapFrame({ source, onRetry, preview = false, below }: { sourc
 }
 export type MapFrame = ReturnType<typeof useMapFrame>;
 
+/** How long a drawn level must stand still before it is drawn anew for its size on the screen. */
+const REST_MS = 150;
+const Drawn = memo(CrosshatchMap);
+
+/** A level that the app draws, in the picture's place (#1864). While it moves it is one picture, drawn anew once it rests. */
+function DrawnGround({ level, label, map }: { level: DrawnMap; label: string; map: MapFrame['map'] }) {
+  const { setPicture, view } = map;
+  const { drawing, viewer, width, height, pixels } = level;
+  useLayoutEffect(() => setPicture({ width: width * pixels, height: height * pixels }), [setPicture, width, height, pixels]);
+  const [rest, setRest] = useState(view);
+  const moving = rest.scale !== view.scale || rest.x !== view.x || rest.y !== view.y;
+  useEffect(() => {
+    if (!moving) return;
+    const timer = setTimeout(() => setRest(view), rest.scale > 0 ? REST_MS : 0);
+    return () => clearTimeout(timer);
+  });
+  const box = useMemo(() => [0, 0, width, height] as const, [width, height]);
+  const square = pixels * (rest.scale || view.scale);
+  return square > 0 ? <Drawn drawing={drawing} viewer={viewer} box={box} square={square} moving={moving} label={label} /> : null;
+}
+
 /** The picture and what is drawn in its own pixels. */
 export function MapGround({ source, frame, grid }: { source: MapSource; frame: MapFrame; grid: MapGrid | null }) {
   const { map, shown, setLoad, attempt } = frame;
   const { view, picture } = map;
-  if (source.src === null || source.failed) return null;
+  const { drawn } = source;
+  if ((source.src === null && !drawn) || source.failed) return null;
   const placed: CSSProperties = picture.width > 0 ? { width: picture.width, height: picture.height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` } : {};
   const px = grid?.pixels ?? 1;
   return (
     <div className="big-map__placed" style={placed} data-ready={shown === 'ready' ? '' : undefined}>
-      <img
+      {drawn && <DrawnGround level={drawn} label={source.alt} map={map} />}
+      {source.src !== null && !drawn && <img
         key={attempt}
         className="big-map__img"
         src={source.src}
@@ -133,7 +159,7 @@ export function MapGround({ source, frame, grid }: { source: MapSource; frame: M
           setLoad('ready');
         }}
         onError={() => setLoad('failed')}
-      />
+      />}
       {grid && picture.width > 0 && (
         <svg className="big-map__over" viewBox={`0 0 ${picture.width} ${picture.height}`} width={picture.width} height={picture.height} aria-hidden="true" focusable="false">
           <defs>
@@ -141,10 +167,11 @@ export function MapGround({ source, frame, grid }: { source: MapSource; frame: M
               <path className="big-map__grid" d={`M ${px} 0 L 0 0 0 ${px}`} fill="none" />
             </pattern>
           </defs>
-          {grid.painted && <PaintedWalls src={source.src} picture={picture} {...grid.painted} />}
-          <rect x={0} y={0} width={grid.width * px} height={grid.height * px} fill="url(#big-map-grid)" />
-          {grid.doors.map((door, i) => (lookOf(grid, i) === 'open' || lookOf(grid, i) === 'broken' ? <DoorGap key={i} line={door.line} pixels={px} squarePx={px * view.scale} /> : null))}
-          <path className={grid.fog === 'dark' ? 'big-map__dim big-map__dim--dark' : 'big-map__dim'} d={grid.dim.map((r) => `M${r.x * px} ${r.y * px}h${r.length * px}v${px}h${-r.length * px}z`).join('')} />
+          {grid.painted && source.src !== null && <PaintedWalls src={source.src} picture={picture} {...grid.painted} />}
+          {/* The app's drawing has its own grid, and its own floor for what was not explored; what players don't see is rock. */}
+          {!drawn && <rect x={0} y={0} width={grid.width * px} height={grid.height * px} fill="url(#big-map-grid)" />}
+          {grid.doors.map((door, i) => (lookOf(grid, i) === 'open' || lookOf(grid, i) === 'broken' ? <DoorGap key={i} line={door.line} unseen={door.unseen} pixels={px} squarePx={px * view.scale} /> : null))}
+          {!drawn && <path className={grid.fog === 'dark' ? 'big-map__dim big-map__dim--dark' : 'big-map__dim'} d={grid.dim.map((r) => `M${r.x * px} ${r.y * px}h${r.length * px}v${px}h${-r.length * px}z`).join('')} />}
           {grid.doors.map((door, i) => (
             <DoorMark key={i} line={door.line} look={lookOf(grid, i)} columns={grid.width} pixels={px} squarePx={px * view.scale} />
           ))}

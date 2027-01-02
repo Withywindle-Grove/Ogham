@@ -22,7 +22,7 @@ import { lookOf, MapGround, middleOf, screenAt, useMapFrame, type MapGrid, type 
 import { Icon } from './icons.tsx';
 import { LevelTabs } from './LevelTabs.tsx';
 import { EdgedLine, LineOwner, MarkerDisc, TurnLine, TurnRings } from './MapLines.tsx';
-import { beside, calloutSpot, discSize, numberSpot, ringSize, wordSize, type Mark } from './mapMarks.ts';
+import { beside, calloutSpot, discSize, featureMarks, numberSpot, ringSize, wordSize, type Mark } from './mapMarks.ts';
 import { DoorButtons, DoorRing, RING_REACH, useLift, type MapDoors } from './MapDoors.tsx';
 import { FAILED_NOTE, MapWait, MapZoom, type MapSource } from './MapParts.tsx';
 import { ButtonRow, EyeToggle } from './parts.tsx';
@@ -186,6 +186,7 @@ export function GmDungeonMap({
     return [box.x1 - box.x0 >= box.y1 - box.y0 ? { i, x: middle.x, y: from.y - words * 0.25 } : { i, x: to.x + words * 0.55, y: middle.y + words * 0.35 }];
   });
   const marks: Mark[] = [
+    ...(source.drawn ? featureMarks(source.drawn.drawing.features, screen, squarePx) : []),
     ...secrets.map(({ x, y }) => ({ at: { x, y: y - words * 0.35 }, r: words * 0.45 })),
     ...markers.map((m) => ({ at: screen(middleOf(carried?.group === m.group ? carried.to : m.at)), r: 20 })),
     ...drawn.flatMap(({ points }) => [...stretches(points), ...(points.length > 1 ? [{ at: points[points.length - 1]!, r: ring + 2 }] : [])]),
@@ -209,7 +210,7 @@ export function GmDungeonMap({
               <>
                 <div
                   ref={frameRef}
-                  className={`map-picture big-map__frame gm-map__frame${map.fitted ? ' map-picture--fitted' : ''}`}
+                  className={`map-picture big-map__frame gm-map__frame${source.drawn ? ` gm-map__frame--drawn gm-map__frame--${source.drawn.viewer.kind}` : ''}${map.fitted ? ' map-picture--fitted' : ''}`}
                   {...handlers}
                 >
                   <MapGround source={source} frame={lift > 0 ? { ...frame, map: { ...map, view } } : frame} grid={grid} />
@@ -268,12 +269,14 @@ export function GmDungeonMap({
           </div>
           <div className="gm-map__side">
             {/* Focusable, so the keyboard can scroll a long key (axe's scrollable-region-focusable). */}
-            <section className="map-key gm-map__key" aria-label="Key" tabIndex={0}>
-              <PlaceRows>
-                {keyRows.map((row, at) => (
-                  <PlaceRow key={`${row.number}:${at}`} number={row.number} name={row.name} onOpen={row.onOpen} end={row.eye ? <EyeButton eye={row.eye} /> : undefined} />
-                ))}
-              </PlaceRows>
+            <section className="map-key gm-map__key" aria-label="Key" tabIndex={keyRows.length > 0 ? 0 : undefined}>
+              {keyRows.length > 0 && (
+                <PlaceRows tile>
+                  {keyRows.map((row, at) => (
+                    <PlaceRow key={`${row.number}:${at}`} number={row.number} name={row.name} onOpen={row.onOpen} end={row.eye ? <EyeButton eye={row.eye} /> : undefined} />
+                  ))}
+                </PlaceRows>
+              )}
             </section>
             {switches && <div className="gm-map__switches">{switches}</div>}
           </div>

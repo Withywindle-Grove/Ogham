@@ -8,6 +8,8 @@ import { loadLevelForPlayers, revealGrid, type GridWall } from '../../modules/ex
 import { revealWay } from '../../modules/expedition/dungeonTurn.ts';
 import { readLevelMap } from '../../modules/expedition/levelMap.ts';
 import { packGrid, type PackGrid } from '../../modules/expedition/packGrid.ts';
+import { readablePlaceEntry } from '../../modules/expedition/placeFromPack.ts';
+import { loadPackPlaceEntry } from '../../modules/expedition/placePlay.ts';
 import { CISTERN_DOOR, CISTERN_WAY, keepMap, level, linesOf, ROAD, sendTies, STORE_DOOR, STORE_WAY, tower, upright, walkIn, type Tower } from './gullTower.ts';
 import type { Scenario, ScenarioContext } from './scenario.ts';
 
@@ -85,7 +87,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "the GM's map reads a drawn grid with no picture for either side, and a map file's with its own",
+    says: "the GM's map reads a drawn grid with the app's drawing for both sides, and a map file's with its own picture",
     mirrors,
     async run(ctx) {
       const t = await tower(ctx, [ROAD, STORE_WAY, CISTERN_WAY]);
@@ -95,13 +97,32 @@ export const scenarios: Scenario[] = [
         return { picture: grid?.assetId === null ? 'none' : typeof grid?.assetId, pictures };
       };
       await draw(ctx, t);
-      expect(await ground(), `drawn (${ctx.side})`).toEqual({ picture: 'none', pictures: { gm: { from: 'nothing' }, players: { from: 'nothing' } } });
+      expect(await ground(), `drawn (${ctx.side})`).toEqual({ picture: 'none', pictures: { gm: { from: 'drawing' }, players: { from: 'drawing' } } });
       await keepMap(ctx, t, [STORE_DOOR]);
       expect(await ground(), `the file's (${ctx.side})`).toEqual({ picture: 'string', pictures: { gm: { from: 'kept' }, players: { from: 'kept' } } });
     },
   },
   {
-    says: 'the party walks on a drawn grid as on any: players read the squares it explored, and no hidden door until the GM shows its way',
+    says: 'a level nobody has been to gets its place with its grid, once, with no line of the log and nothing for the players',
+    mirrors: { ...mirrors, rule: `public.draw_level_grid in ${MIGRATION}, in one request with public.make_place_from_pack` },
+    async run(ctx) {
+      const t = await tower(ctx, [ROAD, STORE_WAY, CISTERN_WAY]);
+      const whole = await ctx.read('gm', (db) => loadPackPlaceEntry(db, t.packId, 'gt-cellar'));
+      const entry = readablePlaceEntry(whole!);
+      const first = await ctx.as('gm', drawLevelGrid, { campaignId: t.campaign.id, entry, ...GROUND });
+      expect((await ctx.as('gm', drawLevelGrid, { campaignId: t.campaign.id, entry, ...GROUND })).id, `asked again (${ctx.side})`).toBe(first.id);
+      const cellars = await ctx.stored('places', { campaign_id: t.campaign.id, pack_entry_id: 'gt-cellar' });
+      expect(cellars, ctx.side).toHaveLength(1);
+      expect(await ctx.stored('level_grids', { place_id: cellars[0]!.id }), ctx.side).toMatchObject([{ id: first.id, asset_id: null }]);
+      const lines = await ctx.read('gm', (db) => loadLog(db, t.campaign.id));
+      expect(lines?.events.filter((e) => e.targetId === cellars[0]!.id || e.targetId === first.id), ctx.side).toEqual([]);
+      const seen = await ctx.read('playerA', async (db) => (await db.from('places').select('id').eq('campaign_id', t.campaign.id)).data ?? []);
+      expect(seen, `a player's places (${ctx.side})`).toEqual([]);
+      expect(await ctx.read('playerA', (db) => loadLevelForPlayers(db, first.id)), `a player's level (${ctx.side})`).toBeNull();
+    },
+  },
+  {
+    says: 'the party walks on a drawn grid as on any: players read its marker and the doors they know, no squares and no hidden door until the GM shows its way',
     mirrors: { ...mirrors, rule: `public.level_for_players and public.send_door_ties, on a grid of public.draw_level_grid in ${MIGRATION}` },
     async run(ctx) {
       const t = await tower(ctx, [ROAD, STORE_WAY, CISTERN_WAY]);
@@ -109,18 +130,18 @@ export const scenarios: Scenario[] = [
       expect(await ctx.read('playerA', (db) => loadLevelForPlayers(db, id)), `not known yet (${ctx.side})`).toBeNull();
       await walkIn(ctx, t, id);
       const walked = await level(ctx, id);
-      expect(walked.squares, ctx.side).toHaveLength(6);
+      // The drawing holds what they explored (#1863), also before the first one is sent (#1865).
+      expect(walked, ctx.side).toMatchObject({ drawn: true, squares: [], walls: [] });
       expect(walked.markers, ctx.side).toEqual([{ group: 1, at: [5, 0] }]);
       expect(walked.viewAssetId, ctx.side).toBeNull();
       // A level with a hidden way holds every door back until the GM's device has sent which door is which way.
       expect(walked.doors, `doors not sent yet (${ctx.side})`).toEqual([]);
       await sendTies(ctx, t);
       expect(linesOf((await level(ctx, id)).doors), `the plain door alone (${ctx.side})`).toEqual(linesOf([STORE_DOOR]));
-      expect(linesOf((await level(ctx, id)).walls), `the hidden one is wall (${ctx.side})`).toContain(JSON.stringify(CISTERN_DOOR.line));
       await ctx.as('gm', revealWay, { campaignId: t.campaign.id, packId: t.packId, route: 'gt-cistern-way', label: 'The cistern', shown: true });
       expect(linesOf((await level(ctx, id)).looks), `found (${ctx.side})`).toEqual(linesOf([STORE_DOOR, CISTERN_DOOR]));
       await ctx.as('gm', revealGrid, { campaignId: t.campaign.id, gridId: id, label: 'Cistern', squares: [[8, 1]] });
-      expect((await level(ctx, id)).squares, `a room shown (${ctx.side})`).toContainEqual([8, 1]);
+      expect((await level(ctx, id)).squares, `a room shown (${ctx.side})`).toEqual([]);
     },
   },
   {

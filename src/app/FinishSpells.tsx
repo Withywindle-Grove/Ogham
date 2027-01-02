@@ -5,10 +5,12 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { bookOf, picksFromBook, withoutRolled, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
 import { loadRolledSpells } from '../modules/characters/rolledSpells.ts';
+import { pickOwed } from '../modules/characters/pickOwed.ts';
 import { setSpellBook, spellsKnown, type SpellBookCharacter } from '../modules/characters/spellBook.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { SpellPicker } from './levelUpPickers.tsx';
+import { addsAsOwed } from './addToBook.ts';
 import { registry } from './services.ts';
 import type { SpellsLeft } from './spellsLeft.ts';
 import { saveToFinish } from './toFinish.ts';
@@ -70,9 +72,16 @@ function SpellsToFinish({ db, user, character, name, plan: whole, left, rolled, 
   async function save(picked: readonly string[]) {
     // Only what stood ticked can go out of the book again: any other spell (one the GM gave, one copied since) stays.
     const ticked = new Set(bookOf(plan, start));
-    const next = [...picked, ...book.filter((id) => !ticked.has(id) && !picked.includes(id))];
+    // Once in play its player only adds what is owed, after what the book has; the plan then holds nothing of that.
+    const owing = addsAsOwed(user, character);
+    const added = picked.filter((id) => !book.includes(id));
+    const next = owing ? [...book, ...added] : [...picked, ...book.filter((id) => !ticked.has(id) && !picked.includes(id))];
     const same = next.length === book.length && next.every((id) => book.includes(id));
-    const saved = same ? null : await runCommand(registry, db, user, setSpellBook, { character, spellIds: next });
+    const saved = same
+      ? null
+      : owing
+        ? await runCommand(registry, db, user, pickOwed, { character, pick: { spellIds: added } })
+        : await runCommand(registry, db, user, setSpellBook, { character, spellIds: next });
     // Level-0 spells owed stand on To finish without a step of their own to take off.
     const step = (!saved || saved.ok) && character.toFinish?.includes('spells') ? await saveToFinish(db, user, character, 'spells', false) : null;
     const wrong = [saved, step].find((done) => done && !done.ok);

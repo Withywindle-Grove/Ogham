@@ -1,6 +1,6 @@
 // A level that the app draws itself (crosshatch-maps CM2, #1861; frames 98-1, 98-2, 98-3, 98-4, 98-5, 98-P1 and 98-P2 of
-// december/98, approved 2026-12-22), in a real browser: the drawing alone on the layout page (`?crosshatch=…`), because no
-// screen draws one until #1864. The doors, numbers, marker and plan of the frames are the dungeon map's, not checked here.
+// december/98, approved 2026-12-22), in a real browser: the drawing alone on the layout page (`?crosshatch=…`), without
+// the doors, numbers, marker and plan of the frames: those are the dungeon map's (drawnMap.spec.ts, #1864).
 //   * each frame's drawing at 1180, 1024 and 375 px and on a PC, in light and dark, with its picture for review;
 //   * the hard cases: one room, a cave with three ways in, a party that knows nothing, 100 by 100 squares whole and zoomed in;
 //   * every way into a cave and a round room is open: floor all along it, and no wall across.

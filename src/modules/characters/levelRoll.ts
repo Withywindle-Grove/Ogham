@@ -2,7 +2,7 @@
 // names a table; the row tapped may lead to a second table, and a row that leads nowhere and gives no spell is a miss,
 // which is a made choice too. The player rolls at the table and taps: nothing is added up, and a row the character has
 // already may come again. A kindred's growth (part 2) is the same roll, on one table that gives words. Pure.
-import { levelNameOf } from './levelNames.ts';
+import { oneWordOf } from './powerWords.ts';
 import { resultColumn, rowRange, spellChoice, type SpellChoice, type SpellEntry } from './firstSpells.ts';
 import { readRow, readTable, rowLeadsTo, tableLookup } from '../expedition/tables.ts';
 import { rangeOf, type CreationTable } from './kindredTables.ts';
@@ -65,13 +65,6 @@ export function runeRollOf(klass: Record<string, unknown> | null): string | null
   return text(casting?.runeRoll) || null;
 }
 
-/** The one word a list has for its spells at every level it names; null when it names none, or more than one. */
-function oneWord(list: SpellEntry | undefined): string | null {
-  const levels = Object.keys(isRecord(list?.data.levelNames) ? list.data.levelNames : {});
-  const words = [...new Set(levels.flatMap((level) => levelNameOf(list, Number(level))?.one ?? []))];
-  return words.length === 1 ? words[0]! : null;
-}
-
 /**
  * The roll of this class, from the tables this device can read; null when the class has none, or when its first table
  * can't be read (the choice then says to ask the GM).
@@ -121,7 +114,7 @@ export function levelRollPlan(
     for (const row of rows) if (row.next) add(row.next);
   };
   add(wanted);
-  return tables[wanted]!.rows.length > 0 ? { name: list?.name.trim() || tables[wanted]!.name, one: oneWord(list), first: wanted, tables, keys } : null;
+  return tables[wanted]!.rows.length > 0 ? { name: list?.name.trim() || tables[wanted]!.name, one: oneWordOf(list)?.one ?? null, first: wanted, tables, keys } : null;
 }
 
 /** The words a growth's row puts on the sheet, as the character's details keep them (`cleanDetails`: 200 letters at most). */

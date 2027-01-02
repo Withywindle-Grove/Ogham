@@ -6,12 +6,14 @@
 //     square revealed; the rest is painted dark on the GM's device (`copyMask.ts`) and the copy uploaded; a secret door
 //     not found yet is painted over with the wall beside it, so a mark the picture prints there never shows (#1593);
 //     on a level shown whole, what is left out is painted with the map's own rock, not dark (#1816, `rockCover.ts`);
-//   * the players' levels (DM6): the levels they know that have a copy, named by the copy, and where their marker is.
+//   * the players' levels (DM6): the levels they know that have a copy, named by the copy, and where their marker is; the
+//     copy of a level that the app draws is its drawing (#1865).
 // Every example is invented ("The Gull Tower").
 import type { Db } from '../../core/supabase.ts';
 import { dimRuns, type BigMapLevels, type GridMoveRow } from './bigMap.ts';
 import { copyScale, paintMask } from './copyMask.ts';
 import { loadLevelForPlayers, loadLevelsForPlayers, type PlayersLevel, type Square } from './dungeonMaps.ts';
+import type { LevelDrawing, PlayersCopy } from './levelDrawing.ts';
 import type { LevelRoom } from './levelMap.ts';
 import { openSquares, REVEAL_MOST_SQUARES } from './levelReach.ts';
 import type { MapKeyRow } from './mapKey.ts';
@@ -191,6 +193,21 @@ export async function loadGroupViews(db: Db, campaignId: string): Promise<GroupV
   return (data ?? []).map((r) => ({ gridId: String(r.grid_id), group: Number(r.group_number), assetId: typeof r.asset_id === 'string' ? r.asset_id : null }));
 }
 
+/** A group's drawing of a level that the app draws, as the GM reads it (public.level_drawings, #1863). */
+export interface GroupDrawingRow {
+  gridId: string;
+  group: number;
+  /** Emptied by a take-back: players have none until a GM's device sends it again. */
+  held: boolean;
+}
+
+/** The campaign's drawings, without what is drawn (the GM's read). Null when they couldn't be read. */
+export async function loadGroupDrawings(db: Db, campaignId: string): Promise<GroupDrawingRow[] | null> {
+  const { data, error } = await db.from('level_drawings').select('grid_id, group_number, part:drawing->rounds').eq('campaign_id', campaignId);
+  // `rounds` is a list in every drawing, and a short one: null only where the drawing itself is.
+  return error ? null : (data ?? []).map((r) => ({ gridId: String(r.grid_id), group: Number(r.group_number), held: r.part === null }));
+}
+
 /**
  * The assets of the campaign's copies the database holds back from players (HO-1; M11, #1791), as the GM reads them: a
  * copy that may show something they may not see waits until a GM's device sends it again. Some are of no use any more
@@ -269,6 +286,9 @@ export interface PlayersLevelShown {
   name: string;
   /** Its `viewAssetId` is null while the copy is held back (HO-1): the map frame waits. */
   level: PlayersLevel;
+  /** What the app draws in the picture's place (#1865); null for a level with a picture, and while the drawing is not
+   *  there: the frame waits then too. */
+  drawing: LevelDrawing | null;
 }
 
 /** The players' dungeon for one of their groups: the levels they know with a copy, and the one its marker is on. */
@@ -297,15 +317,17 @@ export async function readPlayersDungeons(db: Db, campaignId: string, group?: nu
   const reads = (await Promise.all(known.map((k) => loadLevelForPlayers(db, k.gridId, group)))).filter((r): r is PlayersLevel => !!r);
   // Each group with a marker reads its own copy of each level (HO-2): a level stays in its list while that group has a
   // copy, shown or held back after a take-back (HO-1: its card keeps its frame, the copy waiting).
-  const copyFor = (level: PlayersLevel, g: number) => level.views.find((v) => v.group === g && (v.viewAssetId !== null || v.held));
+  // A level that the app draws waits for its first drawing too (#1865): nothing but the wait is told of it.
+  const copyFor = (level: PlayersLevel, g: number): PlayersCopy | undefined =>
+    level.views.find((v) => v.group === g && (v.viewAssetId !== null || v.held || v.drawing)) ?? (level.drawn ? { group: g, viewAssetId: null, held: true } : undefined);
   const marked = [...new Set(reads.flatMap((r) => r.markers.map((m) => m.group)))];
-  const lists = new Map<number, PlayersLevel[]>();
+  const lists = new Map<number, { level: PlayersLevel; drawing: LevelDrawing | null }[]>();
   for (const g of marked) {
     const own = reads.flatMap((r) => {
       const v = copyFor(r, g);
-      return v ? [{ ...r, viewAssetId: v.viewAssetId, held: v.held }] : [];
+      return v ? [{ level: { ...r, viewAssetId: v.viewAssetId, held: v.held }, drawing: v.drawing ?? null }] : [];
     });
-    if (own.some((r) => r.markers.some((m) => m.group === g))) lists.set(g, own);
+    if (own.some(({ level }) => level.markers.some((m) => m.group === g))) lists.set(g, own);
   }
   if (lists.size === 0) return { dungeons: new Map(), knows };
   // A level is named as players know its place (hard rule 5; review of PR 972, finding 3): the name their own read of
@@ -319,7 +341,7 @@ export async function readPlayersDungeons(db: Db, campaignId: string, group?: nu
   }
   const out = new Map<number, PlayersDungeon>();
   for (const [g, own] of lists) {
-    const levels = own.map((level, i) => ({ name: nameOf.get(level.placeId) || levelWords(i), level }));
+    const levels = own.map(({ level, drawing }, i) => ({ name: nameOf.get(level.placeId) || levelWords(i), level, drawing }));
     out.set(g, { levels, at: levels.findIndex((l) => l.level.markers.some((m) => m.group === g)) });
   }
   return { dungeons: out, knows };

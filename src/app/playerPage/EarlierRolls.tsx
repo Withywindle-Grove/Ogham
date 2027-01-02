@@ -1,9 +1,9 @@
 // "From earlier levels" in the Experience pop-up (#2569, part 2; sheet 5-earlier-levels, approved 2026-12-30): the rolls
 // this character still has from levels it already passed, one row a kind, "2 rolls, for levels 2 and 3". A tap opens the
 // roll of the lowest such level, the same pop-up as on the level-up page; Done keeps what came of it, a miss too, with
-// Undo. It blocks nothing, and the section goes once every roll is made. It reads as the pop-up opens, and only for a
-// character whose class or kindred has such a roll.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// Undo. It blocks nothing, and the section goes once every roll is made. To finish lists the same rows
+// (2027-01-01). It reads only for a character whose class or kindred has such a roll.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { undoLatest } from '../../core/undo.ts';
@@ -45,19 +45,30 @@ function kindsOf(setting: CampaignSetting | null, character: LevelUpCharacter) {
   return rune || growth ? { klass, race, rune, growth, from: typeof casting?.fromLevel === 'number' ? casting.fromLevel : 1 } : null;
 }
 
-export function EarlierRolls({ db, user, setting, character, version }: EarlierRollsOf) {
+export interface EarlierRow {
+  kind: EarlierKind;
+  levels: number[];
+  name: string;
+}
+
+/**
+ * The rolls owed, one row a kind, and the pop-up a row opens: the Experience pop-up's section and To finish's lines
+ * (2027-01-01) both read it. Without a character, or for one with no such roll, it reads nothing.
+ */
+export function useEarlierRolls({ db, user, setting, character, version }: Omit<EarlierRollsOf, 'character'> & { character: EarlierRollsOf['character'] | null }): { rows: EarlierRow[]; unread: boolean; open: (row: EarlierRow) => void; popUps: ReactNode } {
   const toast = useToast();
   const { tip, failed } = useRefusal();
-  const kinds = useMemo(() => kindsOf(setting, character), [setting, character]);
+  const kinds = useMemo(() => character && kindsOf(setting, character), [setting, character]);
   const [read, setRead] = useState<EarlierLevels | 'unread' | null>(null);
   const [again, setAgain] = useState(0);
   const [open, setOpen] = useState<{ kind: EarlierKind; level: number } | null>(null);
   const [rules, setRules] = useState(false);
   const sending = useRef(false);
   const asks = kinds !== null;
-  const { id: actorId, fields } = character;
+  const actorId = character?.id ?? null;
+  const fields = character?.fields;
   useEffect(() => {
-    if (!asks) return;
+    if (!asks || !actorId) return;
     let current = true;
     void loadEarlierLevels(db, actorId).then(
       (found) => current && setRead(found),
@@ -68,14 +79,13 @@ export function EarlierRolls({ db, user, setting, character, version }: EarlierR
     };
   }, [asks, db, actorId, fields, version, again]);
 
-  if (!setting || !kinds || !read) return null;
-  if (read === 'unread') return <ErrorLine>Couldn't read the rolls from earlier levels. Check your connection, then open this again.</ErrorLine>;
+  if (!setting || !character || !kinds || !read || read === 'unread') return { rows: [], unread: asks && read === 'unread', open: () => undefined, popUps: null };
 
   const now = { ...character, fields: read.fields };
   // The class's roll at that level, or the growth, with what the character has now.
   const rollAt = (kind: EarlierKind, level: number) =>
     kind === 'growth' ? growthRoll(setting, kinds.race, now) : { name: null, plan: classRoll(setting, kinds.klass, level, read.spellBook) };
-  const rows = ([['roll', kinds.rune], ['growth', kinds.growth]] as const).flatMap(([kind, has]) => {
+  const rows: EarlierRow[] = ([['roll', kinds.rune], ['growth', kinds.growth]] as const).flatMap(([kind, has]) => {
     const levels = has ? levelsOwed(kind, read, kinds.from) : [];
     if (levels.length === 0) return [];
     const roll = rollAt(kind, levels[0]!);
@@ -115,6 +125,24 @@ export function EarlierRolls({ db, user, setting, character, version }: EarlierR
   const ctx = rules && picked ? entryContextOf(setting, character, picked.level) : null;
   const entry = ctx && (picked?.kind === 'growth' ? raceEntry(ctx, character.raceRef) : classEntry(ctx, character.classRef));
   const book = <RuleBookButton label={picked?.kind === 'growth' ? 'Your kindred’s rules' : 'Your class’s level rules'} onOpen={() => setRules(true)} />;
+  return {
+    rows,
+    unread: false,
+    open: ({ kind, levels }) => setOpen({ kind, level: levels[0]! }),
+    // Pop-ups opened from inside keep their own form (CLAUDE.md; #864, #877).
+    popUps: (
+      <SheetScope.Provider value={false}>
+        {picked && (picked.plan ? <RollPicker title={`${picked.name || picked.plan.name} at level ${picked.level}`} plan={picked.plan} start={[]} level={picked.level} rules={book} onDone={(steps) => void keep(steps)} onClose={() => setOpen(null)} /> : <Missing name={picked.name} onClose={() => setOpen(null)} />)}
+        {entry && <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setRules(false)} asSheet />}
+        {tip}
+      </SheetScope.Provider>
+    ),
+  };
+}
+
+export function EarlierRolls(of: EarlierRollsOf) {
+  const { rows, unread, open, popUps } = useEarlierRolls(of);
+  if (unread) return <ErrorLine>Couldn't read the rolls from earlier levels. Check your connection, then open this again.</ErrorLine>;
   return (
     <>
       {rows.length > 0 && (
@@ -123,18 +151,13 @@ export function EarlierRolls({ db, user, setting, character, version }: EarlierR
             From earlier levels
           </SectionHeading>
           <RowList tile>
-            {rows.map(({ kind, levels, name }) => (
-              <ListRow key={kind} title={name} sub={owedWords(levels)} value="Roll" onOpen={() => setOpen({ kind, level: levels[0]! })} />
+            {rows.map((row) => (
+              <ListRow key={row.kind} title={row.name} sub={owedWords(row.levels)} value="Roll" onOpen={() => open(row)} />
             ))}
           </RowList>
         </section>
       )}
-      {/* Pop-ups opened from inside keep their own form (CLAUDE.md; #864, #877). */}
-      <SheetScope.Provider value={false}>
-        {picked && (picked.plan ? <RollPicker title={`${picked.name || picked.plan.name} at level ${picked.level}`} plan={picked.plan} start={[]} level={picked.level} rules={book} onDone={(steps) => void keep(steps)} onClose={() => setOpen(null)} /> : <Missing name={picked.name} onClose={() => setOpen(null)} />)}
-        {entry && <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setRules(false)} asSheet />}
-        {tip}
-      </SheetScope.Provider>
+      {popUps}
     </>
   );
 }
