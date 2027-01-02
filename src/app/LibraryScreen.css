@@ -175,7 +175,6 @@
   color: var(--muted);
 }
 
-/* The files that can't run (58-2): the warning sign, the name in its color, the reason in ink. */
 /* A pop-up's sentences, close under one another; its rows with thin lines between them only (look.md, Line). */
 .library__pop-words {
   display: grid;
@@ -190,6 +189,7 @@
   border-block-end: 0;
 }
 
+/* The files that can't run (58-2): the warning sign, the name in its color, the reason in ink. */
 .library__skipped {
   margin: 0;
   padding: 0;

@@ -6,6 +6,7 @@
 //   * the toast's one Undo takes back the whole run;
 //   * Cancel ends the run: what is saved stays, and the toast says the rest was not saved;
 //   * a save that fails stops the run, says what is done, and Try again goes on from there;
+//   * leaving the library while a file saves: still one toast with one Undo, once that save has its answer;
 //   * files that hold no rules: "Nothing to update";
 //   * one picked file of a pack in the library is that pack's Update, not a second copy;
 //   * with no connection, Import files says why it can't.
@@ -40,9 +41,12 @@ afterEach(() => {
 
 const packs = () => world.tables.packs.map((p) => `${String(p.name)} ${String(p.version)}`).sort();
 
+/** What `pick` drew last, so a test can leave the library and keep the toasts. */
+let shown: ReturnType<typeof render> | null = null;
+
 async function pick(...files: File[]) {
   const user = userEvent.setup();
-  render(
+  shown = render(
     <ToastHost>
       <LibraryScreen db={world.db} user={{ id: gm, roles: {} }} onBack={() => {}} />
     </ToastHost>,
@@ -138,6 +142,36 @@ describe('Import files with several files (#507)', () => {
     await tap(user, 'Try again');
     expect(await screen.findByText('Updated 1 and added 1.')).toBeTruthy();
     expect(packs()).toEqual(['Fen Rules 2', 'The Reed Zine 1']);
+  });
+
+  // Purpose: the GM leaves the library while the second file saves. One toast comes, when that save has its answer: it
+  // counts both files (or the first alone, when the second failed), and its one Undo takes back all that was saved.
+  it.each([
+    ['lands', 'Updated 1 and added 1.', ['Fen Rules 2', 'The Reed Zine 1']],
+    ['fails', 'Updated 1. The rest was not saved.', ['Fen Rules 2']],
+  ] as const)('leaving while a save runs that %s gives one toast with one Undo', async (how, words, kept) => {
+    const user = await pick(zine(), rules());
+    await tap(user, 'Start with Fen Rules');
+    await tap(user, 'Update, then The Reed Zine');
+    await screen.findByText('2 of 2');
+    const real = world.db.rpc.bind(world.db);
+    let answer = () => {};
+    const held = new Promise<void>((go) => {
+      answer = go;
+    });
+    const rpc = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) =>
+      name === 'import_pack' ? held.then(async (): Promise<unknown> => (how === 'lands' ? await real(name as never, args) : { data: null, error: { message: 'down', code: 'XX000' } })) : real(name as never, args)) as unknown as typeof world.db.rpc);
+    await tap(user, 'Save to your library');
+    await waitFor(() => expect(rpc.mock.calls.some(([name]) => (name as string) === 'import_pack')).toBe(true));
+    shown!.rerender(<ToastHost>{null}</ToastHost>);
+    expect(screen.queryByText(/^Updated 1/)).toBeNull();
+    answer();
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(packs()).toEqual(kept);
+    // The Undo writes with the same call, so it works again from here.
+    rpc.mockRestore();
+    await tap(user, 'Undo');
+    await waitFor(() => expect(packs()).toEqual(['Fen Rules 1']));
   });
 
   // Purpose: files that hold no rules at all leave nothing to run, and the pop-up says so instead of an empty order.

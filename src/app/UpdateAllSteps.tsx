@@ -54,6 +54,8 @@ export function useUpdateAll({ db, user, packs, saving, onChanged, onPickAgain, 
   const withoutPictures = useRef<string[]>([]);
   const bundles = useRef(new Map<ReadPack, ChosenBundle>());
   const left = useRef(false);
+  // A file is being saved: leaving the page then waits for its answer, so the run still ends in one toast.
+  const landing = useRef(false);
 
   async function pick(files: readonly File[]) {
     const mine = ++run.current;
@@ -90,16 +92,19 @@ export function useUpdateAll({ db, user, packs, saving, onChanged, onPickAgain, 
     const { pack: file, target } = plan.run[at]!;
     setStep({ kind: 'file', plan, at, preview, busy: true });
     saving.setBusy(true);
+    landing.current = true;
     const result = await saveInRun(registry, db, user, { target, pack: preview.pack });
     if (!result.ok) {
       saving.setBusy(false);
+      landing.current = false;
       // The page left meanwhile: what the run saved before it is said by the toast all the same.
-      if (left.current) return;
+      if (left.current) return finish(true);
       return setStep({ kind: 'stopped', plan, at, preview, message: result.message, noAnswer: result.noAnswer === true });
     }
     const { packId, ownerUserId } = result.value;
     if (!(await broughtPictures(db, user, { id: packId, ownerUserId }, preview.pack, bundles.current.get(file), target !== null))) withoutPictures.current.push(result.value.name);
     saving.setBusy(false);
+    landing.current = false;
     saved.current.push(result.value);
     onChanged();
     if (left.current || at + 1 === plan.run.length) return finish(left.current && at + 1 < plan.run.length);
@@ -125,7 +130,9 @@ export function useUpdateAll({ db, user, packs, saving, onChanged, onPickAgain, 
     });
   }
 
-  const leave = useEffectEvent(() => finish(true));
+  const leave = useEffectEvent(() => {
+    if (!landing.current) finish(true);
+  });
   useEffect(() => {
     left.current = false;
     return () => {
