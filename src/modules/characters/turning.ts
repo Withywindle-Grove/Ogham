@@ -2,9 +2,9 @@
 // `turningTableId`, mp-11 to mp-13; 11 G-138). The class's turning ability names a table laid out by the turner's level
 // and the creatures' Hit Dice (a `matrix`); at the character's level its row gives, per Hit Dice column, a number to
 // reach or the pack's automatic result ("S"), or nothing (a cell with no chance). A turning ability with no such table
-// (the result-band shape) gives its words and its die only. A turning matrix carries no `die` (ds4-Fa): the die is the
-// table's own where it has one (a band table), else the one die its description, or the ability's words, names; two
-// different dice named, or none, is no die (never guessed). No words of the app's own: the screens hold them. Pure.
+// (the result-band shape) gives its words and its die only. The die is the pack's own field (`turning.die`, #1291). With
+// no such field it is the table's own where it has one (a band table; a turning matrix carries no `die`, ds4-Fa), else the
+// one die its description, or the ability's words, names; two different dice named, or none, is no die (never guessed). No words of the app's own: the screens hold them. Pure.
 import { plainTrimmed } from '../library/linkMarks.ts';
 import { readTable, rangeOf } from '../expedition/tables.ts';
 import { powerIconOf } from '../library/magicTabFields.ts';
@@ -34,7 +34,7 @@ export interface Turning {
   page: string;
   /** The pack's icon for the ability, else the sun (`powerIconOf`). */
   icon: SetIconName;
-  /** "d20"…; null when neither the table nor the words name one die. */
+  /** "d20", "2d6"…; null when neither the pack's field, the table nor the words name one die. */
   die: string | null;
   /** The targets at the character's level, in the table's column order; null without a matrix (words and die only). */
   targets: TurnTarget[] | null;
@@ -83,6 +83,12 @@ function dieIn(...texts: (string | null)[]): string | null {
   return dice.size === 1 ? [...dice][0]! : null;
 }
 
+/** The dice of `turning.die` (#1291; the pack checker reads it here too): "d20", "2d6" ("1d20" is "d20"); null for anything else. */
+export function turningDie(raw: unknown): string | null {
+  const m = typeof raw === 'string' ? /^([1-9]\d*)?d([1-9]\d*)$/i.exec(raw.trim()) : null;
+  return m && `${m[1] && m[1] !== '1' ? m[1] : ''}d${m[2]}`;
+}
+
 /** `{ count, per }` with a whole count of 1 or more; null otherwise. */
 function usesOf(raw: unknown): { count: number; per: string } | null {
   if (!isRecord(raw) || typeof raw.count !== 'number' || !Number.isInteger(raw.count) || raw.count < 1) return null;
@@ -116,7 +122,7 @@ export function turningOf(klass: Record<string, unknown> | null, level: number, 
     tableWords: (matrix && table?.description) || '',
     page: text(ability.source) ?? text(klass?.source) ?? '',
     icon: powerIconOf(ability),
-    die: table?.die && !matrix ? table.die : dieIn(table?.description ?? null, words),
+    die: turningDie(turning.die) ?? (table?.die && !matrix ? table.die : dieIn(table?.description ?? null, words)),
     targets,
     kinds,
     uses: usesOf(turning.uses) ?? (ownUses ? { count: ownUses.uses, per: ownUses.refill } : null),

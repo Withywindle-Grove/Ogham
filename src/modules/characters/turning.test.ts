@@ -111,6 +111,25 @@ describe('turning, read from the class (seam A)', () => {
     expect(turningOf(warden({ ...SEND, note: 'Hold up the lantern.' }), 1, none)!.die).toBeNull();
   });
 
+  // Purpose: the pack's own field names the die (#1291): it wins where the words name two dice or none, over one other die
+  // that the words name, and over a band table's own; a count before the die stays, but for a 1 ("1d20" is "d20").
+  it('the die from the pack’s field, before the table and the words', () => {
+    const dieOf = (die: unknown, words: string, table: Record<string, unknown> = { ...TABLE.data, description: words }) =>
+      turningOf(warden({ ...SEND, note: 'Hold up the lantern.', turning: { outcomes: ['sent back'], die } }), 1, () => ({ ...TABLE, data: table }))!.die;
+    expect(dieOf('d20', 'Roll d20; 2d6 of them flee.')).toBe('d20');
+    expect(dieOf('2d6', 'Reach the number.')).toBe('2d6');
+    expect(dieOf('d20', 'In all, d8 of them flee.')).toBe('d20');
+    expect(dieOf('2d6', '', { die: 'd12', rows: [{ min: 1, max: 12, result: 'Hushed' }] })).toBe('2d6');
+    expect(dieOf(' 1D20 ', 'Reach the number.')).toBe('d20');
+  });
+
+  // Purpose: a field that names no die (words, a number, a die of no sides) is read as no field: today's reading stays.
+  it('a field that is no die: the die from the words, as before', () => {
+    for (const die of ['a d12 or so', 12, 'd0', '0d6', '', null]) {
+      expect(turningOf(warden({ ...SEND, turning: { outcomes: ['sent back'], die } }), 1, tables)!.die, String(die)).toBe('d20');
+    }
+  });
+
   // Purpose: with no table (the result-band shape, G-138) the reader gives the ability's words and its die only: no
   // targets.
   it('no table: words and die only', () => {

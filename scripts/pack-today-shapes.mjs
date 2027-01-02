@@ -6,6 +6,7 @@
 // pack-reversible.mjs's, in the held pull request #486; `uses.per` of turn, year and ever is USES_PER in
 // pack-format.mjs; the score value columns and `forClasses` across the stack were already checked.
 // Notes only: they say what the app won't read as written. Nothing here reads a rule's content.
+import { turningDie } from '../src/modules/characters/turning.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -61,7 +62,7 @@ function classNotes(file) {
   return notes;
 }
 
-/** An ability's `turning: { outcomes: [words], uses?: { count, per }, note? }` (mp-11 … mp-13); `usesPer` is USES_PER. */
+/** An ability's `turning: { outcomes: [words], uses?: { count, per }, note?, die? }` (mp-11 … mp-13; `die` #1291); `usesPer` is USES_PER. */
 let usesPerList = ['day', 'rest', 'fight', 'week', 'turn', 'year', 'ever'];
 function turningNotes(where, ability) {
   const notes = [];
@@ -70,7 +71,7 @@ function turningNotes(where, ability) {
     if (ability.turningTableId !== undefined && !isText(ability.turningTableId)) notes.push(`${where}: turningTableId should be a table id.`);
     return notes;
   }
-  if (!isObject(turning)) return [`${where}: turning should be { outcomes: [words], uses?: { count, per }, note? }.`];
+  if (!isObject(turning)) return [`${where}: turning should be { outcomes: [words], uses?: { count, per }, note?, die? }.`];
   if (!(Array.isArray(turning.outcomes) && turning.outcomes.length > 0 && turning.outcomes.every(isText))) notes.push(`${where}: turning.outcomes should be a list of words for the log's chips, like ["turned", "destroyed"].`);
   else if (new Set(turning.outcomes).size !== turning.outcomes.length) notes.push(`${where}: turning.outcomes repeats a word.`);
   if (turning.uses !== undefined) {
@@ -79,7 +80,8 @@ function turningNotes(where, ability) {
     else if (!usesPerList.includes(uses.per)) notes.push(`${where}: turning.uses.per "${uses.per}" isn't one of ${list(usesPerList)}.`);
   }
   if (turning.note !== undefined && !isText(turning.note)) notes.push(`${where}: turning.note should be words.`);
-  const known = ['outcomes', 'uses', 'note'];
+  if (turning.die !== undefined && turningDie(turning.die) === null) notes.push(`${where}: turning.die should be dice like "d20" or "2d6"; the app reads the die from the table or the words instead.`);
+  const known = ['outcomes', 'uses', 'note', 'die'];
   for (const key of Object.keys(turning).filter((k) => !known.includes(k) && k !== 'source')) notes.push(`${where}: turning.${key} isn't a field the format reads (${list(known)}).`);
   return notes;
 }
