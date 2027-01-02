@@ -7,6 +7,9 @@
 import { useId, useState, type ReactNode } from 'react';
 import {
   allGiven,
+  chooseWanted,
+  eachLevelTitle,
+  leftWords,
   bookOf,
   emptyLevel,
   EMPTY_LEVEL_WORDS,
@@ -37,6 +40,7 @@ import {
   type RollRow,
   type SpellChoice,
 } from '../modules/characters/firstSpells.ts';
+import { levelWord } from '../modules/characters/levelNames.ts';
 import { EntryPanel, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
 import { SmallName } from '../ui/SmallName.tsx';
 import { LaterTable, RollTables } from './SpellRollTables.tsx';
@@ -231,11 +235,15 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
     />
   ) : null;
 
+  // Under the heading of its own spell level (clw-1) a spell's line says its level no more.
+  const eachLevel = !!plan.choose?.at || plan.learned.some((g) => g.at);
+  const lineOf = (s: SpellChoice) => (eachLevel ? s.line.slice(levelWord(s.levelName, s.level, 'spell').length).replace(/^, /, '') || undefined : s.line);
+
   const row = (group: Group, s: SpellChoice) => (
     <PickRow
       key={`${group}:${s.id}`}
       name={s.name}
-      {...(tiles ? { tile: true } : { blurb: s.blurb, source: s.line })}
+      {...(tiles ? { tile: true } : { blurb: s.blurb, source: lineOf(s) })}
       picked={isPicked(group, s.id)}
       // What the class or kindred gives (final drafts D): marked Given, no button.
       given={group === 'given'}
@@ -295,6 +303,32 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
     );
   };
 
+  // Learned at level N (dec-1b): one group per level, the same rows as Pick N; or one a spell level, by its name (clw-1).
+  const learnedGroups = plan.learned.map((g) => {
+    // A spell already in the book from elsewhere isn't listed again; with none left, only the sentence (#633 picture review).
+    const allYours = learnedAllYours(plan, picks, g);
+    const wanted = learnedWanted(plan, picks, g);
+    const meta = emptyLevel(g) || allYours ? undefined : groupCount(picks.learned?.[g.level]?.length ?? 0, wanted);
+    const short = g.at ? leftWords(g, wanted, plan.word) : shortLevelWords(g);
+    return (
+      <PickGroup key={learnKey(g.level)} title={fromWords(plan, 'class', g.at ? eachLevelTitle(g.at, wanted) : learnedTitle(g, allYours))} meta={meta} three={tiles}>
+        {emptyLevel(g) ? (
+          <p className="creation-group__line">{g.held ? LEARNED_ALL_YOURS_WORDS : EMPTY_LEVEL_WORDS}</p>
+        ) : allYours ? (
+          <p className="creation-group__line">{LEARNED_ALL_YOURS_WORDS}</p>
+        ) : (
+          <>
+            {short && <p className="creation-group__line">{short}</p>}
+            {searched(learnKey(g.level), learnedOptions(plan, picks, g))}
+          </>
+        )}
+      </PickGroup>
+    );
+  });
+  // The first spells' group; for a class whose book counts each spell level, its level's spells so far (124-1c).
+  const chooseCount = plan.choose?.at ? chooseWanted(plan, picks) : (plan.choose?.count ?? 0);
+  const chooseShort = plan.choose && (plan.choose.at ? leftWords(plan.choose, chooseCount, plan.word) : shortLevelWords(plan.choose));
+
   // The kindred's rules stand under the first heading that is the kindred's.
   const kindredRules = plan.kindredRules.length > 0 && <StepRules setting={{ all: tables ?? [] }} rules={plan.kindredRules} />;
 
@@ -335,38 +369,21 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
         )}
         {plan.choose && (
           // An empty list level asks for nothing (of-2): the group says so and Next goes on.
-          <PickGroup title={fromWords(plan, 'class', emptyLevel(plan.choose) ? 'Spells' : `Pick ${plan.choose.count}`)} meta={emptyLevel(plan.choose) ? undefined : groupCount(picks.chosen.length, plan.choose.count)} three={tiles}>
+          <PickGroup title={fromWords(plan, 'class', plan.choose.at ? eachLevelTitle(plan.choose.at, chooseCount) : emptyLevel(plan.choose) ? 'Spells' : `Pick ${plan.choose.count}`)} meta={emptyLevel(plan.choose) ? undefined : groupCount(picks.chosen.length, chooseCount)} three={tiles}>
             {/* A level with fewer spells than the count asks for what's there (bq3-15) and says so. */}
-            {emptyLevel(plan.choose) ? <p className="creation-group__line">{EMPTY_LEVEL_WORDS}</p> : <>{shortLevelWords(plan.choose) && <p className="creation-group__line">{shortLevelWords(plan.choose)}</p>}{searched('choose', plan.choose.options)}</>}
+            {emptyLevel(plan.choose) ? <p className="creation-group__line">{EMPTY_LEVEL_WORDS}</p> : <>{chooseShort && <p className="creation-group__line">{chooseShort}</p>}{searched('choose', plan.choose.options)}</>}
           </PickGroup>
         )}
         <RollTables plan={plan} rowOf={tableRow} kindredRules={plan.kindredGiven.length === 0 && kindredRules} />
+        {/* Each spell level's group stands before level 0 (124-1c); levels learned at stand after the first spells' picks. */}
+        {eachLevel && learnedGroups}
         {plan.cantrips && knownTable && <LaterTable heading={plan.rollAgain ? null : fromWords(plan, 'class', `${plan.knownTitle}: ${plan.cantrips.count} more by level ${level}`)} group={knownTable} rows={knownTable.rows.map(knownRow)} picked={picks.cantrips.length} count={plan.cantrips.count} />}
         {plan.cantrips && !knownTable && (
           <PickGroup title={fromWords(plan, 'class', knownGroupTitle(plan, title))} meta={emptyLevel(plan.cantrips) ? undefined : groupCount(picks.cantrips.length, plan.cantrips.count)} three={tiles}>
             {emptyLevel(plan.cantrips) ? <p className="creation-group__line">{EMPTY_LEVEL_WORDS}</p> : <>{shortLevelWords(plan.cantrips, knownWord) && <p className="creation-group__line">{shortLevelWords(plan.cantrips, knownWord)}</p>}{searched('cantrips', plan.cantrips.options)}</>}
           </PickGroup>
         )}
-        {/* Learned at level N (dec-1b): after the first spells' picks, one group per level, the same rows as Pick N. */}
-        {plan.learned.map((g) => {
-          // A spell already in the book from elsewhere isn't listed again; with none left, only the sentence (#633 picture review).
-          const allYours = learnedAllYours(plan, picks, g);
-          const meta = emptyLevel(g) || allYours ? undefined : groupCount(picks.learned?.[g.level]?.length ?? 0, learnedWanted(plan, picks, g));
-          return (
-            <PickGroup key={learnKey(g.level)} title={fromWords(plan, 'class', learnedTitle(g, allYours))} meta={meta} three={tiles}>
-              {emptyLevel(g) ? (
-                <p className="creation-group__line">{EMPTY_LEVEL_WORDS}</p>
-              ) : allYours ? (
-                <p className="creation-group__line">{LEARNED_ALL_YOURS_WORDS}</p>
-              ) : (
-                <>
-                  {shortLevelWords(g) && <p className="creation-group__line">{shortLevelWords(g)}</p>}
-                  {searched(learnKey(g.level), learnedOptions(plan, picks, g))}
-                </>
-              )}
-            </PickGroup>
-          );
-        })}
+        {!eachLevel && learnedGroups}
         {panel}
         {listPanel}
         {tip}

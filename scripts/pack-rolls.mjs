@@ -2,13 +2,14 @@
 // roll type (`save`, `abilityCheck` and, since tfs-2, `skill`), `{ "die": "d20", "pass": "atOrOver" | "atOrUnder" }`, read as the app
 // reads it (src/modules/library/rolls.ts).
 //   errors    a `rolls` that isn't an object; a roll type's entry that isn't one; a `die` the app cannot draw; a `pass`
-//             that is neither value (each names the rules set and the roll type)
+//             that is neither value (each names the rules set and the roll type); `abilityCheck` alone takes `addModifier`
+//             too, the option to roll high (clw-11)
 //   notes     a rules set with saves (`saveCategories`) and no `rolls.save`: the Saves section shows no line
 // A roll type the app doesn't know yet is left alone (others come later, pf-20). Optional and additive: a rules set
 // without `rolls` is fine.
 //
 // Used by scripts/check-pack.mjs (errors) and scripts/pack-format.mjs (notes); tested in scripts/pack-rolls.test.mjs.
-import { ROLL_DICE, ROLL_PASS, ROLL_TYPES, rollDie } from '../src/modules/library/rolls.ts';
+import { ADD_MODIFIER, ROLL_DICE, ROLL_PASS, ROLL_TYPES, rollDie } from '../src/modules/library/rolls.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -37,7 +38,8 @@ export function rollsCheck(file) {
           continue;
         }
         if (!rollDie(roll.die)) errors.push(`${where}.${type}: die ${JSON.stringify(roll.die)} isn't a die the app can draw (${dice}).`);
-        if (!ROLL_PASS.includes(roll.pass)) errors.push(`${where}.${type}: pass ${JSON.stringify(roll.pass)} should be "atOrOver" or "atOrUnder".`);
+        if (type === 'abilityCheck' && roll.pass === ADD_MODIFIER) continue;
+        if (!ROLL_PASS.includes(roll.pass)) errors.push(`${where}.${type}: pass ${JSON.stringify(roll.pass)} should be "atOrOver" or "atOrUnder"${type === 'abilityCheck' ? `, or "${ADD_MODIFIER}"` : ''}.`);
       }
     }
     if (hasSaves(rules) && !(isObject(rolls) && rolls.save !== undefined)) {

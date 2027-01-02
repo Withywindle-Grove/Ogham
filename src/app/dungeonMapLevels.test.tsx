@@ -21,6 +21,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadBigMapLevels } from '../modules/expedition/bigMap.ts';
+import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { HOLD_MS } from '../ui/useMarkerDrag.tsx';
@@ -97,7 +98,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(entryId = 'gt-ground') {
+function open(entryId = 'gt-ground', page: { group?: number; expeditionId?: string } = {}) {
   return render(
     <ToastHost>
       <DungeonMap
@@ -112,6 +113,7 @@ function open(entryId = 'gt-ground') {
         keyOf={(id) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : [])}
         onNextTurn={() => true}
         onClose={() => undefined}
+        {...page}
       />
     </ToastHost>,
   );
@@ -234,6 +236,23 @@ describe('the GM puts the party anywhere (82-9, stories 19, 21)', () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(live()).toHaveLength(0));
     expect(partyAt()).toEqual(['gt-ground']);
+  });
+
+  // Purpose (#2808): a group that stands in another hex, put down here from another group's page, stands on this hex's
+  // ground, so its later checks do not go by the ground it left.
+  it('stores this hex’s terrain for a group put down from another hex', async () => {
+    forgetPackPlaces();
+    const tower = world.tables.library_entries.find((e) => e.pack_entry_id === 'gt')!;
+    Object.assign(tower, { data: { ...(tower.data as object), hex: '0102', terrain: 'crag' } });
+    world.tables.library_entries.push({ ...tower, id: 'entry-reeds', pack_entry_id: 'reeds', name: 'Reed hex', data: { id: 'reeds', name: 'Reed hex', type: 'location', hex: '0101', terrain: 'bog' } });
+    world.tables.places.push({ ...world.tables.places[0]!, id: 'p-reeds', name: 'Reed hex', pack_entry_id: 'reeds', map_asset_id: null });
+    Object.assign(world.tables.group_places[0]!, { place_id: 'p-reeds' });
+    world.tables.travel_groups.push({ id: 'travel-1', campaign_id: campaign, expedition_id: 'trip', group_number: 1, day: 0, total: 12, pace: 'foot', spent: 0, forced: 0, terrain_id: 'bog', route_id: null, undone: false, version: 1 });
+    open('gt-ground', { group: 2, expeditionId: 'trip' });
+    await drag(await loaded(), 2, 1, true);
+    await screen.findByText('The party is in 1. Gate hall');
+    expect(partyAt()).toEqual(['gt-1']);
+    expect(world.tables.travel_groups[0]!.terrain_id).toBe('crag');
   });
 
   // Purpose: a marker dragged at once draws a plan and stays, so holding is what puts it down.

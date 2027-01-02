@@ -1,6 +1,7 @@
 // What the GM's review of a new character shows of how it was made (docs/06 "Character creation and review";
 // ruled 2026-10-25): guided or freeform, the class and race, the scores ("16 (rolled 14)"), the starting gear,
 // and "Over by N gp" when the shopping went over.
+import { isOwnKindred, kindredAndClassWords } from '../modules/characters/kindredAndClass.ts';
 import { coinsOf, entryMoneyOf, showMoney, type Coin } from '../modules/characters/startingGear.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -38,9 +39,14 @@ export function reviewDetails(
     const beyond = creation.spentBase - (creation.startingMoney + entryMoneyOf(creation)) * unit.valueInBase;
     if (beyond > 0) over = `Over by ${showMoney(beyond, setting ? coinsOf(setting.rulesSets) : [], unit)}`;
   }
+  const klass = named('class', character.classRef);
+  const kindred = named('race', character.raceRef);
+  // A class that is its kindred is named once, as the creation review names it (clw-11, 124-7).
+  const own = isOwnKindred(entryByRef(setting?.all, 'class', character.classRef ?? ''), entryByRef(setting?.all, 'race', character.raceRef ?? ''));
+  const both = klass && kindred ? kindredAndClassWords(kindred, klass, own) : null;
   return {
     way: character.classRef && !madeFreeform(creation) ? 'guided' : 'freeform',
-    kinds: [named('class', character.classRef), named('race', character.raceRef)].filter((n): n is string => !!n),
+    kinds: both && both !== `${kindred} ${klass}` ? [both] : [klass, kindred].filter((n): n is string => !!n),
     scores: scoreText || null,
     gear: gear.length > 0 ? gear.join(', ') : null,
     over,

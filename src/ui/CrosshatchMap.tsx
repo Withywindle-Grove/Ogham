@@ -9,11 +9,9 @@ import { memo, useId, useMemo } from 'react';
 import { hatchGrain, hatchPaths, SMALL_SQUARE, type HatchBlock } from '../modules/expedition/crosshatchField.ts';
 import { crosshatchShapes, outlineOf, type CrosshatchShapes } from '../modules/expedition/crosshatchShapes.ts';
 import { placed, UNIT, type OpenEnd } from '../modules/expedition/crosshatchUnits.ts';
+import type { CrosshatchViewer } from '../modules/expedition/drawnViews.ts';
 import type { LevelDrawing, SquareRun } from '../modules/expedition/levelDrawing.ts';
 import './CrosshatchMap.css';
-
-/** Whose map it is: the GM's, with the floor that the party has explored; or the players' (and the Players' view). */
-export type CrosshatchViewer = { kind: 'gm'; explored: readonly SquareRun[] } | { kind: 'players' };
 
 /** A line's width in the picture's units: its own on a large map, so many pixels of the screen on a small one. */
 type LineWidth = (large: number, small: number) => number;

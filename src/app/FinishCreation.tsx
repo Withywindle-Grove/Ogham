@@ -1,24 +1,32 @@
 // The To finish card on the full sheet (05 Character sheet, 06; M5b step 0): the creation steps left with Decide
 // later, one line each; a line opens that step in a pop-up, and finishing it takes the line off. The card goes when
 // the last is done. The owner finishes them, approved or not; the GM can too (both may edit the sheet).
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { editCharacter, type CharacterRef } from '../modules/characters/commands.ts';
-import { APP_WHY, languageText, packWhy, settingLanguages, stepGuide, stepTitle, toFinishName, toFinishOf } from '../modules/characters/creationGuide.ts';
+import { APP_WHY, languageList, languageText, packWhy, settingLanguages, stepGuide, stepTitle, toFinishName, toFinishOf } from '../modules/characters/creationGuide.ts';
 import type { FieldDefinition, FieldValues } from '../modules/characters/fields.ts';
 import { languageApprovals, languagesLine, languagesPlan, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { APP_HELP, withStepApprovals } from '../modules/characters/creationSteps.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { FinishSpells, type SavedSpells } from './FinishSpells.tsx';
-import { cantripsOwedPlan, spellsLeftName, spellsLeftPlan } from './spellsLeft.ts';
+import { cantripsOwedPlan, firstSpellsOwedPlan, kindredOwed, spellsLeftName, spellsLeftPlan } from './spellsLeft.ts';
+import { spellListOwed } from './spellListOwed.ts';
+import { useSpellListPick } from './SpellListPick.tsx';
+import { classLanguagesOwed, levelLanguages } from './moreLanguages.ts';
+import { TraitPicker } from './levelUpPickers.tsx';
+import type { EarlierRow } from './playerPage/EarlierRolls.tsx';
+import { picksAsPlayer } from '../modules/characters/pickOwed.ts';
+import { madeFreeform } from '../modules/characters/freeform.ts';
+import { startCapital } from '../modules/characters/levelNames.ts';
 import { LanguagesStep } from './LanguagesStep.tsx';
 import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { ExpertiseStep, doneWords, expertiseSetup, sameExpertise, type ExpertiseSetup } from './ExpertiseStep.tsx';
 import { pointsUnspent, readExpertise, type Expertise } from '../modules/characters/expertise.ts';
 import { campaignChoices, setupApprovals, weaponSetup } from './weaponSetup.ts';
 import { TraitListStep } from './TraitListStep.tsx';
-import { laterKeepsPicks, layoutHints, listsWithoutField, nothingLeftToPick, traitPicksDue, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
+import { laterKeepsPicks, layoutHints, listsWithoutField, nothingLeftToPick, traitPicksDue, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { abilityNames, classRace } from '../modules/characters/creation.ts';
 import { grantedWords, grantTraitGear, traitGearStands, traitUnchanged, undoTraitGear } from './traitGear.ts';
 import { entryRollPlan, powerSpell, rolledSpellOf, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
@@ -44,6 +52,13 @@ const OPENS = new Set(['languages', 'weaponSkills']);
 /** The line for level-0 spells owed (`cantripsOwedPlan`); no trait list's id, which shares the card's ids. */
 const CANTRIPS = 'spells:known';
 
+/** The lines for what a class or a kindred gives since the character was made (2027-01-01); no trait list's ids either. */
+const FIRST_SPELLS = 'spells:first';
+const KINDRED_POWER = 'spells:kindred';
+const SPELL_LIST = 'spells:list';
+const CLASS_LANGUAGES = 'languages:class';
+const earlierId = (row: EarlierRow) => `earlier:${row.kind}`;
+
 /**
  * The steps the To finish card lists, one line each, in its order (pure: the card and the Player tab's notices box
  * read the same list, row C1). Empty when nothing is left: then there is no card, and no notice.
@@ -60,6 +75,8 @@ export function finishSteps({
   fields,
   campaignFields,
   spellBook,
+  approved = false,
+  earlier = [],
 }: {
   creation: unknown;
   classRef: string | null;
@@ -74,8 +91,12 @@ export function finishSteps({
   fields?: unknown;
   /** All the campaign's fields, hidden ones too: a due pick with no field to keep it gets a line. Left out, or empty (a failed read), none does. */
   campaignFields?: readonly FieldDefinition[];
-  /** The spell book as saved; left out, no level-0 spell reads as owed. */
+  /** The spell book as saved; left out, no spell or power reads as owed. */
   spellBook?: unknown;
+  /** Approved: creation no longer asks for the spell list, so its line stands here. */
+  approved?: boolean;
+  /** The rolls still to make for levels already passed (`useEarlierRolls`). */
+  earlier?: readonly EarlierRow[];
 }): { id: string; name: string }[] {
   // Weapon skills come back to To finish whenever picks are unspent, after a level-up too (the ruling, 2026-11-01).
   const weapons = weaponSetup(setting, classRef, raceRef, level);
@@ -104,11 +125,25 @@ export function finishSteps({
       ? listsWithoutField(campaignFields, lists, { layout: layoutHints(setting.all), off: fieldsOffFor(setting, { classRef, raceRef }), raceId: idsOfRef(setting.all, 'race', raceId), choices: campaignChoices(setting), taker: { classIds: idsOfRef(setting.all, 'class', classRef), level } })
       : [];
   // First spells put off asks for them itself.
-  const cantrips = setting && spellBook !== undefined && !listed.includes('spells') ? cantripsOwedPlan(setting, { classRef, raceRef, level, creation, fields, spellBook }) : null;
+  const left = setting && spellBook !== undefined && !listed.includes('spells') ? { classRef, raceRef, level, creation, fields, spellBook } : null;
+  // What a class or a kindred gives since the character was made (Francis, 2027-01-01). A freeform character has its
+  // figures by hand: it is not asked for what creation would have asked.
+  const made = left && setting && !madeFreeform(creation) ? setting : null;
+  const first = made && left && firstSpellsOwedPlan(made, left);
+  // First spells holds the kindred's part too.
+  const power = made && left && !first ? kindredOwed(made, left) : null;
+  const list = made && approved ? spellListOwed(made, { classRef, creation }) : null;
+  const cantrips = setting && left && !first ? cantripsOwedPlan(setting, left) : null;
+  const tongues = setting && !listed.includes('languages') ? classLanguagesOwed(setting, { raceRef, classRef, level, creation }, fieldDefs, isRecord(fields) ? fields : {}) : 0;
   return [
     ...listed.filter((id) => !picked(id)).map((id) => ({ id, name: nameOf(id) })),
     ...due.map(({ id, name, count }) => ({ id, name: count > 0 ? `${name}: ${count} to pick` : name })),
     ...(cantrips ? [{ id: CANTRIPS, name: `${cantrips.knownTitle}: ${cantrips.cantrips.count} to pick` }] : []),
+    ...(list ? [{ id: SPELL_LIST, name: 'Spell list: 1 to pick' }] : []),
+    ...(first && setting && left ? [{ id: FIRST_SPELLS, name: spellsLeftName(setting, left) }] : []),
+    ...(power ? [{ id: KINDRED_POWER, name: `${startCapital(power.one)}: 1 to pick` }] : []),
+    ...(tongues > 0 ? [{ id: CLASS_LANGUAGES, name: `Languages: ${tongues} to pick` }] : []),
+    ...earlier.map((row) => ({ id: earlierId(row), name: `${row.name}: ${row.levels.length} to roll` })),
     ...homeless.map(({ id, name }) => ({ id, name: `${name}: no field on the sheet` })),
     ...(unspent > 0 ? [{ id: 'weaponSkills', name: `Weapon skills: ${unspent} to pick` }] : []),
     // "Expertise, 1 to spend" (X5), in the pack's word for its points.
@@ -133,12 +168,13 @@ export function FinishCreation({
   expertise,
   campaignFields,
   spellBook,
+  earlier,
   onSaved,
   notice = false,
 }: {
   db: Db;
   user: CurrentUser;
-  character: CharacterRef;
+  character: CharacterRef & { name?: string };
   fields: unknown;
   creation: unknown;
   classRef: string | null;
@@ -156,6 +192,8 @@ export function FinishCreation({
   campaignFields?: readonly FieldDefinition[];
   /** The spell book as saved. */
   spellBook?: unknown;
+  /** The rolls still to make for levels already passed, and what a tap on one opens (`useEarlierRolls`). */
+  earlier?: { rows: readonly EarlierRow[]; open: (row: EarlierRow) => void; popUps: ReactNode };
   /** With what was saved, for first spells: the sheet shows it at once; with nothing, it reads again. */
   onSaved: (saved?: SavedSpells) => void;
   /** In the Player tab's notices sheet (row C1; frame M1e): the card's notice variant, plain rows with chevrons. */
@@ -175,7 +213,9 @@ export function FinishCreation({
   // Expertise (G-208, ex-5, ex-8): the component needs the setup to open the step; the card's list is `finishSteps`.
   const points = expertiseSetup(klass?.data, setting?.rulesSets ?? []);
   const savedPoints = readExpertise(expertise);
-  const steps = finishSteps({ creation, classRef, raceRef, fieldDefs, setting, level, weaponSkills, expertise, fields, spellBook, ...(campaignFields ? { campaignFields } : {}) });
+  const steps = finishSteps({ creation, classRef, raceRef, fieldDefs, setting, level, weaponSkills, expertise, fields, spellBook, approved, earlier: earlier?.rows ?? [], ...(campaignFields ? { campaignFields } : {}) });
+  const lists = setting && steps.some((s) => s.id === SPELL_LIST) ? spellListOwed(setting, { classRef, creation }) : null;
+  const listPick = useSpellListPick({ db, user, character: { ...character, creation, name: character.name ?? 'This character' }, onSet: () => onSaved() }, lists, (_title, why) => refuse(why));
   if (steps.length === 0) return null;
   const values = isRecord(fields) ? fields : {};
   const languagesField = fieldDefs.find((def) => def.key.toLowerCase() === 'languages' && !def.hidden) ?? null;
@@ -216,6 +256,17 @@ export function FinishCreation({
     return true;
   }
 
+  /** Adds the languages that the class teaches at its levels to those the sheet holds. */
+  async function saveClassLanguages(list: TraitList, picks: readonly TraitPick[]) {
+    setOpen(null);
+    const names = picks.flatMap((p) => ('entryId' in p ? (list.entries.find((e) => e.id === p.entryId)?.name ?? []) : p.other));
+    if (!languagesField || names.length === 0) return;
+    const saved = await runCommand(registry, db, user, editCharacter, { character, changes: { field: { key: languagesField.key, value: languageText([...languageList(values[languagesField.key]), ...names]) } } });
+    // The pop-up is closed: a late error (92-10).
+    if (!saved.ok) toast({ text: saved.message, error: true });
+    onSaved();
+  }
+
   /** Saves the picks; `finished` false (Decide later with some picked, pf-16) keeps the step on To finish. */
   async function saveTrait(step: NonNullable<ReturnType<typeof traitOf>>, picks: TraitPick[], rolled: RolledSpell | null, finished = true): Promise<boolean> {
     const at = tappedButton();
@@ -247,6 +298,20 @@ export function FinishCreation({
   const spellsLeft = { classRef, raceRef, level, creation, fields, spellBook };
   const spells = setting && steps.some((s) => s.id === 'spells') ? spellsLeftPlan(setting, spellsLeft) : null;
   const cantrips = setting && steps.some((s) => s.id === CANTRIPS) ? cantripsOwedPlan(setting, spellsLeft) : null;
+  const first = setting && steps.some((s) => s.id === FIRST_SPELLS) ? firstSpellsOwedPlan(setting, spellsLeft) : null;
+  const power = setting && steps.some((s) => s.id === KINDRED_POWER) ? kindredOwed(setting, spellsLeft) : null;
+  const tongues = setting && steps.some((s) => s.id === CLASS_LANGUAGES) ? classLanguagesOwed(setting, { raceRef, classRef, level, creation }, fieldDefs, values) : 0;
+  const tongueList = setting && tongues > 0 ? { ...levelLanguages(setting, { raceRef, fields }, klass?.data ?? null), rolls: tongues } : null;
+  // The spells pop-ups by line: First spells put off, and what is owed without a step of its own.
+  const spellPops = [
+    { id: 'spells', plan: spells, name: setting ? spellsLeftName(setting, spellsLeft) : '' },
+    { id: FIRST_SPELLS, plan: first, name: setting ? spellsLeftName(setting, spellsLeft) : '' },
+    { id: CANTRIPS, plan: cantrips, name: cantrips?.knownTitle ?? '' },
+    { id: KINDRED_POWER, plan: power?.plan ?? null, name: startCapital(power?.one ?? '') },
+  ];
+  // Once in play, its player picks what is owed (`pickOwed`, #2803).
+  const mayWrite = gm || !approved || toFinishOf(creation).includes('spells') || picksAsPlayer(user, character);
+  const whose = { [CANTRIPS]: cantrips && (cantrips.knownByList ? cantrips.knownTitle : (cantrips.knownName?.many ?? 'level 0 spells')), [FIRST_SPELLS]: first && 'first spells', [KINDRED_POWER]: power && power.one } as Record<string, string | null>;
   const guide = setting ? stepGuide(setting.rulesSets, 'languages') : null;
   // The same Languages step as at creation (cr-15): the scores are the sheet's ability fields.
   const scores = Object.fromEntries(Object.entries(values).flatMap(([k, v]) => (typeof v === 'number' ? [[k, v]] : [])));
@@ -276,8 +341,11 @@ export function FinishCreation({
           if (id === 'expertise' && points) return setOpen(id);
           if (traitOf(id)) return setOpen(id);
           if (id === 'spells' && spells) return setOpen(id);
-          // The book of an approved character is the GM's to write (`setSpellBook`).
-          if (id === CANTRIPS && cantrips) return gm || !approved ? setOpen(id) : refuse(`Only your GM can pick the ${cantrips.knownByList ? cantrips.knownTitle : (cantrips.knownName?.many ?? 'level 0 spells')}.`);
+          if (whose[id]) return mayWrite ? setOpen(id) : refuse(`Only your GM can pick the ${whose[id]}.`);
+          if (id === SPELL_LIST && lists) return listPick.tap();
+          if (id === CLASS_LANGUAGES && tongueList) return setOpen(id);
+          const roll = earlier?.rows.find((row) => earlierId(row) === id);
+          if (roll) return earlier?.open(roll);
           const list = traitListsOf(setting?.all ?? []).find((l) => l.id === id);
           if (list?.levels) return refuse(`The character sheet has no field for ${list.name}. ${gm ? 'In Setting rules, Sheet layout brings back a deleted one.' : 'Ask your GM.'}`);
           if (!OPENS.has(id) || id === 'weaponSkills' || (id === 'languages' && (!languagesField || !guide || !plan))) return refuse(`${steps.find((s) => s.id === id)?.name ?? toFinishName(id)} can't be finished on this screen yet. Ask your GM.`);
@@ -326,17 +394,23 @@ export function FinishCreation({
           />
         </Dialog>
       )}
-      {open === 'spells' && spells && setting && (
-        // Its own form, though the card stands in the notices sheet.
+      {spellPops.map(
+        ({ id, plan: part, name }) =>
+          open === id &&
+          part &&
+          setting && (
+            // Its own form, though the card stands in the notices sheet.
+            <SheetScope.Provider key={id} value={false}>
+              <FinishSpells db={db} user={user} character={{ ...character, toFinish: toFinishOf(creation) }} name={name} plan={part} left={spellsLeft} tables={setting.all} onClose={() => setOpen(null)} onSaved={onSaved} />
+            </SheetScope.Provider>
+          ),
+      )}
+      {open === CLASS_LANGUAGES && tongueList && (
         <SheetScope.Provider value={false}>
-          <FinishSpells db={db} user={user} character={{ ...character, toFinish: toFinishOf(creation) }} name={spellsLeftName(setting, spellsLeft)} plan={spells} left={spellsLeft} tables={setting.all} onClose={() => setOpen(null)} onSaved={onSaved} />
+          <TraitPicker title="Languages" list={tongueList} chosen={[]} itemName={() => undefined} onDone={(picks) => void saveClassLanguages(tongueList, picks)} onClose={() => setOpen(null)} />
         </SheetScope.Provider>
       )}
-      {open === CANTRIPS && cantrips && setting && (
-        <SheetScope.Provider value={false}>
-          <FinishSpells db={db} user={user} character={{ ...character, toFinish: toFinishOf(creation) }} name={cantrips.knownTitle} plan={cantrips} left={spellsLeft} tables={setting.all} onClose={() => setOpen(null)} onSaved={onSaved} />
-        </SheetScope.Provider>
-      )}
+      <SheetScope.Provider value={false}>{listPick.popUp}</SheetScope.Provider>
       {open === 'weaponSkills' && weapons && setting && (
         <Dialog label="Weapon skills" onClose={() => setOpen(null)}>
           <WeaponSkillsStep
@@ -378,6 +452,7 @@ export function FinishCreation({
       )}
       </BookType>
       </BookPopUpScope.Provider>
+      {earlier?.popUps}
       {tip}
     </>
   );

@@ -23,6 +23,7 @@ import { fileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readArea } from './areas.ts';
 import { readHexGrid } from './hexGrid.ts';
+import { writeGround, type GroundEntered } from './hexGround.ts';
 import { closeWaitingAsks } from './moveOnAsks.ts';
 import { addPlacePicture, setPlacePicture } from './placePicture.ts';
 import { makePlaceInRequest, readablePlaceEntry, type PackPlaceEntry, type WholePlaceEntry } from './placeFromPack.ts';
@@ -759,7 +760,7 @@ export const setPlace = defineCommand({
   undo: ['making'],
   log: 'simple',
   // `ask`: the caller's ask the GM moves by, on a way with no time (#2288): answered Yes, as Move on answers it.
-  target: (input: { campaignId: string; group: number; name: string; placeId?: string | null; /** The place of `placeId`, to show at the tap (#2302). */ place?: Place | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; ask?: string | null }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; group: number; name: string; placeId?: string | null; /** The place of `placeId`, to show at the tap (#2302). */ place?: Place | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; ask?: string | null; /** The ground of another hex the move enters (#2808). */ ground?: GroundEntered | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   // Shown at the tap (#2302) where this device knows the place; a typed name, or none, waits for the answer.
   change: (input) => groupMoved('place.set', input.campaignId, input.group, input.packEntry ? placeToCome(input.campaignId, input.packEntry, input.regionalTables) : input.placeId ? (input.place ?? null) : null),
@@ -788,6 +789,9 @@ export const setPlace = defineCommand({
     const back = await backAtPlace.run(taggedDb(db, { type: backAtPlace.name, level: 'verbose' }), user, { campaignId: input.campaignId, row: { id } });
     // The move stands either way; a failed seeding says so rather than hiding the move.
     if (!back.ok) return failed(`${groupWord(input.group)} moved, but the pieces shown last time couldn't be brought back: ${back.message}`);
+    // Last, so a failure here leaves the asks answered and the pieces back.
+    const ground = input.ground ? await writeGround(db, input.campaignId, input.group, input.ground) : null;
+    if (ground) return failed(`${groupWord(input.group)} moved, but the terrain it is in couldn't be saved: ${ground.message}`);
     return ok({ id, backShown: back.value, placeId: row.place_id });
   },
 });

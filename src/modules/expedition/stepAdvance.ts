@@ -12,7 +12,7 @@ import { taggedDb } from '../../core/eventTags.ts';
 import { groupName } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import { groupArrived, type CountOnArrival } from './arrival.ts';
-import { cardFrom, checkNowLines, perGroup, type CardLine } from './card.ts';
+import { cardFrom, checkNowLines, markHexEntered, perGroup, type CardLine } from './card.ts';
 import { undoClockMove, type ClockUndo, type ClockUndone } from './clockUndo.ts';
 import { nightResultsSent, type NightResult } from './groupNights.ts';
 import type { TurnPart } from './groupPlans.ts';
@@ -23,7 +23,8 @@ import type { MethodChange } from './moveOnRows.ts';
 import type { NightAsked } from './nightCheck.ts';
 import { moveOn, type MovedOn, type MoveOnInput, type WayTaken } from './placeMove.ts';
 import { advanceTime, advanceTimeBy, nextPartOfDay, noteLine, type Clock, type Expedition, type ProcedureSummary, type TravelDayStart } from './play.ts';
-import { checkNow, type Expedition as Running } from './procedure.ts';
+import type { HexTables } from './placeRegion.ts';
+import { checkNow, enteringHex, type Expedition as Running } from './procedure.ts';
 import { loadCheckResults } from './reminderPlay.ts';
 import type { ScheduleInfo } from './reminders.ts';
 import { restArg } from './restFlow.ts';
@@ -48,6 +49,8 @@ export interface MoveOnStep {
   throughCheck: Check | null;
   /** The place it goes into has its "none" in force (dg-4). */
   intoNone: boolean;
+  /** The tables and the terrain of the hex it enters (#2805), which `summary` was worked out with too; null: it enters no other hex. */
+  hexTables: HexTables | null;
   method: MethodChange | null;
   /** The lock the GM let them through (EB8), with the toast's sentence. */
   opens: { route: string; label: string | null; words: string } | null;
@@ -204,7 +207,8 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
   const dayWords = morning && days.length > 0 && !quiet ? await wordsOfDays(a, expedition, morning, days) : [];
   // dec-4 piece d: after a move, its encounter check goes on the card as Encounter check (⋯) puts it there, at the time
   // the move lands. The town switches turned off with the move have their line too (sw-3, CS2).
-  const lines = [...plan.lines.due, ...plan.lines.rest, ...plan.lines.camps, ...(plan.town ? [plan.town] : []), ...(moving ? moveChecks(a, moving, plan.to, expedition) : [])];
+  const brought = [...plan.lines.due, ...plan.lines.rest, ...plan.lines.camps, ...(plan.town ? [plan.town] : []), ...(moving ? moveChecks(a, moving, plan.to, expedition) : [])];
+  const lines = moving?.hexTables ? markHexEntered(brought) : brought;
   const toasts = stepToasts({
     title: a.title,
     at: plan.to,
@@ -264,8 +268,9 @@ async function send(a: StepAdvance, clock: Clock, plan: AdvancePlan, days: Promi
   const day = { ...(plan.camps.length ? { camps: plan.camps, gave: campsGive(a, plan.campNights) } : {}), ...(days ? { days } : {}) };
   if (a.step === 'advance') return a.run(advanceTime, { ...both, ...day, ...(plans ? { plans } : {}) });
   if (typeof a.step === 'string') return a.run(CLOCK_COMMANDS[a.step], { ...both, ...day });
-  const { placeId, makes, place, turns, way, method, opens, ask } = a.step.moveOn;
-  return a.run(moveOn, { ...both, placeId, makes, place, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask });
+  const { placeId, makes, place, turns, way, hexTables, method, opens, ask } = a.step.moveOn;
+  const ground = hexTables && a.expedition ? { expeditionId: a.expedition.id, terrainId: hexTables.terrainId } : null;
+  return a.run(moveOn, { ...both, placeId, makes, place, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask, ground });
 }
 
 /** What the camps' night gives, as the command sends it. */
@@ -285,11 +290,12 @@ async function wordsOfDays(a: StepAdvance, expedition: Expedition, morning: Trav
 }
 
 /** The lines of a move's encounter check (dec-4 piece d), one per group, at the time the move lands. */
-function moveChecks(a: StepAdvance, { throughCheck, intoNone }: MoveOnStep, at: number, expedition: Expedition): CardLine[] {
+function moveChecks(a: StepAdvance, { throughCheck, intoNone, hexTables }: MoveOnStep, at: number, expedition: Expedition): CardLine[] {
   // Into a place whose "none" is in force the move asks for no check (dg-4); a crossing's own check still rolls.
   if (intoNone && !throughCheck) return [];
-  const here = a.checkEngine(at);
-  if (!here) return [];
+  const read = a.checkEngine(at);
+  if (!read) return [];
+  const here = enteringHex(read, hexTables);
   // The move's own check by name, with the passing place's chance and table (frame 13: "Encounter check, with the
   // breakwater’s chance").
   const passing = (check: Check): Running => {

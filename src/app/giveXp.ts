@@ -95,3 +95,21 @@ export function atHighestTitle(people: readonly ShareFolk[]): string {
   const names = people.map((p) => p.name);
   return names.length === 1 ? `${names[0]} is at the highest level` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)} are at the highest level`;
 }
+
+/** "Odo", "Odo and Wren", "Odo, Wren and Pip". */
+const namesOf = (people: readonly ShareFolk[]) => (people.length <= 1 ? (people[0]?.name ?? '') : `${people.slice(0, -1).map((p) => p.name).join(', ')} and ${people.at(-1)!.name}`);
+
+/**
+ * Who still waits at a level given before (clw-11, 124-7): "Odo has not taken level 4 yet.", "Odo and Wren have not taken
+ * level 4 yet.", a sentence for each level; '' when nobody does. `given` holds each one's given levels.
+ */
+export function notTakenWords(to: readonly ShareFolk[], given: ReadonlyMap<string, readonly number[]>): string {
+  const waiting = to.filter((p) => given.get(p.id)?.includes(p.level + 1));
+  const levels = [...new Set(waiting.map((p) => p.level + 1))].sort((a, b) => a - b);
+  return levels
+    .map((level) => {
+      const people = waiting.filter((p) => p.level + 1 === level);
+      return `${namesOf(people)} ${people.length === 1 ? 'has' : 'have'} not taken level ${level} yet.`;
+    })
+    .join(' ');
+}

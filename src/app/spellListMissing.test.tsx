@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // An approved character whose class got a choice of spell lists after it was made, with none picked (#2575; drawing
-// approved by Francis 2026-12-30): the Magic tab's row, the GM's pop-up, and a level's choice of spells that waits for
+// approved by Francis 2026-12-30): the Magic tab's row, its pop-up, and a level's choice of spells that waits for
 // the list. Rendered on the stand-in database with the real commands. Invented names only (hard rule 2): Sedge, a Fen
 // caller of Lamp lore or Marsh rites, of the Bog folk, who have a bog knack each. Purposes stand over each test.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { closeTip, tipSays } from '../testing/buttonTip.ts';
+import { tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { openTab } from '../testing/playerTabs.ts';
@@ -145,12 +145,30 @@ describe('the Magic tab’s row for a missing spell list (#2575)', () => {
     if (door === 'toast') expect(await screen.findByText('No spell list yet')).toBeTruthy();
   });
 
-  // Purpose: a player reads the same row; the tap says who can pick, opens nothing and writes nothing.
-  it('sends a player to the GM', async () => {
-    const user = await magicTab();
+  // Purpose: a player reads the same row and picks the list in the same pop-up (Francis, 1 Jan 2027: "The player picks");
+  // the toast's Undo takes it off again.
+  it('a player picks one too, and Undo takes it off', async () => {
+    const user = await magicTab({ book: ['dim-lamp'] });
     await pickList(user);
-    expect(await screen.findByText('Only your GM can pick the spell list.')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Spell list' })).toBeNull();
+    await user.click((await popUp()).getByRole('checkbox', { name: 'Pick Marsh rites' }));
+    await screen.findByText('Marsh rites picked');
+    expect(listOf()).toBe('marsh-rites');
+    expect(sedge().spell_book).toEqual(['dim-lamp']);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(listOf()).toBeUndefined());
+    expect(await screen.findByText('No spell list yet')).toBeTruthy();
+  });
+
+  // Purpose: the database owes a character made by hand nothing, so its player is sent to the GM from both rows, and no
+  // pop-up opens whose pick would be refused.
+  it('sends the player of a character made by hand to the GM', async () => {
+    const user = await magicTab({ creation: { freeform: true }, kindred: true });
+    for (const name of ['Pick a spell list', 'Pick bog knack']) {
+      await user.click(spells().getByRole('button', { name }));
+      expect(await tipSays('Ask your GM')).toBeTruthy();
+      expect(screen.queryByRole('dialog', { name: /^(Spell list|Bog knack)$/ })).toBeNull();
+      await user.keyboard('{Escape}');
+    }
     expect(listOf()).toBeUndefined();
   });
 
@@ -201,39 +219,39 @@ describe('a level’s spells while the list is missing (#2575)', () => {
     const actor = world.addCharacter(campaign, 'Sedge', { ownerId: me });
     world.addMember(campaign, me, 'player', actor);
     Object.assign(sedge(), { level: 1, classes: [{ classRef: 'fen-caller', level: 1, xp: 0 }], creation: {} });
+    // The database reads the class and its lists from the pack for itself when the player picks.
+    world.tables.packs.push({ id: 'fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z', extra_meta: {} });
+    for (const e of setting.all) world.tables.library_entries.push({ id: `entry-${e.packEntryId}`, pack_id: 'fen', kind: e.kind, pack_entry_id: e.packEntryId, name: e.name, data: e.data });
+    world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
     world.signInAs(as === 'gm' ? gm : me);
     const user = { id: as === 'gm' ? gm : me, roles: { [campaign]: as } };
     const who: LevelUpCharacter = { name: 'Sedge', level: 1, hpMax: 6, fields: {}, creation: {}, classRef: 'fen-caller', raceRef: null, spellBook: [] };
     const tree = (character: LevelUpCharacter) => (
       <ToastHost>
-        <LevelUpPreview setting={setting} character={character} levels={[2]} onClose={() => undefined} taking={{ db: world.db as unknown as Db, user, who: { id: actor, campaignId: campaign, ownerUserId: me }, needsMet: true, listBy: { db: world.db as unknown as Db, user, character: { id: actor, campaignId: campaign, ownerType: 'user', ownerUserId: me, approval: 'approved', archived: false, name: 'Sedge' }, onSet: () => rerender(tree({ ...who, creation: sedge().creation })) } }} />
+        <LevelUpPreview setting={setting} character={character} levels={[2]} onClose={() => undefined} taking={{ db: world.db as unknown as Db, user, who: { id: actor, campaignId: campaign, ownerUserId: me }, needsMet: true, listBy: { db: world.db as unknown as Db, user, character: { id: actor, campaignId: campaign, ownerType: 'user', ownerUserId: me, approval: 'approved', archived: false, name: 'Sedge', creation: {} }, onSet: () => rerender(tree({ ...who, creation: sedge().creation })) } }} />
       </ToastHost>
     );
     const { rerender } = render(tree(who));
     return within(await screen.findByRole('dialog', { name: 'Sedge reaches level 2' }));
   }
 
-  // Purpose: the choice of spells stays on the page and says what it waits for; the player's tap says who can pick, and
-  // Confirm waits as for any choice not made.
+  // Purpose: the choice of spells stays on the page and says what it waits for, and Confirm waits as for any choice not made.
   it('a player reads that the list is missing, and Confirm waits', async () => {
     const user = userEvent.setup();
     const sheet = await levelTwo('player');
-    expect(sheet.getByText('No spell list yet. Ask your GM.')).toBeTruthy();
+    expect(sheet.getByText('No spell list yet.')).toBeTruthy();
     expect(sheet.getByText('0 of 1 made')).toBeTruthy();
     expect(sheet.getByText('Still to do: your roll and 1 choice')).toBeTruthy();
-    await user.click(sheet.getByRole('button', { name: /spell.*, choose$/i }));
-    expect(await tipSays('Ask your GM')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Spell list' })).toBeNull();
-    await closeTip(user);
     await user.click(sheet.getByRole('button', { name: 'Confirm level 2' }));
     expect(await tipSays('Not ready yet')).toBeTruthy();
     expect(sedge().level).toBe(1);
   });
 
-  // Purpose: the GM picks the list from the page itself, and the same choice then offers that list's spells, and no other's.
-  it('the GM picks the list there, and then its spells are offered', async () => {
+  // Purpose: the GM and the player each pick the list from the page itself, and the same choice then offers that list's
+  // spells, and no other's.
+  it.each(['gm', 'player'] as const)('the %s picks the list there, and then its spells are offered', async (as) => {
     const user = userEvent.setup();
-    const sheet = await levelTwo('gm');
+    const sheet = await levelTwo(as);
     expect(sheet.getByText('No spell list yet.')).toBeTruthy();
     await user.click(sheet.getByRole('button', { name: /spell.*, choose$/i }));
     await user.click((await popUp()).getByRole('checkbox', { name: 'Pick Marsh rites' }));

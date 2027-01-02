@@ -10785,6 +10785,15 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      pick_owed: {
+        Args: {
+          actor: string
+          campaign: string
+          list?: string
+          spells?: string[]
+        }
+        Returns: undefined
+      }
       pick_patron: {
         Args: {
           actor: string
