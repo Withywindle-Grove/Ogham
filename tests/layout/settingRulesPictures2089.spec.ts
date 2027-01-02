@@ -12,6 +12,9 @@ import { test } from '../fails.ts';
 import { makeZip } from '../../src/testing/makeZip.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
+import { SOURCE_PAGES } from './sourcePages.ts';
+
+test.use({ baseURL: SOURCE_PAGES });
 
 // Node's own bytes, as Playwright takes a picked file. (Declared here so the project needn't add Node's type definitions.)
 declare const Buffer: { from(bytes: Uint8Array): never };

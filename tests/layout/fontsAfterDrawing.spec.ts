@@ -5,6 +5,9 @@
 //   * a page still empty after the second opening fails, and its error says what the page saw both times.
 import { expect } from '@playwright/test';
 import { fontsAfterDrawing, test } from '../fails.ts';
+import { SOURCE_PAGES } from './sourcePages.ts';
+
+test.use({ baseURL: SOURCE_PAGES });
 
 const PAGE = '/layout.html?as=gm';
 const ENTRY = '**/src/testing/layoutHarness.tsx';

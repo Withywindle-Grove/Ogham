@@ -25,3 +25,10 @@ export function layoutPort(env: Record<string, string | undefined>, folder: stri
   if (env.CI) return CI_PORT;
   return LOCAL_PORT_FIRST + (hashText(folder) % LOCAL_PORT_COUNT);
 }
+
+/** True where the layout pages are built once and served as a few files: in CI, or with LAYOUT_BUILT=1 (#2866). */
+export const layoutBuilt = (env: Record<string, string | undefined>): boolean => !!env.CI || env.LAYOUT_BUILT === '1';
+
+/** The port that serves each source file on its own: a server of its own beside the built pages, else the same one. */
+export const sourcePort = (env: Record<string, string | undefined>, folder: string): number =>
+  layoutPort(env, folder) + (layoutBuilt(env) ? 1000 : 0);

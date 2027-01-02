@@ -10,6 +10,9 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { SOURCE_PAGES } from './sourcePages.ts';
+
+test.use({ baseURL: SOURCE_PAGES });
 
 // The stand-in's accepted code (FAKE_EMAIL_CODE in src/testing/fakeDb.ts), copied: the spec stays clear of app modules.
 const CODE = '246810';
