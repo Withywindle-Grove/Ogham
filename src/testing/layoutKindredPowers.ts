@@ -34,7 +34,9 @@ export function addKindredPowers(world: FakeWorld, flag: string, wren: Record<st
   const own = new URLSearchParams(window.location.search).get('powers') ? (wren.spell_book as string[]) : [];
   if (own.length === 0) {
     const warden = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting?: unknown; progression: Record<string, unknown>[] };
-    delete warden.spellcasting;
+    // &needs=1: the class still casts and says what casting needs, which a power of the kindred doesn't show (#2814).
+    if (new URLSearchParams(window.location.search).get('needs')) (warden.spellcasting as Record<string, unknown>).castingNeeds = 'Speak the words aloud and move both hands freely.';
+    else delete warden.spellcasting;
     warden.progression = warden.progression.map((row) => ({ ...row, spellSlots: [] }));
     Object.assign(world.tables.character_play.find((r) => r.actor_id === wren.id)!, { prepared: [], chosen: null, spells_cast: {}, pins: held.slice(0, 1).map((d) => ({ kind: 'spell', key: idOf(d.name) })) });
   }

@@ -1,6 +1,6 @@
 // A spell's facts as a character's class reads them (dec-8 B and C): shared by the Magic tab and Prepare.
 import type { MyCharacter } from '../core/myCharacters.ts';
-import { classSpellList, durationWords, spellChoice, spellDescription, spellHeadings, spellRollOf } from '../modules/characters/firstSpells.ts';
+import { classSpellList, durationWords, spellChoice, spellDescription, spellHeadings, spellIdNow, spellRollOf } from '../modules/characters/firstSpells.ts';
 import { levelNameOf, levelWord } from '../modules/characters/levelNames.ts';
 import { kindredMagic } from './listLevelGroup.ts';
 import { runesListIdOf } from '../modules/characters/powers.ts';
@@ -144,13 +144,12 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
   const castingNeedsOf = (spell: string) => {
     const needs = plainTrimmed(casting?.castingNeeds) || null;
     if (!needs) return null;
-    const idNow = (id: string) => entryByRef(spells, 'spell', id)?.packEntryId ?? id;
-    const is = (id: string) => idNow(id) === idNow(spell);
-    if (!kindredMagic(setting, figures, character).held.some((k) => is(k.spell))) return needs;
+    const now = spellIdNow(spells, spell);
+    if (!kindredMagic(setting, figures, character).held.some((k) => spellIdNow(spells, k.spell) === now)) return needs;
     const lists = setting.all.filter((e) => e.kind === 'spellList');
     const classId = entryByRef(setting.all, 'class', character.classRef)?.packEntryId ?? '';
-    const own = [...listIdsOf(figures.klass ?? {}), knownListId(casting), runesListIdOf(casting)];
-    return own.some((list) => [...classSpellList(classId, list ?? '', lists, spells).values()].some((ids) => ids.some(is))) ? needs : null;
+    const own = new Set([...listIdsOf(figures.klass!), knownListId(casting), runesListIdOf(casting)].filter((id) => id !== null && id !== ''));
+    return [...own].some((list) => [...classSpellList(classId, list, lists, spells).values()].some((ids) => ids.includes(now))) ? needs : null;
   };
   return {
     packSpells: new Set(spells.map((e) => e.packEntryId)),

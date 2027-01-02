@@ -13,6 +13,7 @@
 //      in the middle of each.
 //   7. Level-0 spells owed by a rule switched on after the character was made (#2769): the line in To finish, its pop-up
 //      with that group alone, and for an approved character's player the words that the GM picks.
+//   8. A pinned power of the kindred opened shows no "To cast" line from a class that writes what casting needs (#2814).
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks find nothing.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -25,9 +26,9 @@ const SIZES = [
 ] as const;
 type Scheme = 'light' | 'dark';
 
-async function openMagic(page: Page, scheme: Scheme, kindred: 'held' | 'owed' | 'pick' | 'caster' | 'messy' | 'glimmers' | 'glimmers-pick') {
+async function openMagic(page: Page, scheme: Scheme, kindred: 'held' | 'owed' | 'pick' | 'caster' | 'messy' | 'glimmers' | 'glimmers-pick', more = '') {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
-  await page.goto(`/layout.html?as=player&magic=1&magicTab=1&embers=none&kindred=${kindred}`);
+  await page.goto(`/layout.html?as=player&magic=1&magicTab=1&embers=none&kindred=${kindred}${more}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Magic');
   await expect(page.getByRole('group', { name: 'Magic today' })).toBeVisible();
@@ -88,6 +89,18 @@ for (const size of SIZES) {
         await waitForSettled(page, 'the Player tab');
         await sound(page);
         await save(page, 'pinned', scheme);
+      });
+
+      test('8. a pinned power opened, for a class that says what casting needs', async ({ page }) => {
+        await openMagic(page, scheme, 'held', '&needs=1');
+        await openTab(page, 'Player');
+        await page.getByRole('button', { name: /^Friend of frogs/ }).click();
+        const pop = page.getByRole('dialog', { name: /^Friend of frogs/ });
+        await expect(pop).toContainText('frogs and toads tell you');
+        await expect(pop).not.toContainText('To cast');
+        await waitForSettled(page, 'the power');
+        await sound(page, '.dialog');
+        await save(page, 'pinned-opened', scheme);
       });
 
       test('5. First spells from To finish', async ({ page }) => {
