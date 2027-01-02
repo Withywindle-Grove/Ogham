@@ -7,8 +7,9 @@
 //   3. The GM's step is a tile beside Move on (#2357): it is waited for, and neither it nor Move on is tapped here.
 //   4. A timed wait looks at the page every few ms, so a result is timed when it comes and not up to half a second
 //      later (Playwright's waitFor looks only every 500 ms); a look that fails is not an answer; what never comes is null.
+//   5. A tap whose result is that something leaves (a status removed) is timed until it has left (#916).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LOOK_EVERY_MS, openStep, REOPEN, seenAt, timeReopens } from './perf-shown.mjs';
+import { LOOK_EVERY_MS, openStep, REOPEN, seenAt, timeReopens, timeTap } from './perf-shown.mjs';
 
 /** A stand-in page: taps are noted in `taps` as "menu" or "row:<words>"; a mark shows or not as the test says. */
 function stagePage(taps, { early = false } = {}) {
@@ -77,6 +78,20 @@ describe('when a result is seen (seenAt)', () => {
     expect(seen).toBeLessThanOrEqual(400 + LOOK_EVERY_MS);
     vi.setSystemTime(0);
     expect(await timed(() => false, { timeout: 900 })).toBeNull();
+  });
+
+  // Purpose 5.
+  it('times a tap whose result is that its mark leaves', async () => {
+    let tappedAt = null;
+    // The mark stands until 200 ms after the tap.
+    const mark = { filter: () => mark, first: () => mark, isVisible: async () => tappedAt === null || Date.now() < tappedAt + 200 };
+    const page = { evaluate: async () => undefined };
+    const step = { step: 'remove-status', words: 'Remove a status', kind: 'tap', device: 'player-1', screen: 'player-tab' };
+    const run = timeTap(page, async () => void (tappedAt = Date.now()), [{ mark, gone: true, step }]);
+    await vi.advanceTimersByTimeAsync(2_000);
+    const [shown] = await run;
+    expect(shown.ms).toBeGreaterThanOrEqual(200);
+    expect(shown.ms).toBeLessThanOrEqual(200 + LOOK_EVERY_MS);
   });
 });
 

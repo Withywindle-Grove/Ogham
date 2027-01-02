@@ -233,18 +233,17 @@ export const TIMED_STEPS = [
   ...['gm-scene', 'players-scene', 'player-tab', 'pack-tab'].map((screen) => `reopen.reopen.${screen}`),
   // The GM's taps (ST4, #1204; #1687; scripts/perf-encounter.mjs): "Show players", a reveal taken back, a timer started.
   ...['reveal', 'take-back', 'timer'].map((step) => `${step}.tap.gm-scene`),
+  // One tap of each group the device copy shows at once (#916; scripts/perf-taps.mjs); DC4's is the GM's Next turn.
+  ...['undo-spend', 'give-coin', 'item-count', 'use-charge'].map((step) => `${step}.tap.pack-tab`), 'remove-status.tap.player-tab',
 ];
 
 /**
  * Steps not yet built to meet their budget, each with the ticket that will meet it (spd-2). This list only shrinks: a
  * step comes off when its ticket meets the budget, and the test in scripts/perf-count.test.mjs names each entry, so a
  * new one cannot come in unseen. A step over budget that is not listed fails the gate.
- * - Next turn on a players' Scene (#1209, after #1205); the GM's encounter taps, never shown to the run yet (#1270).
+ * - Next turn on a players' Scene (#1209, after #1205).
  */
-export const OWED_STEPS = {
-  'next-turn.change.players-scene': '#1209',
-  'reveal.tap.gm-scene': '#1270', 'take-back.tap.gm-scene': '#1270',
-};
+export const OWED_STEPS = { 'next-turn.change.players-scene': '#1209' };
 
 /** A timed step's id from its measure. */
 export const stepId = ({ step, kind, screen }) => `${step}.${kind}.${screen}`;

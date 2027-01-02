@@ -457,8 +457,6 @@ describe('the speed budgets (spd-2, ST1 #1198)', () => {
   it('names every owed step and its ticket', () => {
     expect(OWED_STEPS).toEqual({
       'next-turn.change.players-scene': '#1209',
-      'reveal.tap.gm-scene': '#1270',
-      'take-back.tap.gm-scene': '#1270',
     });
     for (const [id, ticket] of Object.entries(OWED_STEPS)) {
       expect(TIMED_STEPS).toContain(id);
@@ -509,7 +507,7 @@ describe('the speed budgets (spd-2, ST1 #1198)', () => {
     const counts = result({ turn: 2, move: 2 });
     expect(allFails({ ...counts, shown: [notTimed('timer', 'tap', 'gm-scene')], timeGated: true }, [])).toEqual(['gm (gm-scene): timer, the tap, not shown: not timed, and the run is meant to time it (fix the run’s mark, or list it as owed)']);
     expect(allFails({ ...counts, shown: [notTimed('next-turn', 'change', 'players-scene')], timeGated: true }, [])).toEqual([]);
-    expect(allFails({ ...counts, shown: [notTimed('reveal', 'tap', 'gm-scene')], timeGated: true }, [])).toEqual([]);
+    expect(allFails({ ...counts, shown: [notTimed('reveal', 'tap', 'gm-scene')], timeGated: true }, [])).toHaveLength(1);
     expect(allFails({ ...counts, shown: [notTimed('wander', 'tap', 'gm-scene')], timeGated: true }, [])).toEqual([]);
     expect(allFails({ ...counts, shown: [notTimed('reveal', 'tap', 'gm-scene')], timeGated: false }, [])).toEqual([]);
   });

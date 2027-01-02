@@ -10,12 +10,14 @@
 //   5b. A request the database never answers leaves the step not timed, saying why.
 //   6. A Timers sheet that cannot be opened leaves the step not timed, saying why, and stops nothing else (#1687).
 //   7. A step left untimed keeps a picture and the page's text for CI to upload; a page that fails does not stop the run.
+//   8. The hit the run puts in holds its row's words, though the database empties a new record's row (#1270); one that
+//      does not hold them stops the run, saying so.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { TIMED_STEPS } from './perf-count.mjs';
-import { saveUntimed, timeEncounterTaps, timeGmTimer, UNTIMED_TAPS } from './perf-encounter.mjs';
+import { ENCOUNTER_ROW, encounterWaiting, saveUntimed, timeEncounterTaps, timeGmTimer, UNTIMED_TAPS } from './perf-encounter.mjs';
 import { SHOWN_LIMIT_MS } from './perf-shown.mjs';
 
 /** A stand-in locator: a click that works or fails, a mark that shows or not. */
@@ -68,6 +70,49 @@ describe('a step left untimed keeps its picture and text (retro of speed at the 
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+/**
+ * A stand-in for the secret key's writes, with the one rule of the database this needs: a new check's row is emptied
+ * (private.check_result_rules). `keeps` false: a later change of it is lost too.
+ */
+function stageAdmin(tables, { keeps = true } = {}) {
+  const from = (table) => {
+    let row = table === 'expeditions' ? { id: 'trip' } : null;
+    const query = {
+      insert: (values) => {
+        row = { id: `${table}-1`, ...values, ...(table === 'check_results' ? { row_text: null } : {}) };
+        (tables[table] ??= []).push(row);
+        return query;
+      },
+      update: (patch) => {
+        row = tables[table][0];
+        if (keeps) Object.assign(row, patch);
+        return query;
+      },
+      then: (done, fail) => Promise.resolve({ data: row, error: null }).then(done, fail),
+    };
+    for (const step of ['select', 'eq', 'is', 'limit', 'single']) query[step] = () => query;
+    return query;
+  };
+  return { from };
+}
+
+describe('the hit the run puts on the GM’s Scene (#1270)', () => {
+  const world = (admin) => ({ admin, campaignId: 'muster', people: [{ id: 'priya' }] });
+
+  // Purpose 8.
+  it('holds its row’s words, by which the run finds its card, and waits on the expedition', async () => {
+    const tables = {};
+    await encounterWaiting(world(stageAdmin(tables)));
+    expect(tables.check_results).toMatchObject([{ outcome: 'hit', row_text: ENCOUNTER_ROW }]);
+    expect(tables.waiting_encounters).toMatchObject([{ check_result_id: 'check_results-1', expedition_id: 'trip' }]);
+  });
+
+  // Purpose 8.
+  it('stops, saying so, when the words are not kept', async () => {
+    await expect(encounterWaiting(world(stageAdmin({}, { keeps: false })))).rejects.toThrow(/the card would not be found/);
   });
 });
 

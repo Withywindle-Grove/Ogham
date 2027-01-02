@@ -40,8 +40,8 @@ export async function seenAt(locator, { timeout = SHOWN_LIMIT_MS, gone = false }
   }
 }
 
-/** When `locator`'s first visible match is on screen; null when it is not within SHOWN_LIMIT_MS. */
-const shownAt = (locator) => seenAt(locator.filter({ visible: true }).first());
+/** When `locator`'s first visible match is on screen (or, with `gone`, when none is left); null when that is not within SHOWN_LIMIT_MS. */
+const shownAt = (locator, gone = false) => seenAt(locator.filter({ visible: true }).first(), { gone });
 
 /** Notes, in the page, the time of its next click (the capture phase: before the app's own handler runs). */
 const armTap = (page) =>
@@ -90,11 +90,12 @@ export const REOPEN = {
 };
 
 /**
- * Taps `tap` on `page` and times its result: `watched` is each device to time, with its mark and its measure's fields.
+ * Taps `tap` on `page` and times its result: `watched` is each device to time, with its mark (`gone`: the mark leaves, as
+ * a status removed does) and its measure's fields.
  * The marks are watched before the tap, so a result that comes at once is seen. Returns the measures.
  */
 export async function timeTap(page, tap, watched) {
-  const seen = watched.map(({ mark }) => shownAt(mark));
+  const seen = watched.map(({ mark, gone }) => shownAt(mark, gone));
   await armTap(page);
   const before = Date.now();
   await tap();

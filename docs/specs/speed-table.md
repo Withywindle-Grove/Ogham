@@ -96,7 +96,7 @@ The bigger database is held until the other changes are made. The game of Sunday
 - The request counter's run adds a fixed delay to each request to the database (150 ms, about the measured round trip of 0.13 s plus the database's time), so a chain of round trips shows as time.
 - It times, for each step it runs, the moment the result is on screen: a tap on the tapper's device; another person's change on each other device; an open after the first.
 - Budgets: tap 0.1 s, another person's change 0.5 s, open after the first 0.3 s. A step over its budget fails the gate, with the step, the device and the time in the report.
-- A step not yet built to meet its budget is listed by name as owed, with the ticket that will meet it; the gate fails on a step that is neither met nor listed. The list only shrinks. (Built: it grew by two, the GM's encounter taps under #1270, ruled by Francis on 13 Dec; see the departures.)
+- A step not yet built to meet its budget is listed by name as owed, with the ticket that will meet it; the gate fails on a step that is neither met nor listed. The list only shrinks. (Built: it grew by two, the GM's encounter taps under #1270, ruled by Francis on 13 Dec; see the departures. Both came off with #1270.)
 - The GM's device joins the request count gate at its measured figure (after stage 0a).
 - Technical; no visible change; no migration.
 
