@@ -146,7 +146,8 @@ export function resolveMerged(text) {
 function git(args, encoding = 'utf8') {
   const r = spawnSync('git', args, { encoding, maxBuffer: MAX_OUTPUT });
   // A git that could not run, or was stopped at the limit, says nothing on stderr: Node's own error says why.
-  if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.error?.message ?? String(r.stderr).trim()}`);
+  // Output past the limit can come with status 0, cut short: `error` tells it (#2860).
+  if (r.error || r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.error?.message ?? String(r.stderr).trim()}`);
   return r.stdout;
 }
 
@@ -161,7 +162,7 @@ export function mergeFile(path) {
     writeFileSync(theirs, stage(3));
     const merged = spawnSync('git', ['merge-file', '-p', '--diff3', `--marker-size=${MARKER}`, ours, base, theirs], { encoding: 'utf8', maxBuffer: MAX_OUTPUT });
     // Its status is the number of conflicts, capped at 127; an error is 255 (or null when killed): nothing is written.
-    if (merged.status === null || merged.status > 127 || typeof merged.stdout !== 'string') {
+    if (merged.error || merged.status === null || merged.status > 127 || typeof merged.stdout !== 'string') {
       throw new Error(`git merge-file failed on ${path}: ${merged.error?.message ?? String(merged.stderr ?? '').trim()}`);
     }
     const got = resolveMerged(merged.stdout);

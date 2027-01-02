@@ -33,6 +33,15 @@ describe('the applied-migration lock', () => {
     expect(decide({}, isOnMain)).toBeNull();
   });
 
+  // Purpose: a local database's throwaway copy of a migration may be edited; the real file by way of that folder may not.
+  it('lets an edit to a local database copy through (#1950)', () => {
+    const copy = '/repo/.local-db/slot-1/supabase/migrations/20261020000000_first.sql';
+    expect(decide(edit(copy), isOnMain)).toBeNull();
+    expect(decide(edit(copy.replace(/\//g, '\\')), isOnMain)).toBeNull();
+    expect(decide(edit('/repo/.local-db/slot-1/../../supabase/migrations/20261020000000_first.sql'), isOnMain)).toMatch(/already on main/);
+    expect(decide(edit('/repo/local-db/slot-1/supabase/migrations/20261020000000_first.sql'), isOnMain)).toMatch(/already on main/);
+  });
+
   // Purpose: when git can't say what main holds, the edit is blocked, and the message says what to run.
   it('blocks an edit when git gives no answer', () => {
     expect(decide(edit('/repo/supabase/migrations/20261099000000_new.sql'), () => undefined)).toMatch(/git fetch origin main/);
@@ -87,6 +96,29 @@ describe('the lock against shell commands', () => {
     'rm notes.txt',
   ])('lets %s through', (command) => {
     expect(shell(command)).toBeNull();
+  });
+
+  // Purpose: the copies a local database is built from (.local-db/slot-N/) are throwaway, so a shell may change them (#1950).
+  it.each([
+    `sed -i s/a/b/ .local-db/slot-1/${OLD}`,
+    `rm .local-db/slot-1/${OLD}`,
+    'rm -r .local-db/slot-1/supabase/migrations',
+    `node -e "fs.writeFileSync('.local-db/slot-1/${OLD}', '')"`,
+  ])('lets %s through: a throwaway copy', (command) => {
+    expect(shell(command)).toBeNull();
+  });
+
+  // Purpose: a copy named beside the real file, or a path that only passes through the copies' folder, frees nothing.
+  it.each([
+    `rm .local-db/slot-1/${OLD} ${OLD}`,
+    `rm .local-db/slot-1/../../${OLD}`,
+    `rm .local-db/slot-1/${OLD} && rm -r supabase/migrations`,
+    `cp ${NEW} ${OLD} && cd .local-db/slot-1`,
+    `cd .local-db/slot-1 && rm ${OLD}`, // The change of folder may fail: every folder named so far counts.
+    `node -e "fs.copyFileSync('.local-db/slot-1/${OLD}', '${OLD}')"`,
+    `node -e "fs.writeFileSync('.local-db/slot-1/../../${OLD}', '')"`,
+  ])('still blocks %s', (command) => {
+    expect(shell(command)).toMatch(/already on main/);
   });
 
   // Purpose: when git can answer from no folder, the write is blocked, and the message does not claim that main has the file.

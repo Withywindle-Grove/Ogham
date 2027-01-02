@@ -6,7 +6,7 @@
 //   reset   copies the migrations again and rebuilds the database from them (after a migration changed).
 //   stop    stops the stack, throws its data away, and removes .env.test.local.
 //   status  says whether the slot's stack runs; never prints its keys.
-// Needs Docker running; on a cloud machine `start` starts it (its lines go to .local-db/dockerd.log). Never touches the test project or the main project: it only starts containers on this
+// Needs Docker running; on a cloud machine `start` and `reset` start it (its lines go to .local-db/dockerd.log). Never touches the test project or the main project: it only starts containers on this
 // computer. One slot per worktree; two worktrees on the same slot would share one database.
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -86,6 +86,7 @@ if (action === 'start') {
   writeEnv(slot, port);
   console.log(`Ready. ${ENV_FILE} points npm run test:db at slot ${slot}. Stop it with npm run db:local -- stop --slot ${slot}.`);
 } else if (action === 'reset') {
+  startDocker(); // A restarted cloud machine has Docker stopped (#1950).
   const port = prepare(slot);
   if (run(cliArgs('reset', slot)).status !== 0) fail('the reset failed (the lines above say why).');
   writeEnv(slot, port);

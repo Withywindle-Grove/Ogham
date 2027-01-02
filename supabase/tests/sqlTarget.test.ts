@@ -30,7 +30,16 @@ describe('sqlTarget', () => {
   it("uses the test project's own database address, never the main project's (purpose 4)", () => {
     const db = 'postgresql://postgres.inventedref:pw@aws-0-invented.pooler.supabase.com:5432/postgres';
     expect(sqlTarget({ VITE_SUPABASE_URL: 'https://inventedref.supabase.co', SUPABASE_TEST_DB_URL: db }, false)).toEqual(['--db-url', db]);
-    expect(() => sqlTarget({ VITE_SUPABASE_URL: `https://${MAIN_PROJECT_REF}.supabase.co`, SUPABASE_TEST_DB_URL: db })).toThrow(/main project/);
+    expect(() => sqlTarget({ VITE_SUPABASE_URL: `https://${MAIN_PROJECT_REF}.supabase.co`, SUPABASE_TEST_DB_URL: db }, false)).toThrow(/main project/);
+  });
+
+  // In a cloud thread the fix is never an address to fill in, so no message asks for one (#1950).
+  it('says in a cloud thread to start a database there, whatever is missing (purpose 5)', () => {
+    const api = 'https://inventedref.supabase.co';
+    for (const env of [{}, { VITE_SUPABASE_URL: api }, { VITE_SUPABASE_URL: api, SUPABASE_TEST_DB_URL: 'postgresql://postgres.other:pw@example.com:5432/postgres' }]) {
+      expect(() => sqlTarget(env, true)).toThrow(/npm run db:local -- start/);
+    }
+    expect(() => sqlTarget({}, false)).toThrow(/needs VITE_SUPABASE_URL/);
   });
 
   it('stops on the test project in a cloud thread, and still takes a local database there (purpose 5)', () => {

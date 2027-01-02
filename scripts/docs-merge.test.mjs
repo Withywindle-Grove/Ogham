@@ -126,7 +126,7 @@ describe.skipIf(process.platform === 'win32')('npm run docs:merge in a repositor
     const text = readFileSync(file, 'utf8');
     expect(text).toContain('| Lantern oil | a flask |');
     expect(text).toContain('| Lamp wick | a spare |');
-    expect(text).toContain(long);
+    expect(text.split(long)).toHaveLength(2); // Once: a row kept from both sides would stand twice.
     expect(text.endsWith('The end.\n')).toBe(true);
     expect(git('diff', '--name-only', '--diff-filter=U').stdout.trim()).toBe('');
   });
