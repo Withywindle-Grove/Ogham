@@ -252,7 +252,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   );
 
   // Out of the town, on the GM's word: Relocate at a place read ahead, which asks the turns first, or the caller's ask.
-  const relocate = useTownRelocate({ db, user, campaignId: campaign.id, expeditionId, group, groupLabel, away, placeId: place?.id ?? null, night, coming, units, places: packPlaces, chain: reads.chain, entries: cardLines?.read ?? null, move: actions.move, explain: blocked.explain, onChanged });
+  const relocate = useTownRelocate({ db, user, campaignId: campaign.id, expeditionId, group, groupLabel, away, placeId: place?.id ?? null, night, coming, units, places: packPlaces, chain: reads.chain, regionalTables, entries: cardLines?.read ?? null, move: actions.move, explain: blocked.explain, onChanged });
   const moveTo = (at: PackPlace, ask: string | null = null) => actions.move({ kind: 'pack', place: at }, undefined, ask);
   const moveNoTime = async (to: MoveRequest['to'], openLock: () => Promise<boolean>, ask: string | null = null): Promise<boolean> => {
     const far = placeAt(to);

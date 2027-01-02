@@ -93,6 +93,19 @@ export const scenarios: Scenario[] = [
       expect(await high.book(), ctx.side).toEqual(['dim-lamp', 'heron-eye']);
     },
   },
+  // The screen and the stand-in hold each spell level to its own count; the database holds the total at each level or above
+  // (docs/health/fakedb-drift.md, #2803). What both sides must say is here.
+  {
+    says: 'a class whose book counts new spells by spell level is owed those of each level, and no more',
+    mirrors,
+    async run(ctx) {
+      const k = await keeper(ctx, 'climbs', { level: 3 });
+      expect(await k.spells('dim-lamp', 'fog-bell', 'tar-hand', 'heron-eye'), `one too many (${ctx.side})`).toBe(NOT_OWED);
+      expect(await k.spells('dim-lamp', 'fog-bell', 'heron-eye'), ctx.side).toBe('picked');
+      expect(await k.book(), ctx.side).toEqual(['dim-lamp', 'fog-bell', 'heron-eye']);
+      expect(await k.spells('long-dusk'), `nothing is owed after (${ctx.side})`).toBe(NOT_OWED);
+    },
+  },
   {
     says: "powers known by level are picked up to their number, also when one is known already, and a rule switched on later owes them",
     mirrors,

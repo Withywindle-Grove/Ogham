@@ -42,6 +42,8 @@ const pack = ({ patches = [] }: NewPicksParts) => ({
     klass('lamps', { type: 'known', listId: 'lamp-lore', firstSpells: { choose: 2 } }),
     // The same, and one more at level 3, from the levels cast then.
     klass('learns', { type: 'known', listId: 'lamp-lore', firstSpells: { choose: 1 }, learnByLevel: [{ level: 3, count: 1 }] }),
+    // Its book counts the new spells of each spell level (#2631): at level 3 as many as its spells a day rise, one of each.
+    klass('climbs', { type: 'known', listId: 'lamp-lore', firstSpells: { choose: 1 }, learnByLevel: [{ level: 3, count: 2 }] }),
     klass('powers', { listId: 'moss-knacks', known: { listLevel: 1, memorise: 'all', byLevel: [{ level: 1, count: 2 }] } }),
     klass('switched', { type: 'known', listId: 'lamp-lore', known: { option: 'deep-lore=on', memorise: 'all', byLevel: [{ level: 1, count: 1 }, { level: 3, count: 2 }] } }),
     // First spells by a field that no function knows yet.
