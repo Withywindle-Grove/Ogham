@@ -378,10 +378,11 @@ describe('the row a command wrote (FX3-15, #866)', () => {
     wrote: (_input: object, answer) => (answer.row === null ? null : { table: 'shop_stock', id: answer.row }),
   });
 
-  // Purpose: an Undo can take back exactly what the command changed, because the command's answer names that row.
+  // Purpose: an Undo can take back exactly what the command changed, because the command's answer names that row and the
+  // request that changed it (std-49: an older toast's Undo takes back its own change, not the row's newest).
   it('a command that declares its row answers it with its result', async () => {
     const result = await runCommand(registryWith(markRope), untouchable, player, markRope, { lineId: 'line-rope' });
-    expect(result).toEqual({ ok: true, value: 'marked line-rope', target: { table: 'inventory_lines', id: 'line-rope' } });
+    expect(result).toEqual({ ok: true, value: 'marked line-rope', target: { table: 'inventory_lines', id: 'line-rope', request: expect.stringMatching(/./) as string } });
   });
 
   // Purpose: a command that changed no row says so plainly (null), never with an empty id.

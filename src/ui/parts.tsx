@@ -1,6 +1,6 @@
 // Small shared parts from the component inventory (docs/06 "Components"; conventions ruled 2026-10-25). Each is
 // built once here and composed by screens; the gallery (gallery.html) shows every one in every state.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useTabState } from './tabShown.ts';
 import { flushSync } from 'react-dom';
 import './parts.css';
@@ -931,12 +931,12 @@ function linesOf(words: HTMLElement): number {
 type Hold = 'pointer' | 'finger' | 'focus';
 
 /**
- * The toast (one at a time, above the tab bar; la-6, 79-8 T1): a light card, a mark in a small disc, what happened in
+ * One toast (it stands in `ToastHost`'s stack, above the tab bar; la-6, 79-8 T1): a light card, a mark in a small disc, what happened in
  * bold and a muted line under it, Undo or the toast's action as a small button, and a draining bar. It lasts 3 seconds
  * (an error over two lines 6, never more) and holds while a mouse pointer is over it, a finger is down on its body, or
- * focus is inside it, going on with the time left (page 92 part 2, ⚑ 8; tr-15, tr-22). Any tap elsewhere, or a swipe
- * on it, closes it at once (⚑ 9); the tap elsewhere still does what it does. No close ✕ (tr-8). Under reduced motion
- * the bar holds still and fades over the toast's time (tr-10).
+ * focus is inside it, going on with the time left (page 92 part 2, ⚑ 8; tr-15, tr-22). A swipe on it closes it at once
+ * (⚑ 9); a tap elsewhere does not (std-49). No close ✕ (tr-8). Under reduced motion the bar holds still and fades over
+ * the toast's time (tr-10).
  */
 export function Toast({
   text,
@@ -947,8 +947,20 @@ export function Toast({
   error = false,
   warning,
   detail,
+  waits = false,
+  onHeld,
+  behind = 0,
+  rises = false,
 }: {
   text: string;
+  /** Its time and its bar stand still, as when it is held: its stack is spread, or another toast of it is held (std-49). */
+  waits?: boolean;
+  /** Told when a pointer, a finger or the focus starts or ends to hold it. */
+  onHeld?: (held: boolean) => void;
+  /** How many toasts lie in front of it in its stack (std-49). */
+  behind?: number;
+  /** It comes up into its place (the stack's, never a toast shown alone by a page). */
+  rises?: boolean;
   /** The **second line** (pp-33; la-6): a muted line under the words, saying where or to whom (the split after damage). */
   detail?: string;
   /** The **warning** variant (K12, PK4b): a line of its own under the words, the warning sign first ("Over the limit: …"). */
@@ -966,21 +978,14 @@ export function Toast({
   error?: boolean;
 }) {
   const words = useRef<HTMLSpanElement>(null);
-  const card = useRef<HTMLDivElement>(null);
   const pressedAt = useRef<{ x: number; y: number } | null>(null);
-  // Any tap elsewhere closes it (page 92 part 2, ⚑ 9); the tap is not taken from the page.
-  useEffect(() => {
-    const press = (e: PointerEvent) => {
-      if (e.target instanceof Node && card.current?.contains(e.target)) return;
-      onDone();
-    };
-    document.addEventListener('pointerdown', press, true);
-    return () => document.removeEventListener('pointerdown', press, true);
-  }, [onDone]);
   // The seconds are fixed when the toast appears (tr-16): the lines are counted once, before the timer starts.
   const [time, setTime] = useState<number | null>(null);
   const [holds, setHolds] = useState<ReadonlySet<Hold>>(() => new Set());
-  const held = holds.size > 0;
+  const own = holds.size > 0;
+  const held = own || waits;
+  const tellHeld = useEffectEvent((on: boolean) => onHeld?.(on));
+  useEffect(() => tellHeld(own), [own]);
   const left = useRef(0);
   useLayoutEffect(() => {
     const total = toastSeconds({ lines: words.current ? linesOf(words.current) : 0, error, seconds });
@@ -1008,13 +1013,12 @@ export function Toast({
       return next;
     });
   const onButton = (target: EventTarget) => target instanceof Element && target.closest('button') !== null;
-  const style = time === null ? undefined : ({ '--toast-time': `${time}s` } as CSSProperties);
+  const style = time === null ? undefined : ({ '--toast-time': `${time}s`, ...(behind > 0 ? { '--toast-at': behind } : {}) } as CSSProperties);
   const mark = error ? 'error' : warning ? 'warning' : 'done';
   const button = 'button-secondary button-secondary--small toast__undo';
   return (
     <div
-      ref={card}
-      className={`toast${error ? ' toast--error' : ''}${held ? ' toast--held' : ''}`}
+      className={`toast${error ? ' toast--error' : ''}${held ? ' toast--held' : ''}${behind > 0 ? ' toast--behind' : ''}${rises ? ' toast--rises' : ''}`}
       role={error ? 'alert' : 'status'}
       style={style}
       onPointerEnter={(e) => e.pointerType === 'mouse' && hold('pointer', true)}

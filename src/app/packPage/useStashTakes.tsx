@@ -90,11 +90,11 @@ export function useStashTakes({
     })();
   }
 
-  /** `from`: the lines before this take, for the load it leaves. */
-  function say(id: number, line: InventoryLine, qty: number, from: readonly InventoryLine[] = settled): number {
+  /** `from`: the lines before this take, for the load it leaves. `instead`: the toast of the taps it goes on from. */
+  function say(id: number, line: InventoryLine, qty: number, from: readonly InventoryLine[] = settled, instead?: number): number {
     if (!taker) return 0;
     const said = takeToast(taker.name, line, qty, loadWith(without(from, line.id, qty)));
-    return swap.show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), onUndo: () => undo(id) });
+    return swap.show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), onUndo: () => undo(id) }, instead);
   }
 
   function send(id: number, line: InventoryLine, qty: number, toastId: number) {
@@ -121,7 +121,7 @@ export function useStashTakes({
     const line = read(burst.lineId);
     if (!line) return swap.turn(burst.toastId, { text: STALE_WORDS, error: true });
     const qty = Math.min(burst.qty, line.qty);
-    send(burst.id, line, qty, qty === burst.qty ? burst.toastId : say(burst.id, line, qty));
+    send(burst.id, line, qty, qty === burst.qty ? burst.toastId : say(burst.id, line, qty, settled, burst.toastId));
   }
 
   const next = () => (lastId.current += 1);
@@ -134,7 +134,7 @@ export function useStashTakes({
     if (!same) flush();
     const id = same?.id ?? next();
     const qty = (same?.qty ?? 0) + 1;
-    setBurst({ id, lineId: line.id, qty, toastId: say(id, line, qty, same ? settled : shown) });
+    setBurst({ id, lineId: line.id, qty, toastId: say(id, line, qty, same ? settled : shown, same?.toastId) });
   }
 
   /** Take in the thing's pop-up: this many at once; a container goes with all in it. */

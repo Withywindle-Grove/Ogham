@@ -125,6 +125,7 @@ export function HpInPlace({
   // recommended", 18 Dec): its write's event, for that Undo, and the toast's id, so a refusal turns it (pst-1).
   type Burst = { start: number; startBonus: number; kept: BonusHp | null; unread: boolean; bonusMoved: boolean; timer: ReturnType<typeof setTimeout>; sent?: Promise<boolean>; target?: ChangeTarget | null; eventId?: string | null; toastId?: number; onCopy?: boolean };
   const burstRef = useRef<Burst | null>(null);
+  const lastToast = useRef<number | undefined>(undefined);
   // Writes on their way (fix-hp-remount-race): while one is, the figure shown is newer than the character passed in.
   const outRef = useRef(0);
   const [wentBack, setWentBack] = useState(0); // A write went back: the figure read while it was out shows (⚑ 1 of #886).
@@ -226,7 +227,10 @@ export function HpInPlace({
     // way back. Once + has given the points back, the toast goes: its words are no longer so.
     if (next.bonus >= startBonus) return void (pending?.toastId !== undefined && swap.take(pending.toastId));
     const words = burstWordsWithBonus({ name: character.name, start: { hp: start, bonus: startBonus }, now: next, max, downAt, step: by });
-    mine.toastId = swap.show({ text: words.text, ...(words.split ? { detail: words.split } : {}), onUndo: () => undoBonusBurst(mine) });
+    // One toast for this box's taps: the burst's words anew, and a new burst in the place of the one before it, whose Undo
+    // would put the figure back under this one (std-49).
+    mine.toastId = swap.show({ text: words.text, ...(words.split ? { detail: words.split } : {}), onUndo: () => undoBonusBurst(mine) }, lastToast.current);
+    lastToast.current = mine.toastId;
   }
 
   /**

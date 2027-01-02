@@ -1,8 +1,9 @@
-// The app's one toast (docs/06 "Toasts with Undo"; ruled 2026-10-25, la-6): one at a time, above the tab bar, 3 seconds
-// with a draining bar and Undo (page 92 part 2, ⚑ 8), held while a pointer, a finger or focus is on it (tr-15), closed
-// at once by a tap elsewhere or a swipe on it (⚑ 9). Any screen shows one
-// through useToast(); a new toast replaces the one showing, held or not (tr-7).
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+// The app's toasts (docs/06 "Toasts with Undo"; ruled 2026-10-25, la-6): a stack of up to three above the tab bar, the
+// newest in front (std-49, frame 125-8). Each has its own 3 seconds with a draining bar, and Undo (page 92 part 2, ⚑ 8);
+// all of them wait while the stack is spread, or while a pointer, a finger or focus is on one (tr-15). A tap on a stack
+// spreads it; a tap elsewhere folds it and closes none; a swipe on a toast closes that one (⚑ 9). Any screen shows one
+// through useToast(); a fourth sends the oldest away, and the log keeps its Undo.
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { SHEET_PHONE } from './Dialog.tsx';
 import { Toast } from './parts.tsx';
 import './bookFaces.css';
@@ -23,17 +24,18 @@ export interface ToastRequest {
   book?: boolean;
 }
 
-type Show = (toast: ToastRequest) => void;
+export type Show = (toast: ToastRequest) => void;
 
 /**
- * For a waiting word ("Checking for a new version…", AppUpdate.tsx) and its answer, acting only on that toast by its
- * id: `show` shows it and gives back its id; `take` takes it down if it is still showing; `replace` puts the answer in
- * its place, or shows the answer if no toast is showing, and drops it if another toast has taken over (never knocking
- * out another toast's Undo). `turn` is a tap's refusal (pst-1, perf P7b): in its toast's place while that toast shows,
- * else a fresh toast, whatever shows (the toast that said the tap has gone; the refusal is not dropped).
+ * For a toast that changes while it stands, by its id. `show` shows one and gives back its id; with `instead`, in that
+ * toast's place where it still stands (a burst of taps: one toast, its words anew). `take` takes one down if it still
+ * stands. `replace`, for a waiting word ("Checking for a new version…", AppUpdate.tsx) and its answer: the answer in its
+ * place; gone by then, as a new toast, but never by sending another's Undo away. `turn` is a tap's refusal (pst-1, perf
+ * P7b): in its toast's place while that stands, else a fresh toast. What `show` or `turn` puts there is the newest, in front;
+ * what `replace` puts there stays where it stood, so an answer never comes before a newer toast's Undo.
  */
 interface Swap {
-  show: (toast: ToastRequest) => number;
+  show: (toast: ToastRequest, instead?: number) => number;
   take: (id: number) => void;
   replace: (id: number, toast: ToastRequest) => void;
   turn: (id: number, toast: ToastRequest) => void;
@@ -59,7 +61,7 @@ export function BookToasts({ children }: { children: ReactNode }) {
   // A tap's toast and its turn (useToastSwap) in the book's faces too.
   const swapInBook = useMemo<Swap>(
     () => ({
-      show: (toast) => swap.show({ ...toast, book: true }),
+      show: (toast, instead) => swap.show({ ...toast, book: true }, instead),
       take: swap.take,
       replace: (id, toast) => swap.replace(id, { ...toast, book: true }),
       turn: (id, toast) => swap.turn(id, { ...toast, book: true }),
@@ -118,20 +120,58 @@ export function NoticeToast({ message }: { message: string | null | undefined })
  */
 const overNewLook = () => [...document.querySelectorAll('.top-row.book-faces')].some((row) => row.closest('[hidden]') === null);
 
+/** How many toasts stand at once (std-49). */
+const STACK = 3;
+
+/** How long after an Undo a tap on a toast that stood behind it is the same double tap, not a second Undo. */
+const DOUBLE_TAP_MS = 300;
+
+interface Standing extends ToastRequest {
+  id: number;
+  rises: boolean;
+}
+
+interface Stack {
+  /** The newest first. */
+  toasts: readonly Standing[];
+  spread: boolean;
+}
+
+/** The stack with these toasts: one alone is never spread. */
+const stackOf = (toasts: readonly Standing[], spread: boolean): Stack => ({ toasts, spread: spread && toasts.length > 1 });
+
+const withNewest = (was: Stack, toast: ToastRequest, id: number, instead?: number): Stack => {
+  const inFront = instead !== undefined && was.toasts[0]?.id === instead;
+  return stackOf([{ ...toast, id, rises: !inFront }, ...was.toasts.filter((t) => t.id !== instead)].slice(0, STACK), was.spread);
+};
+
+/** How far down a toast is drawn from its own place now: it rises into it, and that is no place to measure. */
+function offPlace(toast: Element): number {
+  const moved = window.getComputedStyle(toast).transform;
+  return moved && moved !== 'none' && typeof DOMMatrixReadOnly === 'function' ? new DOMMatrixReadOnly(moved).m42 : 0;
+}
+
+const pixels = (length: string) => parseFloat(length) || 0;
+
 export function ToastHost({ children }: { children: ReactNode }) {
-  const [current, setCurrent] = useState<(ToastRequest & { id: number }) | null>(null);
+  const [{ toasts, spread }, setStack] = useState<Stack>({ toasts: [], spread: false });
+  const [held, setHeld] = useState<readonly number[]>([]);
+  const waits = spread || toasts.some((t) => held.includes(t.id));
   const lastId = useRef(0);
-  const show = useCallback((toast: ToastRequest) => {
+  const show = useCallback((toast: ToastRequest, instead?: number) => {
     lastId.current += 1;
     const id = lastId.current;
-    setCurrent({ ...toast, id });
+    setStack((was) => withNewest(was, toast, id, instead));
     return id;
   }, []);
   // useToast's show returns nothing, so `useEffect(() => show(...))` stays a valid effect.
   const showToast = useCallback<Show>((toast) => {
     show(toast);
   }, [show]);
-  const done = useCallback(() => setCurrent(null), []);
+  const take = useCallback((id: number) => setStack((was) => (was.toasts.some((t) => t.id === id) ? stackOf(was.toasts.filter((t) => t.id !== id), was.spread) : was)), []);
+  const setSpread = useCallback((to: boolean) => setStack((was) => (was.spread === to ? was : stackOf(was.toasts, to))), []);
+  const holds = useCallback((id: number, on: boolean) => setHeld((was) => (was.includes(id) === on ? was : on ? [...was, id] : was.filter((one) => one !== id))), []);
+  const current = toasts[0] ?? null;
   // Over an open pop-up that asks for it (the Reveal pop-up, K22d; pick 10; "What players see"): on a phone, where that
   // pop-up is the sheet from the foot, the toast sits just above the sheet's top edge, so it never covers a row or the
   // foot. The sheet gives up the toast's height at its top (`--toast-above-height`, parts.css), so a sheet at full height
@@ -139,6 +179,42 @@ export function ToastHost({ children }: { children: ReactNode }) {
   // so it doesn't jump back when the toast goes. Elsewhere, and on a tablet, the screen's foot (over the dimmed page,
   // under the centred card).
   const host = useRef<HTMLDivElement>(null);
+  // A tap elsewhere folds a spread stack (std-49); the tap is not taken from the page.
+  useEffect(() => {
+    if (!spread) return;
+    const press = (e: Event) => {
+      if (!(e.target instanceof Node && host.current?.contains(e.target))) setSpread(false);
+    };
+    document.addEventListener('pointerdown', press, true);
+    return () => document.removeEventListener('pointerdown', press, true);
+  }, [spread, setSpread]);
+  /** Where in the stack this part of a toast is: 0 the front one, -1 none. */
+  const placeOf = (target: EventTarget) => (target instanceof Element ? [...(host.current?.children ?? [])].indexOf(target.closest('.toast')!) : -1);
+  // The press began on a button of a toast that lay behind: the focus it takes spreads the stack before the click comes.
+  const pressedBehind = useRef(false);
+  const acted = useRef<{ at: number; stood: readonly number[] }>({ at: 0, stood: [] });
+  const onPress = (e: PointerEvent) => {
+    pressedBehind.current = !spread && placeOf(e.target) > 0;
+  };
+  const onTap = (e: MouseEvent) => {
+    const at = placeOf(e.target);
+    if (at < 0) return;
+    if (!(e.target as Element).closest('button')) return toasts.length > 1 ? setSpread(!spread) : undefined;
+    // In a folded stack only the front one's button acts; on one behind, the tap spreads the stack.
+    const behind = pressedBehind.current || (!spread && at > 0);
+    pressedBehind.current = false;
+    // The second half of a double tap on an Undo lands on the next toast, which moved up under the finger.
+    const again = Date.now() - acted.current.at < DOUBLE_TAP_MS && acted.current.stood.includes(toasts[at]?.id ?? 0);
+    if (!behind && !again) {
+      acted.current = { at: Date.now(), stood: toasts.map((t) => t.id) };
+      // By the keyboard the focus goes with the button, so nothing would fold the rest again.
+      if (e.detail === 0) setSpread(false);
+      return;
+    }
+    e.stopPropagation();
+    if (behind) setSpread(true);
+  };
+  const behind = toasts.length - 1;
   const [lift, setLift] = useState<{ top: number; height: number } | null>(null);
   useLayoutEffect(() => {
     if (!current) return;
@@ -148,7 +224,8 @@ export function ToastHost({ children }: { children: ReactNode }) {
       const asks = card?.classList.contains('dialog--sheet') ? '[data-toast-above]' : null;
       const above = card && asks && window.innerWidth < SHEET_PHONE && card.querySelector(asks);
       const height = above ? (host.current?.firstElementChild?.getBoundingClientRect().height ?? 0) : 0;
-      if (above) card.style.setProperty('--toast-above-height', `${Math.ceil(height)}px`);
+      // The whole folded stack keeps clear of the sheet: the front toast, and the edges of those behind it (std-49).
+      if (above) card.style.setProperty('--toast-above-height', behind > 0 ? `calc(${Math.ceil(height)}px + ${behind} * var(--toast-peek))` : `${Math.ceil(height)}px`);
       // offsetTop, not the box: it leaves out the sheet's rising transform while it opens; read after the room is made.
       const next = above ? { top: card.offsetTop, height } : null;
       setLift((was) => (was?.top === next?.top && was?.height === next?.height ? was : next));
@@ -161,7 +238,7 @@ export function ToastHost({ children }: { children: ReactNode }) {
       watch?.disconnect();
       window.removeEventListener('resize', place);
     };
-  }, [current]);
+  }, [current, behind]);
   // A screen's one accent button that asks for it (`data-toast-clear`: the Pack's Add item, #807; frame 71-A4) is never
   // covered: where the toast in its own place would stand over that button, it stands just above it instead. Read at
   // the toast's own place each time (the rise taken off first), on a scroll, a resize or a change of the page. With a
@@ -175,7 +252,9 @@ export function ToastHost({ children }: { children: ReactNode }) {
       if (!host.current || !toast || host.current.classList.contains('toast-host--lifted')) return setClearTop(null);
       host.current.classList.remove('toast-host--clear');
       host.current.style.removeProperty('--toast-clear-top');
-      const at = toast.getBoundingClientRect();
+      const box = toast.getBoundingClientRect();
+      const off = offPlace(toast);
+      const at = { left: box.left, right: box.right, bottom: box.bottom - off, top: box.top - off - behind * pixels(window.getComputedStyle(document.documentElement).getPropertyValue('--space-2')) };
       const open = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
       const top = open[open.length - 1];
       const under = [...document.querySelectorAll<HTMLElement>('[data-toast-clear]')]
@@ -200,23 +279,45 @@ export function ToastHost({ children }: { children: ReactNode }) {
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [current, lift]);
+  }, [current, behind, lift]);
+  // Each toast's place: one behind is as tall as the front one while the stack is folded, and a spread stack stands each
+  // above the one before it, 8 px apart, moved down where it would leave the window's top (over a sheet on a phone).
+  useLayoutEffect(() => {
+    const el = host.current;
+    if (!el || toasts.length < 2) return;
+    const place = () => {
+      const all = [...el.children] as HTMLElement[];
+      el.classList.add('toast-host--measured');
+      const heights = all.map((one) => one.offsetHeight);
+      el.classList.remove('toast-host--measured');
+      const gap = pixels(window.getComputedStyle(document.documentElement).getPropertyValue('--space-2'));
+      let up = 0;
+      all.forEach((one, i) => {
+        one.style.setProperty('--toast-up', `${up}px`);
+        up += heights[i]! + gap;
+      });
+      el.style.setProperty('--toast-front', `${heights[0]}px`);
+      el.style.setProperty('--toast-down', `${Math.max(0, Math.ceil(up - el.getBoundingClientRect().bottom))}px`);
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [toasts, spread, lift, clearTop]);
   const swap = useMemo<Swap>(
     () => ({
       show,
-      take: (id) => setCurrent((showing) => (showing?.id === id ? null : showing)),
+      take,
       replace: (id, toast) => {
         lastId.current += 1;
-        const next = { ...toast, id: lastId.current };
-        setCurrent((showing) => (showing === null || showing.id === id ? next : showing));
+        const next = lastId.current;
+        setStack((was) => {
+          if (was.toasts.some((t) => t.id === id)) return { ...was, toasts: was.toasts.map((t) => (t.id === id ? { ...toast, id: next, rises: false } : t)) };
+          return was.toasts.length < STACK ? withNewest(was, toast, next) : was;
+        });
       },
-      // One place for a toast: in place and fresh are the same here (a new id, so the error toast keeps its whole time).
-      turn: (_id, toast) => {
-        lastId.current += 1;
-        setCurrent({ ...toast, id: lastId.current });
-      },
+      turn: (id, toast) => void show(toast, id),
     }),
-    [show],
+    [show, take],
   );
   return (
     <ToastContext.Provider value={showToast}>
@@ -226,42 +327,56 @@ export function ToastHost({ children }: { children: ReactNode }) {
       {current && (
         <div
           ref={host}
-          className={`toast-host${lift ? ' toast-host--lifted' : ''}${!lift && clearTop !== null ? ' toast-host--clear' : ''}${current.book || overNewLook() ? ' book-faces' : ''}`}
+          onPointerDownCapture={onPress}
+          onClickCapture={onTap}
+          // By the keyboard: the focus on a toast that lies behind spreads the stack, and leaving the stack folds it.
+          onFocus={(e) => !spread && placeOf(e.target) > 0 && setSpread(true)}
+          onBlur={(e) => !(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) && setSpread(false)}
+          className={`toast-host${spread ? ' toast-host--spread' : ''}${lift ? ' toast-host--lifted' : ''}${!lift && clearTop !== null ? ' toast-host--clear' : ''}${current.book || overNewLook() ? ' book-faces' : ''}`}
           style={
             lift
-              ? ({ '--toast-lift-top': `${lift.top}px`, '--toast-height': `${lift.height}px` } as CSSProperties)
+              ? ({ '--toast-lift-top': `${lift.top}px`, '--toast-height': `${lift.height}px`, '--toast-behind': behind } as CSSProperties)
               : clearTop !== null
                 ? ({ '--toast-clear-top': `${clearTop}px` } as CSSProperties)
                 : undefined
           }
         >
-          <Toast
-            key={current.id}
-            text={current.text}
-            detail={current.detail}
-            warning={current.warning}
-            error={current.error}
-            onDone={done}
-            onUndo={
-              current.onUndo
-                ? () => {
-                    current.onUndo!();
-                    setCurrent(null);
-                  }
-                : undefined
-            }
-            action={
-              current.action
-                ? {
-                    label: current.action.label,
-                    run: () => {
-                      current.action!.run();
-                      setCurrent(null);
-                    },
-                  }
-                : undefined
-            }
-          />
+          {toasts.map((toast, i) => {
+            const { id, onUndo, action } = toast;
+            return (
+              <Toast
+                key={id}
+                text={toast.text}
+                detail={toast.detail}
+                warning={toast.warning}
+                error={toast.error}
+                behind={i}
+                rises={toast.rises}
+                waits={waits}
+                onHeld={(on) => holds(id, on)}
+                onDone={() => take(id)}
+                onUndo={
+                  onUndo
+                    ? () => {
+                        onUndo();
+                        take(id);
+                      }
+                    : undefined
+                }
+                action={
+                  action
+                    ? {
+                        label: action.label,
+                        run: () => {
+                          action.run();
+                          take(id);
+                        },
+                      }
+                    : undefined
+                }
+              />
+            );
+          })}
         </div>
       )}
     </ToastContext.Provider>

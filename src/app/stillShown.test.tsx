@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { loadStillShown } from '../modules/expedition/stillShown.ts';
 import { openTab } from '../testing/playerTabs.ts';
+import { newestUndo } from '../testing/toasts.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { stillSeeWords, whereWords, type StillShown } from './StillShown.tsx';
@@ -286,8 +287,8 @@ describe('the line on the import’s card', () => {
     }
     await waitFor(() => expect(screen.queryByRole('button', { name: LINE })).toBeNull());
     expect(world.tables.place_row_shows.map((s) => s.shown)).toEqual([false, false]);
-    // The Update's own Undo stands on the card; the toast's comes after it.
-    await user.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
+    // The Update's own Undo stands on the card, and the first hiding's toast behind the last one's (std-49).
+    await user.click(newestUndo());
     expect(await screen.findByRole('button', { name: 'Players still see 1 thing that this pack no longer has' })).toBeTruthy();
     expect(world.tables.place_row_shows.filter((s) => s.shown)).toHaveLength(1);
   });

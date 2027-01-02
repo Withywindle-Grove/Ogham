@@ -16,6 +16,7 @@ import { clearCampaignStores } from '../core/campaignStore.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import { loadOpenShop, loadTownShop, merchantShop } from '../modules/requests/townShops.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { newestUndo } from '../testing/toasts.ts';
 import { addTownShops, NETMAKER, STORES, type TownShopOptions, type TownShopWorld } from '../testing/townShopWorld.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
@@ -158,8 +159,7 @@ describe('what the GM changes', () => {
     expect((await rowNow('hand-net'))!.priceSet).toBe(false);
     const toast = await screen.findByText('Hand net has the book’s price again');
     expect(toast).toBeTruthy();
-    const undos = screen.getAllByRole('button', { name: 'Undo' });
-    await user.click(undos[undos.length - 1]!);
+    await user.click(newestUndo());
     expect(await price('Hand net', '3 gp, 5 sp')).toBeTruthy();
   });
 

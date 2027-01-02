@@ -77,7 +77,7 @@ describe('how long a toast lasts', () => {
   });
 });
 
-// Page 92 part 2, ⚑ 9 (2026-12-17): any tap elsewhere, or a swipe on it, closes the toast; it has no close button.
+// A swipe on it closes the toast (page 92 part 2, ⚑ 9, 2026-12-17); a tap elsewhere does not (std-49). No close button.
 describe('how a toast closes early', () => {
   let undone = 0;
   let tapped = 0;
@@ -101,11 +101,11 @@ describe('how a toast closes early', () => {
     );
   };
 
-  // Purpose: a tap anywhere outside the toast closes it at once, and that tap still does what it does.
-  it('closes at a tap elsewhere, and the tap still acts', async () => {
+  // Purpose (std-49): a tap anywhere outside the toast leaves it, with its Undo, and that tap does what it does.
+  it('stays at a tap elsewhere, and the tap acts', async () => {
     start();
     await userEvent.click(screen.getByRole('button', { name: 'Rope, 50 ft' }));
-    expect(toast()).toBeNull();
+    expect(toast()).not.toBeNull();
     expect(tapped).toBe(1);
   });
 
@@ -240,19 +240,26 @@ describe('a held toast', () => {
     expect(toast()).toBeNull();
   });
 
-  // Purpose: a held toast is still replaced by a new one (tr-7), and the new one runs its own 3 seconds, not held.
-  it('is still replaced by a new one, which runs its own 3 seconds', () => {
+  // Purpose (std-49): a new toast lies in front of a held one, and both wait; let go, the new one runs its own 3 seconds
+  // and the held one goes on with the time it had left.
+  it('waits with a new one in front of it, and each goes on with its own time', () => {
     const { rerender } = start();
-    fireEvent.pointerOver(toast(), { pointerType: 'mouse' });
-    at(2000);
+    at(1000);
+    const first = toast();
+    fireEvent.pointerOver(first, { pointerType: 'mouse' });
     rerender(
       <ToastHost>
         <Shows text="Gave 2 rations to Bram" />
       </ToastHost>,
     );
     expect(words().textContent).toBe('Gave 2 rations to Bram');
-    expect(toast().classList.contains('toast--held')).toBe(false);
-    at(2900);
+    expect(toast().classList.contains('toast--held')).toBe(true);
+    at(10000);
+    expect(document.querySelectorAll('.toast')).toHaveLength(2);
+    fireEvent.pointerOut(first, { pointerType: 'mouse' });
+    at(2000);
+    expect(first.isConnected).toBe(false);
+    at(900);
     expect(toast()).not.toBeNull();
     at(100);
     expect(toast()).toBeNull();

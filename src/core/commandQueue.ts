@@ -27,7 +27,7 @@ import { campaignStore } from './campaignStore.ts';
 import type { HeldPrediction, StorePrediction } from './storeHeld.ts';
 import { freshBeforeTap, movedUnder } from './storeCopy.ts';
 import { versionAtSend, versionsAtSend, type LastAnswer } from './tapVersions.ts';
-import { keepTap, showUndoOn, takeShownUndo } from './tapUndo.ts';
+import { keepTap, newestTapOn, showUndoOn, takeShownUndo, type UndoWhere } from './tapUndo.ts';
 import { stale, type CommandResult } from './commands.ts';
 import type { Db } from './supabase.ts';
 
@@ -40,6 +40,8 @@ export interface StoreChange {
   values: string[];
   /** A versioned change: the row whose version it sends (an inventory line's id). */
   versioned?: string;
+  /** The request id it is sent with (runCommand). */
+  request?: string;
   /** What the mapping needs to make the change (the module's own shape). */
   payload: unknown;
 }
@@ -362,9 +364,15 @@ async function takenAway(
  * predicted tap of `kind` on the row or value now. Gives back the change to hand `event.undo` (its input's `shown`), or
  * null (no such tap, no Undo for its group, or no mapping registered): the Undo then runs as before.
  */
-export function showUndo(db: Db, userId: string, campaignId: string, kind: string, where: { row: { table: string; id: string } } | { value: string }): StoreChange | null {
+export function showUndo(db: Db, userId: string, campaignId: string, kind: string, where: UndoWhere): StoreChange | null {
   const queue = queueOf(db, campaignId, false);
   return mapping && queue ? showUndoOn(queue, campaignStore(db, userId, campaignId), mapping, kind, where) : null;
+}
+
+/** The request of this person's newest tap of `kind` shown at once on this value: read at the tap, for its own toast's Undo. */
+export function tapRequest(db: Db, userId: string, campaignId: string, kind: string, value: string): string | undefined {
+  const queue = queueOf(db, campaignId, false);
+  return mapping && queue ? newestTapOn(queue, campaignStore(db, userId, campaignId), mapping, kind, { value })?.change.request : undefined;
 }
 
 /** When the oldest tap still waiting on this value was made (ms since the epoch), or null (pst-2's tag, P7b). */

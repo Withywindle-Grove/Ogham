@@ -836,7 +836,7 @@ describe("Buy it's toast (TC13 piece C)", () => {
     const user = await sceneOf(sam);
     await user.click(within(await screen.findByRole('article', { name: "The GM's answer" })).getByRole('button', { name: 'Buy it' }));
     await waitFor(() => expect(toastWords()).toBe('Wren bought Coil of rope. Its cost, 1 heron, is not spent yet.'));
-    // To the Pack tab from the keyboard, the toast still up: a tap elsewhere would close it (page 92 part 2, ⚑ 9).
+    // To the Pack tab from the keyboard, the toast still up.
     const keys = async (button: HTMLElement) => {
       button.focus();
       await user.keyboard('{Enter}');

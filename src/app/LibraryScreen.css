@@ -41,6 +41,25 @@
   z-index: 1;
 }
 
+/* A phone: the bar at the window's foot, on a short page too, and the toast's room between the last row and the bar
+   (#539; the page's gap counts on both sides of it). */
+@media (max-width: 599px) {
+  .library:has(> .library__head > .action-bar) {
+    min-block-size: calc(100dvh - var(--pad) - env(safe-area-inset-bottom));
+  }
+
+  .library:has(> .library__head > .action-bar)::after {
+    content: '';
+    order: 98;
+    flex: none;
+    block-size: calc(var(--toast-room) - 2 * var(--pad));
+  }
+
+  .library__head > .action-bar {
+    margin-block-start: auto;
+  }
+}
+
 @media (min-width: 600px) {
   .library__head {
     display: flex;

@@ -16,6 +16,7 @@ const registerSW = (options: Options) => {
 const { keepAppUpdated, resetAppUpdatesForTests } = await import('./appUpdates.ts');
 const { AppUpdateProvider, AppVersionSection, BuildContext, useAppUpdateNotice } = await import('./AppUpdate.tsx');
 const { ToastHost, useToast } = await import('../ui/ToastHost.tsx');
+const { newestUndo, toastWords } = await import('../testing/toasts.ts');
 const { MoreSheet } = await import('../ui/MoreMenu.tsx');
 const { ShellDrawer } = await import('./shellMenu.tsx');
 const { InviteCodeBox } = await import('./Campaigns.tsx');
@@ -195,7 +196,7 @@ describe('the ⋯ menu foot (au-1)', () => {
   });
 
   // Purpose: another toast that arrives during a slow check keeps its Undo: the check's answer replaces only its own
-  // "Checking…" toast, and is dropped when another has taken over.
+  // "Checking…" toast, and stands behind the newer one (std-49).
   it("never knocks out another toast's Undo", async () => {
     const reg = start();
     let answer = () => undefined as void;
@@ -217,9 +218,8 @@ describe('the ⋯ menu foot (au-1)', () => {
     await waitFor(() => expect(reg.update).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: 'Drop' }));
     await act(async () => answer());
-    expect(screen.getByText('Dropped 3 torches')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
-    expect(screen.queryByText("You're on the latest version.")).toBeNull();
+    expect(toastWords()).toEqual(['Dropped 3 torches', "You're on the latest version."]);
+    expect(newestUndo()).toBeTruthy();
   });
 
   // Purpose: if "Checking…" has gone by itself before a slow answer, the answer still shows (no toast to knock out).

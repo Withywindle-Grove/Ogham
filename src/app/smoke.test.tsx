@@ -15,6 +15,7 @@ import { rememberInviteFromAddress } from './pendingInvite.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
+import { newToasts, toastWords } from '../testing/toasts.ts';
 
 // The pretend browser can't draw pictures, so shrinking a photo hands back a small stand-in file.
 const shrink = vi.hoisted(() => ({ fail: null as string | null }));
@@ -2072,11 +2073,12 @@ describe('invites', () => {
     expect(await screen.findByText('Ready at once')).toBeTruthy();
     await user.click(await level.findByRole('button', { name: 'Cast Mire lamp' }));
     expect(await screen.findByText(closing)).toBeTruthy();
+    const before = toastWords();
     await user.click(await level.findByRole('button', { name: 'Cast Mire lamp' }));
-    // No toast for it at all: the dots show the cast (page 92 part 2).
+    // No toast for it at all: the dots show the cast (page 92 part 2). The closing cast's own may still stand (std-49).
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === wren)!.spells_cast).toEqual({ '1:mire-lamp': 2 }));
     expect(screen.queryByText('Mire lamp cast')).toBeNull();
-    expect(screen.queryByText(closing)).toBeNull();
+    expect(newToasts(before)).toEqual([]);
     // The log's line for a choice that became ready (fsr-10).
     await openLog(user);
     expect((await screen.findAllByText(/You chose 2 spells for Wren, ready at once/)).length).toBeGreaterThan(0);
@@ -2526,10 +2528,12 @@ describe('invites', () => {
     const popup = within(await screen.findByRole('dialog', { name: 'Armour class' }));
     expect(popup.getByText('Set by hand: −2.')).toBeTruthy();
     expect(popup.getByText('Clear it to go back to "—".')).toBeTruthy();
+    // The set's own toast may still stand (std-49).
+    const before = toastWords();
     await user.click(popup.getByRole('button', { name: /^Clear the AC set by hand/ }));
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBeNull());
     expect(await screen.findByRole('button', { name: "Armour class not known: how it's worked out" })).toBeTruthy();
-    expect(document.querySelector('.toast')).toBeNull();
+    expect(newToasts(before)).toEqual([]);
     expect(await undoNewestFromLog(world, { id: me, roles: { [campaign]: 'player' } }, campaign, 'character.setAc')).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBe(-2));
   });
@@ -3452,8 +3456,7 @@ describe('the Player screen', () => {
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
 
-    // Each burst sends on its own timer here, with no tap on the number after it: a tap elsewhere would close the
-    // burst's toast (page 92 part 2, ⚑ 9).
+    // Each burst sends on its own timer here, with no tap on the number after it.
     const burst = async (amount: number, heal = false) => {
       const square = await screen.findByRole('button', { name: heal ? 'Heal 1' : 'Take 1 damage' });
       for (let i = 0; i < amount; i++) await user.click(square);
@@ -4228,12 +4231,14 @@ describe('Campaign → Setting rules', () => {
     await user.click(change.getByRole('button', { name: 'Change to Yes' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'off', 'slow-healing': 'on' }));
     expect(await rules.findByRole('button', { name: 'Optional rules: River Rules, 3 rules, 2 changed' })).toBeTruthy();
-    // Allow: at once, logged, shown by the switch with no toast; a second tap puts it back.
+    // Allow: at once, logged, shown by the switch with no toast of its own (the last change's may still stand, std-49); a
+    // second tap puts it back.
+    const before = toastWords();
     await user.click(rules.getByRole('switch', { name: 'Lanterns need oil' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'on', 'slow-healing': 'on' }));
     expect(world.tables.events.filter((e) => e.type === 'rules.setOptions')).toHaveLength(2);
     expect(screen.queryByText('Lanterns need oil: Yes')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(newToasts(before)).toEqual([]);
     await user.click(rules.getByRole('switch', { name: 'Lanterns need oil' }));
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toEqual({ 'lantern-oil': 'off', 'slow-healing': 'on' }));
     // The second tap is a new logged change, and the count line follows.
@@ -5614,7 +5619,7 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(await screen.findByText('Plate worn. Plate stops divine casting')).toBeTruthy();
     // The Pack row says so, muted (words batch 1).
     expect(await screen.findByText(/Stops divine casting/)).toBeTruthy();
-    // Undo from the toast, tapped while it stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9), takes it off.
+    // Undo from the toast, tapped while it stands, takes it off.
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: false }));
     // Taken off, Can't kindle is gone from the Player screen (review nit 1: the check the reorder dropped).

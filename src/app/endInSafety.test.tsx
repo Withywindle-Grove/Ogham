@@ -262,8 +262,8 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     await user.click(within(summary).getByRole('button', { name: 'Start downtime' }));
     expect(await screen.findByText('Downtime began')).toBeTruthy();
     expect(row().mode).toBe('downtime');
+    // An older toast, the departure's, may still stand (std-49): only End's own goes.
     await waitFor(() => expect(screen.queryByText(/^Expedition ended\. /, { selector: '.toast__text' })).toBeNull());
-    expect(document.querySelector('.toast')).toBeNull();
   });
 
   // Purpose (S19, T11): End expedition shows its toast with Undo as well as the card, whose buttons are plain in Notices;

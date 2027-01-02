@@ -242,29 +242,6 @@
   gap: var(--pad);
 }
 
-/* A landscape tablet and a PC: the chosen section takes the whole width under the Menu bar (mpd-1). The section's last
-   card clears the bottom of the screen after scrolling to the end (an iPad's Players tab, plan m5b-sheet-revised 12):
-   room under it, and under the safe area. */
-@media (min-width: 1024px) {
-  .gm:not(.gm--sub) .gm__main {
-    padding-block-end: calc(var(--space-7) + env(safe-area-inset-bottom));
-  }
-}
-
-/* Phone: room at the bottom for the section tabs. */
-@media (max-width: 599px) {
-  .gm:not(.gm--sub) {
-    padding-bottom: calc(var(--tap) + var(--space-5) + env(safe-area-inset-bottom));
-  }
-}
-
-/* A phone in landscape keeps the bottom tabs, so the room for them stays. */
-@media (min-width: 600px) and (max-width: 1023px) and (max-height: 500px) {
-  .gm:not(.gm--sub) {
-    padding-bottom: calc(var(--tap) + var(--space-5) + env(safe-area-inset-bottom));
-  }
-}
-
 /* A GM sub-screen (a character's pack, the Inventory) uses the whole width: its own layout decides the columns. */
 @media (min-width: 1024px) {
   .gm.gm--sub {

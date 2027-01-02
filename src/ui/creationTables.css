@@ -66,13 +66,13 @@
 }
 
 .dialog .table-sheet__bar {
-  top: calc(0px - var(--dialog-pad));
+  top: calc(0px - var(--dialog-pad-top));
 }
 
 /* In an open pop-up it sticks under the pop-up's head, which stays in view too (FX2-7; `--dialog-head-block`,
    Dialog.tsx). */
 .dialog:not(.dialog--preview) .table-sheet__bar {
-  top: calc(var(--dialog-head-block, 0px) - var(--dialog-pad));
+  top: calc(var(--dialog-head-block, 0px) - var(--dialog-pad-top));
 }
 
 /* Beside the step (a name table drawn as a panel, the gallery's): no scroll of its own, so the strip stays in its

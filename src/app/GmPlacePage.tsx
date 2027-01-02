@@ -47,6 +47,7 @@ import { RegionSheet } from './RegionSheet.tsx';
 import { useRegionEyes } from './regionEyes.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
+import { useScreenToast } from '../ui/screenToast.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { peopleNamed } from './bookItemTap.tsx';
 import { RULES_UNREAD } from './bookRequests.tsx';
@@ -396,9 +397,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   });
   const [encounterOpen, setEncounterOpen] = useState(false);
   const shownBefore = useShownBefore(db, pieces, hoards.isOpen || person.isOpen || encounterOpen);
+  const busy = editing !== null || hoards.isOpen || person.isOpen || taps.holdsAccent;
   useEffect(() => {
-    now.current = { busy: editing !== null || hoards.isOpen || person.isOpen || taps.holdsAccent, pieces, shownBefore };
+    now.current = { busy, pieces, shownBefore };
   });
+  const sayDropped = useScreenToast(busy);
 
   const [regionOpen, setRegionOpen] = useState(false);
   // The Region sheet's eyes (rgs-2). Reading ahead, an eye works on a place the party is in (ppf-2: the Area both places
@@ -622,6 +625,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       onSave={(kind, text) => actions.edit(editing, kind, text)}
       onRemove={() => void actions.remove(editing)}
       kept={kept?.pieceId === editing.id ? kept : undefined}
+      say={sayDropped}
       onReopen={(words) => reopen(editing.id, words)}
       onClose={() => setEditing(null)}
     />

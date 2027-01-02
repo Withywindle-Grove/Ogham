@@ -21,6 +21,7 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { garbSwapFailed } from './patronGarbSwap.ts';
 import { openTab } from '../testing/playerTabs.ts';
+import { newToasts, toastWords } from '../testing/toasts.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -220,10 +221,12 @@ describe('the Patron step (pt-10: its own step straight after Class)', () => {
     const user = openApp();
     await pickClass(user);
     await screen.findByRole('heading', { name: 'Patron' });
+    // A toast of an earlier step may still stand (std-49).
+    const before = toastWords();
     await pick(user, 'The Still Heron');
     expect(screen.getByRole('checkbox', { name: 'Pick The Still Heron' }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe('The Still Heron picked');
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(newToasts(before)).toEqual([]);
     await pick(user, 'The Still Heron');
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Pick The Still Heron' }).getAttribute('aria-checked')).toBe('false'));
     expect(heading()).toBe('Patron');

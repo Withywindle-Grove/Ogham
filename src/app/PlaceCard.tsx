@@ -27,7 +27,7 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { StackedButton, WarningLine } from '../ui/parts.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useToast, type Show } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
@@ -353,6 +353,7 @@ export function EditPiece({
   onSave,
   onRemove,
   onReopen,
+  say,
   onClose,
 }: {
   editing: Piece;
@@ -362,10 +363,11 @@ export function EditPiece({
   onSave: (kind: PieceKind, text: string) => Promise<boolean>;
   onRemove?: () => void;
   onReopen?: (words: DroppedWords) => void;
+  /** The page's own toast, which goes once another form opens: its Undo can't put these words over that one. */
+  say: Show;
   onClose: () => void;
 }) {
   const id = useId();
-  const show = useToast();
   const [kind, setKind] = useState<PieceKind>(kept?.kind ?? editing.kind);
   const [text, setText] = useState(kept?.text ?? editing.text);
   const [kinds, setKinds] = useState(false);
@@ -373,7 +375,7 @@ export function EditPiece({
     onClose();
     if (kind === editing.kind && text === editing.text) return;
     const words = { kind, text };
-    show({ text: 'Changes dropped.', onUndo: onReopen ? () => onReopen(words) : undefined });
+    say({ text: 'Changes dropped.', onUndo: onReopen ? () => onReopen(words) : undefined });
   };
   return (
     <SheetScope.Provider value>

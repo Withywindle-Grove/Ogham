@@ -363,6 +363,12 @@ function SceneTimeNow({
   const refusal = usePartRefusal();
   // The town switches' line glows once when a switch is flipped (92-6): no toast.
   const { glow, glowClass } = useTapGlow();
+  // The clock's toast: its Undo puts back the clock's newest move, so a new move's takes the place of the one before it
+  // (std-49). The log keeps the earlier move's Undo.
+  const clockToast = useRef<number | undefined>(undefined);
+  const sayClock = (toast: ToastRequest) => {
+    clockToast.current = toasts.show(toast, clockToast.current);
+  };
   // End's toast (6 s, with Undo): taken down when downtime starts, so its Undo can't un-end an expedition mid-downtime.
   const endToast = useRef<number | null>(null);
   const [ownScene, setOwnScene] = useState<SceneState | null | 'error'>(null);
@@ -1478,7 +1484,10 @@ function SceneTimeNow({
     setRecorded(new Map());
     setNotes(settings?.hideProcedureNotes === true ? '' : got.notes);
     const onUndo = () => void takeBack(got.undo, marked);
-    got.toasts.map(({ undo, ...toast }): ToastRequest => (undo ? { ...toast, onUndo } : toast)).forEach(show);
+    for (const { undo, ...toast } of got.toasts) {
+      if (undo) sayClock({ ...toast, onUndo });
+      else show(toast);
+    }
     return true;
   }
 
@@ -1531,7 +1540,7 @@ function SceneTimeNow({
     townOff(plan.town);
     if (gm && plan.lines.length > 0) addToCard(plan.lines, plan.title, plan.to);
     // Kept: the step's toast carries the band's Undo, as Next turn's does (mc-57, st-1; #1342).
-    show({ text: plan.toast, onUndo: () => void undoNewest(command.name, moved.on) });
+    sayClock({ text: plan.toast, onUndo: () => void undoNewest(command.name, moved.on) });
   }
 
   /**
@@ -2207,7 +2216,7 @@ function SceneTimeNow({
     // The step put nothing on the card, so its Undo takes nothing off it.
     keepSteps([...stepsNow.current, { at: plan.to, lines: [] }]);
     setEndedLines((e) => (e ? { ...e, lines: [] } : e));
-    show({ text: `${plan.words}${reset}`, onUndo: () => void undoClock((run) => undoClockMove({ db, campaignId: campaign.id, userId: user.id, expeditionId: expedition?.id ?? null, split: groupsInPlay.length > 1, run })) });
+    sayClock({ text: `${plan.words}${reset}`, onUndo: () => void undoClock((run) => undoClockMove({ db, campaignId: campaign.id, userId: user.id, expeditionId: expedition?.id ?? null, split: groupsInPlay.length > 1, run })) });
   }
 
   /**

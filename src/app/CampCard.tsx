@@ -165,7 +165,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
    * new camp entry's row is the database's, so the tap can't be found by it.
    */
   const undoNewest = async (type: string, on: ChangeTarget | null | undefined, shownKey?: string) => {
-    const shown = shownKey ? showUndo(db, user.id, campaign.id, type, { value: shownKey }) : null;
+    const shown = shownKey ? showUndo(db, user.id, campaign.id, type, { value: shownKey, request: on?.request }) : null;
     // With no row to undo on, the values shown back fade with the words, as the purse's (PurseSheet's `undo`).
     if (!on && shown) dropUndo(shown, undoGone(shown) ? null : whyNotUndone({ kind: 'nothing' }));
     const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on, undefined, shown ?? undefined) : { kind: 'nothing' });

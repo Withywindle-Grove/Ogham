@@ -1,7 +1,7 @@
 // What a coin pop-up does once its amount is right (moved out of PurseSheet.tsx by #1880, for the Purse on the Pack and
 // Player tabs to share): a change shown at once with its toast, and the Undo of a coin change.
 import type { ChangeTarget, CommandResult, CurrentUser } from '../core/commands.ts';
-import { showUndo } from '../core/commandQueue.ts';
+import { showUndo, tapRequest } from '../core/commandQueue.ts';
 import type { Db } from '../core/supabase.ts';
 import { dropUndo, undoGone } from '../core/tapUndo.ts';
 import { undoLatest } from '../core/undo.ts';
@@ -23,10 +23,10 @@ export function usePurseActs({ db, user, carrier, onClose, onChanged }: { db: Db
    * purse leaves another purse's change of the same kind. `answered`: that row, or, for a tap shown at once, its answer
    * still to come.
    */
-  async function undo(type: string, answered: ChangeTarget | null | undefined | Promise<ChangeTarget | null | undefined>) {
+  async function undo(type: string, answered: ChangeTarget | null | undefined | Promise<ChangeTarget | null | undefined>, request?: string) {
     // A spend shown at once is undone at once (DC1, #884): the coin comes back now, before the tap's answer is in.
     // A give or a take shown at once (DC7, #892) too, by this purse's coin key (the stash's by its place).
-    const shown = carrier.actorId !== null || carrier.locationId !== null ? showUndo(db, user.id, campaignId, type, { value: purseKey(carrier) }) : null;
+    const shown = carrier.actorId !== null || carrier.locationId !== null ? showUndo(db, user.id, campaignId, type, { value: purseKey(carrier), request }) : null;
     const on = await answered;
     // With no row to undo on, the coin shown back fades with the words (DC1's [fix]; review S16); a tap that went back
     // already shows its own.
@@ -47,7 +47,9 @@ export function usePurseActs({ db, user, carrier, onClose, onChanged }: { db: Db
       const now = heldNow(result.message, name);
       return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
     };
-    void tapToast(tap, { text, onUndo: () => void undo(type, tap.then(answeredRow)) }, { db, campaignId, keys, undoAtOnce: true }, short).then((result) => {
+    // The tap's own request: a second move stands on the same coin before this one's Undo is tapped (std-49).
+    const request = tapRequest(db, user.id, campaignId, type, purseKey(carrier));
+    void tapToast(tap, { text, onUndo: () => void undo(type, tap.then(answeredRow), request) }, { db, campaignId, keys, undoAtOnce: true }, short).then((result) => {
       if (result.ok) onChanged();
     });
   }

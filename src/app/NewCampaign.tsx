@@ -39,7 +39,7 @@ import { registry } from './services.ts';
 import { appRuleGroups, appRuleSetting, CompaniesAbout } from './appRules.tsx';
 import { loadMethodOf, loadSwitchesOf, modesOfferedBy } from './loadMethod.ts';
 import './NewCampaign.css';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useScreenToast } from '../ui/screenToast.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
@@ -90,7 +90,7 @@ export function NewCampaign({
   const notIn = useNotInPictures(db, user);
   // The name step's own problem, said in place under the field (step 1); every other step's goes by useRefusal.
   const [error, setError] = useState<string | null>(null);
-  const toast = useToast();
+  const toast = useScreenToast();
   const { tip, refuse, failed } = useRefusal();
 
   useEffect(() => {

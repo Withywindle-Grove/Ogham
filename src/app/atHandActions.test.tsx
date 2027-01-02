@@ -179,7 +179,7 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     expect(heirloom.textContent).not.toContain('d8');
   });
 
-  // The toast's Undo is tapped while the toast stands: any tap elsewhere closes it (page 92 part 2, ⚑ 9). The stack is
+  // The toast's Undo is tapped while the toast stands (3 seconds). The stack of arrows is
   // then spent again to see Attack explain.
   it('a spent stack disengages the mode: the toast and the line say so, its Undo brings it back; spent again, the pop-up offers the kinds left', async () => {
     fenWorld([bow({ mode_id: 'bone' }), arrows('Reed arrows', 'reed-arrows', 18), arrows('Bone-tipped arrows', 'bone-arrows', 1)]);

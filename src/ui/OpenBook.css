@@ -44,7 +44,7 @@
 /* The two pages with the fold between them: the fold's shade is the paper's, so it lies on the ground, not on a page. */
 .open-book--two {
   position: relative;
-  block-size: min(var(--open-book-height), calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  block-size: min(var(--open-book-height), calc(100dvh - 2 * var(--gutter) - var(--top-clear) - env(safe-area-inset-bottom)));
   background: linear-gradient(
     90deg,
     transparent calc(var(--open-book-fold) - var(--space-7)),

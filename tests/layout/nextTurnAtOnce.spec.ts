@@ -56,7 +56,8 @@ async function openCamp(page: Page, size: Size, scheme: Scheme) {
   await page.getByRole('button', { name: 'Notices, 1 waiting' }).click();
   const notices = page.getByRole('dialog', { name: 'Notices' });
   await notices.getByRole('button', { name: 'Miss' }).click();
-  await expect(page.locator('.toast')).toContainText('Prowlers: a miss');
+  // The newest toast; the stop's "The night check first" may stand behind it (std-49).
+  await expect(page.locator('.toast').first()).toContainText('Prowlers: a miss');
   await notices.getByRole('button', { name: 'Close' }).click();
   await expect(notices).toHaveCount(0);
   await expect(day(page)).toHaveText('Day 1');

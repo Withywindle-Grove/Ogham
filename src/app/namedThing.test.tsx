@@ -16,6 +16,7 @@ import { giveFind, liveSends, undoFind } from '../modules/expedition/findSend.ts
 import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
+import { newestUndo } from '../testing/toasts.ts';
 import { TEST_UNITS } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
@@ -192,7 +193,7 @@ describe('a thing that a sentence names (#2385)', () => {
     await shows(['given', null, 'sign', 'sign']);
     await give('tin bell, given', 'Tin bell', null);
     expect(givenLines()).toEqual([['Tin bell', 'Wren', 1], ['Tin bell', 'stash', 1]]);
-    await userEvent.click(screen.getAllByRole('button', { name: /Undo/ }).at(-1)!);
+    await userEvent.click(newestUndo());
     await waitFor(() => expect(givenLines()).toEqual([['Tin bell', 'Wren', 1]]));
     expect(await (await openThing('tin bell, given', 'Tin bell')).findByText('Given to Wren')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));

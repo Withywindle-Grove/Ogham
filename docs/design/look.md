@@ -37,7 +37,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Must be done first | The card has the red edge and the glow (std-28). It locks nothing |
 | Motion ◻ | Only page 125's nine moves (std-41 to 50; glide built): short, from the thing tapped. None holds a tap back. With Reduce Motion on, the change is at once |
 | Search ◻ | An icon that opens into the field on a tap, everywhere (std-44) |
-| Toasts ◻ | A stack of up to three; a tap spreads it (std-49) |
+| Toasts | A stack of up to three; a tap spreads it (std-49) |
 | Cannot be used now | The inactive look, only where Francis approved it (std-31). A tap says why. Never `disabled` |
 
 ## Color (◻ for the icons of a town's lists, Places and rest; std-24, std-27, std-29; icons only; headings and titles are red, other words stay black, tiles stay white but for std-40)

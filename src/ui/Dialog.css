@@ -5,9 +5,11 @@
   z-index: 30;
   display: flex;
   align-items: center;
+  align-items: safe center;
   justify-content: center;
-  /* Clear of the notch and the home bar too (B20, FX2-7): a card centred here never reaches under either. */
-  padding: calc(var(--gutter) + env(safe-area-inset-top)) var(--gutter) calc(var(--gutter) + env(safe-area-inset-bottom));
+  /* Clear of the window's empty top and the home bar too (B20, FX2-7; #2161). The same space over and under, so a card
+     that fits is in the middle of the window; a taller one starts under the top and takes the room at the foot (`safe`). */
+  padding: calc(var(--gutter) + var(--top-clear)) var(--gutter) calc(var(--gutter) + max(var(--top-clear), env(safe-area-inset-bottom)));
   background: var(--scrim);
 }
 
@@ -15,20 +17,22 @@
    never taller than the screen less its margins and the safe areas (B20), wherever the page is scrolled; a short one is
    as high as its words. `--dialog-ground` is the card's colour, which its head and foot take while they stay in view
    (below); `--dialog-pad`, `--dialog-pad-side` and `--dialog-pad-foot` the space inside it at the top, the sides and the
-   foot; `--dialog-pad-end` its bottom padding, which a form changes (the safe area under it) and its foot matches. */
+   foot; `--dialog-pad-top` and `--dialog-pad-end` its top and bottom padding, which a form changes (the window's empty
+   top over it, the safe area under it) and its head and foot match. */
 .dialog {
   --dialog-ground: var(--popup);
   --dialog-pad: var(--pad);
   --dialog-pad-side: var(--pad);
   --dialog-pad-foot: var(--pad);
+  --dialog-pad-top: var(--dialog-pad);
   --dialog-pad-end: var(--dialog-pad-foot);
   display: flex;
   flex-direction: column;
   gap: var(--gap);
   width: min(var(--popup-width-min), 100%);
-  max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 2 * var(--gutter) - var(--top-clear) - env(safe-area-inset-bottom));
   overflow-y: auto;
-  padding: var(--dialog-pad) var(--dialog-pad-side) var(--dialog-pad-end);
+  padding: var(--dialog-pad-top) var(--dialog-pad-side) var(--dialog-pad-end);
   border-radius: var(--radius-sheet);
   background: var(--dialog-ground);
   color: var(--ink);
@@ -89,10 +93,10 @@
    that scrolls under it does not show beside it (#2325). */
 .dialog:not(.dialog--preview) > .dialog__head {
   position: sticky;
-  top: calc(0px - var(--dialog-pad));
+  top: calc(0px - var(--dialog-pad-top));
   z-index: 2;
-  margin-block-start: calc(0px - var(--dialog-pad));
-  padding-block-start: calc(var(--dialog-pad) - var(--space-2));
+  margin-block-start: calc(0px - var(--dialog-pad-top));
+  padding-block-start: calc(var(--dialog-pad-top) - var(--space-2));
   background: var(--dialog-ground);
   box-shadow:
     var(--space-3) 0 var(--dialog-ground),
@@ -457,7 +461,7 @@
    PC) and the screen's height, so its body takes what the head leaves; the whole screen on a phone (below). */
 .dialog--picture {
   width: min(var(--card-widest), 100%);
-  height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  height: calc(100dvh - 2 * var(--gutter) - var(--top-clear) - env(safe-area-inset-bottom));
   overflow: hidden;
 }
 
@@ -492,7 +496,7 @@
     height: 100dvh;
     max-height: none;
     border-radius: 0;
-    padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
+    --dialog-pad-top: calc(var(--dialog-pad) + var(--top-clear));
     --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 
@@ -511,7 +515,7 @@
     height: 100dvh;
     max-height: none;
     border-radius: 0;
-    padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
+    --dialog-pad-top: calc(var(--dialog-pad) + var(--top-clear));
     --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 }
@@ -530,7 +534,7 @@
     height: auto;
     max-height: 90dvh;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-    padding-top: var(--dialog-pad);
+    --dialog-pad-top: var(--dialog-pad);
     --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
     animation: sheet-up 200ms ease-out;
   }
@@ -558,7 +562,7 @@
    Players column's fix. */
 @media (min-width: 700px) {
   .dialog--sheet {
-    max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 2 * var(--gutter) - var(--top-clear) - env(safe-area-inset-bottom));
     --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 }
@@ -566,6 +570,7 @@
 /* At the foot (97-G63, 97-H24; #1793): over another pop-up, which stays bright; on a phone a hair rule parts the two. */
 .dialog__backdrop--foot {
   align-items: flex-end;
+  padding-block-end: calc(var(--gutter) + env(safe-area-inset-bottom));
   background: transparent;
 }
 
@@ -609,7 +614,7 @@
   background: var(--page);
   box-shadow: none;
   overflow: hidden;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--top-clear);
   padding-bottom: env(safe-area-inset-bottom);
 }
 
@@ -672,7 +677,7 @@
 .dialog__backdrop--menu {
   align-items: flex-start;
   justify-content: flex-start;
-  padding-block-start: calc(var(--top-row-h, 0px) + var(--space-5));
+  padding-block: calc(var(--top-row-h, 0px) + var(--space-5)) calc(var(--gutter) + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 600px) {
@@ -711,7 +716,7 @@
   border-radius: 0;
   --dialog-ground: var(--sheet);
   border-inline-end: var(--line-hair) solid var(--rule);
-  padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
+  --dialog-pad-top: calc(var(--dialog-pad) + var(--top-clear));
   --dialog-pad-end: env(safe-area-inset-bottom);
   overscroll-behavior: contain;
 }

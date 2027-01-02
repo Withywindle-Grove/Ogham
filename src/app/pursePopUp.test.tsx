@@ -16,6 +16,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../testing/layoutP1Character.ts';
 import { addPurse, type PurseFlag } from '../testing/layoutPurse.ts';
 import { openTab } from '../testing/playerTabs.ts';
+import { newestUndo } from '../testing/toasts.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -168,7 +169,8 @@ describe('the player’s three buttons', () => {
     await press(user, 'Give');
     await toast('Brannoch Fenward gave Wren 20 herons');
     expect([coinsOf(brannoch).heron ?? 0, coinsOf('actor-wren').heron]).toEqual([0, 20]);
-    await user.click(screen.getByRole('button', { name: /Undo/ }));
+    // The newest give's Undo; the first one's stands behind it (std-49).
+    await user.click(newestUndo());
     await waitFor(() => expect(coinsOf(brannoch).heron).toBe(20));
     expect(stashCoins()?.heron).toBe(10);
   });
@@ -272,7 +274,8 @@ describe('the GM on a character’s purse', () => {
     expect(coinsOf('actor-wren')).toEqual({ crown: 2 });
     const types = new Set(world.tables.events.map((e) => e.type));
     expect(['purse.remove', 'purse.add', 'purse.give', 'purse.spend'].map((t) => types.has(t))).toEqual([true, true, true, false]);
-    await user.click(screen.getByRole('button', { name: /Undo/ }));
+    // The Give's Undo; the two before it stand behind (std-49).
+    await user.click(newestUndo());
     await waitFor(() => expect(coinsOf(brannoch).crown).toBe(12));
   });
 });

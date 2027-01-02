@@ -39,8 +39,8 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   const held = useSyncExternalStore(subscribeHeld, isHeld, () => false);
   const [atRisk, setAtRisk] = useState(false);
 
-  // Each answer replaces "Checking for a new version…" (its toast, by id): a toast answer takes its place, or is dropped
-  // if another toast has taken over meanwhile (never knocking out that toast's Undo); the at-risk pop-up takes it down.
+  // Each answer replaces "Checking for a new version…" (its toast, by id): a toast answer takes its place,
+  // behind a newer toast if one came meanwhile (never knocking out that toast's Undo); the at-risk pop-up takes it down.
   // Offline is a state, not an error (06, Offline and sync states): a plain toast.
   const say = useCallback(
     (outcome: CheckOutcome, checking?: number) => {

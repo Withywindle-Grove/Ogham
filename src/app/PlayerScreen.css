@@ -4,7 +4,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  padding-bottom: calc(var(--tap) + var(--space-5) + env(safe-area-inset-bottom));
 }
 
 .player__pane {
@@ -12,14 +11,6 @@
   flex-direction: column;
   gap: var(--space-5);
   min-width: 0;
-}
-
-/* From a tablet up the sections sit at the top (portrait) or on the left (landscape), so no room is kept at
-   the bottom for phone tabs. */
-@media (min-width: 600px) {
-  .player {
-    padding-bottom: var(--gutter);
-  }
 }
 
 /* Landscape tablet: the Pack's two columns (its things, Add item's side). Player, Scene and Magic take both. No sections column: the tabs are in the Menu bar's
@@ -265,13 +256,6 @@
   font-size: var(--text-label);
   font-weight: var(--weight-heading);
   color: var(--book-label);
-}
-
-/* A phone in landscape keeps the bottom tabs, so the room for them stays. */
-@media (min-width: 600px) and (max-width: 1023px) and (max-height: 500px) {
-  .player {
-    padding-bottom: calc(var(--tap) + var(--space-5) + env(safe-area-inset-bottom));
-  }
 }
 
 /* Abilities (ruled 2026-10-26): the name (tap for what it does) and its use dots on one line, wrapping on a phone. */

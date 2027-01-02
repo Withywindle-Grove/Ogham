@@ -77,15 +77,22 @@ export async function findLatestChange(db: Db, campaignId: string, type: string,
   // `on`: only a change to that one row (a character's HP box undoes its own character's change, not the newest of
   // the kind this person made to anyone; review of #651, finding 4). Required, so each caller says which row its change
   // is on, or `null` with its reason where any row is meant (retro of #651, item 3).
-  let query = db.from('events').select(which ? 'id, before, after' : 'id').eq('campaign_id', campaignId).eq('type', type).eq('actor_user_id', userId);
-  if (on) query = query.eq('target_table', on.table).eq('target_id', on.id);
-  const { data, error } = await query.order('seq', { ascending: false }).limit(which ? OWN_CHANGE_LOOK_BACK : 1);
-  if (error) return { kind: 'couldNotCheck', message: error.message };
-  // The columns are picked at run time (`which` adds before and after), so the client's types can't name them: the
-  // rows are read as the select asked for them.
-  const rows = (data ?? []) as unknown as { id: string; before?: unknown; after?: unknown }[];
-  const newest = which ? rows.find((row) => which({ before: row.before ?? null, after: row.after ?? null })) : rows[0];
-  return newest ? { kind: 'found', eventId: newest.id } : { kind: 'nothing' };
+  const newest = async (request: string | null): Promise<LatestChange> => {
+    let query = db.from('events').select(which ? 'id, before, after' : 'id').eq('campaign_id', campaignId).eq('type', type).eq('actor_user_id', userId);
+    if (on) query = query.eq('target_table', on.table).eq('target_id', on.id);
+    if (request) query = query.eq('request_id', request);
+    const { data, error } = await query.order('seq', { ascending: false }).limit(which ? OWN_CHANGE_LOOK_BACK : 1);
+    if (error) return { kind: 'couldNotCheck', message: error.message };
+    // The columns are picked at run time (`which` adds before and after), so the client's types can't name them: the
+    // rows are read as the select asked for them.
+    const rows = (data ?? []) as unknown as { id: string; before?: unknown; after?: unknown }[];
+    const found = which ? rows.find((row) => which({ before: row.before ?? null, after: row.after ?? null })) : rows[0];
+    return found ? { kind: 'found', eventId: found.id } : { kind: 'nothing' };
+  };
+  // The change its own request made, where the row says which (an older toast's Undo, std-49); a command whose database
+  // function logs under another id has none there, and its newest is meant, as before.
+  const own = on?.request ? await newest(on.request) : null;
+  return own && own.kind !== 'nothing' ? own : newest(null);
 }
 
 /**

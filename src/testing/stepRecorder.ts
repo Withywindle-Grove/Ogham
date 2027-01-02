@@ -80,7 +80,7 @@ const heldToasts = new WeakSet<Element>();
 
 /**
  * Holds each new toast as focus on it does, so none goes by itself after its 3 seconds: a slow machine would then write
- * "toast none" where a fast one doesn't. A tap elsewhere, its Undo and the next toast still take it down.
+ * "toast none" where a fast one doesn't. Its Undo, a swipe and a fourth toast still take it down.
  */
 function holdToast(): void {
   const toast = document.querySelector('.toast');

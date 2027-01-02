@@ -8,6 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { loadCurrentUser } from '../core/currentUser.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { loseImports } from '../testing/loseImports.ts';
+import { newestUndo, toastWords } from '../testing/toasts.ts';
 import { watchImports } from '../testing/watchImports.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
@@ -128,31 +129,32 @@ it('an Undo after someone saved the pack again writes nothing and says so', asyn
   expect(entries()).toContain('rope: Rope, mended');
 });
 
-// Purpose: the tap that starts another Update closes the first Update's toast (any tap elsewhere closes it, page 92
-// part 2, ⚑ 9), so its Undo can no longer be tapped while the other saves; both Updates are kept.
-it('the tap that starts another Update closes the first one’s toast, and both are kept', async () => {
+// Purpose: another Update adds its toast in front of the first one's, which stays (a tap elsewhere closes none, std-49);
+// both Updates are kept.
+it('another Update’s toast stands in front of the first one’s, and both are kept', async () => {
   const { world } = await opened();
   const tap = userEvent.setup();
   await update(tap, 'Mire Rules', mireRules('2', NEWER));
   await screen.findByText('Mire Rules was updated.');
   await update(tap, 'Fen Rules', mireRules('2', NEWER, 'Fen Rules'));
-  expect(screen.queryByText('Mire Rules was updated.')).toBeNull();
+  await waitFor(() => expect(toastWords()).toEqual(['Fen Rules was updated.', 'Mire Rules was updated.']));
   await waitFor(() => expect(world.tables.packs[1]?.version).toBe('2'));
   expect(world.tables.packs[0]?.version).toBe('2');
 });
 
-// Purpose: the tap that opens a preview after the Update closes its toast (page 92 part 2, ⚑ 9), so its Undo is never
-// tapped under that preview; the preview stays open and the Update is kept.
-it('the tap that opens a preview after the Update closes its toast, and the preview stays', async () => {
+// Purpose: a preview opened after the Update leaves its toast (std-49); its Undo, tapped under that preview, puts the
+// older version back and closes the preview, which compared with the version undone.
+it('a preview opened after the Update leaves its toast, whose Undo closes the preview', async () => {
   const { world } = await opened();
   const tap = userEvent.setup();
   await update(tap, 'Mire Rules', mireRules('2', NEWER));
   await screen.findByText('Mire Rules was updated.');
   await tap.upload(screen.getByLabelText('Update Mire Rules from a new file'), mireRules('3', NEWER));
   await screen.findByRole('heading', { name: 'Update Mire Rules' });
-  expect(screen.queryByText('Mire Rules was updated.')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   expect(world.tables.packs[0]?.version).toBe('2');
+  await tap.click(newestUndo());
+  await waitFor(() => expect(world.tables.packs[0]?.version).toBe('1'));
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Update Mire Rules' })).toBeNull());
 });
 
 /** A campaign's Setting rules, open for its GM: Mire Rules and Fen Rules, and Fen the character with a Bog bell. */

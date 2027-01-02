@@ -26,6 +26,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { SkeletonRows } from '../ui/parts.tsx';
+import { useScreenToast } from '../ui/screenToast.tsx';
 import { peopleNamed } from './bookItemTap.tsx';
 import { CallerAsks } from './CallerAsks.tsx';
 import { useSharedCalls } from './CallsToAdventure.tsx';
@@ -144,6 +145,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
 
   const actions = usePlaceActions({ db, user, campaign, group, groupLabel, regionalTables, standing: { expeditionId, from: place?.pack ?? null, places: packPlaces }, onChanged, explain: blocked.explain });
   const { editing, setEditing, who } = actions;
+  const sayDropped = useScreenToast(editing !== null);
   const { linesRef, editPiece } = usePlayersLine(setEditing, () => blocked.explain(NO_WAY_YET.notRead.title, NO_WAY_YET.notRead.why, tappedButton()));
   const hoards = useHoards({ db, user, campaign, row: own, place: cardEntry?.data ?? null, from: cardEntry?.from ?? null, turns, onEdit: editPiece, onChanged });
   const person = usePersonThings({
@@ -371,6 +373,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
           who={who}
           onSave={(kind, text) => actions.edit(editing, kind, text)}
           onRemove={() => void actions.remove(editing)}
+          say={sayDropped}
           onReopen={() => setEditing(editing)}
           onClose={() => setEditing(null)}
         />

@@ -12,7 +12,7 @@
    card's own edge above it, and the ✕ stands at its middle. */
 .dialog:not(.dialog--preview) > .dialog__head:has(+ .give-xp) {
   align-items: center;
-  padding-block-start: var(--dialog-pad);
+  padding-block-start: var(--dialog-pad-top);
 }
 
 /* A field's name (#2515): bold ink, over its box. */

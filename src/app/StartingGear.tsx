@@ -490,15 +490,22 @@ export function StartingGear({
   /** What a price answers instead of being paid, by every tap so far (this render may be a tap behind). */
   const shortNow = (price: number) => shortOf(price, leftOf(dressed(gearNow(gear, creation))), moneyNow !== null, show);
 
-  // The step's last toast goes with the step: an Undo tapped after it would write a record the walk no longer holds.
+  // The step's toasts go with the step: an Undo tapped after it would write a record the walk no longer holds.
   const toasts = useToastSwap();
-  const lastToast = useRef<number | null>(null);
-  useEffect(() => () => void (lastToast.current !== null && toasts.take(lastToast.current)), [toasts]);
+  const stepToasts = useRef<number[]>([]);
+  /** The toast of each pick of one thing (`of`): a new pick there takes its place, as the older Undo would put back what was before both. */
+  const pickToasts = useRef(new Map<string, number>());
+  useEffect(
+    () => () => {
+      for (const id of stepToasts.current) toasts.take(id);
+    },
+    [toasts],
+  );
   // The taps so far, for Next: one made while it waits is not left behind. And whether Next said already why it stays.
   const taps = useRef(0);
   const toldWhy = useRef(false);
   /** Makes a change: shown at once and saved in its turn. `undo`: said in a toast with it; `back`: a kit in place of its old one, and whether that one is out. True once it is saved. */
-  async function change(what: GearChange, said?: { text: string; undo: (() => GearChange) | null }, byTap = true, back: Promise<boolean> | null = null): Promise<boolean> {
+  async function change(what: GearChange, said?: { text: string; undo: (() => GearChange) | null; of?: string }, byTap = true, back: Promise<boolean> | null = null): Promise<boolean> {
     const button = tappedButton();
     // Said not to be bought, and shows after all: it goes back out, and the old one went with that same save (#2111).
     if (back) what.wentBack = () => toast({ text: KIT_BACK, error: true });
@@ -509,20 +516,24 @@ export function StartingGear({
     const saving = changeGear(gear, what);
     const undo = said?.undo;
     const toastId = said
-      ? toasts.show({
-          text: said.text,
-          ...(undo
-            ? {
-                onUndo: () => {
-                  // Undone, it is no news that it wasn't saved.
-                  delete what.buy;
-                  if (!dropWaiting(gear, what)) void change(undo());
-                },
-              }
-            : {}),
-        })
+      ? toasts.show(
+          {
+            text: said.text,
+            ...(undo
+              ? {
+                  onUndo: () => {
+                    // Undone, it is no news that it wasn't saved.
+                    delete what.buy;
+                    if (!dropWaiting(gear, what)) void change(undo());
+                  },
+                }
+              : {}),
+          },
+          said.of === undefined ? undefined : pickToasts.current.get(said.of),
+        )
       : null;
-    if (toastId !== null) lastToast.current = toastId;
+    if (toastId !== null) stepToasts.current.push(toastId);
+    if (toastId !== null && said?.of !== undefined) pickToasts.current.set(said.of, toastId);
     const end = await saving;
     if (end.ok) return true;
     if (toastId !== null) toasts.take(toastId);
@@ -727,7 +738,7 @@ export function StartingGear({
   }
   function pickTrinket(words: string | null, rolled?: number) {
     const was = trinket;
-    void change(trinketChange(words, rolled), words ? { text: `${trinketName(words)}: in the pack`, undo: () => trinketChange(was?.text ?? null, was?.rolled) } : undefined);
+    void change(trinketChange(words, rolled), words ? { text: `${trinketName(words)}: in the pack`, undo: () => trinketChange(was?.text ?? null, was?.rolled), of: 'trinket' } : undefined);
   }
 
   /**
@@ -771,7 +782,7 @@ export function StartingGear({
     const was = classPicked(n);
     if (row === was) return;
     const swap = (to: number) => classChange([{ ...classSlots[fromClass.length + n]!, thing: options[to]! }], true);
-    void change(swap(row), { text: `${options[row]!.entry.name}: in the pack`, undo: () => swap(was) });
+    void change(swap(row), { text: `${options[row]!.entry.name}: in the pack`, undo: () => swap(was), of: `class ${n}` });
   }
 
   // The purchase Undo last takes back, named beside it (caf-10).
@@ -1147,7 +1158,7 @@ export function StartingGear({
       const want = mk;
       setPickOpen(null);
       // The one summed list, as the row and the foot (⚑ 4, Francis 20 Nov: "Add them up"): "In the pack: Bog eel ×4".
-      void change(takePicks(pick, rows, want), { text: want.length > 0 ? `In the pack: ${pickNames(rows, want, nameOf).join(', ') || 'nothing'}` : 'Back out of the pack', undo: () => takePicks(pick, rows, taken) });
+      void change(takePicks(pick, rows, want), { text: want.length > 0 ? `In the pack: ${pickNames(rows, want, nameOf).join(', ') || 'nothing'}` : 'Back out of the pack', undo: () => takePicks(pick, rows, taken), of: `pick ${pick.tableId}` });
     };
     // The typed roll, the range bar from 50 rows and two columns on a tablet from 24, as every table sheet (m5b-long-tables).
     const ranged = { rows: rows.map((row) => ({ min: row.min, max: row.max, text: '', cells: [] })) };
