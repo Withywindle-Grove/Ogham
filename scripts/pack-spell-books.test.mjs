@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { spellBookFindings } from './pack-spell-books.mjs';
 
-const books = { id: 'book-odds', name: 'Book odds', description: 'd', die: null, columns: ['INT', 'Copying', 'Most'], rows: [{ min: 3, max: 18, cells: ['3–18', '50%', '4'] }] };
+const books = { id: 'book-odds', name: 'Book odds', description: 'd', gmOnly: false, die: null, columns: ['INT', 'Copying', 'Most'], rows: [{ min: 3, max: 18, cells: ['3–18', '50%', '4'] }] };
 const good = { id: 'advanced-books', name: 'Advanced books', tableId: 'book-odds', ability: 'INT', chanceColumn: 'Copying', capColumn: 'Most' };
 const pack = (choice, extra = {}) => ({
   format: 'tabletop-pack',
@@ -53,14 +53,20 @@ describe('the advanced choice of the spell-book rule', () => {
   // Purpose: the column with the number of first spells is checked as the other two are, and it is quiet when it is there
   // in a table shared with players (#2632).
   it('faults a column of first spells that is not there', () => {
-    const shared = (choice) => ({ ...pack(choice), tables: [{ ...books, gmOnly: false }] });
-    expect(spellBookFindings(shared({ ...good, firstSpellsColumn: 'most' }))).toEqual([]);
-    expect(spellBookFindings(shared({ ...good, firstSpellsColumn: 'First' }))).toEqual([{ level: 'error', text: `${at}: firstSpellsColumn "First" is no column of table "book-odds" (INT, Copying, Most), so the app shows no number of first spells (07, Spell books).` }]);
+    expect(spellBookFindings(pack({ ...good, firstSpellsColumn: 'most' }))).toEqual([]);
+    expect(spellBookFindings(pack({ ...good, firstSpellsColumn: 'First' }))).toEqual([{ level: 'error', text: `${at}: firstSpellsColumn "First" is no column of table "book-odds" (INT, Copying, Most), so the app shows no number of first spells (07, Spell books).` }]);
   });
 
   // Purpose: a player's device never reads a table kept for the GM, so creation would ask a player for the class's own number.
   it('faults a column of first spells in a table that players can’t read', () => {
-    expect(spellBookFindings(pack({ ...good, firstSpellsColumn: 'Most' }))).toEqual([{ level: 'error', text: `${at}: firstSpellsColumn is in table "book-odds", which is the GM's alone (no "gmOnly": false), so a player is asked for the class's own number of first spells (07, Spell books).` }]);
+    expect(spellBookFindings({ ...pack({ ...good, firstSpellsColumn: 'Most' }), tables: [{ ...books, gmOnly: undefined }] })).toEqual([{ level: 'error', text: `${at}: firstSpellsColumn is in table "book-odds", which is the GM's alone (no "gmOnly": false), so a player is asked for the class's own number of first spells (07, Spell books).` }]);
+  });
+
+  // Purpose: with no such column a table kept for the GM still works, only less: one note names what the player misses (#2225).
+  it('notes a table that players can’t read', () => {
+    for (const gmOnly of [undefined, true]) {
+      expect(spellBookFindings({ ...pack(good), tables: [{ ...books, gmOnly }] })).toEqual([{ level: 'note', text: `${at}: table "book-odds" is the GM's alone (no "gmOnly": false), so a player sees no copy chance and a book has no cap (07, Spell books).` }]);
+    }
   });
 
   // Purpose: an advanced choice that gives no table, score or chance column is a note, not an error, naming what is left out.

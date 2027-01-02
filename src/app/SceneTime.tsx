@@ -2304,10 +2304,11 @@ function SceneTimeNow({
     }
     return null;
   })();
-  // ga-2: where the party is (the first group's ground), for a table row that opens a table by terrain.
+  // ga-2, #1997: where the party is (the first group's ground, and its region's table), for a table row that opens the next.
   const groundNow = (() => {
     const terrain = mode ? terrainOf(mode, firstTravelRow?.terrainId) : null;
-    return terrain ? { id: terrain.id, classId: terrain.classId } : null;
+    const regionTable = (regionNow && exploration?.wildEncounters?.regionalTables[regionNow]) || null;
+    return terrain || regionTable ? { id: terrain?.id ?? null, classId: terrain?.classId ?? null, regionTable } : null;
   })();
   const pinIds = (pins ?? []).map((p) => p.tableId);
   const knownTable = (id: string) => tables.has(id);

@@ -2,6 +2,8 @@
 // (?as=new&creation=full). What it checks, in plain words:
 //   * the tiles follow the groups of the sheet layout, 12 px apart, the portrait right of the name on a tablet;
 //   * on a tablet the boxes of a group stand side by side with their names under them; on a phone one under the other;
+//   * with a printed sheet in the pack (&printed=1, #2485) the boxes stand in the sheet's order, side by side where the
+//     sheet has them so, and what it has no box for stands last under "Not on the sheet";
 //   * the campaign's name, the Log's button and the headings of the groups are not on the page;
 //   * the states 106-6a does not draw (long names, five leanings, a field from a table, a portrait, a refusal, no pack)
 //     and Larger text: no control under 44 px, no word cut, nothing past the side.
@@ -105,6 +107,34 @@ for (const { width, height, scheme, larger } of VIEWS) {
       await expect(page.getByText(/New character in|Not on the sheet/)).toHaveCount(0);
       for (const log of await allOf(page.locator('.log-button'), { atLeast: 0 })) await expect(log).toBeHidden();
       await checked(page, `freeform-${at}`);
+    });
+
+    test("its tiles follow the setting's printed sheet", async ({ page }) => {
+      await toFreeform(page, '&printed=1');
+      // Every name on the page, in the order it is read: the sheet's own, then what the sheet has no box for.
+      const names = await page.locator('.freeform-page .small-name').allTextContents();
+      expect(names).toEqual(['Name', 'Kindred', 'Class', 'Leaning', 'Affiliation', 'Muscle', 'Nimbleness', 'Grit', 'Wit', 'Lore', 'Charm', 'Hit points', 'Level', 'Save vs mire', 'Spell ward', 'Armour', 'Attack', 'Movement', 'Hark', 'Languages', 'Literacy', 'Title', 'Background', 'Motto', 'Backstory (optional)']);
+      const heading = page.getByRole('heading', { name: 'Not on the sheet', exact: true });
+      const top = async (label: string) => (await box(page.getByText(label, { exact: true }))).y;
+      expect(await top('Title')).toBeGreaterThan((await box(heading)).y);
+      // The space of a section heading: 24 px over it and 8 px under it.
+      const tiles = await Promise.all((await allOf(page.locator('.freeform-page .tile-surface'), { atLeast: 9 })).map(box));
+      const at20 = await box(heading);
+      const above = Math.max(...tiles.filter((t) => t.y < at20.y).map((t) => t.y + t.height));
+      const under = Math.min(...tiles.filter((t) => t.y > at20.y).map((t) => t.y));
+      expect([at20.y - above, under - at20.y - at20.height].map(Math.round)).toEqual([24, 8]);
+      // Two tiles that the sheet has side by side stand so on a tablet.
+      const [speed, tongues] = [await box(page.getByLabel('Movement', { exact: true })), await box(page.getByLabel('Languages', { exact: true }))];
+      if (wide) expect(tongues.x).toBeGreaterThan(speed.x + speed.width);
+      else expect(tongues.y).toBeGreaterThan(speed.y);
+      await checked(page, `freeform-printed-${at}`);
+    });
+
+    test("long names on the setting's printed sheet", async ({ page }) => {
+      await toFreeform(page, '&printed=1&ownFields=long&leanings=5&liege=1');
+      await page.getByLabel('Name', { exact: true }).fill('Wilhelmina Thistledown of the Lower Causeway');
+      await page.getByLabel('Kindred', { exact: true }).selectOption({ label: 'Stone kin' });
+      await checked(page, `freeform-printed-long-${at}`);
     });
 
     test('long names, a Yes/No, a table and five leanings', async ({ page }) => {
