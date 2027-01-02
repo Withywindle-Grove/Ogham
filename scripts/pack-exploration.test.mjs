@@ -216,7 +216,7 @@ describe('the armour block on items (ruled 2026-10-29)', () => {
       'items: "a": armour.weightless isn\'t read; the block takes base, ac, aac, acBonus, type, magicBonus, baseArmour, tier, vs, for.',
       'items: "b": armour.base should be a whole number.',
       'items: "b": armour.acBonus should be a whole number.',
-      'items: "b": armour.type "thick" isn\'t one of light, medium, heavy.',
+      'items: "b": armour.type "thick" isn\'t one of light, medium, heavy, none.',
       'items: "c": armour should be a whole number (the base AC) or a block { base, ac, aac, acBonus, type, magicBonus, baseArmour, tier, vs, for }.',
       'items: "d": armour should be a whole number (the base AC) or a block { base, ac, aac, acBonus, type, magicBonus, baseArmour, tier, vs, for }.',
     ]);
@@ -310,8 +310,8 @@ describe('the engine rulings of 2026-10-29 in the checker', () => {
 
   it('names type for the old armour.class and armour.bulk keys', () => {
     expect(formatNotes({ items: [{ id: 'moss', name: 'Moss cloak', slot: 'armour', armour: { aac: 11, class: 'light', bulk: 'heavy' } }] })).toEqual([
-      'items: "moss": armour.class isn\'t a format key; write type ("light", "medium", "heavy").',
-      'items: "moss": armour.bulk isn\'t a format key; write type ("light", "medium", "heavy").',
+      'items: "moss": armour.class isn\'t a format key; write type ("light", "medium", "heavy", "none").',
+      'items: "moss": armour.bulk isn\'t a format key; write type ("light", "medium", "heavy", "none").',
     ]);
   });
 

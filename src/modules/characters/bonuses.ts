@@ -152,12 +152,14 @@ export function xpBonusesOf(race: Record<string, unknown> | null, picked: readon
 
 /**
  * The armour state of what's worn: none with no armour; else the armour's `type` (its own, or the chosen base's for
- * magic armour); null when the armour doesn't say how heavy it is.
+ * magic armour); null when the armour doesn't say how heavy it is. A suit that carries as no armour (`type` "none",
+ * #2448) is still a worn light suit, never "no armour".
  */
 export function armourStateOf(armour: { armour: unknown; chosenBase?: { armour: unknown } | null } | undefined): ArmourState | null {
   if (!armour) return 'none';
   const typeOf = (block: unknown) => (isRecord(block) ? text(block.type).toLowerCase() : '');
   const type = typeOf(armour.armour) || typeOf(armour.chosenBase?.armour);
+  if (type === 'none') return 'light';
   return type === 'light' || type === 'medium' || type === 'heavy' ? type : null;
 }
 

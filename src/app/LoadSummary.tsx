@@ -448,6 +448,8 @@ export function burdenParts(load: Exclude<CarriedLoad, { mode: 'none' }>, rules:
         rows: movement.map((r) => [armourName(r.armour), r.withoutTreasure, r.withTreasure]),
         marked: worn ? movement.indexOf(worn) : -1,
       });
+    // A suit its book makes lighter to carry (al-1, #2448): why the row is not the one it is worn in.
+    for (const suit of load.carriesAs ?? []) lines.push({ label: 'Armour', words: `${suit.name}, carries as ${suit.as === 'none' ? 'no armour' : suit.as}.` });
     // The GM's switch as stored; a host that doesn't pass it still tells the GM's call: the load differs from the pack's.
     const suggested = load.treasureSuggested ?? load.carriesTreasure;
     const gmSwitch = treasure ? treasure.gmSwitch : load.carriesTreasure !== suggested ? load.carriesTreasure : null;

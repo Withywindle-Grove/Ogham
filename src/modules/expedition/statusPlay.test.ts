@@ -69,6 +69,13 @@ describe('a condition that a good night ends (#2425)', () => {
     expect(read(true)).toMatchObject({ untilGoodRest: true });
     for (const other of [undefined, false, 'yes', 1]) expect(read(other)).not.toHaveProperty('untilGoodRest');
   });
+
+  // Purpose (#2813): the mark that the notes say the end is read beside it, true alone, and the condition still ends.
+  it('keeps its end when its notes say it', () => {
+    const read = (notesSayEnd: unknown) => readCondition('weary', { name: 'Weary', untilGoodRest: true, notesSayEnd });
+    expect(read(true)).toMatchObject({ untilGoodRest: true, notesSayEnd: true });
+    for (const other of [false, 'yes', 1]) expect(read(other)).not.toHaveProperty('notesSayEnd');
+  });
 });
 
 describe('conditions switched off (pp-4)', () => {

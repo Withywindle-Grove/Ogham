@@ -86,6 +86,29 @@ describe('the item fields reader', () => {
     for (const raw of RAW) expect(labels(f)).not.toContain(raw);
   });
 
+  // Purpose (#2448): "none" says what a suit carries as, so the sheet shows the type it is worn as, never "None".
+  it('reads a suit that carries as no armour by the type it is worn as', () => {
+    const coat = { name: 'Gossamer coat', data: { category: 'armour', slot: 'armour', armourType: 'reed', armour: { aac: 13, type: 'none' } } };
+    expect(itemFields(coat, { rulesSets }).lines[0]).toEqual({ label: 'Armour', value: 'Reed' });
+  });
+
+  // Purpose (#2448): a suit that is not identified shows its own category, as a plain suit does; another kind of word would
+  // tell that it is magic.
+  it('reads a suit that is not identified by its own category', () => {
+    const coat = { name: 'Gossamer coat', data: { category: 'armour', slot: 'armour', armourType: 'reed', armour: { aac: 13, type: 'light' } } };
+    expect(itemFields(coat, { rulesSets, unidentified: true }).lines[0]).toEqual({ label: 'Armour', value: 'Light' });
+  });
+
+  // Purpose (#2448): a +1 suit that is as heavy as its plain suit, while it is not identified, shows the plain suit's lines;
+  // so does one whose base was picked.
+  it('reads a +1 suit that is not identified with the same lines as its plain suit', () => {
+    const suit = (armourType: string, extra: Record<string, unknown> = {}) => ({ name: 'Eel mail', data: { category: 'armour', slot: 'armour', armourType, armour: { aac: 15, type: 'heavy', ...extra } } });
+    const plain = itemFields(suit('mail'), { rulesSets });
+    expect(plain.lines[0]).toEqual({ label: 'Armour', value: 'Heavy' });
+    expect(itemFields(suit('mail', { magicBonus: 1 }), { rulesSets, unidentified: true })).toEqual(plain);
+    expect(itemFields(suit('chosen', { magicBonus: 1 }), { rulesSets, unidentified: true })).toEqual(plain);
+  });
+
   // Purpose: armour reads its type and its armour class, and its qualities in full; a quality no rules set names shows its name alone.
   it('reads armour: Armour (its type), Armour class, its qualities, a quality with no words by name alone', () => {
     const coat = { name: 'Reed-plate coat', data: { category: 'armour', slot: 'armour', armourType: 'reed', armour: { aac: 13, ac: 6, type: 'light' }, qualities: ['Floats', 'Rustles'], value: { heron: 30 }, weightCoin: 150 } };
