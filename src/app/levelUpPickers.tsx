@@ -241,6 +241,15 @@ function growingPowers(setting: CampaignSetting, book: ReadonlySet<string>, keys
     });
 }
 
+/**
+ * A class that learns spells by level and has neither first spells nor known powers, with first spells of none: creation's
+ * reader gives a class without either no plan, and its level then had no spell to pick and could not be taken (#2867).
+ */
+function withLearning(klass: Record<string, unknown>): Record<string, unknown> {
+  const casting = klass.spellcasting as Record<string, unknown> | undefined;
+  return casting && !casting.firstSpells && !casting.known ? { ...klass, spellcasting: { ...casting, firstSpells: {} } } : klass;
+}
+
 /** The preview's reader and the pickers' data, for one level of a character in the campaign's setting. `worn`: for the armour class; null until it is known. */
 export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter, to: number, fieldDefs: readonly FieldDefinition[] = [], worn: readonly WornGear[] | null = []): { preview: LevelUpPreview; pickers: LevelUpPickers; entryCtx: EntryContext } {
   const from = to - 1;
@@ -285,7 +294,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   const full =
     read.choices.some((c) => c.kind === 'spell' || c.kind === 'known') && classEntryFound
       ? firstSpellsPlan(
-          { packEntryId: classEntryFound.packEntryId, name: classEntryFound.name, data: klass ?? classEntryFound.data },
+          { packEntryId: classEntryFound.packEntryId, name: classEntryFound.name, data: withLearning(klass ?? classEntryFound.data) },
           to,
           { spells, lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices },
           null,
@@ -295,8 +304,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
       : null;
   const bare = (plan: FirstSpellsPlan): FirstSpellsPlan => ({ ...plan, given: [], kindredGiven: [], choose: null, rolls: [], cantrips: null, learned: [], lists: [], listPicked: null });
   // What is left to pick: the class's spells less those the character has. Null when creation's reader gives no group for
-  // the choice (new spells by level on a class with no first spells and no known powers, or below its `fromLevel`):
-  // then the choice stays as the class has it.
+  // the choice (new spells by level below the class's `fromLevel`): then the choice stays as the class has it.
   const unheld = (options: readonly SpellChoice[] | undefined) => options?.filter((o) => !book.has(o.id)) ?? null;
   const group = full?.learned.find((g) => g.level === to);
   // A class whose book counts the spells of each spell level (#2631; clw-1, clw-2): a level with too few left gives fewer,

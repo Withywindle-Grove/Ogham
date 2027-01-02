@@ -9,7 +9,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import fen from '../../../scripts/fixtures/m5b-creation.fixture.json';
 import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
-import { newPicksPack } from '../scenarios/newPicksPack.ts';
 import { reportLines } from './report.ts';
 import { walkPacks } from './walk.tsx';
 
@@ -102,10 +101,21 @@ describe('a pack walk', () => {
   it(
     'says which class the level page cannot take up, and walks the next one',
     async () => {
-      // `by-level` learns a spell at level 2 and has no first spells: its level page has nothing to pick from.
-      const { faults, counts } = await walkPacks([newPicksPack()], { only: ['by-level', 'two-lists'] });
-      expect(faults.filter((f) => f.kind === 'not taken')).toEqual([{ kind: 'not taken', about: 'pop-up', klass: { pack: 1, at: 11 }, kindred: { pack: 1, at: 1 }, level: 2 }]);
-      expect(counts).toMatchObject({ characters: 2, levels: 2 });
+      const spellcasting = (fromLevel: number) => ({ listId: 'tarn-songs', fromLevel, learnByLevel: [{ level: 2, count: 1 }] });
+      const singer = (id: string, fromLevel: number) => ({ id, name: id, maxLevel: 2, progression: [{ level: 1 }], spellcasting: spellcasting(fromLevel) });
+      const pack = packOf({
+        format: 'tabletop-pack',
+        formatVersion: 2,
+        meta: { name: 'Tarn singers', version: '1.0.0' },
+        rulesSets: [{ id: 'tarn-rules', name: 'Tarn rules', abilities: [{ key: 'GRT', name: 'Grit' }] }],
+        // The first learns a spell at level 2 and casts from level 3 only: its level page has nothing to pick from.
+        classes: [singer('late-singer', 3), singer('tarn-singer', 1)],
+        spells: [{ id: 'low-hum', name: 'Low hum' }, { id: 'long-note', name: 'Long note' }],
+        spellLists: [{ id: 'tarn-songs', name: 'Tarn songs', levels: [{ level: 1, spells: ['low-hum', 'long-note'] }] }],
+      });
+      const { faults, counts } = await walkPacks([pack]);
+      expect(faults).toEqual([{ kind: 'not taken', about: 'pop-up', klass: { pack: 1, at: 1 }, level: 2 }]);
+      expect(counts).toMatchObject({ characters: 2, levels: 1, picks: 1 });
     },
     LONG,
   );
