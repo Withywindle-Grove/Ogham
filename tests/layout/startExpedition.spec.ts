@@ -16,7 +16,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openDepart } from './depart.ts';
+import { intoPlace, openDepart } from './depart.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -44,7 +44,7 @@ async function joinedFour(row: Locator, twoByTwo: boolean) {
   return first;
 }
 
-/** Opens the sheet on the quay (with more of the layout page's `flags`) and, given a place's row, picks it (its Area unfolded first if it is folded). */
+/** Opens the sheet on the quay (with more of the layout page's `flags`) and, given a place's row, picks it from its Area in the tree of places. */
 async function open(page: Page, area?: string, place?: string, flags = '') {
   await page.goto(`/layout.html?as=gm&town=town&places=isle${flags}`);
   await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
@@ -53,10 +53,9 @@ async function open(page: Page, area?: string, place?: string, flags = '') {
   if (area && place) {
     await sheet.getByRole('button', { name: 'Where: Pick a Location' }).click();
     const picker = page.getByRole('dialog', { name: /Where\?$/ });
-    await picker.getByRole('textbox', { name: 'Search places by name or map number' }).waitFor();
-    const folded = picker.getByRole('button', { name: `Show ${area}`, exact: true });
-    if ((await folded.count()) > 0) await folded.click();
-    await picker.getByRole('button', { name: place, exact: true }).click();
+    await picker.locator('.place-tree').waitFor();
+    // A row has the number in its disc, and the name alone.
+    await intoPlace(picker, 'Saltwick Island', area, place.replace(/^\d+\. /, ''));
     await expect(sheet.getByRole('button', { name: `Where: ${place}, ${area}`, exact: true })).toBeVisible();
   }
   await page.evaluate(() => document.fonts.ready);
@@ -119,8 +118,7 @@ for (const size of SIZES) {
         await expect(sheet.getByRole('group', { name: 'Way of exploring' })).toBeVisible();
         await sheet.getByRole('button', { name: /^Where: / }).click();
         const picker = page.getByRole('dialog', { name: /Where\?$/ });
-        await picker.getByRole('button', { name: 'Show The Shingle Beach', exact: true }).click();
-        await picker.getByRole('button', { name: '1. The Sea Stack', exact: true }).click();
+        await intoPlace(picker, 'Saltwick Island', 'The Shingle Beach', 'The Sea Stack');
         await expect(sheet.locator('.start-expedition__area')).toHaveText('The Shingle Beach');
         await expect(sheet.getByRole('group', { name: 'Way of exploring' })).toHaveCount(0);
         await expect(sheet.getByText('Way of exploring')).toHaveCount(0);
@@ -159,7 +157,7 @@ for (const size of SIZES) {
         expect((await box(sheet.getByRole('button', { name: 'Try again' }))).height).toBeGreaterThanOrEqual(44);
         await shoot(page, `start-unread-${size.name}-${scheme}`);
         await sheet.getByRole('button', { name: 'Where: Pick a Location' }).click();
-        await page.getByRole('dialog', { name: /Where\?$/ }).getByRole('button', { name: '2. The Wreck', exact: true }).click();
+        await intoPlace(page.getByRole('dialog', { name: /Where\?$/ }), 'Saltwick Island', 'The Drowned Harbour', 'The Wreck');
         await sheet.getByRole('button', { name: 'Start' }).click();
         const why = page.getByRole('status').filter({ hasText: "Can't start yet" });
         await expect(why).toContainText("The places couldn't be read. Try again above.");

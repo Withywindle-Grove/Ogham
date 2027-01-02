@@ -1,15 +1,54 @@
-/* The place picker (M8b slice 0, pull request 2): sections, rows that are the action, fold buttons. Tokens only. */
+/* The place picker (#2503; the drawing `place-tree`, approved 2026-12-29). Tokens only. */
+
+/* The list alone scrolls: the title, the path and the ✕ stay. The space round it is where its tiles' shadows fall. */
+.dialog:has(> .place-list) {
+  overflow: hidden;
+}
+
+.place-list {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-block-size: 0;
+  margin: calc(0px - var(--space-1)) calc(0px - var(--space-2)) 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.place-list > * {
+  flex: none;
+}
+
+/* Longer than its space: a hair line stands under it. */
+.place-list--long {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.place-list__none {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+/* World's name stands in the pop-up's first row on Start, level with the ✕. */
+.dialog__head:has(+ .place-list) .section-heading {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  margin: 0;
+}
+
+.place-list--world > .place-tree > .section-heading {
+  display: none;
+}
+
+/* New place's step, and the Travel card's box that opens the picker. */
 .place-pick {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  min-width: 0;
-}
-
-.place-pick section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -18,10 +57,6 @@
   min-height: var(--tap-step);
   box-sizing: border-box;
   width: 100%;
-}
-
-.place-pick__count {
-  margin: 0;
 }
 
 .place-pick__line {
@@ -47,64 +82,4 @@
 
 .place-pick__words {
   overflow-wrap: anywhere;
-}
-
-.place-pick__source {
-  margin-left: auto;
-}
-
-/* The square unfold / fold button: 44 × 44, its icon only (plus, minus). */
-.place-pick__fold {
-  flex: none;
-  width: var(--tap-step);
-  min-width: var(--tap-step);
-  padding: 0;
-}
-
-.place-pick__more {
-  align-self: flex-start;
-}
-
-/* Arrive (EB2, elb-1; page 69, 69-3 A): a plain small button on an Area's heading, its journey mark and word, kept
-   whole beside the fold button; never the accent. */
-.place-pick__arrive {
-  flex: none;
-  gap: var(--space-1);
-  white-space: nowrap;
-}
-
-.place-pick__group {
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius);
-  min-width: 0;
-}
-
-.place-pick__group-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  min-height: var(--tap-step);
-}
-
-.place-pick__group-words {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.place-pick__group-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  border-top: var(--line-hair) solid var(--rule);
-  padding: var(--space-2) var(--space-3);
-}
-
-.place-pick__group-body > div {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }

@@ -20,12 +20,12 @@ import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLongList } from './EndExpedition.tsx';
-import { levelOf, usePlaceTree } from './PlaceTree.tsx';
+import { levelOf, TreeHead, usePlaceTree } from './PlaceTree.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { SUGGEST_WORDS } from './playersSuggestions.ts';
 import { registry } from './services.ts';
 import { PlacesNotRead } from './StartExpedition.tsx';
-import { TOWN_START_WORDS, TreeHead } from './TownStart.tsx';
+import { TOWN_START_WORDS } from './TownStart.tsx';
 import { SUGGEST_A_PLACE } from './TownWayOut.tsx';
 import './TownStart.css';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
@@ -91,6 +91,7 @@ export function TownSuggestPlace({ db, user, campaignId, character, group, townI
     here: { pack: places.find((p) => p.entryId === townId) ?? null, id: townId },
     opensAt: places.length === 0 ? null : levelOf(places, places.find((p) => p.entryId === townId)),
     isPicked: (one) => one.kind === 'pack' && one.place === picked,
+    kinds: false,
     onPick: (one) => setPicked(one.kind === 'pack' ? one.place : null),
   });
 

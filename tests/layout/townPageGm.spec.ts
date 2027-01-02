@@ -105,6 +105,17 @@ for (const width of [1180, 820, 375] as const) {
         await clean(page);
       });
 
+      // Purpose (TWN2, r27): the town's name over the inn's leads to the town's own page, with no pop-up between.
+      test('back to the town from an inn', async ({ page }) => {
+        await openTown(page, 'inn');
+        await page.getByRole('navigation', { name: 'Where it sits' }).getByRole('button', { name: 'Sallowmere' }).click();
+        await expect(page.getByRole('heading', { name: 'Sallowmere' })).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(words(page)).toHaveText(['Encounter', 'Shops', 'Services']);
+        await shot(page, 'town-from-inn');
+        await clean(page);
+      });
+
       // Purpose (twn-16, twn-18): no map gives Places; nothing to buy leaves both tiles, which say why.
       test('a town with no map, no shops and no services', async ({ page }) => {
         await openTown(page, 'town&map=none&offers=none&name=long');

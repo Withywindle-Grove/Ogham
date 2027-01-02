@@ -256,11 +256,11 @@ for (const size of [
     // with no "+ Piece" to add one), and the player's side on a seeded expedition whose place is already shown.
     test('Places: the GM starts at a typed place, with no + Piece (375 px phone, tablet)', async ({ page }) => {
       await gmScene(page, true);
-      // Through the picker (pull request 2): Where opens it; Other… takes a typed name.
+      // Through the picker (pull request 2): Where opens it; New place takes a typed name.
       await openDepart(page);
       // The sheet's own Where: a new campaign's first card (#2381) has one too, behind it.
       await page.getByRole('dialog').getByRole('button', { name: /^Where: / }).click();
-      await page.getByRole('button', { name: /^Other: / }).click();
+      await page.getByRole('button', { name: 'New place' }).click();
       await page.getByRole('textbox', { name: "A place that isn't listed" }).fill('The Moth Gallery');
       await page.getByRole('button', { name: 'Set place' }).click();
       await departStart(page);
