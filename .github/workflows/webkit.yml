@@ -20,6 +20,10 @@ on:
         description: 'Spec files with a space between, e.g. tests/layout/layout.spec.ts; empty runs the whole suite'
         type: string
         default: ''
+      record:
+        description: 'Record the first failure of each test (page, network, errors) and keep it, also when its second try passes; slower'
+        type: boolean
+        default: false
 
 # One whole-suite run at a time: a second one waits. Runs of named specs take one machine each and don't wait.
 concurrency:
@@ -109,6 +113,7 @@ jobs:
         env:
           SPECS: ${{ inputs.specs }}
           SHARD: ${{ matrix.shard }}
+          TRACE: ${{ inputs.record && 'retain-on-first-failure' || 'off' }}
           PR_BASE: webkit-by-hand # any name but main leaves out the gallery's picture comparison (tests/layout/gallery.spec.ts)
         run: |
           read -ra specs <<< "$SPECS"
@@ -118,16 +123,16 @@ jobs:
               exit 1
             fi
           done
-          npx playwright test "${specs[@]}" --project=webkit --shard="$SHARD" --trace off
+          npx playwright test "${specs[@]}" --project=webkit --shard="$SHARD" --trace "$TRACE"
       - name: Name the shard's artifact
-        if: failure()
+        if: failure() || (success() && inputs.record)
         id: name
         shell: bash
         env:
           SHARD: ${{ matrix.shard }}
         run: echo "shard=${SHARD%%/*}" >> "$GITHUB_OUTPUT"
       - name: Keep a failed shard's pictures
-        if: failure()
+        if: failure() || (success() && inputs.record)
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
