@@ -6,8 +6,6 @@ import {
   loadLog,
   loadLogNames,
   LOG_PAGE,
-  loadTurnLineNames,
-  turnLineIds,
   shownInLog,
   undoTarget,
   type LogEntry,
@@ -24,6 +22,7 @@ import { rollEarlier } from '../modules/characters/earlierRoll.ts';
 import { undoAllowedTraining } from '../modules/characters/trainingUndo.ts';
 import { patronPickOf, undoPickPatron } from '../modules/characters/patronPick.ts';
 import { undoActivity } from '../modules/expedition/activityPlay.ts';
+import { loadTurnLineNames, turnLineIds } from '../modules/expedition/clockLog.ts';
 import { methodsOf, readExploration } from '../modules/expedition/modes.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { coinAmountIn } from '../modules/inventory/purse.ts';
