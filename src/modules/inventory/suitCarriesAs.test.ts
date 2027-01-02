@@ -39,12 +39,12 @@ const loadOf = (lines: InventoryLine[], encumbrance: unknown, mode: EncumbranceM
 const saidBy = (lines: InventoryLine[], encumbrance: unknown) => (loadOf(lines, encumbrance) as { carriesAs?: unknown }).carriesAs;
 
 describe('what a worn suit carries as', () => {
-  it.fails('every case of the shared table has its word and its reason', () => {
+  it('every case of the shared table has its word and its reason', () => {
     const read = SUIT_CASES.map((one) => ({ what: one.what, word: tierWords(loadOf([worn(one)], SUIT_RULES[one.rules])), says: saidBy([worn(one)], SUIT_RULES[one.rules]) }));
     expect(read).toEqual(SUIT_CASES.map((one) => ({ what: one.what, word: one.word, says: one.says ? [{ name: 'Gleamwoven mail', as: one.says }] : undefined })));
   });
 
-  it.fails('the heaviest of the worn suits counts, each by what it carries as', () => {
+  it('the heaviest of the worn suits counts, each by what it carries as', () => {
     const light = worn({ suit: { armourType: 'mail', armour: { type: 'light' } } });
     const none = worn({ suit: { armourType: 'quilted', armour: { type: 'none' } } }, 'Gossamer coat');
     expect(tierWords(loadOf([none, light], SUIT_RULES.mapped))).toBe('Move 80 ft');
@@ -54,7 +54,7 @@ describe('what a worn suit carries as', () => {
     ]);
   });
 
-  it.fails('a class that may wear only light armour still cannot wear a suit that only carries as light', () => {
+  it('a class that may wear only light armour still cannot wear a suit that only carries as light', () => {
     const suit = { name: 'Gleamwoven mail', slot: 'armour', armourType: 'mail', armour: { type: 'light' } };
     const warden = { class: { name: 'Lantern Warden', armourAllowed: { types: ['quilted'], shields: false } } };
     expect(tierWords(loadOf([worn({ suit })], SUIT_RULES.mapped))).toBe('Move 80 ft');
@@ -62,7 +62,7 @@ describe('what a worn suit carries as', () => {
   });
 
   // A light suit that its book makes lighter still is a worn light suit for a kindred's or a class's bonus.
-  it.fails('a suit that carries as no armour is worn as light, never as no armour', () => {
+  it('a suit that carries as no armour is worn as light, never as no armour', () => {
     const state = armourStateOf({ armour: { base: 3, type: 'none' } });
     expect(state).toBe('light');
     const bonus = (when: string) => acBonusCounts({ source: 'Bog folk', value: 1, when }, state);
@@ -71,7 +71,7 @@ describe('what a worn suit carries as', () => {
 });
 
 describe('the loads by weight and by slots', () => {
-  it.fails('read the suit’s own weight and slots, whatever it carries as in the armour mode', () => {
+  it('read the suit’s own weight and slots, whatever it carries as in the armour mode', () => {
     expect(tierWords(loadOf([worn({ suit: { armourType: 'mail', armour: { type: 'light' } } })], SUIT_RULES.mapped))).toBe('Move 80 ft');
     const levels = { coin: { maxLoadCoin: 900, tiers: [{ label: 'Easy', max: 900 }] }, slot: { tiers: [{ label: 'Easy', maxSlots: 9 }] } };
     for (const type of ['light', 'heavy', 'none']) {

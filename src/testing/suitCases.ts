@@ -21,6 +21,8 @@ export const SUIT_BASES = [
   { id: 'eel-mail', name: 'Eel mail', category: 'armour', slot: 'armour', armourType: 'mail', armour: { base: 4 } },
   { id: 'reed-coat', name: 'Reed coat', category: 'armour', slot: 'armour', armourType: 'quilted', armour: { base: 3, type: 'light' } },
   { id: 'fen-plate', name: 'Fen plate', category: 'armour', slot: 'armour', armourType: 'plate', armour: { base: 6, type: 'medium' } },
+  // Its pack gave it another id in an update: a suit found before that still names the old one.
+  { id: 'moss-plate', name: 'Moss plate', category: 'armour', slot: 'armour', armourType: 'plate', armour: { base: 6 }, replaces: ['bog-plate'] },
 ];
 
 export interface SuitCase {
@@ -57,4 +59,8 @@ export const SUIT_CASES: SuitCase[] = [
   { what: 'a chosen base, medium with no row in the map: as the base is worn', rules: 'unmapped', suit: { armourType: 'chosen', armour: { type: 'medium', baseArmour: choose } }, base: 'eel-mail', word: HEAVY },
   { what: 'a base not picked yet', rules: 'mapped', suit: { armourType: 'chosen', armour: { baseArmour: choose } }, word: NONE },
   { what: 'not identified: as it is worn', rules: 'mapped', suit: { armourType: 'mail', armour: { type: 'light' } }, identified: false, word: HEAVY },
+  { what: 'a chosen base whose id its pack changed: as that base', rules: 'mapped', suit: { armourType: 'chosen', armour: { baseArmour: { choose: ['bog-plate'] } } }, base: 'bog-plate', word: HEAVY },
+  { what: 'a chosen shield whose base names a category', rules: 'mapped', suit: { slot: 'shield', armourType: 'chosen', armour: { acBonus: 1, baseArmour: choose } }, base: 'fen-plate', word: NONE },
+  { what: 'a chosen base with a category, and another of its own: its own', rules: 'mapped', suit: { armourType: 'chosen', armour: { type: 'none', baseArmour: choose } }, base: 'fen-plate', word: NONE, says: 'none' },
+  { what: 'not identified, a chosen base and a category of its own: as the base', rules: 'mapped', suit: { armourType: 'chosen', armour: { type: 'light', baseArmour: choose } }, base: 'eel-mail', identified: false, word: HEAVY },
 ];

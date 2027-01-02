@@ -2903,6 +2903,12 @@ if (p1Page && p1Head) {
   const packPageFlag = new URLSearchParams(window.location.search).get('packPage');
   const packPage = packPageFlag ? await import('./layoutPackPage.ts') : null;
   if (packPage?.isPackPageFlag(packPageFlag)) packPage.addPackPage(world, p1Id, packPageFlag);
+  // &suit=light|none (al-1, #2448): on &packPage=armour the coat worn is a magic suit, worn as heavy or as light, that carries as that.
+  const suit = new URLSearchParams(window.location.search).get('suit');
+  if (suit) {
+    const coat = world.tables.inventory_lines.find((l) => l.actor_id === p1Id && l.equipped && (l.item_data as { slot?: unknown }).slot === 'armour')!;
+    Object.assign(coat, { name: 'Gleamwoven mail of the Seven Drowned Lanterns', item_data: { ...(coat.item_data as object), armourType: suit === 'none' ? 'light' : 'heavy', armour: { aac: 14, type: suit } } });
+  }
   // &packParty=1|long (#1879; layoutPackPage.ts): the people a thing can be given to.
   const packParty = new URLSearchParams(window.location.search).get('packParty');
   if (packParty) (await import('./layoutPackPage.ts')).addPackParty(world, p1Id, packParty);

@@ -1,5 +1,5 @@
 // Ticket #2448 (al-1, G-145): in the armour mode the load word the database keeps follows what a worn suit carries as
-// (supabase/migrations/20270102002300_fix_2448_suits_carry_as.sql). A local or the TEST database; invented content.
+// (supabase/migrations/20270102002320_fix_2448_suits_carry_as.sql). A local or the TEST database; invented content.
 //   Purpose:
 //   1. Every case of the shared table (src/testing/suitCases.ts) has its word, the same as the app's own reading.
 //   2. Identifying a worn suit changes the word at once, and so does a base picked later.
@@ -79,7 +79,7 @@ async function appWord(id: string): Promise<string> {
 const change = async (line: string, to: Record<string, unknown>) => must(await world.admin.from('inventory_lines').update(to as never).eq('id', line).select('id'));
 
 describe('what a worn suit carries as', () => {
-  it.fails('1. every case of the shared table has its word, in the database and in the app', async () => {
+  it('1. every case of the shared table has its word, in the database and in the app', async () => {
     const read: unknown[] = [];
     for (const one of SUIT_CASES) {
       await setRules(one.rules);
@@ -89,7 +89,7 @@ describe('what a worn suit carries as', () => {
     expect(read).toEqual(SUIT_CASES.map((one) => ({ what: one.what, database: one.word, app: one.word })));
   }, 120_000);
 
-  it.fails('2. a suit identified, and a base picked later, change the word at once', async () => {
+  it('2. a suit identified, and a base picked later, change the word at once', async () => {
     const magic = await wearing({ suit: { armourType: 'mail', armour: { type: 'light' } }, identified: false });
     expect(await wordOf(magic.id)).toBe('Move 50 ft');
     await change(magic.line, { identified: true });
@@ -101,7 +101,7 @@ describe('what a worn suit carries as', () => {
     expect(await wordOf(found.id)).toBe('Move 50 ft');
   });
 
-  it.fails('3. of two bases with one id, the homebrew pack’s counts, in the database and in the app', async () => {
+  it('3. of two bases with one id, the homebrew pack’s counts, in the database and in the app', async () => {
     const mine = { ...SUIT_BASES[0]!, armourType: 'quilted' };
     const homebrew = await newPack('Moss notes', 'homebrew', [{ kind: 'item', pack_entry_id: mine.id, name: mine.name, data: mine }], 0);
     const { id } = await wearing({ suit: { armourType: 'chosen', armour: { baseArmour: { choose: ['eel-mail'] } } }, base: 'eel-mail' });
@@ -124,8 +124,8 @@ describe('what a worn suit carries as', () => {
     await setRemoved(false);
   });
 
-  it.fails('4. the last step puts a stale word right with no log line, and leaves a retired campaign alone', async () => {
-    const { default: migration } = await import('../migrations/20270102002300_fix_2448_suits_carry_as.sql?raw');
+  it('4. the last step puts a stale word right with no log line, and leaves a retired campaign alone', async () => {
+    const { default: migration } = await import('../migrations/20270102002320_fix_2448_suits_carry_as.sql?raw');
     const lastStep = migration.slice(migration.indexOf('\ndo $$') + 1);
     const stale = async (id: string) => must(await world.admin.from('carrier_loads').update({ tier: 'Move 50 ft' }).eq('actor_id', id).select('actor_id'));
     const { id } = await wearing({ suit: { armourType: 'mail', armour: { type: 'light' } } });
@@ -141,7 +141,7 @@ describe('what a worn suit carries as', () => {
     expect(await wordOf(id)).toBe('Move 50 ft');
   });
 
-  it.fails('5. nobody signed in can call the function', () => {
+  it('5. nobody signed in can call the function', () => {
     const may = runSql(sqlTarget(), "select has_function_privilege('authenticated', 'private.worn_armour_row(uuid, jsonb, uuid)', 'execute') as may");
     expect(may).toContain('false');
   });

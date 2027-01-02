@@ -87,13 +87,13 @@ describe('the item fields reader', () => {
   });
 
   // Purpose (#2448): "none" says what a suit carries as, so the sheet shows the type it is worn as, never "None".
-  it.fails('reads a suit that carries as no armour by the type it is worn as', () => {
+  it('reads a suit that carries as no armour by the type it is worn as', () => {
     const coat = { name: 'Gossamer coat', data: { category: 'armour', slot: 'armour', armourType: 'reed', armour: { aac: 13, type: 'none' } } };
     expect(itemFields(coat, { rulesSets }).lines[0]).toEqual({ label: 'Armour', value: 'Reed' });
   });
 
   // Purpose (#2448): a suit that is not identified shows the type it is worn as: a lighter word would tell that it is magic.
-  it.fails('reads a suit that is not identified by the type it is worn as', () => {
+  it('reads a suit that is not identified by the type it is worn as', () => {
     const coat = { name: 'Gossamer coat', data: { category: 'armour', slot: 'armour', armourType: 'reed', armour: { aac: 13, type: 'light' } } };
     expect(itemFields(coat, { rulesSets, unidentified: true }).lines[0]).toEqual({ label: 'Armour', value: 'Reed' });
   });

@@ -16,7 +16,7 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }] a
         ['light', 'carries as light.', 'Light'],
         ['none', 'carries as no armour.', 'None'],
       ] as const)
-        test.fails(`the load says the suit ${says}`, async ({ page }) => {
+        test(`the load says the suit ${says}`, async ({ page }) => {
           if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
           await page.goto(`/layout.html?as=player&new=pack&p1=armour&packPage=armour&suit=${suit}`);
           await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();

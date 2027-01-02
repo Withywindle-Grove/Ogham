@@ -291,7 +291,7 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
   });
 
   // Purpose 4 (al-1, #2448): a worn suit that counts in another row than it is worn in is named, with what it carries as.
-  it.fails('says which suit carries as another category', () => {
+  it('says which suit carries as another category', () => {
     const load = { ...armour(false, '90 paces'), carriesAs: [{ name: 'Gleamwoven mail', as: 'light' }, { name: 'Gossamer coat', as: 'none' }] };
     expect(burdenParts(load, armourRules).lines.slice(0, 2)).toEqual([
       { label: 'Armour', words: 'Gleamwoven mail, carries as light.' },

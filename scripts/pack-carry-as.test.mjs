@@ -45,7 +45,7 @@ describe('armour that carries as another category (al-1)', () => {
   });
 
   // Purpose (#2448): "none" is a word of the format, listed as no armour; an unknown word is still refused.
-  it.fails('takes the word none, lists the suit, and still refuses an unknown word', () => {
+  it('takes the word none, lists the suit, and still refuses an unknown word', () => {
     expect(carriesAsList([{ ...mapped, items: [armour('Gossamer coat', 'reed-weave', 'none')] }])).toEqual([
       '"Gossamer coat" (Gossamer coat): worn as reed-weave (light), carries as no armour ("none")',
     ]);
