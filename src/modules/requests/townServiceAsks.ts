@@ -8,7 +8,6 @@
 //   * All of it is the character's own: another player reads nothing of it, and no change tells them that there is one.
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { readTownPrice } from '../library/packShops.ts';
 import { SERVICE_ASK } from './townRequestKinds.ts';
 import { undone } from './townInn.ts';
 import { askedIn, type ShopAskRef } from './townOrders.ts';
@@ -49,8 +48,8 @@ export interface GmServiceAsk extends AskBase {
   /** The book's words on the line and its unit, as they are now; '' for the player's own words. */
   note: string;
   per: string;
-  /** The book's price in words ("2 heron to 9 heron"); '' when it says nothing. */
-  bookPrice: string;
+  /** The book's price as the pack wrote it: the screen words it (`askShown`, #571); '' when it says nothing. */
+  bookPrice: unknown;
   /** The lower end of a price with two ends, in coins: where the GM's answer starts. Null for any other price. */
   startsAt: Coins | null;
 }
@@ -70,7 +69,6 @@ const readBase = (row: Sent): AskBase => ({
   onItem: row.on_item === true,
 });
 const readAt = (row: Sent): ServiceAskedAt => ({ key: text(row.key), place: text(row.place), ref: text(row.ref) });
-const NO_COINS: ReadonlySet<string> = new Set();
 /** A coin map as the pack wrote it, in whole numbers. */
 const coinsOf = (value: unknown): Coins | null =>
   isRecord(value) && Object.keys(value).length > 0 && Object.values(value).every((n) => Number.isInteger(n) && Number(n) >= 0) ? (value as Coins) : null;
@@ -81,18 +79,15 @@ export const readServiceAsks = (sent: unknown): ServiceAsk[] => records(sent).ma
 export const serviceAsksIn = (orders: readonly Sent[]): ServiceAsk[] => readServiceAsks(orders.filter((row) => row.service === true));
 /** The asks as public.service_asks_for_gm sends them. Pure. */
 export const readGmServiceAsks = (sent: unknown): GmServiceAsk[] =>
-  records(sent).map((row) => {
-    const said = readTownPrice(row.ask, NO_COINS);
-    return {
-      ...readBase(row),
-      at: readAt(row),
-      townId: text(row.town_id),
-      note: text(row.note),
-      per: text(row.per),
-      bookPrice: 'ask' in said ? said.ask : '',
-      startsAt: isRecord(row.ask) ? coinsOf(row.ask.from) : null,
-    };
-  });
+  records(sent).map((row) => ({
+    ...readBase(row),
+    at: readAt(row),
+    townId: text(row.town_id),
+    note: text(row.note),
+    per: text(row.per),
+    bookPrice: row.ask ?? '',
+    startsAt: isRecord(row.ask) ? coinsOf(row.ask.from) : null,
+  }));
 
 /** Every open ask for a service, in every town, for the GM. Null for anyone else, or when it couldn't be read. */
 export async function loadGmServiceAsks(db: Db, campaignId: string): Promise<GmServiceAsk[] | null> {

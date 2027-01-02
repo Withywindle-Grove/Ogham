@@ -3,6 +3,7 @@
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { EVERYONE } from '../modules/expedition/bookRowShows.ts';
+import type { Denomination } from '../modules/inventory/coinWords.ts';
 import type { GmServiceRow } from '../modules/requests/townServices.ts';
 import type { Coins } from '../modules/requests/townShops.ts';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
@@ -10,12 +11,14 @@ import { EyeToggle } from '../ui/parts.tsx';
 import { useBookRowEyes, type BookRowEyesAt } from './bookRowEyes.tsx';
 import type { Explain } from './eyeTaps.tsx';
 import { GM_SHOP_WORDS } from './gmShopRows.ts';
+import { askShown } from './serviceWords.ts';
 
-export function GmShopServices({ db, user, campaignId, rows, priceOf, placeId, make, book, explain, offline }: {
+export function GmShopServices({ db, user, campaignId, rows, coins, priceOf, placeId, make, book, explain, offline }: {
   db: Db;
   user: CurrentUser;
   campaignId: string;
   rows: readonly GmServiceRow[];
+  coins: readonly Denomination[];
   priceOf: (price: Coins) => string;
   /** The place in the campaign, and what makes it with the first open eye. */
   placeId: string | null;
@@ -32,7 +35,7 @@ export function GmShopServices({ db, user, campaignId, rows, priceOf, placeId, m
       <h3 className="label">{GM_SHOP_WORDS.hiddenServices}</h3>
       <ul className="gm-shop__services">
         {rows.map((row) => {
-          const price = row.price ? priceOf(row.price) : row.ask || GM_SHOP_WORDS.ask;
+          const price = row.price ? priceOf(row.price) : askShown(coins, row.ask) || GM_SHOP_WORDS.ask;
           return (
             <li key={row.ref}>
               <span className="gm-shop__service">

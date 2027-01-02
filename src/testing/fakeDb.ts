@@ -3458,7 +3458,6 @@ export function createFakeDb(): FakeWorld {
     groupOf: groupNumberOf,
     shops,
     inns,
-    whole: (entry) => wholeEntry(entry),
     servicesFor: (campaign, who, entry_key) => services.rpcs.town_services_for_players!({ campaign, who, entry_key }, null as Tag).data as { name: string; rows: Row[] } | null,
     servicesAt: services.rowsAt,
     leaveFor: leftItems.leaveFor,

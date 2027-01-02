@@ -10,7 +10,6 @@
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { LogSentence } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
-import { readTownPrice } from '../library/packShops.ts';
 import { readServiceAsks, type ServiceAsk } from './townServiceAsks.ts';
 import { inBrackets, isRecord, notBought, paidIn, type Buyer, type NotBought } from './townShopBuy.ts';
 import type { Coins } from './townShops.ts';
@@ -27,8 +26,8 @@ export interface ServiceRow {
   per: string;
   /** Null is an Ask: the GM names it. */
   price: Coins | null;
-  /** What the book says of a price that is an Ask ("2 heron to 9 heron"); '' when it says nothing. */
-  ask: string;
+  /** What the book says of a price that is an Ask, as the pack wrote it: the screen words it (`askShown`, #571); '' when it says nothing. */
+  ask: unknown;
   /** It works on an item that the player hands over. Paid with `service.leaveItem` (townLeftItems.ts). */
   onItem: boolean;
   /** It sells a thing, which goes into the pack: bought with `shop.buy`, not paid with `service.pay`. */
@@ -65,13 +64,11 @@ type Sent = Record<string, unknown>;
 const records = (value: unknown): Sent[] => (Array.isArray(value) ? value.filter(isRecord) : []);
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 const orNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
-const NO_COINS: ReadonlySet<string> = new Set();
 
 const rowOf = (row: Sent): ServiceRow => {
   const price = isRecord(row.price) ? (row.price as Coins) : null;
-  const said = price ? null : readTownPrice(row.ask, NO_COINS);
   return {
-    ref: text(row.ref), item: orNull(row.item), name: text(row.name), note: text(row.note), per: text(row.per), price, ask: said && 'ask' in said ? said.ask : '',
+    ref: text(row.ref), item: orNull(row.item), name: text(row.name), note: text(row.note), per: text(row.per), price, ask: price ? '' : (row.ask ?? ''),
     onItem: row.on_item === true, thing: row.thing === true,
   };
 };

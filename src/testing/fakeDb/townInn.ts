@@ -84,8 +84,8 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
     const at = parts.entryNow(town.pack_id, town.pack_entry_id);
     return here && at && parts.chain(here.pack_id, here.pack_entry_id).slice(1).includes(at) ? here : undefined;
   };
-  /** The lines of the merchants at a place, each with its row and whether it is open; of two with one id, the first. */
-  const merchantLines = (campaign: unknown, here: Row): { line: ShopService; ref: string; shown: boolean }[] => {
+  /** The lines of the merchants at a place, each with its row, whether it is open, and its price as the pack has it; of two with one id, the first. */
+  const merchantLines = (campaign: unknown, here: Row): { line: ShopService; ref: string; shown: boolean; written: unknown }[] => {
     const keys = new Set(parts.shops.worthsOf(campaign).keys());
     const eyeOpen = (ref: string) =>
       tables.place_row_shows!.some((s) => {
@@ -97,11 +97,12 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
       .filter((e) => e.pack_id === here.pack_id && e.kind === 'shop' && !e.removed && parts.entryNow(e.pack_id, text(parts.whole(e).locationId)) === here)
       .sort((a, b) => (String(a.pack_entry_id) < String(b.pack_entry_id) ? -1 : 1))
       .flatMap((shop) =>
-        shopServices(parts.whole(shop), keys)
-          .filter((line, i, all) => all.findIndex((other) => other.id === line.id) === i)
-          .map((line) => {
+        (Array.isArray(parts.whole(shop).services) ? (parts.whole(shop).services as unknown[]) : [])
+          .flatMap((raw) => shopServices({ services: [raw] }, keys).map((line) => ({ line, written: (raw as Row).price })))
+          .filter(({ line }, i, all) => all.findIndex((other) => other.line.id === line.id) === i)
+          .map(({ line, written }) => {
             const ref = serviceRowId(String(shop.pack_entry_id), line.id);
-            return { line, ref, shown: !line.special || eyeOpen(ref) };
+            return { line, ref, shown: !line.special || eyeOpen(ref), written };
           }),
       );
   };

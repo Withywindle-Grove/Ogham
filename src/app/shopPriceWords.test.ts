@@ -1,11 +1,12 @@
-// A shop's price that is an Ask, in the setting's coin words (#571), as the player's shop and the GM's draw it. Invented
-// names and coins.
+// A price that is an Ask, in the setting's coin words (#571): a shop's, as the player's shop and the GM's draw it, and a
+// service's. Invented names and coins.
 import { describe, expect, it } from 'vitest';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { OpenShop, TownShop } from '../modules/requests/townShops.ts';
 import { CURRENCY } from '../testing/townPriceCases.ts';
 import { gmShopRows, type ShopAt } from './gmShopRows.ts';
+import { askShown } from './serviceWords.ts';
 import { shopRows } from './shopRows.ts';
 
 const coins = denominationsOf([{ currency: CURRENCY }]);
@@ -31,5 +32,15 @@ describe('a price with two ends in a shop', () => {
     expect(says(null)).toEqual(['1,200 herons to 200 crowns']);
     const merchant = { data: { stock: [{ itemId: 'skiff', price: { from: { heron: 3 } } }] } };
     expect(says({ merchant } as unknown as ShopAt)).toEqual(['from 3 herons']);
+  });
+});
+
+describe('the price of a service that is an Ask', () => {
+  // Purpose (#571): coins the setting has are named as it names them, and stay with their number; the book's words, and a coin the setting lacks, stay as written.
+  it.each([
+    [{ from: { heron: 1200 }, to: { crown: 200 } }, '1,200\u00a0herons to 200\u00a0crowns'], [{ to: { heron: 3 } }, 'up to 3\u00a0herons'], [{ from: 'a song' }, 'from a song'],
+    [{ shell: 3 }, '3\u00a0shell'], ['Ask the scribe', 'Ask the scribe'], ['', ''],
+  ])('%j reads "%s"', (ask, words) => {
+    expect(askShown(coins, ask)).toBe(words);
   });
 });

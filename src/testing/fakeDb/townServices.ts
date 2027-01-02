@@ -2,6 +2,7 @@
 // line that sells a thing. Their Undo is the common one of payments and of purchases (./payment.ts). Held to the database by
 // townServices.scenario.ts, townServicesHidden.scenario.ts and townServicesUndo.scenario.ts (src/testing/scenarios/). The
 // copies, checked by the function-lineage check:
+// mirrors: private.price_as_written from 20270102001820_town_2264_services.sql
 // mirrors: private.town_service_rows from 20270102001820_town_2264_services.sql
 // mirrors: public.town_services_for_players from 20270102002020_town_2680_service_asks.sql
 // mirrors: public.town_services_for_gm from 20270102001820_town_2264_services.sql
@@ -10,7 +11,9 @@
 // mirrors: public.buy_service_thing from 20270102001820_town_2264_services.sql
 import { innRowOf, offersOf } from '../../modules/expedition/townFields.ts';
 import type { TownService } from '../../modules/expedition/town.ts';
+import { plainTrimmed } from '../../modules/library/linkMarks.ts';
 import { readTownPrice, type ServiceTerms, type TownPrice } from '../../modules/library/packShops.ts';
+import { isObject } from './inventory.ts';
 import { lineMayOpen, type townInn } from './townInn.ts';
 import { townPrice, type TownShops } from './townShops.ts';
 
@@ -21,6 +24,18 @@ type Result = { data: unknown; error: { message: string; code?: string; details?
 const no = (message: string, code = 'P0001'): Result => ({ data: null, error: { message, code } });
 const isCommon = (key: string) => key.startsWith('service:');
 
+/** private.price_as_written: a price as the pack has it, its words trimmed and its amounts numbers; null when it says nothing. */
+const priceAsWritten = (price: unknown): unknown => {
+  if (!isObject(price)) return plainTrimmed(price) || null;
+  const amounts = (of: Row) => Object.fromEntries(Object.entries(of).filter(([, n]) => typeof n === 'number'));
+  const ends = (['from', 'to'] as const).flatMap((end): [string, unknown][] => {
+    const said = isObject(price[end]) ? amounts(price[end]) : plainTrimmed(price[end]);
+    return (typeof said === 'string' ? said : Object.keys(said).length > 0) ? [[end, said]] : [];
+  });
+  const kept = { ...amounts(price), ...Object.fromEntries(ends) };
+  return Object.keys(kept).length > 0 ? kept : null;
+};
+
 export interface ServiceParts<Tag> {
   isGm(campaign: unknown): boolean;
   me(): string | null;
@@ -29,7 +44,7 @@ export interface ServiceParts<Tag> {
   /** private.town_where, private.town_names_to and private.town_services. */
   whereOf(campaign: unknown, actor: unknown): { town: Row; spot: string | null } | null;
   namesTo(town: Row, reader: unknown): Row[];
-  servicesOf(town: Row): TownService[];
+  servicesOf(town: Row): (TownService & { written: unknown })[];
   shops: TownShops;
   whole(entry: Row): Row;
   /** The merchants' lines at a place, who may pay there, and private.pay_service (./townInn.ts). */
@@ -50,24 +65,24 @@ export function townServices<Tag>(tables: Tables, parts: ServiceParts<Tag>) {
     const campaign = town.campaign_id;
     const worths = parts.shops.worthsOf(campaign);
     const keys = new Set(worths.keys());
-    const rowOf = (ref: string, line: { name: string; note: string; price?: TownPrice | null | undefined } & Partial<Pick<ServiceTerms, 'per' | 'onItem' | 'item' | 'innList'>>, { special = false, shown = true, common = false } = {}): Row => {
+    const rowOf = (ref: string, line: { name: string; note: string; price?: TownPrice | null | undefined } & Partial<Pick<ServiceTerms, 'per' | 'onItem' | 'item' | 'innList'>>, written: unknown, { special = false, shown = true, common = false } = {}): Row => {
       const item = line.item ? parts.shops.itemIn(campaign, line.item.id) : undefined;
-      const price = line.price ?? readTownPrice(item?.price, keys);
+      const price = townPrice(line.price ?? readTownPrice(item?.price, keys), null, 100, worths);
       const on_item = line.onItem === true;
       return {
         ref, item: item?.id ?? null, name: line.name, note: line.note, per: line.per || (item?.face === null && typeof item.whole.per === 'string' ? item.whole.per.trim() : ''),
-        price: townPrice(price, null, 100, worths), ask: 'ask' in price ? price.ask : null, special, shown, face: item?.face ?? null,
+        price, ask: price ? null : priceAsWritten(written === undefined ? item?.price : written), special, shown, face: item?.face ?? null,
         thing: !common && !on_item && !!item && innRowOf(item.whole) === null && !line.innList, on_item,
       };
     };
     if (isCommon(key)) {
       const common = parts.servicesOf(town).find((s) => `service:${s.id}` === key && ['identify', 'store', 'loan'].includes(s.kind));
-      return common ? { own: true, rows: [rowOf(key, common, { common: true })] } : null;
+      return common ? { own: true, rows: [rowOf(key, common, common.written, { common: true })] } : null;
     }
     const here = parts.inns.placeAt(town, key);
     if (!here) return null;
     const offers = offersOf(parts.whole(here));
-    const rows = parts.inns.merchantLines(campaign, here).map(({ line, ref, shown }) => rowOf(ref, line, { special: line.special, shown }));
+    const rows = parts.inns.merchantLines(campaign, here).map(({ line, ref, shown, written }) => rowOf(ref, line, written, { special: line.special, shown }));
     return { own: offers.includes('service'), rows: offers.includes('lodging') ? rows.filter((r) => r.thing === true || r.on_item === true) : rows };
   };
   const isOpen = (row: Row) => row.shown === true && lineMayOpen(row);

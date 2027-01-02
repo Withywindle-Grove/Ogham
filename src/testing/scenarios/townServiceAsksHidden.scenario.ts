@@ -111,7 +111,7 @@ export const scenarios: Scenario[] = [
       const asks = await sceneAsks(ctx, m);
       expect([asks.map((a) => [a.at, a.here]), leaksIn(JSON.stringify(asks), [QUILL.name, 'quill-house', 'map-copy'])], ctx.side).toEqual([[[null, true]], []]);
       expect(await asksHere(ctx, m, TELLER), ctx.side).toEqual(asks);
-      expect((await gmAsks(ctx, m))!.map((a) => [a.at, a.bookPrice, a.startsAt, a.townId]), ctx.side).toEqual([[{ key: QUILL.key, place: QUILL.name, ref: MAP }, '2 heron to 9 heron', { heron: 2 }, m.market.id]]);
+      expect((await gmAsks(ctx, m))!.map((a) => [a.at, a.bookPrice, a.startsAt, a.townId]), ctx.side).toEqual([[{ key: QUILL.key, place: QUILL.name, ref: MAP }, { from: { heron: 2 }, to: { heron: 9 } }, { heron: 2 }, m.market.id]]);
       expect(await payAsk(ctx, 'playerA', m, id, { heron: 3 }), ctx.side).toMatchObject({ bought: true });
     },
   },

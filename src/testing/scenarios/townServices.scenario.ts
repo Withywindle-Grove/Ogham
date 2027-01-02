@@ -20,7 +20,7 @@ const COINS = { crown: 2, heron: 5 };
 
 export const scenarios: Scenario[] = [
   {
-    says: "the pop-up reads the lines of the place where the character stands, at the book's price and never the town's: no price, two ends and words are an Ask with the book's words; a thing whose name is kept is told by the line's own name, and which lines sell a thing or work on one is said",
+    says: "the pop-up reads the lines of the place where the character stands, at the book's price and never the town's: no price, two ends and words are an Ask with the price as the book has it; a thing whose name is kept is told by the line's own name, and which lines sell a thing or work on one is said",
     mirrors: mirrors('private.town_service_rows, public.town_services_for_players'),
     async run(ctx) {
       const m = await atTheScribe(ctx);
@@ -33,7 +33,7 @@ export const scenarios: Scenario[] = [
         rows: [
           { ...plain, ref: line('letter'), name: 'A letter written', note: 'In a fair hand.', per: 'page', price: { heron: 2 } },
           { ...plain, ref: line('reading'), name: 'A letter read', price: null, ask: 'Ask the scribe' },
-          { ...plain, ref: line('map-copy'), name: 'A map copied', price: null, ask: '2 heron to 9 heron' },
+          { ...plain, ref: line('map-copy'), name: 'A map copied', price: null, ask: { from: { heron: 2 }, to: { heron: 9 } } },
           { ...plain, ref: line('advice'), name: 'Blotted advice', price: { heron: 0 } },
           { ...plain, ref: line('gossip'), name: 'Gossip', price: null },
           { ...plain, ref: line('ink'), item: 'ink', name: 'A pot of ink', per: 'pot', price: { heron: 1 }, thing: true },
