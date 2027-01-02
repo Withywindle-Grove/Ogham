@@ -8,6 +8,7 @@ import { SkillRollLine } from '../app/FigureSheets.tsx';
 import { LightInAtHand, type CharacterLightView } from '../app/LightSection.tsx';
 import type { CharacterLight, LightOption } from '../modules/expedition/lightPlay.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
+import { FaceFigure } from '../app/WeaponInHand.tsx';
 import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Embers } from '../ui/Embers.tsx';
@@ -192,7 +193,7 @@ export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart 
           onClose={none}
         />
       </Specimen>
-      <Specimen name="The breakdown sheet's working rows (pp-30; 42-26): the class's number, a counted bonus with the number it gives, then &quot;Only at times&quot; over the rows each ending &quot;→ N&quot;; a row the stop held back says so quietly">
+      <Specimen name="The breakdown sheet's working rows (pp-30; 42-26; #2600): the class's number, a counted bonus with the number it gives, then &quot;Only at times&quot; with what to roll then; a row the stop held back says so quietly">
         <BreakdownSheet
           preview
           title="Fever"
@@ -200,17 +201,14 @@ export function PlayersStandardSpecimens({ Specimen }: { Specimen: SpecimenPart 
           figureHead
           lead="When struck by a bog lurker's spit or a cursed draught."
           roll={{ die: 20, words: 'Roll d20: 2 or higher succeeds.' }}
-          moreRolls={[{ die: 20, words: 'Vs venom: 1 or higher succeeds.' }]}
-          working={{
-            counted: [
-              { words: 'Lantern Warden at level 12', number: 4 },
-              { words: '+2 from Bog folk', number: 2 },
-            ],
-            atTimes: [
-              { words: 'Vs venom: +2 from Bog folk, +1 from the Reed-sworn oath of the Drowned Cairn', number: 1, quiet: 'no lower than 1' },
-              { words: 'Vs magic: +1 from Lore', number: 1 },
-            ],
-          }}
+          working={[
+            { words: 'Lantern Warden at level 12', number: 4 },
+            { words: '+2 from Bog folk', number: 2 },
+          ]}
+          atTimes={[
+            { words: 'Vs venom', from: '+2 from Bog folk, +1 from the Reed-sworn oath of the Drowned Cairn, no lower than 1', then: [<FaceFigure key="roll" face={{ die: 20, figure: '1 or higher', label: '' }} size={20} />] },
+            { words: 'Vs magic', from: '+1 from Lore', then: [<FaceFigure key="roll" face={{ die: 20, figure: '1 or higher', label: '' }} size={20} />] },
+          ]}
           source="Fen sample"
           onClose={none}
         />

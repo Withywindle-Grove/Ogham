@@ -128,7 +128,7 @@ export function usePersonThings({
   const placeId = row?.place?.id ?? null;
   const opened = open?.who.words.entry ?? null;
 
-  const { setting, openedKey, known, failed: settingFailed, retry } = usePersonSetting({ db, userId, campaignId: campaign.id, here: named, opened, placePack, version });
+  const { setting, openedKey, known, failed: settingFailed, retry } = usePersonSetting({ db, userId, readerId: user.id, campaignId: campaign.id, here: named, opened, placePack, version });
 
   const carrying = !!setting && setting.holds.size > 0;
   /** The held keys (`heldKey`) of all these people carry: the sends whose turn is told here. */

@@ -7,6 +7,7 @@
 // Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { contrast } from './checks.ts';
 import { endButton, typeEndPlace } from './endExpedition.ts';
 import { openTab } from './playerTabs.ts';
 
@@ -150,22 +151,6 @@ const token = (page: Page, name: string) =>
   }, name);
 
 const icon = (page: Page, word: string) => page.locator('.raised-tile', { has: page.getByText(word, { exact: true }) }).locator('.raised-tile__icon');
-
-/** The contrast of an element's words on the nearest filled ground under them. */
-const contrast = (at: Locator) =>
-  at.evaluate((el) => {
-    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-    const light = (colour: string) => {
-      canvas.fillStyle = colour;
-      canvas.fillRect(0, 0, 1, 1);
-      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-    };
-    let under: Element | null = el;
-    while (under && /^(rgba\(0, 0, 0, 0\)|transparent)$/.test(getComputedStyle(under).backgroundColor)) under = under.parentElement;
-    const [a, b] = [light(getComputedStyle(el).color), light(getComputedStyle(under ?? document.body).backgroundColor)].sort((x, y) => y - x);
-    return (a! + 0.05) / (b! + 0.05);
-  });
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(scheme, () => {

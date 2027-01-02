@@ -145,6 +145,29 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: 'a patch on a category of items is read for the identified ones, by their ids; one on a category that no item has left is read by no player',
+    mirrors: {
+      rule: 'private.patches_by_item and private.patch_names_unknown_target (supabase/migrations/20270102002130_patches_1788_left_over.sql)',
+      test: 'supabase/tests/patches-1788-left-over.test.ts: "is read for the identified items a player knows, and names no other", "is the GM’s until an entry of this campaign has the category"',
+    },
+    async run(ctx) {
+      const campaign = await ctx.build.campaign();
+      await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
+      const save = (kind: EntryKind, data: Record<string, unknown>) => ctx.as('gm', saveHomebrewEntry, { campaignId: campaign.id, campaignName: 'The Reedmouth Delve', kind, data });
+      await save('item', { id: 'bog-knife', name: 'Bog knife', category: 'knives' });
+      await save('item', { id: 'weeping-knife', name: 'Weeping knife', category: 'knives', cursed: true });
+      await save('patch', { id: 'knives-mark', name: 'Knives', match: { kind: 'item', category: 'knives' }, change: { description: 'It hums of reeds.' } });
+      await save('patch', { id: 'weirs-mark', name: 'Weirs', match: { kind: 'item', category: 'weirs' }, change: { description: 'It hums of eels.' } });
+      const [home] = await ctx.stored('packs', { campaign_id: campaign.id });
+      const matches = async (who: Who) => {
+        const { library } = await packRead(ctx, who, { campaignId: campaign.id, packId: String(home!.id) });
+        return Object.fromEntries((library ?? []).filter((e) => e.kind === 'patch').map((e) => [e.packEntryId, e.data.match]));
+      };
+      for (const who of PLAYERS) expect(await matches(who), `${who} reads the one patch, for the plain knife (${ctx.side})`).toEqual({ 'knives-mark': { kind: 'item', category: 'knives', ids: ['bog-knife'] } });
+      expect(await matches('gm'), `the GM reads both as written (${ctx.side})`).toEqual({ 'knives-mark': { kind: 'item', category: 'knives' }, 'weirs-mark': { kind: 'item', category: 'weirs' } });
+    },
+  },
+  {
     says: "a homebrew patch whose target entry was deleted is the GM's: no player reads its row in the table or through the campaign's library",
     mirrors: {
       rule: 'private.patch_open_to_me, private.patch_open_in and private.patch_names_unknown_target (supabase/migrations/20261222121000_fix_1584_log_follows_mask.sql)',

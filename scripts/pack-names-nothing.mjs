@@ -8,6 +8,7 @@
 // nothing is said twice. Notes only: the exit code stays.
 //
 // Used by scripts/check-pack.mjs through scripts/pack-scene-format.mjs; tested in scripts/pack-names-nothing.test.mjs.
+import { lightRuleFields } from './pack-light-rules.mjs';
 import { playerActionTextFields, ruleTextFields, skillNoteFields, spellNoteFields, spreadTextFields, traitNoteFields } from './pack-rule-text.mjs';
 import { requiredIds } from './pack-today-shapes.mjs';
 
@@ -61,7 +62,7 @@ const EXACT = /^tables\.rows\.|\.treasure\.itemId$|\.gmReference\.entries\.table
  * a 'stack'.
  */
 function namedIds(file) {
-  const ruleTexts = new Set([...ruleTextFields(file), ...traitNoteFields(file), ...skillNoteFields(file), ...playerActionTextFields(file), ...spreadTextFields(file), ...spellNoteFields(file)].map(([path]) => path));
+  const ruleTexts = new Set([...ruleTextFields(file), ...traitNoteFields(file), ...skillNoteFields(file), ...playerActionTextFields(file), ...spreadTextFields(file), ...spellNoteFields(file), ...lightRuleFields(file)].map(([path]) => path));
   const found = [];
   const add = (at, field, value, plain) => {
     const [part, kind] = FIELDS[field];

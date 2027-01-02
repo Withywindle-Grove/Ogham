@@ -43,7 +43,7 @@ function wren(campaignId: string): MyCharacter {
   } as MyCharacter;
 }
 
-const attack: AttackFigures = { direction: 'ascending', label: 'Attack', value: '+1', caption: '', rows: [], working: [], atTimes: [], toHit: null, ending: '' };
+const attack: AttackFigures = { direction: 'ascending', label: 'Attack', value: '+1', caption: '', working: [], atTimes: [], toHit: null, ending: '' };
 
 function vitals(character: MyCharacter) {
   const world = createFakeDb();

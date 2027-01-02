@@ -18,7 +18,7 @@ const figure = (n: number) => n.toLocaleString('en');
 /** A record's day inside a sentence: "Day 14, in Brindle" reads "day 14, in Brindle"; a date keeps its month's capital. */
 const dayInWords = (when: string) => when.replace(/^Day (?=\d)/, 'day ');
 
-export function ExperienceSheet({ xp, nextXp, partyXp, lastShare, earlier, onClose }: { xp: number | null; nextXp: number | null; partyXp: PartyXpPart | null; lastShare: LastShare | null; earlier?: ReactNode; onClose: () => void }) {
+export function ExperienceSheet({ xp, nextXp, highest = null, partyXp, lastShare, earlier, onClose }: { xp: number | null; nextXp: number | null; /** The line at the highest level (124-2c, clw-5; #2635); null below it. */ highest?: string | null; partyXp: PartyXpPart | null; lastShare: LastShare | null; earlier?: ReactNode; onClose: () => void }) {
   const [open, setOpen] = useState<'share' | 'party' | null>(null);
   const waiting = partyXp?.view.total ?? 0;
   const hasSources = partyXp !== null && (waiting > 0 || partyXp.view.notCounted.length > 0);
@@ -32,6 +32,7 @@ export function ExperienceSheet({ xp, nextXp, partyXp, lastShare, earlier, onClo
             {nextXp !== null && ` of ${figure(nextXp)}`}
           </p>
         )}
+        {highest && <p className="reading experience__highest">{highest}</p>}
         {lastShare && (
           <RowList tile>
             <ListRow title={when ? `Your share, ${dayInWords(when)}` : 'Your last share'} value={`+${figure(lastShare.given)}`} onOpen={() => setOpen('share')} />

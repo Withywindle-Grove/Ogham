@@ -15,6 +15,8 @@ export interface ShopMode {
   cost: (entry: ResolvedEntry, qty: number) => string;
   /** Why the character can't use it, or '' ("A Reed Witch can't use it." and the pack's reason; Buy still works, cs-21). */
   note: (entry: ResolvedEntry) => string;
+  /** The hands it takes by the kindred's or class's own rule (#2651); nothing without one. */
+  takes: (entry: ResolvedEntry) => Pick<InventoryLine, 'handsFor'>;
   /** Buys it, shown at once (#1986); `takeOff`: what is in its way, taken off first (an offer from an equip warning). */
   buy: (buy: ShopBuy, takeOff: InventoryLine[]) => void;
   onDone: () => void;

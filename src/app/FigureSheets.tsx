@@ -9,11 +9,14 @@ import { entryByRef } from '../modules/library/stack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { CharacterFigures } from './fromSetting.ts';
 import { savedFigure, saveReaders, typedSave } from './saveFigures.ts';
-import { BreakdownSheet, type Working, type WorkingRow } from '../ui/BreakdownSheet.tsx';
-import { saveAtTimesLine, saveOwnLine, savesLine, type RollLine } from '../modules/library/rolls.ts';
+import type { AtTimesRow } from '../ui/AtTimes.tsx';
+import { BreakdownSheet, type WorkingRow } from '../ui/BreakdownSheet.tsx';
+import { orBetter, saveOwnLine, savesLine, type RollLine } from '../modules/library/rolls.ts';
 import { DieGlyph, RollRow } from '../ui/dice.tsx';
 import { Breakdown, SaveRow, type BreakdownRow } from '../ui/parts.tsx';
+import { saveBonusLead } from '../modules/characters/saveBonuses.ts';
 import type { SavePart, SaveWorking } from '../modules/characters/saveWorking.ts';
+import { FaceFigure } from './WeaponInHand.tsx';
 
 /** A roll line's parts as the Roll row and the sheet draw them: the glyph's die, the words. */
 const drawn = (line: RollLine | null) => (line ? { die: line.sides, words: line.words } : null);
@@ -21,8 +24,6 @@ const drawn = (line: RollLine | null) => (line ? { die: line.sides, words: line.
 /** A number in the book's sign: "+2", "−1". */
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 const capital = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
-/** A condition without its leading "vs" ("vs magic" → "magic"). */
-const bare = (condition: string) => condition.replace(/^vs\.?\s+/i, '').trim();
 
 /** A part in the book's sign and who gives it: "+2 from Bog folk", "+2 more from Bog folk", "+1" for the rules set's own. */
 function partWords(part: SavePart): string {
@@ -32,34 +33,29 @@ function partWords(part: SavePart): string {
 
 /**
  * A save's sheet from its working (pp-30; row 7 of plans/dec-15-save-bonus.md, its rulings 1, 6 and 11; frames 42-26
- * and 42-25): a roll line a condition at times on this save ("Vs venom: 11 or higher succeeds."; none for the bonus every
- * save shares), and the working rows. Counted: the class's number at this level (none for a character with no class,
- * ruling 11), then a row a counted bonus with the number it gives. Only at times: a row a condition, its sources in one
- * row (ruling 6), then each bonus every save shares, each with the number to roll then. A row the stop held back carries
+ * and 42-25, and #2600). Counted: the class's number at this level (none for a character with no class, ruling 11),
+ * then a row a counted bonus with the number it gives. Only at times: a row a situation, its sources together (ruling
+ * 6), then each bonus every save shares, each with what to roll then beside its die. A row the stop held back says
  * "no lower than 1" (or "no higher than 20"). Nothing changes the number: no rows at all, so no Modifiers. Words only:
  * every number is the working's.
  */
-export function saveSheetOf(working: SaveWorking, level: number | null): { rolls: { die: RollLine['sides']; words: string }[]; working: Working } {
+export function saveSheetOf(working: SaveWorking, level: number | null): { working: WorkingRow[]; atTimes: AtTimesRow[] } {
   const lowers = working.pass === 'atOrOver';
   // Held at the easy stop: no lower (where high rolls succeed); held at the hard stop: the other way.
   const quiet = (held: number | null) => (held === null ? null : (held === working.stops.easy) === lowers ? `no lower than ${held}` : `no higher than ${held}`);
-  const atTimes: WorkingRow[] = [
-    ...working.atTimes.map((r) => ({ words: `Vs ${r.condition}: ${r.parts.map(partWords).join(', ')}`, number: r.number, quiet: quiet(r.held) })),
-    ...working.shared.map((r) => ({ words: `${r.appliesWhen ? `Vs ${bare(r.appliesWhen)}` : capital(r.name)}: ${r.parts.map(partWords).join(', ')}`, number: r.number, quiet: quiet(r.held) })),
+  const atTimes = (words: string, r: { parts: readonly SavePart[]; number: number; held: number | null }): AtTimesRow => ({
+    words,
+    from: [...r.parts.map(partWords), quiet(r.held)].filter(Boolean).join(', '),
+    then: [<FaceFigure key="roll" face={{ die: working.sides, figure: orBetter(r.number, working.pass), label: '' }} size={20} />],
+  });
+  const rows = [
+    ...working.atTimes.map((r) => atTimes(saveBonusLead(r.condition, r.when), r)),
+    ...working.shared.map((r) => atTimes(r.appliesWhen ? saveBonusLead(r.appliesWhen) : capital(r.name), r)),
   ];
-  const changed = working.counted.length > 0 || atTimes.length > 0;
+  const changed = working.counted.length > 0 || rows.length > 0;
   const classRow: WorkingRow[] =
     changed && working.hasClass ? [{ words: `${working.className ?? 'Your class'}${level !== null ? ` at level ${level}` : ''}`, number: working.base }] : [];
-  return {
-    rolls: working.atTimes.map((r) => {
-      const line = saveAtTimesLine(working, r.condition, r.number);
-      return { die: line.sides, words: line.words };
-    }),
-    working: {
-      counted: [...classRow, ...working.counted.map((r) => ({ words: partWords(r), number: r.number, quiet: quiet(r.held) }))],
-      atTimes,
-    },
-  };
+  return { working: [...classRow, ...working.counted.map((r) => ({ words: partWords(r), number: r.number, quiet: quiet(r.held) }))], atTimes: rows };
 }
 
 /** What a save's sheet reads beside the save (pp-30): the rule's lines, the rules sets, the source, the level, and the save's Modifiers lines and working. */
@@ -131,7 +127,7 @@ export function SaveSheet({
       figureHead
       lead={save.note}
       roll={rolled}
-      {...(typed ? { rows } : sheet ? { moreRolls: sheet.rolls, working: sheet.working } : { modifiers: modifiers(save) })}
+      {...(typed ? { rows } : sheet ? sheet : { modifiers: modifiers(save) })}
       rule={openRules}
       {...(openRules.length === 0 && !rolled ? { ending: "Your setting doesn't say how saves are rolled. Ask your GM." } : {})}
       source={source}

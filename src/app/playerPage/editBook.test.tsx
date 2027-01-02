@@ -172,7 +172,7 @@ describe('Edit, Skills (99-P28)', () => {
     const user = await asSam();
     const edit = await openEdit(user);
     await user.click(edit.getByRole('button', { name: 'More points on Hark' }));
-    // The tap after a reason closes it and does nothing else (ButtonTip.tsx).
+    // A tap on words that are no button closes a reason and does nothing else (ButtonTip.tsx).
     const heading = edit.getByRole('heading', { name: 'Skills' });
     expect(await screen.findByText('All 6 points spent: take one back first.')).toBeTruthy();
     await user.click(heading);

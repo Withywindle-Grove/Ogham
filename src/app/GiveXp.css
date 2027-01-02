@@ -104,3 +104,15 @@
     font-size: var(--text-16);
   }
 }
+
+/* Who is at the highest level (124-2a, 2b): a line each. */
+.give-xp__highest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.give-xp__highest p {
+  margin: 0;
+}

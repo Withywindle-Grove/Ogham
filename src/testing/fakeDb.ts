@@ -40,6 +40,7 @@ import { playerRemoval } from './fakeDb/removePlayer.ts';
 import { startingCoin } from './fakeDb/startingCoin.ts';
 import { characterSwitchReadable, characterSwitchRpcs, characterSwitchUndoRefusal, endSwitchOfCharacter, switchAtTripEnd, switchGivenBack, switchRefusedOnTrip, type ChangeSwitchRow } from './fakeDb/characterSwitches.ts';
 import { entryInPlay, entryByOldId } from './fakeDb/entriesInPlay.ts';
+import { patronPickIn } from './fakeDb/patronPick.ts';
 import { checkWords, lineWords, statusWords } from './fakeDb/lineWords.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupVisits } from './fakeDb/groupRecord.ts';
@@ -65,6 +66,7 @@ import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePu
 import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, itemFaceData, keepTrueCategory, keptTrueCategories, lateParts, libraryFaces, madeLine, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, openedByDowntime, trapAnswerName } from './fakeDb/eventsRead.ts';
 import { oldIdsIn, oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
+import { patchesByItem } from './fakeDb/patchesByItem.ts';
 import { holdsMark, linksOpenToPlayers, linkTargets, markedDeep, plainText, playerLinkMarks, playerLinkText, playerMarkedData } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 import { withLoadWords } from './fakeDb/loadWords.ts';
@@ -1948,6 +1950,20 @@ export function createFakeDb(): FakeWorld {
 
   /** An item line as the database's last trigger leaves it (#2157): src/testing/fakeDb/lineWords.ts. */
   const storedLine = (row: Row, was: Row | null): Row => lineWords(row, was, tables, itemOpenIn);
+  /** A free line of one of this library entry on a character: a garb item, as a level or a pick in play brings it. */
+  const garbLine = (entry: Row, campaign: unknown, actor: unknown): Row => {
+    const data = (entry.data ?? {}) as Row;
+    const line: Row = {
+      id: newId('line'), campaign_id: campaign, location_id: null, actor_id: actor, library_entry_id: entry.id, name: String(entry.name),
+      category: typeof data.category === 'string' ? data.category : '', weight_coin: typeof data.weightCoin === 'number' ? data.weightCoin : null, slots: typeof data.slots === 'number' ? data.slots : null,
+      stack: Math.max(1, Number(data.stack ?? 1)), container_line_id: null, equipped: false, cost: '', notes: '', item_data: data,
+      source_pack_id: entry.pack_id, source_entry_id: entry.pack_entry_id, charges_left: null, charges_hidden: false, charges_used: 0,
+      spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, qty: 1, how_got: 'found',
+      created_at: new Date().toISOString(), version: 1,
+    };
+    Object.assign(line, storedLine(line, null));
+    return line;
+  };
 
   // Like the database (supabase/migrations/…_m5_clock.sql): the clock, sessions and expeditions, the GM's alone.
   // A save from an old copy is refused; the same request sent again changes nothing.
@@ -7050,7 +7066,7 @@ export function createFakeDb(): FakeWorld {
       if (typeof hp_gain !== 'number' || !Number.isInteger(hp_gain) || hp_gain < 0 || hp_gain > 999) return raised('Hit points are a whole number from 0 to 999.');
       const chosen = (picks ?? {}) as Row;
       const garb = chosen.garb;
-      if (garb !== undefined && garb !== null && (!Array.isArray(garb) || garb.length > 20 || garb.some((g) => typeof g !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(g)))) return raised("The level's picks don't fit.");
+      if (garb !== undefined && garb !== null && (!Array.isArray(garb) || garb.length > 20 || new Set(garb).size < garb.length || garb.some((g) => typeof g !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(g)))) return raised("The level's picks don't fit.");
       const garbEntries = ((garb ?? []) as string[]).map((id) => tables.library_entries.find((e) => e.id === id));
       const isGarb = (entry: Row | undefined) =>
         !!entry &&
@@ -7089,16 +7105,7 @@ export function createFakeDb(): FakeWorld {
       tables.level_ups.push(row);
       log('level_ups', null, structuredClone(row), tag);
       for (const entry of garbEntries as Row[]) {
-        const data = (entry.data ?? {}) as Row;
-        const line: Row = {
-          id: newId('line'), campaign_id: campaign, location_id: null, actor_id: actor, library_entry_id: entry.id, name: String(entry.name),
-          category: typeof data.category === 'string' ? data.category : '', weight_coin: typeof data.weightCoin === 'number' ? data.weightCoin : null, slots: typeof data.slots === 'number' ? data.slots : null,
-          stack: Math.max(1, Number(data.stack ?? 1)), container_line_id: null, equipped: false, cost: '', notes: '', item_data: data,
-          source_pack_id: entry.pack_id, source_entry_id: entry.pack_entry_id, charges_left: null, charges_hidden: false, charges_used: 0,
-          spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, qty: 1, how_got: 'found',
-          created_at: new Date().toISOString(), version: 1,
-        };
-        Object.assign(line, storedLine(line, null));
+        const line = garbLine(entry, campaign, actor);
         tables.inventory_lines.push(line);
         log('inventory_lines', null, structuredClone(line), tag);
       }
@@ -7106,6 +7113,8 @@ export function createFakeDb(): FakeWorld {
       if (trained) trained.state = 'done';
       return copy(row);
     },
+    // character.pickPatron and its Undo (#2681; fakeDb/patronPick.ts).
+    ...patronPickIn({ tables, me, isGm: isGmOf, isMember: isMemberOf, repeated, log, garbLine }),
     // Like public.roll_earlier_level (#2569, …_level_2569_earlier_rolls.sql; level.rollEarlier): the owner or the GM keeps
     // the roll of a level taken before, a miss too, while that level still owes one. A repeat gives back its row. Which
     // levels owe one is the app's own reader (`levelsOwed`); the real database's is held to the same cases by its test.
@@ -8065,19 +8074,6 @@ export function createFakeDb(): FakeWorld {
       const roll = clip(a.roll, 40);
       return copy(campEntry(cmp, 'sleep', a.actor, { outcome, detail: [{ ...(difficulty ? { difficulty } : {}), ...(roll ? { roll } : {}) }] }, tag));
     },
-    // camp.apply: Next day marks tonight's camps applied at the clock's time (sent in the move's own request).
-    apply_camps: ({ campaign, camps }, tag) => {
-      if (!isGmOf(campaign)) return forbidden();
-      const trip = tripOf(campaign);
-      const named = Array.isArray(camps) ? (camps as unknown[]) : [];
-      const applied: Row[] = [];
-      for (const c of tables.camps) {
-        if (!named.includes(c.id) || c.campaign_id !== campaign || c.expedition_id !== trip?.id || c.undone || (c.applied_at !== null && c.applied_at !== undefined)) continue;
-        changeRow('camps', c, { applied_at: clockNow(campaign) }, tag);
-        applied.push({ ...c });
-      }
-      return { data: applied, error: null };
-    },
     // encounter.watch: Which watch? on a night hit's waiting card, the GM's.
     set_encounter_watch: ({ encounter, watch, seen_version }, tag) => {
       const row = tables.waiting_encounters.find((w) => w.id === encounter && w.state === 'waiting' && !w.undone);
@@ -8817,19 +8813,22 @@ export function createFakeDb(): FakeWorld {
     // items judged by this campaign's packs alone) and the tables a pack opens; nobody else anything. The readable
     // part only. (The fake doesn't model which items a campaign has opened: a member reads every item of its packs.)
     // A player's rows follow the rule for link marks (#2103) and keep the book's style marks (#2505).
-    // mirrors: private.library_read from 20270102001380_batch1_2669_1636_unidentified_items.sql
+    // A patch on a category of items comes with the ids it may be read for (#461, patchesByItem).
+    // mirrors: private.library_read from 20270102002130_patches_1788_left_over.sql
     campaign_library: ({ campaign, packs, after_id, page_size }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       const gm = isGmOf(campaign);
       // closeItemsUntilKnown: a player reads an item only once the party has held it (ST2, #1199).
       const itemOpen = (id: unknown) => !closedItemCampaigns.has(String(campaign)) || tables.known_items.some((k) => k.campaign_id === campaign && k.item_id === id);
       const closed = (e: Row) => !gm && e.kind === 'item' && !itemOpen(e.pack_entry_id);
+      const byItem = gm ? () => undefined : patchesByItem(tables, campaign, itemOpen);
       // The row as the reader gets it: its own data, unless a player reads one with a mark.
       const asRead = (e: Row): Row => {
         if (gm || !(holdsMark(e.data) || holdsMark(e.name))) return e;
         const open = linksOpenToPlayers(tables, campaign, linkTargets(JSON.stringify(e.data)), itemOpen, unidentifiedCategories(tables, campaign));
         // An unidentified item's face (data made by libraryFaces, not the row's own) is plain words, as the database gives it.
-        const face = !tables.library_entries.some((own) => own.id === e.id && own.data === e.data);
+        // (A patch's data may be a copy too, with the ids of patchesByItem; it keeps the book's marks.)
+        const face = e.kind !== 'patch' && !tables.library_entries.some((own) => own.id === e.id && own.data === e.data);
         return { ...e, name: playerLinkText(String(e.name), []), data: face ? playerLinkMarks(e.data, []) : playerMarkedData(e.data, open) };
       };
       const attached = tables.campaign_packs
@@ -8842,6 +8841,7 @@ export function createFakeDb(): FakeWorld {
             (e) =>
               attached.includes(e.pack_id) &&
               !closed(e) &&
+              byItem(e) !== null &&
               (gm ||
                 playerFacingIn(tables, e, (c) => c === campaign) ||
                 // rm-3 (…_dec_12e_rumours_gm_only.sql): never a rumours table, whatever its pack says.
@@ -8852,7 +8852,7 @@ export function createFakeDb(): FakeWorld {
           // A player reads an item that starts unidentified as its face (#2139). Any other is the row's own data, not a copy,
           // as a read of the table gives it here (tests change an entry in place).
           // With whether it is kept, marked removed (#316; spec review, finding 9).
-          .map((e) => ({ id: e.id, pack_id: e.pack_id, kind: e.kind, pack_entry_id: e.pack_entry_id, ...faceOf(e), removed: e.removed === true }))
+          .map((e) => ({ id: e.id, pack_id: e.pack_id, kind: e.kind, pack_entry_id: e.pack_entry_id, ...faceOf(e), ...(byItem(e) ? { data: byItem(e) } : {}), removed: e.removed === true }))
           // A page by key: in id order, after `after_id`, at most `page_size` (1 to 1000).
           .sort((x, y) => (String(x.id) < String(y.id) ? -1 : String(x.id) > String(y.id) ? 1 : 0))
           .filter((e) => typeof after_id !== 'string' || String(e.id) > after_id)
@@ -10488,8 +10488,11 @@ class Query implements PromiseLike<Result> {
     this.patch = patch;
     return this;
   }
+  /** A column, or one key of a JSON column as PostgREST's `column->>key` reads it. */
   eq(column: string, value: unknown) {
-    this.filters.push((row) => row[column] === value);
+    const [json, key] = column.split('->>');
+    const read = (row: Row) => (row[json!] as Row | null)?.[key!] ?? null;
+    this.filters.push((row) => (key === undefined ? row[column] === value : read(row) !== null && String(read(row)) === value));
     return this;
   }
   neq(column: string, value: unknown) {

@@ -223,10 +223,10 @@ describe('the full sheet on the standard (D)', () => {
     const sheet = within(await opensSheet(user, muscle, 'Muscle'));
     expect(sheet.getByText('13', { selector: '.dialog__figure' })).toBeTruthy();
     expect(sheet.getByText('Lifting, hitting and holding a line.')).toBeTruthy();
-    // Under "Modifiers" (sv-2a), each thing the score changes, one line each, with what it gives ("Melee: +1.").
+    // Under "Modifiers" (sv-2a), each thing the score changes, a row each, with what it gives ("Melee", "+1").
     const modifiers = within(sheet.getByRole('region', { name: 'Modifiers' }));
     // Muscle 13 is in the fixture's 12–14 row: +1 to melee.
-    expect(modifiers.getByText('Melee: +1.', { selector: 'p.reading' })).toBeTruthy();
+    expect(modifiers.getByText('Melee').closest('.breakdown-sheet__row')!.textContent).toBe('Melee+1');
     await closeTop(user);
     // The AC tile's breakdown is a Sheet too, in the book's format, its ✕ the way out (tfb-1, onp-5).
     const ac = within(await opensSheet(user, screen.getByRole('button', { name: /^Armour class .*: how it's worked out$/ }), 'Armour class'));

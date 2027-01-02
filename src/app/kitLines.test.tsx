@@ -414,7 +414,7 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     // Nothing marked: still a tap, and it says what to do.
     expect(takeIt().className).toContain('button-secondary');
     await user.click(takeIt());
-    // Said from Take it (92-8); its pop-up takes the next tap, so it is closed first.
+    // Said from Take it (92-8); Escape closes its pop-up.
     expect(await tipSays('Mark a row first.')).toBeTruthy();
     await closeTip(user);
     await user.click(within(sheet(1)).getByRole('radio', { name: /^1 Reed rope/ }));
@@ -436,7 +436,7 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     expect(await tipSays('Mark a row first.')).toBeTruthy();
     expect(sheet(2)).toBeTruthy();
     expect(picksOnRecord()).toBe(0);
-    // Marked: Take these is the sheet's accent (the pop-up from it closed first: it takes the next tap, 92-8).
+    // Marked: Take these is the sheet's accent (Escape closes the pop-up from it first, 92-8).
     await closeTip(user);
     await user.click(rowIn(2, /^1 Reed rope/));
     expect(within(sheet(2)).getByRole('button', { name: 'Take these' }).className).toContain('button-primary');

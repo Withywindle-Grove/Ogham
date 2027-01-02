@@ -89,6 +89,8 @@ describe('the fake database and patches players may not read', () => {
     const campaign = world.addCampaign('The Ash Barrows', gm);
     world.tables.packs.push({ id: 'pack-home', owner_user_id: gm, campaign_id: campaign, name: 'Homebrew', version: '0.1', kind: 'homebrew', format_version: 2, source: '', notes: '', updated_at: '2026-11-10T12:00:00Z', extra_meta: {} });
     world.tables.campaign_packs.push({ id: 'link-home', campaign_id: campaign, pack_id: 'pack-home', pack_name: 'Homebrew', option_choices: {}, overrides: {}, priority: 1 });
+    // Something for the patch on a category to change: with nothing left it is the GM's (#1777).
+    world.tables.library_entries.push({ id: 'entry-item-bog-lantern', pack_id: 'pack-home', kind: 'item', pack_entry_id: 'bog-lantern', name: 'Bog lantern', data: { id: 'bog-lantern', name: 'Bog lantern', category: 'gear', cost: 3 } });
     world.signInAs(gm);
     const data = (match: { [key: string]: Json }, delta: number) => ({ byOption: 'mire-depth=deep', match, change: { cost: { delta } } });
     const made = await world.db.from('library_entries').insert({ pack_id: 'pack-home', kind: 'patch', pack_entry_id: 'patch-ghost', name: 'patch-ghost', data: data({ kind: 'item', ids: ['ghost-blade'] }, 1) }).select('id').single();

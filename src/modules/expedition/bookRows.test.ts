@@ -207,6 +207,17 @@ describe('a danger box and a group that stands apart (#2096)', () => {
     ]);
   });
 
+  // Purpose (#2446): a creature met only by chance starts with its line's count and hit points, and a marked group by its
+  // `id`. Two marked lines join as two others do, and a marked one never joins one that is there now: each has its number.
+  it('meets a creature that comes only by chance with its own number', () => {
+    expect(met([lurker({ count: '4d6', ifMet: true })], ['bog-lurker'])).toEqual([['bog-lurker', '4d6']]);
+    expect(met([DAY, { ...NIGHT, ifMet: true }], ['lurkers-by-night'])).toEqual([['bog-lurker', '2d6']]);
+    expect(met([lurker({ count: 1, hp: 9, ifMet: true }), lurker({ count: 5 }), lurker({ count: 2, hp: 4, ifMet: true })], ['bog-lurker'])).toEqual([
+      ['bog-lurker', '3', [9, 4, 4]],
+      ['bog-lurker', '5'],
+    ]);
+  });
+
   // Purpose: a group named, and met again through its stat block or its own name, comes once.
   it('meets a group once, however often the box names it', () => {
     expect(met([DAY, NIGHT], ['lurkers-by-night', 'bog-lurker', 'lurkers-by-night'])).toEqual([

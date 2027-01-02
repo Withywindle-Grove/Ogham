@@ -451,7 +451,7 @@ describe('the GM’s place page', () => {
     expect(await screen.findByText(NO_REGION.title)).toBeTruthy();
     expect(screen.getByText(NO_REGION.why)).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Region' })).toBeNull();
-    // The next tap anywhere closes it, and does nothing else.
+    // A tap on words that are no button closes it, and does nothing else.
     await user.click(screen.getByRole('heading', { name: 'Fenwick Hole', level: 2 }));
     await user.click(screen.getByRole('button', { name: 'Move on' }));
     expect(await screen.findByRole('dialog', { name: 'Where now?' })).toBeTruthy();

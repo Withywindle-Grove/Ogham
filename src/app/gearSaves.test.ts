@@ -629,7 +629,7 @@ describe('how the record holds the pack work', () => {
       { kind: 'add', id: 'b', ref: 'rope', qty: 2, place: 'bag' },
       { kind: 'more', id: 'c', line: 'l2', qty: 3, ref: 'rope' },
       { kind: 'hold', id: 'd', line: 'b', first: ['l1'] },
-      { kind: 'hold', id: 'd2', line: 'b', first: ['l1'], replace: 'l4' },
+      { kind: 'hold', id: 'd2', line: 'b', first: ['l1'], replace: 'l4', hands: { b: 1, l4: 2 } },
       { kind: 'out', id: 'e', line: 'l2', qty: 1 },
     ];
     const rec = owing({ gold: 1 }, { cost: '1 gp', bag: 'l3', steps });

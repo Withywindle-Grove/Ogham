@@ -31,7 +31,7 @@ import { RuleText } from '../ui/RuleText.tsx';
 import { settingSourceLine } from '../ui/SpreadReader.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { DistanceAnswer } from './EncounterDistance.tsx';
-import { NamedBox, ReactionAnswer, ReactionModifiers, type ReactionParty } from './EncounterReaction.tsx';
+import { KindredOrClass, NamedBox, PartyUnread, ReactionAnswer, ReactionModifiers, type ReactionParty } from './EncounterReaction.tsx';
 import { RollLine } from './EncounterRollLine.tsx';
 import { registry } from './services.ts';
 import './EncounterRun.css';
@@ -52,8 +52,10 @@ export interface EncounterRunProps {
   onEnd: () => void;
   /** An answer was logged or undone, for the caller to read the card again. */
   onChanged?: () => void;
-  /** The party for the Reaction sheet's modifiers (SB-6); null or left out while not yet read: they wait, the rows do not. */
-  party?: ReactionParty | null;
+  /** The party for the sheets' modifiers (SB-6, #2599); null or left out while not yet read: they wait, the rows do not. 'unread' when it can't be. */
+  party?: ReactionParty | null | 'unread';
+  /** Reads the party again after it couldn't be. */
+  onReadParty?: () => void;
 }
 
 /** One answer logged in this run, at the tap (ST4b): the command, and the answer (Surprise's, for the Distance sheet's number; es-1). */
@@ -62,8 +64,9 @@ interface Logged {
   answer: string | null;
 }
 
-export function EncounterRun({ db, user, campaignId, encounterId, run, steps, otherName, onEnd, onChanged, party = null }: EncounterRunProps) {
+export function EncounterRun({ db, user, campaignId, encounterId, run, steps, otherName, onEnd, onChanged, party: read = null, onReadParty }: EncounterRunProps) {
   const show = useToast();
+  const party = read === 'unread' ? null : read;
   const [at, setAt] = useState(0);
   // The run ended while an answer was still saving (ST4b): no sheet shows; it ends once the answers are saved.
   const [ended, setEnded] = useState(false);
@@ -178,6 +181,7 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
   };
   // With the modifiers shown, the step's words past the roll stand in their pop-up (97-G17, 97-G18).
   const modifiers = step.kind === 'actions' && step.reaction && step.modifierColumn && party ? { party, column: step.modifierColumn } : null;
+  const bonusSheet = step.kind === 'actions' ? 'reaction' : step.kind === 'surprise' || step.kind === 'initiative' ? step.kind : null;
   const loose = step.kind === 'actions' && (step.reaction?.rows.length ?? 0) > PINNED_ROWS;
   return (
     <SheetScope.Provider value={true}>
@@ -189,6 +193,8 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
             <>
               <StepWordsPart words={modifiers ? { roll: words.roll, rest: [], named: null } : words} boxed={step.kind === 'surprise'} />
               {modifiers && <ReactionModifiers {...modifiers} words={words.rest} source={step.source} />}
+              {read === 'unread' && bonusSheet && <PartyUnread onRetry={() => onReadParty?.()} />}
+              {party && bonusSheet && <KindredOrClass party={party} sheet={bonusSheet} />}
               <div className={`encounter-run__foot${loose ? ' encounter-run__foot--loose' : ''}`}>{answers()}</div>
             </>
           )}
