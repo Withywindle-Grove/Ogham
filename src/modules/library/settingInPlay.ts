@@ -10,7 +10,7 @@
 // campaign's options make them, and a mark (`optionOff`) on those an option switches off, which every list leaves out.
 import { ruleGroupPicksOf } from '../../core/campaignSettings.ts';
 import { readChargeRules, type ChargeRules } from '../inventory/charges.ts';
-import { combineEncumbrance, type EncumbranceRules } from '../inventory/encumbrance.ts';
+import { combineEncumbrance, suitsOf, type EncumbranceRules } from '../inventory/encumbrance.ts';
 import { nameLevels } from '../inventory/burdenWords.ts';
 import { attachedPacksOf, ruleSourcesOf, type AttachedPacks } from './attachedPacks.ts';
 import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
@@ -311,10 +311,13 @@ export function settingInPlay(packs: CampaignPack[], sent: CampaignEntry[], sett
     rulesSetsByPack: sets.map((s) => ({ packId: s.pack.packId, ...(s.optionOff ? { optionOff: s.optionOff } : {}), rules: s.rules })),
     items: resolved.filter((e) => e.kind === 'item').sort((a, b) => a.name.localeCompare(b.name)),
     // The heading and each level's word from the stack (fx2-15, fx2-17): burdenWords.ts.
-    encumbrance: nameLevels(
-      combineEncumbrance(giving.map((s) => s.section)),
-      giving.map((s) => ({ pack: s.pack.name, section: s.section })),
-    ),
+    encumbrance: {
+      ...nameLevels(
+        combineEncumbrance(giving.map((s) => s.section)),
+        giving.map((s) => ({ pack: s.pack.name, section: s.section })),
+      ),
+      ...suitsOf(resolved.filter((e) => e.kind === 'item')),
+    },
     encumbranceFrom: [...new Set(giving.map((s) => s.pack.name))].reverse(),
     charges: readChargeRules(inForce),
     itemCategories: new Map(

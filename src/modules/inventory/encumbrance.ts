@@ -8,6 +8,7 @@
 // either (eq-5); an item's `carryBonus` raises its wearer's limit while worn or held (eq-6).
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
+import { idsOfEntry, resolveReplaced } from '../library/stack.ts';
 import { weighed, type ThingMark } from './thingConditions.ts';
 
 export interface Tier {
@@ -58,6 +59,8 @@ export interface EncumbranceRules {
   heading?: string;
   treasureWeights: Record<string, number | null>;
   containers: 'add' | 'hold-only';
+  /** What each ordinary suit is, by its entry's id: a magic suit with a chosen base carries as the one picked (al-1, #2448; `suitsOf`). */
+  suits?: ReadonlyMap<string, SuitWords>;
   /** Item categories that aren't carried (animals, tack, vehicles, boats): the Pack's "Other" section, outside the load (07, ruled 2026-10-24). */
   separateCategories: string[];
 }
@@ -93,6 +96,12 @@ export interface BandLoad {
   added: number;
 }
 
+/** A suit's two words (al-1): the type it is worn as (`armourType`), and the category it says it carries as (`armour.type`). */
+export interface SuitWords {
+  armourType: string | null;
+  carriesAs: string | null;
+}
+
 /** What the load needs to know about one inventory line. */
 export interface LoadLine {
   id: string;
@@ -108,8 +117,12 @@ export interface LoadLine {
   container: { capacityCoin?: number; capacitySlots?: number; fixedWeightCoin?: number; weightEmpty?: number; weightFull?: number } | null;
   /** How much the item raises its wearer's limit while worn or held, in the encumbrance unit (`carryBonus`, eq-6). */
   carryBonus?: number;
-  /** Armour's type, as the pack names it (`leather`); for magic armour ("chosen"), the base type picked at hand-out. */
+  /** Armour's type, as the pack names it (`leather`); null for magic armour ("chosen"), which is worn as its base. */
   armourType: string | null;
+  /** The category the suit says it carries as (`armour.type`, al-1); left out while it is unidentified, so its speed tells nothing. */
+  carriesAs?: string;
+  /** The base picked for magic armour ("chosen"): its entry's id. */
+  baseArmourId?: string;
   /** How many units the weight is for (a bundle's), 1 for most items. */
   perUnits?: number;
   /** The item says it's treasure (`treasure: true`, 07; bq3-9), whatever its category. */
@@ -160,7 +173,15 @@ export type CarriedLoad =
       scoreMove?: ScoreMove;
       /** How many of the treasure load are the carrier's own coins (FB-11); only when above 0. */
       coins?: number;
+      /** The worn suits that count in another row than they are worn in (al-1), for the load's breakdown; only when there are some. */
+      carriesAs?: SuitCarries[];
     };
+
+/** One worn suit that carries as another category than it is worn as: its name, and the category in the pack's word ("none": no armour). */
+export interface SuitCarries {
+  name: string;
+  as: string;
+}
 
 /** One worn or held item that raises the limit (eq-6): its name and by how much, in the mode's unit. */
 export interface CarryBonus {
@@ -471,11 +492,55 @@ function placeInTier(load: number, tiers: Tier[], added: number, hardMax: number
 
 const ARMOUR_ROWS = ['none', 'light', 'heavy'];
 
-/** Which armour row applies: the heaviest equipped armour, through the pack's map; "none" when nothing maps. */
-export function wornArmour(lines: LoadLine[], rules: EncumbranceRules): string {
+/** What `armour.type` says, in one form; null when it says nothing. */
+const suitCategory = (armour: unknown) => (isObject(armour) && typeof armour.type === 'string' ? armour.type.trim().toLowerCase() || null : null);
+const suitType = (armourType: unknown) => (typeof armourType === 'string' && armourType !== 'chosen' ? armourType : null);
+
+/**
+ * The suits of these items by their ids, and by an id one had before its pack's update (`replaces`), as the load reads a
+ * chosen base; an item that is no suit is left out.
+ */
+export function suitsOf(items: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[]): { suits?: ReadonlyMap<string, SuitWords> } {
+  const suits = new Map<string, SuitWords>();
+  for (const item of items) {
+    const words = { armourType: suitType(item.data.armourType), carriesAs: suitCategory(item.data.armour) };
+    if (words.armourType) for (const id of idsOfEntry(item)) if (!suits.has(id) && resolveReplaced(items, 'item', id) === item) suits.set(id, words);
+  }
+  return suits.size > 0 ? { suits } : {};
+}
+
+// twin: private.worn_armour_row (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
+/**
+ * The rows a worn suit is in (al-1, #2448): `worn` by its type through the pack's map ('' when that maps nothing), and
+ * `carries`, which the load counts. `light` and `heavy` are their own rows and `medium` goes through the map; a category
+ * that finds no row falls back to `worn`. Only the pack's word "none" makes a suit carry as no armour.
+ */
+function suitRows(l: LoadLine, rules: EncumbranceRules): { worn: string; carries: string; as: string | null } {
   const types = rules.armour?.armourTypes ?? {};
-  const rows = lines.filter((l) => l.equipped && l.armourType).map((l) => types[l.armourType!] ?? '');
+  const base = l.armourType === null && l.baseArmourId !== undefined ? rules.suits?.get(l.baseArmourId) : undefined;
+  const type = l.armourType ?? base?.armourType ?? null;
+  const worn = type !== null && Object.hasOwn(types, type) ? types[type]! : '';
+  const as = l.carriesAs ?? base?.carriesAs ?? null;
+  if (as === 'none' || as === 'light' || as === 'heavy') return { worn, carries: as, as };
+  const mapped = as === 'medium' ? types.medium : undefined;
+  return { worn, carries: mapped === 'light' || mapped === 'heavy' ? mapped : worn, as };
+}
+
+/** Which armour row applies: the heaviest of the worn suits' rows (`suitRows`); "none" when nothing maps. */
+export function wornArmour(lines: LoadLine[], rules: EncumbranceRules): string {
+  const rows = lines.filter((l) => l.equipped).map((l) => suitRows(l, rules).carries);
   return rows.reduce((heaviest, row) => (ARMOUR_ROWS.indexOf(row) > ARMOUR_ROWS.indexOf(heaviest) ? row : heaviest), 'none');
+}
+
+/** The worn suits that count in another row than the one they are worn in; a suit whose own row isn't known says nothing. */
+function suitsCarriedAs(lines: LoadLine[], rules: EncumbranceRules): { carriesAs?: SuitCarries[] } {
+  const carriesAs = lines
+    .filter((l) => l.equipped)
+    .flatMap((l) => {
+      const { worn, carries, as } = suitRows(l, rules);
+      return as !== null && worn !== '' && worn !== carries ? [{ name: l.name, as }] : [];
+    });
+  return carriesAs.length > 0 ? { carriesAs } : {};
 }
 
 // twin: private.load_tier_words (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
@@ -545,6 +610,7 @@ export function carriedLoad(
       ...withBonuses(bonuses),
       ...withScoreMove(scoreMove),
       ...withCoins(coins),
+      ...suitsCarriedAs(lines, rules),
     };
   }
 
@@ -564,6 +630,8 @@ export function toLoadLine(line: {
   equipped: boolean;
   details: Record<string, unknown>;
   perUnits?: number;
+  baseArmourId?: string | null;
+  identified?: boolean;
   /** A person's own modifiers may change its weight (#2229). */
   conditions?: readonly ThingMark[] | undefined;
 }): LoadLine {
@@ -576,9 +644,14 @@ export function toLoadLine(line: {
     return value === null ? [] : [[key, value] as const];
   });
   const container = read.length > 0 ? (Object.fromEntries(read) as LoadLine['container']) : null;
-  const armourType = typeof line.details.armourType === 'string' && line.details.armourType !== 'chosen' ? line.details.armourType : null;
+  // A suit nobody has identified counts as it is worn, for the GM too: a lighter speed would tell that it is magic (#2448).
+  // Only a thing in the armour's place is a suit: never a shield, nor a cloak, whatever its block says.
+  const suit = line.details.slot === 'armour';
+  const carriesAs = line.identified === false || !suit ? null : suitCategory(line.details.armour);
   return {
-    armourType,
+    armourType: suitType(line.details.armourType),
+    ...(carriesAs ? { carriesAs } : {}),
+    ...(suit && line.details.armourType === 'chosen' && line.baseArmourId ? { baseArmourId: line.baseArmourId } : {}),
     id: line.id,
     name: line.name,
     category: line.category,
