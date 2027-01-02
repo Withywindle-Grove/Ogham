@@ -271,7 +271,7 @@ describe('the GM’s map and Places', () => {
   // Purpose (#2842; Francis, 2 Jan 2027): with the map's eye open and nothing of the town open to the players, the GM reads
   // that they have no map yet. The words go once a row is shown, and do not stand while the eye is closed. One player who may
   // read nothing here (the first by name left the campaign) does not speak for the others.
-  it.each([['', false], [', with one who left the campaign', true]])('says that players have no map until something of the town is shown%s', async (_who, left) => {
+  it.each([['', false], [', with one who left the campaign', true]])('says that players have no map until a paragraph of the town is shown%s', async (_who, left) => {
     if (left) world.tables.members = world.tables.members.filter((m) => m.user_id !== people.ash.user);
     addMap();
     const streets = { campaignId: campaign, placeId: String(placeRow('reedmouth').id), group: 1, rowId: 'streets' };

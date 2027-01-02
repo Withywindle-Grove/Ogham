@@ -58,7 +58,7 @@ export interface GmTownMapProps {
   onChanged: () => void;
 }
 
-export const MAP_NOT_HELD = 'Players get this map once you show them something of the town.';
+export const MAP_NOT_HELD = 'Players get this map once you show them a paragraph of the town.';
 export const KEY_EYE_LABEL = 'The names in the key shown to the players';
 const TOWN_ROW_UNREAD = { title: 'Couldn’t read this town.', why: 'Check your connection and try again.' };
 

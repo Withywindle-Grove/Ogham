@@ -175,7 +175,7 @@ for (const width of [1180, 375] as const) {
       // Purpose (#2842; Francis, 2 Jan 2027, the picture): the map's eye open and nothing shown: one line over the foot.
       test('the GM’s map that players do not have yet', async ({ page }) => {
         await openMap(page, `${GM}&open=none`);
-        const words = page.getByText('Players get this map once you show them something of the town.');
+        const words = page.getByText('Players get this map once you show them a paragraph of the town.');
         await expect(words).toHaveCount(0);
         await page.getByRole('switch', { name: 'The map shown to the players' }).click();
         await expect(words).toBeVisible();
@@ -187,7 +187,7 @@ for (const width of [1180, 375] as const) {
       test('the GM’s map that players do not have yet, on an expedition', async ({ page }) => {
         await openMap(page, '?as=gm&session=running&townPage=town&places=many&open=none');
         await page.getByRole('switch', { name: 'The map shown to the players' }).click();
-        await expect(page.getByText('Players get this map once you show them something of the town.')).toBeVisible();
+        await expect(page.getByText('Players get this map once you show them a paragraph of the town.')).toBeVisible();
         await shot(page, 'map-not-held-expedition');
         await clean(page);
       });
