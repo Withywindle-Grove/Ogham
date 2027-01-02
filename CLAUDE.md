@@ -117,7 +117,7 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 - Install: `npm ci`, then `npm run hooks:install` (never a bare `npm install`: it rewrites the lock file)
 - Run locally: `npm run dev` then open the URL it prints
 - Full check (before every commit): `npm run check` (type check, lint, tests, build; see `docs/testing.md`)
-- Quick check (a few minutes, before queueing for the full one): `npm run check:quick` (type check, migration stamp order, realtime-table check, one-argument btrim check, frame marks on changed mockup pages, frame ids named by changed specs, a layout check for each layout-seam frame, lint on the changed files, related tests within a 150 s budget; see `docs/testing.md`, The quick check)
+- Quick check (a few minutes, before queueing for the full one): `npm run check:quick` (type check, migration stamp order, realtime-table check, one-argument btrim check, list-order check, frame marks on changed mockup pages, frame ids named by changed specs, a layout check for each layout-seam frame, lint on the changed files, related tests within a 150 s budget; see `docs/testing.md`, The quick check)
 - Tests: `npm test` (it runs the shared scenarios on the stand-in; `npm run test:db` runs them on the real database: `docs/testing.md`, Shared scenarios)
 - Type check: `npm run typecheck`
 - Lint: `npm run lint`

@@ -13,7 +13,8 @@
 // line, so a builder reading the tail sees it (retro of loop 7b, change 1). After the type check, the migration stamp
 // order (scripts/migration-stamp-order.mjs; retro of the magic loop, change 4) and the migration writes to realtime
 // tables (scripts/migration-realtime-writes.mjs; retro of the player-pack loop, finding 1) and one-argument btrim in
-// new migrations (scripts/migration-btrim.mjs; retro of the keep pack gaps loop, finding 1a); a new table, column or
+// new migrations (scripts/migration-btrim.mjs; retro of the keep pack gaps loop, finding 1a) and lists
+// with no fixed order in them (scripts/migration-list-order.mjs, #2868); a new table, column or
 // function with no change to the hidden-values canary (scripts/migration-canary.mjs, #2230); the frame marks on changed
 // mockup pages (scripts/frame-marks.mjs; retro of the look of the app loop, finding 2); the frame ids that the lines
 // a change adds to a spec name, each marked on its page (scripts/frame-ids.mjs; retro of Magic 9a, finding 1b); each frame
@@ -42,6 +43,7 @@ import { run as frameMarks } from './frame-marks.mjs';
 import { quickRun as layoutFrames, specsFor } from './layout-frames.mjs';
 import { run as btrimCalls } from './migration-btrim.mjs';
 import { run as canaryRows } from './migration-canary.mjs';
+import { run as listOrder } from './migration-list-order.mjs';
 import { run as realtimeWrites } from './migration-realtime-writes.mjs';
 import { run as stampOrder } from './migration-stamp-order.mjs';
 import { run as twinCheck } from './twin-check.mjs';
@@ -275,6 +277,8 @@ async function main({ merge = false } = {}) {
   if (realtimeWrites() !== 0) fail('the migration writes to realtime tables');
   console.log('\ncheck:quick: one-argument btrim in new migrations (scripts/migration-btrim.mjs)');
   if (btrimCalls() !== 0) fail('one-argument btrim in a new migration');
+  console.log('\ncheck:quick: lists with no fixed order in new migrations (scripts/migration-list-order.mjs)');
+  if (listOrder() !== 0) fail('a list with no fixed order in a new migration');
   console.log('\ncheck:quick: new tables, columns and functions have a hidden-values row (scripts/migration-canary.mjs)');
   if (canaryRows(paths, { base }) !== 0) fail('a new migration with no hidden-values row');
   console.log('\ncheck:quick: frame marks on changed mockup pages (scripts/frame-marks.mjs)');

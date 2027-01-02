@@ -15,17 +15,27 @@ import { pathToFileURL } from 'node:url';
 import { newMigrations } from './migration-realtime-writes.mjs';
 import { MIGRATIONS } from './migrations-pending.mjs';
 
-const MARKER = /--\s*btrim-ok:(.*?)\r?$/;
+const MARKER = /--\s*btrim-ok:(.*)$/;
 const CALL = /\bbtrim\s*\(/gi;
+
+/** The dollar-quoted text that starts at `at`: { tag, body }, or null when none starts there or it is not closed. */
+function dollarQuoted(text, at) {
+  if (text[at] !== '$' || /\w/.test(text[at - 1] ?? '')) return null;
+  const tag = /^\$(?:[A-Za-z_]\w*)?\$/.exec(text.slice(at, at + 66))?.[0];
+  const end = tag ? text.indexOf(tag, at + tag.length) : -1;
+  return end < 0 ? null : { tag, body: text.slice(at + tag.length, end) };
+}
 
 /**
  * `text` with every `--` and block comment blanked, line breaks kept (so line numbers still match). One pass that
  * knows quoted text: a `--` or `/*` inside '…' or "…" is text, and a `/*` inside a `--` comment opens nothing (review
- * of PR 1277, nit 1). Block comments nest, as in Postgres.
+ * of PR 1277, nit 1). Block comments nest, as in Postgres. A dollar-quoted body is read on its own, so an apostrophe in
+ * dollar-quoted words changes nothing after them. With `blankQuoted`, what stands inside '…' and "…" is blanked too.
  */
-export function withoutComments(text) {
+export function withoutComments(text, { blankQuoted = false } = {}) {
   let out = '';
   let i = 0;
+  let dollar;
   const blank = (piece) => piece.replace(/[^\n]/g, ' ');
   while (i < text.length) {
     if (text.startsWith('--', i)) {
@@ -58,8 +68,11 @@ export function withoutComments(text) {
         else if (text[j] === quote) break;
         else j += 1;
       }
-      out += text.slice(i, j + 1);
+      out += blankQuoted ? quote + blank(text.slice(i + 1, j)) + text.slice(j, j + 1) : text.slice(i, j + 1);
       i = j + 1;
+    } else if ((dollar = dollarQuoted(text, i))) {
+      out += dollar.tag + withoutComments(dollar.body, { blankQuoted }) + dollar.tag;
+      i += dollar.body.length + 2 * dollar.tag.length;
     } else {
       out += text[i];
       i += 1;
@@ -105,7 +118,7 @@ export function argumentCount(text, open) {
   return null;
 }
 
-const lineOf = (text, index) => text.slice(0, index).split('\n').length;
+export const lineOf = (text, index) => text.slice(0, index).split('\n').length;
 
 /** The one-argument btrim calls in a migration's text: their line numbers, in order. */
 export function oneArgumentCalls(text) {
@@ -121,21 +134,22 @@ export function oneArgumentCalls(text) {
 }
 
 /**
- * The problems of one new migration (`file`, its `text`), one plain line each. A marker with a reason allows one
- * flagged call on its own line, or on the first line of code after it when only comment or blank lines stand between
- * (review of PR 1277, nit 3: a marker left at the top pardoned any later call). A marker with no reason allows nothing
- * and is a problem itself. Line ends may be CRLF (nit 2).
+ * The markers of `pattern` (its first group is the reason) in a migration's `text`: { open, bare }. `open` holds the
+ * line each marker with a reason allows one call on: its own, or the first line of code after it when only comment or
+ * blank lines stand between (review of PR 1277, nit 3: a marker left at the top pardoned any later call). `bare` holds
+ * the lines of the markers with no reason. Words inside quoted text are no marker. Shared with
+ * scripts/migration-list-order.mjs.
  */
-export function fileProblems(file, text) {
-  const problems = [];
+export function markerLines(text, pattern) {
   const open = [];
-  const lines = text.split(/\r?\n/);
-  const codeOf = withoutComments(lines.join('\n')).split('\n');
+  const bare = [];
+  const lines = text.split('\n');
+  const codeOf = withoutComments(text).split('\n');
   lines.forEach((line, index) => {
-    const match = MARKER.exec(line);
-    if (!match) return;
+    const match = pattern.exec(line);
+    if (!match || codeOf[index][match.index] !== ' ') return;
     if (!match[1].trim()) {
-      problems.push({ line: index + 1, text: `${file}:${index + 1}: "-- btrim-ok:" needs a reason after it.` });
+      bare.push(index + 1);
       return;
     }
     // The marker's reach: its own line, else the next line that holds code.
@@ -146,7 +160,19 @@ export function fileProblems(file, text) {
     }
     open.push(reach + 1);
   });
-  for (const line of oneArgumentCalls(lines.join('\n'))) {
+  return { open, bare };
+}
+
+/**
+ * The problems of one new migration (`file`, its `text`), one plain line each. A marker with a reason allows one
+ * flagged call (markerLines). A marker with no reason allows nothing and is a problem itself. Line ends may be CRLF
+ * (review of PR 1277, nit 2).
+ */
+export function fileProblems(file, text) {
+  const sql = text.replace(/\r\n/g, '\n');
+  const { open, bare } = markerLines(sql, MARKER);
+  const problems = bare.map((line) => ({ line, text: `${file}:${line}: "-- btrim-ok:" needs a reason after it.` }));
+  for (const line of oneArgumentCalls(sql)) {
     const index = open.indexOf(line);
     if (index >= 0) {
       open.splice(index, 1);

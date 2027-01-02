@@ -1,6 +1,7 @@
 // The full check (npm run check; docs/testing.md). It runs in two steps, to save time without dropping anything:
 //   1. side by side: types, lint, build, the Python tools' tests, the docs check, the function-lineage check, the
-//      migration stamp order, the migration writes to realtime tables and one-argument btrim in new migrations;
+//      migration stamp order, and in new migrations the writes to realtime tables, one-argument btrim and lists with
+//      no fixed order;
 //   2. on their own: the unit tests, then the slow-test report. The tests never share the machine with step 1: on a
 //      busy machine the long screen tests run out of time.
 // Every part of step 1 finishes even when one fails, so one run names every fault; a failure there skips the tests.
@@ -28,6 +29,7 @@ export const STATIC_PARTS = [
   { name: 'migration stamp order', command: 'node scripts/migration-stamp-order.mjs' },
   { name: 'migration realtime writes', command: 'node scripts/migration-realtime-writes.mjs' },
   { name: 'migration btrim', command: 'node scripts/migration-btrim.mjs' },
+  { name: 'migration list order', command: 'node scripts/migration-list-order.mjs' },
 ];
 
 const seconds = (since) => Math.round((Date.now() - since) / 1000);
