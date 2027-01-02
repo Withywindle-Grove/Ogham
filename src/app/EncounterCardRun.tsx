@@ -28,6 +28,7 @@ import { chainAfterRead, readPlaceRulesNow, type ChainEntry } from '../modules/e
 import type { ReadTable } from '../modules/expedition/tables.ts';
 import { firstWay, loadGroupWays } from '../modules/expedition/exploration.ts';
 import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import type { EncounterRulesSet } from '../modules/library/encounterRules.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { stackOrder } from '../modules/library/stack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -53,6 +54,17 @@ export function encounterTablesOf(setting: CampaignSetting | null): EncounterTab
     .filter((e) => e.kind === 'table')
     .sort((a, b) => (rank.get(a.packId) ?? rank.size) - (rank.get(b.packId) ?? rank.size))
     .map((e) => ({ packEntryId: e.packEntryId, name: e.name, data: e.data as Record<string, unknown> }));
+}
+
+/** The rules sets in force, lowest first, each with its pack's short name and sources map, so a step's source names its book (#935). */
+function sequenceSetsOf(setting: CampaignSetting | null): EncounterRulesSet[] {
+  const byPack = setting?.rulesSetsByPack?.filter((s) => !s.optionOff);
+  // A setting built by hand has no packs beside its rules sets: its steps' sources stay as written.
+  if (!byPack) return (setting?.rulesSets ?? []).map((rules) => ({ shortName: '', rules }));
+  return byPack.map(({ packId, rules }) => {
+    const pack = setting?.packs.find((p) => p.packId === packId);
+    return { shortName: pack?.shortName ?? '', rules, titles: pack?.sourceTitles ?? {} };
+  });
 }
 
 /** The steps' kinds in the run's order, as the answers name them (the actions step's answer is the reaction). */
@@ -184,8 +196,9 @@ export function EncounterLoop({
     if (!mode) return { steps: [], townSteps: [] };
     const rulesSets = setting?.rulesSets ?? [];
     const { modes } = readExploration(rulesSets);
+    const sequenceSets = sequenceSetsOf(setting);
     const stepsIn = (way: WayOfExploring, area: ReturnType<typeof chainAreaOf>, inTown: boolean) =>
-      encounterSequence({ rulesSets, mode: distanceModeOf(mode, way, area, modes, inTown), way, tables: encounterTablesOf(setting) });
+      encounterSequence({ rulesSets: sequenceSets, mode: distanceModeOf(mode, way, area, modes, inTown), way, tables: encounterTablesOf(setting) });
     return { steps: stepsIn(wayOfExploring({ chain, known, method: mode }), chainAreaOf(chain), chainInSettlement(chain)), townSteps: stepsIn('wilderness', null, true) };
   }, [setting, mode, chain, known]);
   // Characters are picked in a town alone (#2278), wherever the party is: its own distances, and no read of the party's place.

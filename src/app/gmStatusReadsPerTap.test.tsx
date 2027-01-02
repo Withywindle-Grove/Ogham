@@ -16,12 +16,15 @@
 //      after the strip has read: the request count of an open was 14 or 15 as that fell (#2254). Tested on the two books
 //      alone, and on the whole app as the GM opens a campaign (scripts/perf-doors.mjs counted the second request).
 //   5. That read is kept for its value alone, and one that failed is asked again.
+//   6. A status just put on from a secret condition is not drawn for the GM before its truth is read, so the players'
+//      cover words never show on his Scene; any other new status is drawn at once (#1276).
 // Invented names only.
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import type { CharacterStatus } from '../modules/expedition/statusPlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { startExpedition } from '../testing/depart.ts';
 import { nextStep } from '../testing/nextStep.ts';
@@ -249,6 +252,58 @@ describe('two status books on one value of the GM’s slice', () => {
     order.rerender(second);
     await settle();
     expect(truths(), 'a new value').toBe(2);
+  });
+});
+
+describe('a status just put on from a secret condition (#1276)', () => {
+  const cover = (id: string, over: Partial<CharacterStatus>): CharacterStatus => ({
+    id, campaignId: 'c', actorId: 'wren', name: 'Restless', conditionId: null, icon: null, stacks: 1, stacking: false, levels: null, level: null, source: 'condition',
+    note: null, startedAt: 0, endsAt: null, totalSeconds: null, unit: null, secret: false, endedAt: null, version: 1, ...over,
+  });
+  // Every name the book gave on its way, so words shown for a moment count too.
+  async function names(next: CharacterStatus, truth: Record<string, unknown> | null) {
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const campaign = world.addCampaign('The Ash Barrows', gm);
+    world.signInAs(gm);
+    const user: CurrentUser = { id: gm, roles: { [campaign]: 'gm' } };
+    const value = (statuses: CharacterStatus[]) => ({ statuses, scene: { clock: { seconds: 0 } }, secrets: new Map() });
+    const seen = new Set<string>();
+    const hook = renderHook(
+      (now: ReturnType<typeof value>) => {
+        const { book } = useStatusBook(world.db, user, campaign, 0, now);
+        if (book && book !== 'error') for (const s of book.statuses) seen.add(s.name);
+        return book;
+      },
+      { initialProps: value([]) },
+    );
+    await waitFor(() => expect(hook.result.current).toMatchObject({ statuses: [] }));
+    if (truth) world.tables.status_hidden_parts.push({ campaign_id: campaign, ...truth });
+    // The truths' answer waits until it is let go.
+    let letGo = () => {};
+    const held = new Promise<void>((go) => (letGo = go));
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) =>
+      table === 'status_hidden_parts' ? { select: () => ({ eq: () => held.then(() => ({ data: world.tables.status_hidden_parts, error: null })) }) } : from(table)) as never);
+    hook.rerender(value([next]));
+    await settle();
+    const before = [...seen];
+    letGo();
+    await settle();
+    return { before, after: [...seen] };
+  }
+
+  // Purpose 6.
+  it('never shows the GM the cover words: the book waits for its truth', async () => {
+    const truth = { id: 'lure', condition_id: 'fen-lure', name: 'Fen lure', note: null, levels: null, players_name: 'Restless', parts: ['name'], shown: [] };
+    expect(await names(cover('lure', {}), truth)).toEqual({ before: [], after: ['Fen lure'] });
+  });
+
+  // Purpose 6: a status with nothing to hide is drawn at once, before the truths are read again.
+  it.each([
+    ['from an open condition', { conditionId: 'weary', name: 'Weary' }],
+    ['typed', { source: 'typed' as const, name: 'Muddy' }],
+  ])('draws a status %s at once', async (_kind, over) => {
+    expect((await names(cover('open', over), null)).before).toEqual([over.name]);
   });
 });
 

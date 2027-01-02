@@ -103,6 +103,23 @@ describe('A run asked for over a new card', () => {
   });
 });
 
+describe("A step's source line (#935; frames 78-1 and 78-2)", () => {
+  // Purpose: a pack that writes only the page of a step has its book named on the sheet, from the pack to the screen.
+  it('names the book of a pack that writes a bare page', async () => {
+    const setting = settingOfEntries([entryOf('rulesSet', { id: 'moor-rules', encounterSequence: [{ id: 's', kind: 'surprise', name: 'Surprise', text: 'Each side rolls.', source: 'p. 41' }] })], { packName: 'Fen Almanac' });
+    render(
+      <ToastHost>
+        <RunAskProvider>
+          <Ask />
+          <Loop pieces={[SEDGE]} setting={setting} />
+        </RunAskProvider>
+      </ToastHost>,
+    );
+    const sheet = await screen.findByRole('dialog', { name: 'Surprise' });
+    expect(within(sheet).getByText('From your setting’s rules: Fen Almanac, p. 41.')).toBeTruthy();
+  });
+});
+
 describe('What the kindreds and classes of the encounter change (#2599)', () => {
   // Purpose: from the pack to the sheet: a kindred's and a class's bonuses, at the character's level, stand on the first
   // sheet; the number on initiative shows only in a setting that rolls for each character; one not in the encounter is not read.
