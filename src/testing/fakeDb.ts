@@ -2643,7 +2643,7 @@ export function createFakeDb(): FakeWorld {
   // nobody in it, the number's open lost mark, travel row and live turn state close, under a request of their own; the
   // action's Undo opens them again, unless a row changed since or a new one has its place. (The database does it too when
   // the number's last character is deleted for good; the stand-in's delete does not.)
-  // mirrors: private.end_group_number from 20261226000710_audit_92_group_number_again.sql
+  // mirrors: private.end_group_number from 20270102002420_db_2871_last_two_leave_at_once.sql
   const endingGroups = (run: () => Result, tag: Tag, undoneEvent?: string): Result => {
     const were = tables.party_group_members.map((m) => ({ row: m, campaign: m.campaign_id, group: Number(m.group_number) }));
     const result = run();
@@ -2658,9 +2658,9 @@ export function createFakeDb(): FakeWorld {
       const travel = travelRowOf(campaign, group);
       const lost = openLost(tripOf(campaign)?.id, group);
       const turn = openTurn(campaign, group);
-      if (lost) changeRow('group_lost', lost, { found_day: Math.max(Number(lost.since_day), Number(travel?.day ?? lost.since_day)) }, tagged(tag?.requestId));
-      if (travel) changeRow('travel_groups', travel, { undone: true }, tagged(tag?.requestId));
       if (turn) changeRow('turn_states', turn, { closed: true }, tagged(tag?.requestId));
+      if (travel) changeRow('travel_groups', travel, { undone: true }, tagged(tag?.requestId));
+      if (lost) changeRow('group_lost', lost, { found_day: Math.max(Number(lost.since_day), Number(travel?.day ?? lost.since_day)) }, tagged(tag?.requestId));
     }
     const undone = undoneEvent ? tables.events.find((e) => e.id === undoneEvent) : undefined;
     if (!undone?.request_id || moved.length === 0) return result;
