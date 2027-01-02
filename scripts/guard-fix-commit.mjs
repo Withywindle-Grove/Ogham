@@ -12,6 +12,9 @@
 // through Claude Code's Edit tool, and a shell edit or an unloaded settings file goes round it.
 // And (#1162) a commit without a source change that leaves a file fewer `.fails` tests and a plain test under a title
 // the last commit does not hold: a `.fails` test renamed and rewritten in one step (dropsFailsForNewTitle).
+// A test whose title is not a plain string (a template, a variable) can't be paired by title. It passes as the second
+// step only when the whole file changes by nothing but dropped `.fails` marks (onlyDropsMarks, #2853); any other commit,
+// tests alone included, that drops its mark is refused (promotesUntitledTest).
 // A test file the commit renames is compared with its text under the old name (#1579).
 // Usage (in the hook): node scripts/guard-fix-commit.mjs. Exit 1 with the message when refused, else 0.
 import { execFileSync } from 'node:child_process';
@@ -44,11 +47,40 @@ export function testsOf(text) {
   return tests;
 }
 
+// Line ends as git may hand them over from a Windows edit; the Edit guard compares them the same way.
+const lf = (text) => text.replace(/\r\n/g, '\n');
+
+/**
+ * True when `after` is `before` with `.fails` dropped from one or more tests and nothing else changed in the whole file
+ * (line ends aside). The whole file, because a test with a template title takes its title, and often its expected
+ * values, from the loop or the table around it (#2853). Marks are read at the test calls that `findCalls` finds, so a
+ * `.fails` in a plain string or a comment counts as a change. False when either text can't be read for sure.
+ */
+function onlyDropsMarks(before, after) {
+  const was = lf(before);
+  const is = lf(after);
+  const testCalls = (text) => findCalls(text)?.filter((call) => call.kind === 'test');
+  const old = testCalls(was);
+  const now = testCalls(is);
+  if (!old || !now || old.length !== now.length) return false;
+  let expected = '';
+  let from = 0;
+  for (const [index, call] of old.entries()) {
+    const mark = FAILS_START.exec(was.slice(call.start));
+    if (!mark || FAILS_START.test(is.slice(now[index].start))) continue;
+    const end = call.start + mark[0].length;
+    expected += was.slice(from, end - '.fails'.length);
+    from = end;
+  }
+  return from > 0 && expected + was.slice(from) === is;
+}
+
 /**
  * True when `after` holds a plain test that `before` (the last commit's text, '' for a new file) did not, and that is
  * not a test `before` held as `.fails`. Also true when either text can't be read for sure.
  */
 export function addsPlainTest(before, after) {
+  if (onlyDropsMarks(before, after)) return false;
   const old = testsOf(before);
   const now = testsOf(after);
   if (!old || !now) return true;
@@ -63,13 +95,11 @@ export function addsPlainTest(before, after) {
  * The title of the first test that `before` holds as `.fails` and `after` holds plain, with any other change to its
  * text: the ruled second step removes `.fails` and changes nothing else in that test (bq-6; retro of the clock-step
  * loop, finding 1: the fix commit of PR 1101 rewrote the test's expectation). Null when none. A test whose title is
- * not a plain string is left to `addsPlainTest`, and so is a title whose count changed. `it.fails.each` is not read
- * (guard-tests' TEST_CALL does not match it). '' when either text can't be read for sure: `addsPlainTest` refuses that
+ * not a plain string is left to `promotesUntitledTest`, and so is a title whose count changed. `it.fails.each`
+ * is not read (guard-tests' TEST_CALL does not match it). '' when either text can't be read for sure: `addsPlainTest` refuses that
  * text when the commit changes src/, and a commit of tests alone goes through, as before.
  */
 export function changedPromotedTest(before, after) {
-  // Line ends as git may hand them over from a Windows edit; the Edit guard compares them the same way (lf).
-  const lf = (text) => text.replace(/\r\n/g, '\n');
   const was = lf(before);
   const is = lf(after);
   const old = findCalls(was);
@@ -123,6 +153,45 @@ export const RENAMED_MESSAGE =
   'test starts with `.fails`, in a commit of its own. If the test must change, ' +
   'do not pick a branch yourself. Stop and report to the driver, who names the branch.';
 
+/**
+ * True when a `.fails` test of `before` whose title is not a plain string is no longer there as it was, `after` holds a
+ * plain test that `before` did not, and the file changes by more than dropped marks (#2853). Such tests are compared by
+ * their text, so a new `.fails` test beside it can't hide the promotion, as it would in a count. False when either text
+ * can't be read for sure, as in `changedPromotedTest`.
+ */
+function promotesUntitledTest(before, after) {
+  if (onlyDropsMarks(before, after)) return false;
+  const untitled = (text) => {
+    const calls = findCalls(text);
+    if (!calls) return null;
+    const tests = { plain: [], fails: [] };
+    for (const call of calls) {
+      if (call.kind !== 'test' || call.title !== null) continue;
+      const body = text.slice(call.start, call.end);
+      (FAILS_START.test(body) ? tests.fails : tests.plain).push(body);
+    }
+    return tests;
+  };
+  const old = untitled(lf(before));
+  const now = untitled(lf(after));
+  if (!old || !now) return false;
+  // What `some` holds more often than `others` does.
+  const more = (some, others) => {
+    const left = [...others];
+    return some.some((body) => {
+      const at = left.indexOf(body);
+      if (at !== -1) left.splice(at, 1);
+      return at === -1;
+    });
+  };
+  return more(old.fails, now.fails) && (more(now.plain, old.plain) || addsPlainTest(before, after));
+}
+
+export const UNTITLED_MESSAGE =
+  'A test whose title is a template or a variable loses `.fails` only in a commit that changes nothing else in that ' +
+  'file (bq-6, #2853). Put the rest of the file back as committed. A new `.fails` test goes in a commit of its own. If ' +
+  'the test must change, do not pick a branch yourself. Stop and report to the driver, who names the branch.';
+
 /** True when the path is a file under src/ that is not a test. */
 export const isSourceFile = (path) => /^src\//.test(path) && !isTestFile(path);
 
@@ -140,6 +209,9 @@ export function decide({ branch, merging, staged, textsOf }) {
     const { before, after } = textsOf(path);
     const changed = changedPromotedTest(before, after);
     if (changed) return `Refused: ${path} removes \`.fails\` from "${changed}" and changes the test.\n${CHANGED_MESSAGE}`;
+    if (promotesUntitledTest(before, after)) {
+      return `Refused: ${path} removes \`.fails\` from a test without a plain title and changes the file.\n${UNTITLED_MESSAGE}`;
+    }
   }
   if (!staged.some(isSourceFile)) {
     const renamed = tests.find((path) => {

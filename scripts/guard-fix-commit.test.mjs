@@ -67,6 +67,98 @@ describe('does the fix change a committed .fails test beyond its mark?', () => {
   });
 });
 
+// #2853: a test whose title is a template or a variable has no title to pair it by, so its whole file must stay as it is.
+describe('a .fails test whose title is not a plain string', () => {
+  const LOOP =
+    "for (const [says, count] of [['light', 1], ['none', 2]])\n" +
+    '  it.fails(`the load says the suit ${says}`, () => {\n    expect(load(says)).toBe(count);\n  });\n';
+  const OK = LOOP.replace('it.fails', 'it');
+  // The refusal for the fix (code under src/ in the commit) and for a commit of tests alone.
+  const judge = (before, after) =>
+    [['src/a.ts', 'src/a.test.ts'], ['src/a.test.ts']].map((staged) =>
+      decide({ branch: 'fix-1', merging: false, staged, textsOf: (path) => (path === 'src/a.test.ts' ? { before, after } : { before: '', after: '' }) }));
+  const refused = (before, after) => judge(before, after).every((message) => message?.startsWith('Refused: src/a.test.ts'));
+
+  // The fault of #2853: the ruled second step was refused, with the fix and alone.
+  it('lets it lose only its mark', () => {
+    expect(judge(OTHER + LOOP, OTHER + OK)).toEqual([null, null]);
+    expect(judge(OTHER + LOOP, (OTHER + OK).replace(/\n/g, '\r\n'))).toEqual([null, null]);
+    const byName = LOOP.replace('`the load says the suit ${says}`', 'says').replace('it.fails', 'test.fails');
+    expect(judge(byName, byName.replace('test.fails', 'test'))).toEqual([null, null]);
+    // Beside a plain title that loses its mark too, and one that keeps it.
+    const kept = LOOP.replace('the load', 'the bag');
+    expect(judge(FAILING + LOOP + kept, FAILING.replace('it.fails', 'it') + OK + kept)).toEqual([null, null]);
+  });
+
+  // The test itself weakened as it loses its mark: its expected value, a line of it, its title, its options.
+  it('refuses any other change to the test', () => {
+    expect(refused(LOOP, OK.replace('toBe(count)', 'toBeTruthy()'))).toBe(true);
+    expect(refused(LOOP, OK.replace('    expect(load(says)).toBe(count);\n', ''))).toBe(true);
+    expect(refused(LOOP, OK.replace('the load', 'a load'))).toBe(true);
+    expect(refused(LOOP, OK.replace('`the load says the suit ${says}`', "'the load says the suit'"))).toBe(true);
+    expect(refused(LOOP, OK.replace('}`, () =>', '}`, { skip: true }, () =>'))).toBe(true);
+  });
+
+  // The test's own text stays, and what it takes its values from changes: the loop's table, a helper, a skipped block.
+  it('refuses a change around the test', () => {
+    expect(refused(LOOP, OK.replace("['none', 2]", "['none', 0]"))).toBe(true);
+    expect(refused(LOOP, OK.replace(", ['none', 2]", ''))).toBe(true);
+    const helper = 'const load = (says) => real(says);\n';
+    expect(refused(helper + LOOP, helper.replace('real(says)', '1') + OK)).toBe(true);
+    expect(refused(LOOP, `/* ${OK} */`.replace('/* for', "it(name, () => {}); /* for"))).toBe(true);
+    const block = (text, skip = '') => `describe${skip}('suits', () => {\n${text}});\n`;
+    expect(refused(block(LOOP), block(OK, '.skip'))).toBe(true);
+  });
+
+  // Two such tests: one loses its mark by the rule, and the other is weakened, removed or copied under cover of it.
+  it('refuses a second test changed beside one that only loses its mark', () => {
+    const second = LOOP.replace('the load', 'the bag');
+    const secondOk = second.replace('it.fails', 'it');
+    expect(judge(LOOP + second, OK + secondOk)).toEqual([null, null]);
+    expect(refused(LOOP + second, OK + secondOk.replace('toBe(count)', 'toBeTruthy()'))).toBe(true);
+    expect(refused(LOOP + second, OK)).toBe(true);
+    expect(refused(LOOP + second, secondOk + OK)).toBe(true);
+    expect(judge(LOOP, LOOP + OK)[0]).toContain('adds a test without');
+    expect(judge(OTHER, OTHER + OK)[0]).toContain('adds a test without');
+  });
+
+  // A `.fails` in a string or a comment is no mark of a test: to drop it there is a change.
+  it('reads the mark at the test calls alone', () => {
+    const quoting = LOOP.replace('toBe(count)', "toBe('it.fails(1)')");
+    expect(refused(quoting, quoting.replaceAll('it.fails', 'it'))).toBe(true);
+    expect(judge(quoting, quoting.replace('it.fails', 'it'))).toEqual([null, null]);
+    const noted = '// it.fails( marks it\n' + LOOP;
+    expect(refused(noted, noted.replaceAll('it.fails', 'it'))).toBe(true);
+    expect(judge(noted, '// it.fails( marks it\n' + OK)).toEqual([null, null]);
+  });
+
+  // Review of #2853, finding 1: a new .fails test keeps the count of .fails tests, and hid a weakened one in a commit
+  // of tests alone; so did a plain test taken out as the weakened one came in.
+  it('refuses a weakened test beside a new .fails test', () => {
+    const weak = OK.replace('toBe(count)', 'toBeTruthy()');
+    const bag = LOOP.replace('the load', 'the bag');
+    expect(refused(LOOP, weak + FAILING)).toBe(true);
+    expect(refused(LOOP, weak + bag)).toBe(true);
+    expect(refused(LOOP, weak.replace('`the load says the suit ${says}`', "'the load'") + bag)).toBe(true);
+    expect(refused(bag.replace('it.fails', 'it') + LOOP, weak + FAILING)).toBe(true);
+    // The first step stays free: a new .fails test, and a plain test of any title, beside one that keeps its mark.
+    expect(judge(LOOP, LOOP + bag + FAILING)).toEqual([null, null]);
+    expect(judge(LOOP, LOOP + bag.replace('it.fails', 'it'))[1]).toBeNull();
+    expect(judge(LOOP, LOOP + PASSING)[1]).toBeNull();
+    // A text it can't read for sure: refused with the fix, let through in a commit of tests alone, as for a plain title.
+    expect(judge(LOOP, OK + "it('x', () => {\n").map((message) => message === null)).toEqual([false, true]);
+  });
+
+  // The worker reads what to put back, and is sent to the driver, to no branch.
+  it('says that the rest of the file stays as committed', () => {
+    for (const message of [...judge(LOOP, OK.replace("['none', 2]", "['none', 0]")), ...judge(LOOP, OK + LOOP.replace('the load', 'the bag'))]) {
+      expect(message).toContain('Put the rest of the file back as committed');
+      expect(message.trimEnd().endsWith('Stop and report to the driver, who names the branch.')).toBe(true);
+    }
+    expect(judge(OTHER, OTHER + PASSING)[0]).not.toContain('Put the rest of the file back');
+  });
+});
+
 describe('the fix-branch commit check', () => {
   const texts = (map) => (path) => map[path] ?? { before: '', after: '' };
 
