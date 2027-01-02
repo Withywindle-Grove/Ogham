@@ -23,7 +23,7 @@ function Step({ options }: { options: OptionalRule[] }) {
   const [choices, setChoices] = useState(defaultChoices(options));
   return (
     <ChooseOptions
-      choosing={{ packId: 'pack-almanac', name: 'Salt Marsh Almanac', options, choices, imported: false }}
+      choosing={{ packId: 'pack-almanac', name: 'Salt Marsh Almanac', entries: [], options, choices, imported: false }}
       busy={false}
       problem={null}
       onChange={setChoices}

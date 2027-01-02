@@ -9,9 +9,11 @@
 // marked `startsOn`, a setting's own pick-many members and an adventure pack's, which are allowed until "off" is stored
 // (lb-3, lb-12; 62-3; CL-1 B, cl-17). A supplement's member in a required pack's group (cl-2) reads its own pack's rule. Allowing an adventure turns its
 // own rules on in the same change (sp-4); switching it off leaves their choices stored, and the campaign reads them at
-// their defaults while it is off (settingChoices.ts `choicesInPlay`). Pure.
+// their defaults while it is off (settingChoices.ts `choicesInPlay`); allowed again, they count as the GM left them
+// (#446; 60-4). Pure.
 
 import type { Choices } from './optionGate.ts';
+import { madeChoice, oldIdsOf } from './renamedChoices.ts';
 import { gateAllows, startingChoices, type PickGate, type SupplementGroup } from './supplementGroups.ts';
 import type { PackKind } from './packFile.ts';
 import { entryByRef } from './stack.ts';
@@ -145,10 +147,31 @@ export function gateOf(pack: AllowedSource): (PartGate & PickGate) | undefined {
   };
 }
 
+/** Whether a choice that the option still has is stored for it, under its own id or an old one. */
+function hasChoice(choices: Choices, entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[], id: string): boolean {
+  const made = madeChoice(choices, { id, replaces: oldIdsOf(entries, 'option', id) });
+  const listed: unknown = entryByRef(entries, 'option', id)?.data.choices;
+  return made !== undefined && Array.isArray(listed) && listed.some((c: unknown) => (c as { id?: unknown } | null)?.id === made);
+}
+
+/**
+ * Where Reset to the books' defaults puts the own rules of each adventure allowed now or before (#446): on, which is how
+ * they start (sp-4) and what their rows call the book's choice. Without it a reset would read as the GM's own "off" when
+ * the adventure is allowed again. Nothing for an adventure never allowed: its rules start on by themselves.
+ */
+export const adventureDefaults = (
+  choices: Choices,
+  parts: readonly SupplementPart[],
+  entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[],
+): Choices => startingChoices(parts, entries, parts.filter((p) => choices[partKey(p.id)] !== undefined).map((p) => p.id));
+
 /**
  * The link's choices with a part allowed or not (sp-12), the one change `rules.setOptions` saves (its Undo saves the
  * choices before). Allowing an adventure turns each of its own rules with an `on` choice on with it (sp-4); switching
- * it off leaves their choices as stored. `entries` are the pack's own entries (its options among them).
+ * it off leaves their choices as stored, and allowing it again brings them back (#446; 60-4): a key stored for the part
+ * says that it was allowed before. A rule with no choice stored then (an update brought it) starts on. Before the first
+ * time the stored choices are the book's defaults from the attach step, never the GM's. `entries` are the pack's own
+ * entries (its options among them).
  */
 export function withPartAllowed(
   choices: Choices,
@@ -156,7 +179,9 @@ export function withPartAllowed(
   allowed: boolean,
   entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[],
 ): Choices {
-  const own = allowed && part.kind === 'adventure' ? startingChoices([part], entries, [part.id]) : {};
+  const starting = allowed && part.kind === 'adventure' ? startingChoices([part], entries, [part.id]) : {};
+  const before = choices[partKey(part.id)] !== undefined;
+  const own = Object.fromEntries(Object.entries(starting).filter(([id]) => !(before && hasChoice(choices, entries, id))));
   return { ...choices, ...own, [partKey(part.id)]: allowed ? 'on' : 'off' };
 }
 

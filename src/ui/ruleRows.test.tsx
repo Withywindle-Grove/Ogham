@@ -108,6 +108,9 @@ describe('a two-state rule is the Switch (sp-14)', () => {
     expect(switchChoices([{ id: 'on', name: 'Yes' }, { id: 'off', name: 'No' }])).toEqual({ on: 'on', off: 'off' });
     expect(switchChoices([{ id: 'n', name: 'No' }, { id: 'y', name: 'Yes' }])).toEqual({ on: 'y', off: 'n' });
     expect(switchChoices([{ id: 'yes', name: 'Allowed' }, { id: 'no', name: 'Not allowed' }])).toEqual({ on: 'yes', off: 'no' });
+    // By id or name, as ruled (C-2 A): an id alone decides, whatever the names say; one choice that reads both ways does not.
+    expect(switchChoices([{ id: 'off', name: 'Dark roads' }, { id: 'on', name: 'Lamps lit' }])).toEqual({ on: 'on', off: 'off' });
+    expect(switchChoices([{ id: 'on', name: 'Off' }, { id: 'off', name: 'On' }])).toBeNull();
     expect(switchChoices([{ id: 'off', name: 'Off' }, { id: 'lifted', name: 'Lifted' }])).toBeNull();
     expect(switchChoices([{ id: 'asc', name: 'Ascending' }, { id: 'desc', name: 'Descending' }])).toBeNull();
     expect(switchChoices([...ON_OFF, { id: 'half', name: 'Half' }])).toBeNull();

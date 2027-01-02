@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { forgetCampaignSetting, loadCampaignSetting } from '../../app/campaignSetting.ts';
-import { choicesInPlay, type CampaignSetting } from './settingInPlay.ts';
+import { choicesInPlay, settingInPlay, type CampaignSetting } from './settingInPlay.ts';
 import { runCommand, type Command, type CurrentUser } from '../../core/commands.ts';
 import { loadCommandLog } from '../../core/events.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
@@ -26,7 +26,7 @@ import {
   withPicks,
   withRulesAtDefaults,
 } from './campaignAllowed.ts';
-import { attachPack, loadCampaignPacks, setPackOptions, type CampaignPack } from './campaignPacks.ts';
+import { attachPack, loadCampaignPacks, setPackOptions, type CampaignEntry, type CampaignPack } from './campaignPacks.ts';
 import { importPack } from './library.ts';
 import { updateWithUndo } from './library.ts';
 import { entriesInPlay, optionGate } from './optionGate.ts';
@@ -238,6 +238,50 @@ describe('allowing an adventure (sp-4)', () => {
     await save(withPartAllowed((await zineLink()).optionChoices, chapel, false, zineEntries()));
     expect((await zineLink()).optionChoices).toMatchObject({ '$part:drowned-chapel': 'off', 'chapel-tide': 'on' });
     expect(choicesInPlay(await loaded())['chapel-tide']).toBe('off');
+  });
+
+  // Purpose: an adventure allowed again brings back what the GM chose before (#446; 60-4): the rule the GM switched off
+  // stays off, and the one left on is on again; allowed for the first time, with the book's defaults stored by the attach
+  // step, all its rules are on.
+  it('brings back the GM’s earlier choices when it is allowed again', async () => {
+    const chapel = await part('drowned-chapel');
+    const tide = zineEntries().find((e) => e.packEntryId === 'chapel-tide')!;
+    const entries = [...zineEntries(), { ...tide, packEntryId: 'chapel-bells', data: { ...tide.data, id: 'chapel-bells' } }];
+    const first = withPartAllowed({ 'chapel-tide': 'off', 'chapel-bells': 'off' }, chapel, true, entries);
+    expect(first).toMatchObject({ 'chapel-tide': 'on', 'chapel-bells': 'on' });
+    const off = withPartAllowed({ ...first, 'chapel-tide': 'off' }, chapel, false, entries);
+    expect(withPartAllowed(off, chapel, true, entries)).toEqual({ '$part:drowned-chapel': 'on', 'chapel-tide': 'off', 'chapel-bells': 'on' });
+  });
+
+  // Purpose: a rule that an update of the pack added while the adventure was off has no earlier choice, so it starts on; one
+  // the update renamed keeps the choice stored under its old id; a stored choice the rule no longer has does not count.
+  it('starts a rule with no earlier choice on, and reads a renamed one', async () => {
+    const chapel = await part('drowned-chapel');
+    const tide = zineEntries().find((e) => e.packEntryId === 'chapel-tide')!;
+    const off = { '$part:drowned-chapel': 'off' };
+    expect(withPartAllowed(off, chapel, true, [tide])).toMatchObject({ 'chapel-tide': 'on' });
+    expect(withPartAllowed({ ...off, 'chapel-tide': 'half' }, chapel, true, [tide])).toMatchObject({ 'chapel-tide': 'on' });
+    const renamed = { ...tide, packEntryId: 'rising-tide', data: { ...tide.data, id: 'rising-tide', replaces: ['chapel-tide'] } };
+    expect(withPartAllowed({ ...off, 'chapel-tide': 'off' }, chapel, true, [renamed])).toEqual({ '$part:drowned-chapel': 'on', 'chapel-tide': 'off' });
+  });
+});
+
+describe('two packs with one entry, neither allowed (sp-8; #452)', () => {
+  // Purpose: with the same creature in an article of two supplements, neither allowed, the campaign has it nowhere, and the
+  // one copy kept is the pack's on top, marked with its own article; allowing the article of the pack below brings in that
+  // pack's copy, not the one on top.
+  it('offers neither, and keeps the copy of the pack on top', () => {
+    const pack = (packId: string, priority: number, optionChoices: Record<string, string>) =>
+      ({ id: `link-${packId}`, packId, name: packId, shortName: packId, kind: 'homebrew', optionChoices, overrides: {}, priority, parts: [{ id: `${packId}-beasts`, name: 'Beasts', kind: 'toolkit' }] }) as unknown as CampaignPack;
+    const lurker = (packId: string) => ({ kind: 'statBlock', packEntryId: 'bog-lurker', name: `Bog lurker of ${packId}`, packId, data: { id: 'bog-lurker', part: `${packId}-beasts` } }) as unknown as CampaignEntry;
+    const entries = [lurker('reed'), lurker('moss')];
+    const neither = settingInPlay([pack('reed', 1, {}), pack('moss', 2, {})], entries, null);
+    const kept = neither.all.filter((e) => e.packEntryId === 'bog-lurker');
+    expect(kept.map((e) => [e.packId, e.optionOff, e.alsoIn])).toEqual([['moss', '$part:moss-beasts', ['reed']]]);
+    expect(entriesInPlay(neither.all)).toEqual([]);
+
+    const below = settingInPlay([pack('reed', 1, { '$part:reed-beasts': 'on' }), pack('moss', 2, {})], entries, null);
+    expect(entriesInPlay(below.all).map((e) => e.packId)).toEqual(['reed']);
   });
 });
 

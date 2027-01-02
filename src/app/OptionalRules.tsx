@@ -2,6 +2,8 @@ import { changeRule, type Choices, type OptionalRule } from '../modules/library/
 import { bookDefault, ownChoice } from '../modules/library/renamedChoices.ts';
 import { SheetScope } from '../ui/Dialog.tsx';
 import { RuleGroupTile, RuleRow } from '../ui/ruleRows.tsx';
+import type { RuleWords } from '../modules/library/ruleWords.ts';
+import { ruleBook } from './ruleBook.tsx';
 import './OptionalRules.css';
 
 // The optional rules of setting rules being added to a running campaign (SettingRulesAdd; mockup december/60, frame
@@ -12,12 +14,15 @@ export function OptionalRules({
   options,
   choices,
   packName,
+  words,
   onChange,
 }: {
   options: OptionalRule[];
   choices: Choices;
   /** The setting rules they come from: a rule without a page says it instead (as `supplementSourceLine` does). */
   packName: string;
+  /** The book's whole words of each rule that has them, for its ⓘ (#2493). */
+  words?: Readonly<Record<string, RuleWords>> | undefined;
   onChange: (choices: Choices) => void;
 }) {
   const currentOf = (o: OptionalRule) => ownChoice(choices, o.id) ?? o.defaultChoice;
@@ -40,6 +45,7 @@ export function OptionalRules({
               key={option.id}
               name={option.name}
               about={option.notes}
+              book={ruleBook(words?.[option.id], option.name)}
               source={[option.source || packName, option.changeLater === 'lock' ? "Can't change once added" : ''].filter(Boolean).join('. ')}
               choices={option.choices}
               current={currentOf(option)}

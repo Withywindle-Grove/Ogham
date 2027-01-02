@@ -27,7 +27,7 @@ describe('#1133 C, group a', () => {
   it('draws Add to this campaign and Cancel with their icons', () => {
     render(
       <ChooseOptions
-        choosing={{ packId: 'fen', name: 'Fen Rules', options: [], choices: {}, imported: false }}
+        choosing={{ packId: 'fen', name: 'Fen Rules', entries: [], options: [], choices: {}, imported: false }}
         busy={false}
         problem={null}
         onChange={() => {}}

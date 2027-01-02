@@ -252,6 +252,11 @@
   padding-inline-start: var(--space-4);
 }
 
+/* Under the book's words (#2493): as far off as the next piece of the book. */
+.rule-sheet__notes--after-book {
+  margin-top: var(--space-5);
+}
+
 .rule-row__decided {
   display: inline-block;
   color: var(--muted);

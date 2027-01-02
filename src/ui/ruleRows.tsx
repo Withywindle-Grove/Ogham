@@ -8,6 +8,7 @@
 //     "Decided above" when a clash callout decides it; a blocked rule stays tappable and says why (never disabled);
 //     an option the app doesn't apply yet (`manual`, ex-7) says "Run by hand ›" (a link) · "the app doesn't apply this yet", and
 //     that line opens its rules (one tap); its choice is saved as any other.
+//     Where a pack marks the book's words of the rule, its ⓘ holds them whole, in place of the description (#2493, `book`).
 //     In a setting's chapter (`chapter`; 57-1) it says only its line, its ⓘ holding the rest (settingGroup.tsx); run by
 //     hand, "The app cannot play it yet. Run by hand ›" (57-3).
 //   RuleChoiceSheet: a rule's choices in a sheet, the book's default marked in words, each choice's notes; on a rule
@@ -154,6 +155,7 @@ export const MANUAL_CHAPTER_NOTE = 'The app cannot play it yet.';
 export function RuleRow({
   name,
   about,
+  book,
   source,
   choices,
   current,
@@ -171,6 +173,11 @@ export function RuleRow({
   name: string;
   /** What it does, in the pack's words (its `notes`). */
   about?: string;
+  /**
+   * The book's whole words of the rule (#2493, `ruleBook`), for its ⓘ: they stand there in place of `about`, and a row with
+   * them always has its ⓘ. Left out where no pack marks any.
+   */
+  book?: ReactNode;
   /** "Fen Rules · p. 12 · can't change once the campaign starts". */
   source: string;
   choices: readonly RuleChoice[];
@@ -251,11 +258,12 @@ export function RuleRow({
       </button>
     );
   }
-  // On a row of choices or a switch the description waits behind ⓘ (tf-3, sp-14), with each choice's notes.
+  // On a row of choices or a switch the description waits behind ⓘ (tf-3, sp-14), with each choice's notes. The book's whole
+  // words wait there on every row (#2493).
   const compact = Boolean(labels || pair || chapter);
   // The ▾ row on a phone: the description and the source line are one line of words (ds4-7; 62-5, #552).
   const oneLine = Boolean(about) && !compact && !decided && choices.length > 1;
-  const aboutBehindInfo = compact && Boolean(chapter || about || choices.some((c) => c.notes));
+  const aboutBehindInfo = Boolean(book) || (compact && Boolean(chapter || about || choices.some((c) => c.notes)));
   const lines = (
     <>
       {about && !compact && (
@@ -341,17 +349,20 @@ export function RuleRow({
               <b>{MANUAL_WORDS}.</b> Play it as its rules say; your choice is saved.
             </p>
           )}
-          {about && <p className="rule-sheet__about">{about}</p>}
+          {book ?? (about && <p className="rule-sheet__about">{about}</p>)}
           {chapter && pageAndWhen && <p className="rule-sheet__about">{pageAndWhen}</p>}
-          <ul className="rule-sheet__notes">
-            {choices.map((c) => (
-              <li key={c.id}>
-                <b>{c.name}</b>
-                {c.id === defaultChoice && <span className="rule-sheet__default">, the book's default</span>}
-                {c.notes && <> — {c.notes}</>}
-              </li>
-            ))}
-          </ul>
+          {/* Under the book's words, a ▾ row's choices with no words of their own are left to its own list (#2493). */}
+          {(compact || !book || choices.some((c) => c.notes)) && (
+            <ul className={book ? 'rule-sheet__notes rule-sheet__notes--after-book' : 'rule-sheet__notes'}>
+              {choices.map((c) => (
+                <li key={c.id}>
+                  <b>{c.name}</b>
+                  {c.id === defaultChoice && <span className="rule-sheet__default">, the book's default</span>}
+                  {c.notes && <> — {c.notes}</>}
+                </li>
+              ))}
+            </ul>
+          )}
         </Dialog>
       )}
       {moreLine && (
