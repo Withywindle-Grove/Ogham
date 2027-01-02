@@ -29,15 +29,20 @@ export const PLACE_PICTURE_SVGS: Readonly<Record<string, string>> = {
 /** The drawing of the crab as a PNG, as a pack keeps its pictures; in a browser only. */
 export const crabPng = (): Promise<Blob> => pngOf(TIDE_CRAB_SVG);
 
+/** An address for a drawing that the app's security policy lets through (`blob:`; it refuses `data:`, #1645); in a browser only. */
+export const svgAddress = (svg: string): string => URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+
 /** A drawing as a PNG; in a browser only. */
 export async function pngOf(svg: string): Promise<Blob> {
   const image = new Image();
-  image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  const address = svgAddress(svg);
+  image.src = address;
   await image.decode();
   const canvas = document.createElement('canvas');
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
   canvas.getContext('2d')!.drawImage(image, 0, 0);
+  URL.revokeObjectURL(address);
   return new Promise((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error('No picture was drawn.'))), 'image/png'));
 }
 

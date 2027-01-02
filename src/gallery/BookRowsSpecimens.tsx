@@ -8,7 +8,7 @@ import { bookCardOf } from '../modules/expedition/bookCard.ts';
 import { bookPicturesOf, bookRowsOf } from '../modules/expedition/bookRows.ts';
 import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
 import { BOOK_PLACES } from '../testing/bookPlaces.ts';
-import { PLACE_PICTURE_SVGS } from '../testing/shownPictures.ts';
+import { PLACE_PICTURE_SVGS, svgAddress } from '../testing/shownPictures.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import type { BookRowPictures } from '../ui/BookRowPictures.tsx';
 import type { BookLinks } from '../ui/bookLinks.ts';
@@ -21,9 +21,19 @@ const nothing = () => {};
 /** The straw is shown, and the bins of the long store; every other row is not. */
 const isShown = (rowId: string) => rowId === 'straw' || rowId === 'bins';
 const EYES: BookRowEyes = { shown: isShown, shownOf: (rowId) => Number(isShown(rowId)), onToggle: nothing, glowClass: (className) => className };
+/** One address for each drawing, made when it is first drawn. */
+const addresses = new Map<string, string>();
+function addressOf(id: string): string | undefined {
+  const svg = PLACE_PICTURE_SVGS[id];
+  if (svg && !addresses.has(id)) addresses.set(id, svgAddress(svg));
+  return addresses.get(id);
+}
 /** The lamps are shown; the picture the pack holds no file of leaves nothing. */
 const PICTURES: BookRowPictures = {
-  of: (id) => (PLACE_PICTURE_SVGS[id] ? { src: `data:image/svg+xml,${encodeURIComponent(PLACE_PICTURE_SVGS[id])}` } : 'missing'),
+  of: (id) => {
+    const src = addressOf(id);
+    return src ? { src } : 'missing';
+  },
   onBroken: nothing,
   eyes: { shown: (id) => id === 'store-art-lamps', onToggle: nothing, glowClass: (className) => className },
 };
