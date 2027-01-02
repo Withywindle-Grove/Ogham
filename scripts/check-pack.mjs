@@ -14,6 +14,8 @@ import { checkEntry, EDITABLE } from '../src/modules/library/editor.ts';
 import { readPackFile } from '../src/modules/library/packMarkdown.ts';
 import { conditionLookNotes, conditionNoteNotes, tablesWithoutDescription } from './pack-descriptions.mjs';
 import { entrySizeNotes } from './pack-entry-size.mjs';
+import { withOpenTables } from '../src/modules/library/openTables.ts';
+import { heldTableNotes } from './pack-open-tables.mjs';
 import { FORMAT_ONLY_PARTS, USES_PER, formatCounts, formatNotes, rumourWeatherLibraryErrors } from './pack-format.mjs';
 import { kitDiceFinding } from './pack-additions.mjs';
 import { bundlePictures, readPackOrBundle } from './pack-bundle.mjs';
@@ -109,7 +111,7 @@ async function checkOne(path) {
   // fields of G-07, "Exploration"): checked against the format, read by the app from M5 and M7.
   let file = null;
   try {
-    file = JSON.parse(fileText);
+    file = withOpenTables(JSON.parse(fileText)); // #553: a table that its part opens is checked as an open one
   } catch {
     // A Markdown pack has none of the new parts (they're JSON only).
   }
@@ -152,7 +154,7 @@ async function checkOne(path) {
   // with no itemId (A-I1, #376); an Area (lb-19, #372); the #373 marks; a core entry naming the toolkit (lb-14); A-D16.
   notes.push(...countNotes(file), ...sourceCodeNotes(file), ...sourceListNotes(file), ...treasureItemNotes([{ name: meta.name, file, entries }]));
   notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file), ...classMarkNotes(entries), ...(paths.length > 1 ? [] : patchedMarkNotes([{ name: meta.name, file, entries }])), ...placeActionNotes(file)); // fxl-4, fxl-8 (FX6); fxb-5 (FX7; #684: several files, together below); SC4 (#912)
-  notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
+  notes.push(...heldTableNotes(file), ...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
   notes.push(...listFormNotes(file), ...twoGateNotes(file, entries), ...magicTabNotes(file), ...hiddenWeaponNotes(file), ...betweenAdventuresFindings(file).notes); // and the Magic tab's fields (#1738); magic gear with attack numbers (#2669); the town's (#2241)
   // A kit line's `added` that is not a plain true (cl-5, #610).
