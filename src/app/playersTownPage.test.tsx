@@ -32,7 +32,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { PartyGroups } from './PartyGroups.tsx';
-import { PlayersTownUnread } from './PlayersTownPage.tsx';
+import { PlayersTownPage, PlayersTownUnread, townKnownFrom, townRound } from './PlayersTownPage.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -160,6 +160,30 @@ const says = async (user: User, tile: string, words: string) => {
   await user.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByText(words)).toBeNull());
 };
+
+describe('the town round a place, where no read names it', () => {
+  const spot = (at: number, placeId: string, name: string, kind: string, above: { at: number; name: string; kind: string }[] = []) => ({ group: 1, at, placeId, name, kind, above });
+  const MARSH = { at: 1, name: 'The Low Marsh', kind: 'region' };
+  const TOWN_ABOVE = { at: 2, name: 'Reedmouth', kind: 'area' };
+  const YARD = { at: 3, name: 'Eel Yard', kind: 'location' };
+  const named = (name: string) => ({ key: `place:${name}`, name, mapNumber: null, inKey: false, listed: true, shop: false, service: false, common: false });
+  const marsh = spot(1, 'p-marsh', 'The Low Marsh', 'region');
+  const town = spot(2, 'p-town', 'Reedmouth', 'area', [MARSH]);
+  const yard = spot(3, 'p-yard', 'Eel Yard', 'location', [MARSH, TOWN_ABOVE]);
+  const NONE = { name: 'The town', placeId: null };
+
+  // Purpose (TWN2; review of #2840): the town is the nearest place above; a yard of the town that holds the shop, and a region,
+  // are none. With nothing else above, the trail says "The town", and never another place's name.
+  it.each([
+    ['the town itself', [marsh, town, spot(4, 'p-shop', 'The Net Loft', 'location', [MARSH, TOWN_ABOVE])], { name: 'Reedmouth', placeId: 'p-town' }],
+    ['the town round a yard of it', [marsh, town, yard, spot(4, 'p-shop', 'The Net Loft', 'location', [MARSH, TOWN_ABOVE, YARD])], { name: 'Reedmouth', placeId: 'p-town' }],
+    ['no region, with the town not named', [marsh, spot(4, 'p-shop', 'The Net Loft', 'location', [MARSH])], NONE],
+    ['the town by its name, when the group never visited its page', [spot(4, 'p-shop', 'The Net Loft', 'location', [MARSH, TOWN_ABOVE])], { name: 'Reedmouth', placeId: null }],
+    ['nothing, with no place above', [spot(4, 'p-shop', 'The Net Loft', 'location')], NONE],
+  ])('is %s', (_what, visited, round) => {
+    expect(townRound(visited, 'p-shop', [named('The Net Loft'), named('Eel Yard')])).toEqual(round);
+  });
+});
 
 describe('a player’s page of a town', () => {
   // Purpose (L1, M110; twn-2): the name alone, the grey tiles with their words, and nothing that says there is more.
@@ -348,6 +372,41 @@ describe('a player’s page of a town', () => {
     await waitFor(() => expect(tiles()).toEqual(['Tolls']));
     expect(button('Shops').getAttribute('aria-disabled')).toBe('true');
     for (const secret of SECRETS) expect(document.body.innerHTML).not.toContain(secret);
+  });
+
+  // Purpose (review of #2840): a player who reads the town's page from a shop keeps it while who is where is read again, as
+  // when the GM opens an eye: not read yet is not moved. Once the answer has the character elsewhere, the reading ends.
+  it('keeps the town’s page while who is where is read again', async () => {
+    const { user, actor } = people.sam;
+    const named = (key: string, name: string) => ({ key, name, mapNumber: null, inKey: false, listed: true, shop: true, service: false, common: false });
+    const names = [named('place:net-loft', 'The Net Loft'), named('place:eel-hut', 'The Eel Hut')];
+    const drawn = (at: string | null, name: string) => (
+      <PlayersTownPage
+        db={world.db}
+        userId={user}
+        campaignId={campaign}
+        group={1}
+        place={{ placeId: '', name }}
+        bookRows={[]}
+        visited={[]}
+        knowledge={[]}
+        rules={[]}
+        map={null}
+        known={at === null ? null : townKnownFrom(names, false)}
+        moves={{ user: { id: user, roles: { [campaign]: 'player' } } as CurrentUser, reader: user, townId: at && 'town', stands: null, names: at ? names : [], townName: at && 'Reedmouth', people: at ? [{ id: actor, name: 'Wren', initials: 'W', portraitAssetId: null, ownerUserId: user, at }] : [], suggests: true }}
+        trade={{ rules: { services: [], lodgings: [], lifestyles: [] }, lifestyle: false, character: { id: actor, campaignId: campaign, ownerUserId: user, name: 'Wren' }, unread: null }}
+      />
+    );
+    const { rerender } = render(drawn('place:net-loft', 'The Net Loft'));
+    const title = (name: string) => expect(screen.getByRole('heading', { name })).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Reedmouth' }));
+    title('Reedmouth');
+    rerender(drawn(null, 'The Net Loft'));
+    title('Reedmouth');
+    rerender(drawn('place:net-loft', 'The Net Loft'));
+    title('Reedmouth');
+    rerender(drawn('place:eel-hut', 'The Eel Hut'));
+    title('The Eel Hut');
   });
 
   // Purpose (M117): a place that couldn't be read says so in the card, and Try again asks again.
