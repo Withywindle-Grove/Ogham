@@ -7,7 +7,7 @@
 //   3. With enough left it asks for the class's count, as before.
 //   4. A spell held under an old id is held. Of two choices, only the one with nothing left goes. The packs are called
 //      short only when they are.
-//   5. A class that creation's reader gives no plan keeps its choice.
+//   5. A class with no first spells picks what a level brings; one that creation's reader gives no plan keeps its choice.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -146,10 +146,19 @@ describe('a level that asks for more spells than are left (#2607)', () => {
     expect(levelUpFor(settingOf(four), wren(['Marsh light']), 2).pickers.spellPlan?.learned[0]).not.toHaveProperty('wanted');
   });
 
-  // Purpose: a class with new spells by level but no first spells and no known powers has no plan in creation's reader.
-  // It keeps its choice, whose pop-up says to ask the GM: the level is not cut to nothing while the list has spells.
+  // Purpose: a class with new spells by level but no first spells and no known powers picks them on its level page, and
+  // the level can be taken (found by the pack walk, #2867).
+  it('lets a class with no first spells pick what the level brings', async () => {
+    const { onConfirm, user, sheet } = open(settingOf({ firstSpells: undefined, ...TWO_LEARNED }), []);
+    await pick(user, sheet, 'Learn 2 spells', ['Still water', 'Long wick']);
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 2' }));
+    expect(onConfirm).toHaveBeenCalledWith(2, expect.objectContaining({ spells: ['still-water', 'long-wick'] }));
+  });
+
+  // Purpose: new spells by level below the level the class casts from have no plan in creation's reader. The class keeps
+  // its choice, whose pop-up says to ask the GM: the level is not cut to nothing while the list has spells.
   it('keeps the choice of a class that creation’s reader gives no plan', () => {
-    const { preview, pickers } = levelUpFor(settingOf({ firstSpells: undefined, ...TWO_LEARNED }), wren([]), 2);
+    const { preview, pickers } = levelUpFor(settingOf({ fromLevel: 3, ...TWO_LEARNED }), wren([]), 2);
     expect(pickers.spellPlan).toBeNull();
     expect(preview.choices).toEqual([{ kind: 'spell', key: 'spell', name: 'Learn 2 spells', count: 2, sub: 'Pick 2 for your book' }]);
   });
