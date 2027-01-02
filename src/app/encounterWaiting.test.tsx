@@ -542,6 +542,8 @@ describe('Encounter waiting (M5b step 2)', () => {
       for (const p of world.tables.places) p.safety = 'safe';
     });
     await waitFor(() => expect(document.querySelector('.town-page')).not.toBeNull());
+    // The stand-in looks at the first start only now, when the place is a town, so the arrival (#2844) lies over the page.
+    await user.click(within(await screen.findByRole('dialog', { name: 'Quay Gate' })).getByRole('button', { name: 'Not now' }));
     await screen.findByRole('region', { name: 'Quay Gate' });
     const card = within(await screen.findByRole('region', { name: /^Encounter waiting, Wandering things/ }));
     for (const name of ['Move on', 'Next turn']) expect(screen.queryByRole('button', { name })).toBeNull();

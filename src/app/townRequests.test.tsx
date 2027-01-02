@@ -131,6 +131,9 @@ async function townReady(gm: string) {
     { key: 'service:sell-pelts', name: 'The Pelt Buyer', group: 'shop' },
     { key: 'lodging:the lantern rest', name: 'The Lantern Rest', group: 'lodging' },
   ]);
+  // The stand-in looks at the first start only now, when the place is a town: the GM answers that arrival (#2844).
+  await world.db.rpc('scene_for_gm' as never, { campaign: String(place.campaign_id) } as never);
+  for (const row of world.tables.town_arrivals!) row.answered_at ??= '2026-10-18T12:00:00Z';
 }
 
 async function playerTown(person: string) {

@@ -149,7 +149,9 @@ describe("End expedition's pop-up", () => {
     await user.click((await openEnd(user)).getByRole('button', { name: 'Cancel' }));
     const mill = world.tables.places.find((p) => p.name === 'The Old Mill')!;
     await world.db.from('places').update({ safety: 'safe', version: Number(mill.version) }).eq('id', String(mill.id));
-    // Marked Safe, it is a town: the town's own page (#2246), its card named by the place.
+    // Marked Safe, it is a town. The stand-in looks at the first start only now, so the arrival (#2844) lies over the page.
+    await user.click(within(await screen.findByRole('dialog', { name: 'The Old Mill' }, { timeout: 3000 })).getByRole('button', { name: 'Not now' }));
+    // The town's own page (#2246), its card named by the place.
     await screen.findByRole('region', { name: 'The Old Mill' }, { timeout: 3000 });
     const before = clock();
     await timeOption(user, 'End expedition');

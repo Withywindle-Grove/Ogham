@@ -10,10 +10,12 @@
 //   &wait=1           the party comes when `window.__arrive()` is called;
 //   &late=1            the GM's picture comes when `window.__pictureComes()` is called;
 //   &refuse=1          Not now is refused;
-//   &split=1           the party is split: Group 2 stays on the road.
+//   &split=1           the party is split: Group 2 stays on the road;
+//   &start=1           no road: the campaign's first expedition starts in the town (#2844).
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { setPlace } from '../modules/expedition/placePlay.ts';
+import { startExpedition } from '../modules/expedition/play.ts';
 import { ARRIVAL_ART } from './arrivalPictures.ts';
 import type { FakeWorld } from './fakeDb.ts';
 import { pngOf } from './shownPictures.ts';
@@ -64,7 +66,13 @@ export async function addTownArrival(world: FakeWorld, { campaign, gm }: { campa
   if (art) await world.db.storage.from('pack-files').upload(`${PACK}/shore-art`, await pngOf(art));
   Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { mode: 'adventure' });
   if (!world.tables.expeditions.some((e) => e.campaign_id === campaign && e.ended_at === null && !e.undone)) await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
-  await goTo(road);
+  const first = query.get('start') === '1';
+  if (first) {
+    for (const trip of world.tables.expeditions) if (trip.campaign_id === campaign) trip.undone = true;
+    const started = await runCommand(registry, world.db, signed, startExpedition, { campaignId: campaign, mode: 'wilderness', packEntry: { packId: PACK, packEntryId: town.id, name: town.name, data: town } });
+    if (was) world.signInAs(was);
+    if (!started.ok) throw new Error(started.message);
+  } else await goTo(road);
   if (query.get('split') === '1') {
     const last = world.tables.actors.filter((a) => a.campaign_id === campaign && a.kind === 'pc' && a.approval === 'approved' && a.status === 'active').at(-1)!;
     world.tables.party_groups.push({ id: 'group-shore-2', campaign_id: campaign, number: 2 });
@@ -73,15 +81,15 @@ export async function addTownArrival(world: FakeWorld, { campaign, gm }: { campa
     else world.tables.party_group_members.push({ id: last.id, actor_id: last.id, campaign_id: campaign, group_number: 2, version: 1 });
     await goTo(road, 2);
   }
-  // The group was shown something on the road, so its players know the region by name.
-  const onRoad = world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === road.id)!;
+  // The group was shown something on the road, so its players know the region by name; at a first start they know none yet.
+  const onRoad = world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === road.id);
   const then = '2026-10-18T12:00:00Z';
-  world.tables.place_row_shows.push({ id: 'show-shore-road', campaign_id: campaign, place_id: onRoad.id, group_number: 1, row_id: 'stones', table_row: null, words: { blocks: [{ p: 'White stones mark the way.' }] }, book_order: 1, shown: true, shown_at: then, created_at: then, updated_at: then, stands_on: [], stands_only: false, carried: false, undone: false, replaced: false, replaced_at: null });
+  if (onRoad) world.tables.place_row_shows.push({ id: 'show-shore-road', campaign_id: campaign, place_id: onRoad.id, group_number: 1, row_id: 'stones', table_row: null, words: { blocks: [{ p: 'White stones mark the way.' }] }, book_order: 1, shown: true, shown_at: then, created_at: then, updated_at: then, stands_on: [], stands_only: false, carried: false, undone: false, replaced: false, replaced_at: null });
   if (query.get('wait') === '1') window.__arrive = () => goTo(town);
-  else await goTo(town);
+  else if (!first) await goTo(town);
   if (art && was !== gm && query.get('wait') !== '1' && query.get('late') !== '1') await copyForPlayers(world, { campaign, gm }, art);
 
-  world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = 13 * 86_400 + 9 * 3600;
+  world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = (first ? 0 : 13 * 86_400) + 9 * 3600;
 
   if (query.get('refuse') === '1') {
     const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;

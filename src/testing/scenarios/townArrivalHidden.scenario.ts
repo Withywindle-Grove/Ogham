@@ -175,10 +175,33 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: 'an expedition that starts in the town makes no arrival, for the GM or a player',
+    says: "the campaign's first start in a town tells players the same five fields as each arrival, and nothing of a town whose name they may not have; the GM has both",
+    mirrors: { rule: 'private.note_town_arrival in the migration of #2844 (…_town_2844_first_start_arrival.sql); private.town_part_arrival in that of #2252', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const start = (at: Arrivals) => ctx.as('gm', startExpedition, { campaignId: at.h.campaign.id, mode: 'wilderness', placeId: at.market.id });
+      const m = await onTheWay(ctx, { start: false });
+      for (const who of ['playerA', 'playerB', 'outsider'] as const) expect(leaksIn(await allOf(ctx, who, m), [TOLD, m.market.id, ...NEVER]), `${who}, before (${ctx.side})`).toEqual([]);
+      await start(m);
+      const copyId = await addCopy(ctx, m);
+      for (const who of ['playerA', 'playerB'] as const) {
+        const part = (await townPart(ctx, who, m))!.arrival as Record<string, unknown>[];
+        expect(Object.keys(part[0]!).sort(), `${who}, the allowed fields (${ctx.side})`).toEqual(FIELDS);
+        expect(part, `${who} (${ctx.side})`).toEqual([{ id: expect.any(String), name: TOLD, region: null, size: 'village', picture: copyId }]);
+        expect(leaksIn(readText(part), [m.market.id, m.h.packId, ...NEVER]), `${who}, the part itself (${ctx.side})`).toEqual([]);
+      }
+      expect(await townPart(ctx, 'outsider', m), `an outsider (${ctx.side})`).toBeNull();
+
+      const shut = await onTheWay(ctx, { start: false, row: {}, entry: { gmOnly: ['name'] } });
+      await start(shut);
+      expect(await whoSees(ctx, shut), `no name for players (${ctx.side})`).toEqual([true, 0, 0]);
+    },
+  },
+  {
+    says: 'a later expedition that starts in the town makes no arrival, for the GM or a player',
     mirrors: mirrors('private.note_town_arrival'),
     async run(ctx) {
-      const m = await onTheWay(ctx, { start: false });
+      const m = await onTheWay(ctx);
+      await endTrip(ctx, m);
       await ctx.as('gm', startExpedition, { campaignId: m.h.campaign.id, mode: 'wilderness', placeId: m.market.id });
       expect(await whoSees(ctx, m), ctx.side).toEqual(NOBODY);
     },

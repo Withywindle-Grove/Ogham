@@ -3,7 +3,8 @@
 //   1. two answers, and two copies of the art, sent at one moment: one line each, and one copy that all players have;
 //   2. a request sent again for another campaign tells and changes nothing of either;
 //   3. the answer moves the campaign's tick, and no live message or table tells a player of it;
-//   4. the start of Fast travel (#2255) is an arrival, for its groups together, and a plain start is none;
+//   4. the start of Fast travel (#2255) is an arrival, and so is the campaign's first plain start (#2844), for its groups
+//      together; a later plain start is none;
 //   5. nobody but the server's own functions reads the table or asks the helpers.
 // TEST project or a local stack only. Every name is invented.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -118,11 +119,11 @@ describe('the arrival in a town', () => {
     expect(ask(`select count(*)::int as n from pg_catalog.pg_publication_tables where tablename = 'town_arrivals'`)).toEqual([{ n: 0 }]);
   });
 
-  // Purpose: Fast travel makes its expedition and puts the groups at the town in one step, as a start in the town does; only
-  // the first brings the party somewhere. Its groups come together: one arrival, one answer.
-  it('is one for the groups of Fast travel, and none for a plain start', async () => {
+  // Purpose: a plain start in the town and Fast travel to it both make the expedition and put the groups there in one step.
+  // The campaign's first start is an arrival (#2844); a later plain start is none, for the party was there already; Fast
+  // travel always is one. The groups come together: one arrival, one answer.
+  it('is one for the groups of the first start and of Fast travel, and none for a later plain start', async () => {
     const started = async (type: string) => {
-      await over();
       const tag = JSON.stringify({ type, level: 'simple', requestId: crypto.randomUUID() });
       ask(`with tag as materialized (select set_config('request.headers', jsonb_build_object('x-grimoire-command', encode(convert_to($tag$${tag}$tag$, 'UTF8'), 'base64'))::text, true) as said),
         trip as (insert into public.expeditions (campaign_id, mode, undone) select '${world.campaignId}', 'dungeon', false from tag where tag.said is not null returning id)
@@ -130,8 +131,14 @@ describe('the arrival in a town', () => {
         select '${world.campaignId}', trip.id, g.n, '${quay}' from trip cross join (values (1), (2)) g(n) returning group_number`);
     };
     must(await world.admin.from('party_groups').upsert({ campaign_id: world.campaignId, number: 2 }, { onConflict: 'campaign_id,number' }).select('number'));
+    const ended = async () => must(await world.admin.from('expeditions').update({ ended_at: 1_000_000 }).eq('campaign_id', world.campaignId).eq('undone', false).is('ended_at', null).select('id'));
+    await over();
     await started('expedition.start');
-    expect(await arrivalNow()).toBeNull();
+    expect((await arrivalNow())?.groups, 'the first start').toEqual([1, 2]);
+    await ended();
+    await started('expedition.start');
+    expect(await arrivalNow(), 'a later start').toBeNull();
+    await ended();
     await started('expedition.fastTravel');
     expect((await arrivalNow())?.groups).toEqual([1, 2]);
   });
