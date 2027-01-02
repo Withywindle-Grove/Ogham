@@ -314,7 +314,7 @@ const TEST_CALL = /(?:it|test)(?:\.fails)?\s*\(/y;
 const DESCRIBE_CALL = /describe\s*\(/y;
 
 /** Index just past the string or comment starting at `i`, or -1 when it doesn't close; `i` itself when there is none. */
-function skipQuoted(text, i) {
+export function skipQuoted(text, i) {
   const c = text[i];
   const next = text[i + 1];
   if (c === '/' && next === '/') {

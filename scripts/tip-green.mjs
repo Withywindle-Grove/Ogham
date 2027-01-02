@@ -3,7 +3,7 @@
 // loop had the same fault for 11 h. A line in driver.md did not hold twice, so this is a check: `scripts/check-slot.sh
 // git merge` runs it on the branch it merges into, and the review brief runs it before the review starts.
 //
-// Usage: npm run tip:green -- <branch or commit sha> [--merging-main]
+// Usage: npm run tip:green -- <branch or commit sha> [--merging-main] [--review-start]
 // Reads the check runs of the branch's tip on GitHub (through `gh api`) and looks at the jobs WATCHED.
 // Exit 0: each one is green (or skipped), or the tip has none to read (an origin not on GitHub, a branch not pushed,
 //         a branch with no open pull request and no runs).
@@ -15,6 +15,8 @@
 //         With --merging-main (check-slot.sh gives it for a plain merge of origin/main), a conflict that is the tip's
 //         only fault exits 0, since that merge cures it; a red tip still exits 1 and an unfinished one 2 (#1577).
 // Exit 2: one is still running, or not started on a branch with an open pull request. Wait, then run this again.
+//         With --review-start (the driver, the reviewer), unfinished `layout shard` jobs alone do not hold the tip: with
+//         check and database green it exits 0 and names them, to be read before `ready` (#1781). Never for a merge.
 // Exit 3: it could not read GitHub (gh missing, not signed in, no network). Nothing is merged on a guess.
 // For a branch that changes `src/` against main, it also says when no full layout run (a Check run started by hand,
 // `workflow_dispatch`) exists on the branch: a warning, the exit code unchanged (retro of the Scene loop, finding 1:
@@ -84,6 +86,15 @@ export function faultBesidesConflict(checkRuns, { excused = {} } = {}) {
   return actions.length > 0 && jobs.some((j) => j.state === 'none') ? 'running' : null;
 }
 
+/**
+ * The layout shards still going when they are all that holds a review's start, else an empty list. The watched jobs must
+ * each be green: with no pull request open, one that has no run is 'none', not 'running'.
+ */
+function shardsStillGoing(jobs) {
+  const rest = jobs.filter((j) => j.state !== 'green');
+  return rest.every((j) => j.state === 'running' && SHARD.test(j.name)) ? rest.map((j) => j.name) : [];
+}
+
 const EXIT = { green: 0, none: 0, red: 1, running: 2 };
 
 /**
@@ -107,7 +118,7 @@ export function layoutRunWarning(ref, { changesSrc, fullRuns }) {
   if (changesSrc !== true || fullRuns !== 0) return null;
   return (
     `tip:green: no full layout run on ${ref} yet, and it changes src/. Start one (gh workflow run check.yml --ref ${ref}) ` +
-    'and read it before the review: a run by hand checks every layout spec, pictures included (.claude/agents/driver.md).'
+    'and read it before `ready`, not before the review: a run by hand checks every layout spec, pictures included (.claude/agents/driver.md).'
   );
 }
 
@@ -212,9 +223,10 @@ function excusedShards(read, checkRuns, prOpen) {
 /** Runs the command; returns the exit code. */
 export function run(argv, { cwd = process.cwd(), env = process.env, log = console.log } = {}) {
   const mergingMain = argv.includes('--merging-main');
-  const ref = argv.find((a) => a !== '--merging-main');
+  const reviewStart = argv.includes('--review-start');
+  const ref = argv.find((a) => a !== '--merging-main' && a !== '--review-start');
   if (!ref) {
-    log('Usage: npm run tip:green -- <branch or commit sha> [--merging-main]');
+    log('Usage: npm run tip:green -- <branch or commit sha> [--merging-main] [--review-start]');
     return 3;
   }
   let url = '';
@@ -249,6 +261,7 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
   }
   const prNumber = read.pr_number ?? read.prNumber;
   const conflicts = prOpen === true && read.mergeable === false;
+  const going = reviewStart && !conflicts ? shardsStillGoing(jobs) : [];
   const besides = conflicts ? faultBesidesConflict(checkRuns, { excused }) : null;
   if (verdict === 'green' && !conflicts) log(`tip:green: ${ref}${at} is green.`);
   if (verdict === 'none') log(`tip:green: ${ref}${at} has no check runs (no open pull request): nothing to read.`);
@@ -261,6 +274,8 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     if (besides === null) log('The driver merges it in: git fetch origin main, then scripts/check-slot.sh git merge --no-ff origin/main');
     if (besides === 'red') log('The tip is red too, so main waits: merge the fix of that red first, then main.');
     if (besides === 'running') log('A run that started before the conflict is not finished, so main waits: run this again when it ends.');
+  } else if (going.length > 0) {
+    log(`tip:green: ${ref}${at}: check and database are green, so a review may start. Still going: ${going.join(', ')}. Read them before \`ready\`.`);
   } else if (verdict === 'running') log(`tip:green: ${ref}${at} is still being checked. Wait for it, then run this again.`);
   if (!/^[0-9a-f]{40}$/.test(ref)) {
     const warning = layoutRunWarning(ref, {
@@ -272,7 +287,7 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
   if (prOpen === true && read.mergeable === null && prNumber !== undefined) {
     log(`tip:green: could not tell whether PR #${prNumber} conflicts with main; run this again before a merge.`);
   }
-  if (!conflicts) return EXIT[verdict];
+  if (!conflicts) return going.length > 0 ? 0 : EXIT[verdict];
   // A pull request into another branch conflicts with that branch, so main is not its cure.
   if (!mergingMain || (read.pr_base ?? read.prBase ?? 'main') !== 'main') return 1;
   if (besides === null) log('tip:green: the conflict is the only fault, and merging main in cures it.');

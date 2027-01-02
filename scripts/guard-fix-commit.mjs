@@ -17,10 +17,14 @@
 // tests alone included, is refused when such a `.fails` test is changed, unmarked or gone and the file gains a plain
 // test (promotesUntitledTest); a text that can't be read passes in a commit of tests alone, as for a plain title.
 // A test file the commit renames is compared with its text under the old name (#1579).
+// And (#2860) no commit, tests alone included, may put another test in the place of a `.fails` test, in any form
+// (`it.skip`, `it.each`, a weaker one under another test's title: swapsFailsTest), or change the describe, the loop, the
+// table or the helper around a test that loses its mark (changedAround). Both are in scripts/guard-fix-around.mjs.
 // Usage (in the hook): node scripts/guard-fix-commit.mjs. Exit 1 with the message when refused, else 0.
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { changedAround, marksDropped, swapsFailsTest } from './guard-fix-around.mjs';
 import { findCalls, isTestFile, stagedRenames } from './guard-tests.mjs';
 
 export const MESSAGE =
@@ -85,9 +89,13 @@ export function addsPlainTest(before, after) {
   const old = testsOf(before);
   const now = testsOf(after);
   if (!old || !now) return true;
+  // The tests that lost only their mark make room too, when a new `.fails` test of the same title hides it in the count
+  // (#2860).
+  const dropped = (marksDropped(before, after)?.dropped ?? []).map(({ was }) => findCalls(was.text)?.[0]?.title ?? null);
   for (const [title, count] of now.plain) {
     // A `.fails` test that keeps its mark makes no room for a plain one of its title (review of PR 2858).
-    const freed = title === null ? 0 : Math.max(0, (old.fails.get(title) ?? 0) - (now.fails.get(title) ?? 0));
+    const fewer = (old.fails.get(title) ?? 0) - (now.fails.get(title) ?? 0);
+    const freed = title === null ? 0 : Math.max(0, fewer, dropped.filter((one) => one === title).length);
     const allowed = (old.plain.get(title) ?? 0) + freed;
     if (count > allowed) return true;
   }
@@ -195,6 +203,17 @@ export const UNTITLED_MESSAGE =
   'file (bq-6, #2853). Put the rest of the file back as committed. A new `.fails` test goes in a commit of its own. If ' +
   'the test must change, do not pick a branch yourself. Stop and report to the driver, who names the branch.';
 
+export const SWAPPED_MESSAGE =
+  'The fix removes `.fails` and changes nothing else in that test (bq-6, #2860). A skip, a table, or a test under another ' +
+  'title is not that test. Put the `.fails` test back as committed and remove only `.fails`. Take any other new or ' +
+  'changed test out of this commit. If the test must change, do not pick a branch yourself. Stop and report to the ' +
+  'driver, who names the branch.';
+
+export const AROUND_MESSAGE =
+  'The fix removes `.fails` and changes nothing that the test stands in or reads (bq-6, #2860): a describe, a loop, a ' +
+  'table, a helper. Put it back as committed; a new helper or an import may come beside it. If it must change, do not ' +
+  'pick a branch yourself. Stop and report to the driver, who names the branch.';
+
 /** True when the path is a file under src/ that is not a test. */
 export const isSourceFile = (path) => /^src\//.test(path) && !isTestFile(path);
 
@@ -215,6 +234,9 @@ export function decide({ branch, merging, staged, textsOf }) {
     if (promotesUntitledTest(before, after)) {
       return `Refused: ${path} changes, removes or unmarks a \`.fails\` test without a plain title and adds a plain test.\n${UNTITLED_MESSAGE}`;
     }
+    if (swapsFailsTest(before, after)) return `Refused: ${path} drops a \`.fails\` test and puts another test in its place.\n${SWAPPED_MESSAGE}`;
+    const around = changedAround(before, after);
+    if (around) return `Refused: ${path} removes \`.fails\` and changes ${around.what} around "${around.title}".\n${AROUND_MESSAGE}`;
   }
   if (!staged.some(isSourceFile)) {
     const renamed = tests.find((path) => {

@@ -317,6 +317,8 @@ describe('the tip:green command', () => {
     const none = setUp({ check_runs: green, changes_src: true, layout_full_runs: 0 });
     expect(none.code()).toBe(0);
     expect(none.lines.join('\n')).toContain('no full layout run on some-branch yet');
+    // The run goes on beside the review, so it is read before `ready` (#1781).
+    expect(none.lines.join('\n')).toContain('read it before `ready`, not before the review');
     rmSync(root, { recursive: true, force: true });
     const ran = setUp({ check_runs: green, changes_src: true, layout_full_runs: 1 });
     ran.code();
@@ -325,6 +327,40 @@ describe('the tip:green command', () => {
     const docs = setUp({ check_runs: green, changes_src: false, layout_full_runs: 0 });
     docs.code();
     expect(docs.lines.join('\n')).not.toContain('no full layout run');
+  });
+
+  // At a review's start (--review-start) unfinished picture jobs alone do not hold the tip, and the output names them;
+  // without the option they do, as before (#1781).
+  it('starts a review beside unfinished layout shards, and names them', () => {
+    const ok = [done(1, 'check', 'success'), done(2, 'database', 'success'), done(3, 'layout shard 1/12', 'success')];
+    const read = { pr_open: true, mergeable: true, check_runs: [...ok, running(4, 'layout shard 2/12'), { ...running(5, 'layout shard 3/12'), status: 'queued' }] };
+    const review = setUp(read);
+    expect(review.code('--review-start')).toBe(0);
+    expect(review.lines.join('\n')).toContain('a review may start. Still going: layout shard 2/12, layout shard 3/12. Read them before `ready`.');
+    expect(review.lines.join('\n')).not.toContain('Wait for it');
+    rmSync(root, { recursive: true, force: true });
+    const merge = setUp(read);
+    expect(merge.code()).toBe(2);
+    expect(merge.lines.join('\n')).not.toContain('a review may start');
+  });
+
+  // The option excuses unfinished shards only: a red job, an unfinished or missing check or database, and a conflict
+  // with main stop a review as they stop a merge.
+  it.each([
+    ['a red shard beside a running one', [done(1, 'check', 'success'), done(2, 'database', 'success'), done(3, 'layout shard 1/12', 'failure'), running(4, 'layout shard 2/12')], {}, 1],
+    ['a red database', [done(1, 'check', 'success'), done(2, 'database', 'failure'), running(4, 'layout shard 2/12')], {}, 1],
+    ['a running database', [done(1, 'check', 'success'), running(2, 'database'), running(4, 'layout shard 2/12')], {}, 2],
+    ['no database run yet', [done(1, 'check', 'success'), running(4, 'layout shard 2/12')], {}, 2],
+    ['no database run and no pull request', [done(1, 'check', 'success'), running(4, 'layout shard 2/12')], { pr_open: false }, 2],
+    ['a conflict with main', [done(1, 'check', 'success'), done(2, 'database', 'success'), running(4, 'layout shard 2/12')], { mergeable: false }, 1],
+  ])('gives %s the same exit with and without --review-start', (_, checkRuns, more, exit) => {
+    const read = { pr_open: true, pr_number: 972, mergeable: true, check_runs: checkRuns, ...more };
+    for (const flags of [[], ['--review-start']]) {
+      const tip = setUp(read);
+      expect(tip.code(...flags)).toBe(exit);
+      expect(tip.lines.join('\n')).not.toContain('a review may start');
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   // A tip whose only red is a layout shard that failed on announced pictures, or on pictures of a section on the

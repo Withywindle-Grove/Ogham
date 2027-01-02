@@ -4,15 +4,21 @@
 // no answer, the edit is blocked. `shellDecide` does the same for a shell command; guard-test-shell.mjs calls it.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
 import { existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { INTERPRETER, pathOf, programOf, redirectTargets, segments, startsCommand, words, WRITES } from './guard-shell-words.mjs';
 import { runGit } from './guard-tests.mjs';
 
-/** The migration's file name if the path is inside supabase/migrations/, otherwise null. */
+// A local database is built from throwaway copies in .local-db/slot-N/ (`npm run db:local`): changing one edits no
+// migration (#1950).
+const COPIES = /(?:^|\/)\.local-db\/slot-\d\/supabase\/migrations(?:\/|$)/;
+const COPY_NAMED = /\.local-db\/slot-\d\/supabase\/migrations\/[\w-]+\.sql/g;
+
+/** The migration's file name if the path is inside supabase/migrations/ (not a local database's copy), otherwise null. */
 export function migrationName(filePath) {
   if (typeof filePath !== 'string') return null;
-  const match = /(?:^|\/)supabase\/migrations\/([^/]+)$/.exec(filePath.replace(/\\/g, '/'));
+  const path = posix.normalize(filePath.replace(/\\/g, '/')); // `.local-db/slot-1/../../supabase/…` is the real folder.
+  const match = COPIES.test(path) ? null : /(?:^|\/)supabase\/migrations\/([^/]+)$/.exec(path);
   return match ? match[1] : null;
 }
 
@@ -114,7 +120,11 @@ export function shellDecide(input, isOnMain = (_, path) => onMain(path)) {
     return answers.includes(undefined) && !answers.includes(false) ? 'unknown' : null;
   };
   // The folder itself: named to `rm`, `mv` or git, all of it goes. A new file may be copied into it.
-  const folder = (word) => bases.some((base) => /\/supabase\/migrations$/.test(resolve(base, pathOf(word) || '.').replace(/\\/g, '/')));
+  const folder = (word) =>
+    bases.some((base) => {
+      const full = resolve(base, pathOf(word) || '.').replace(/\\/g, '/');
+      return /\/supabase\/migrations$/.test(full) && !COPIES.test(full);
+    });
   for (const segment of segments(command.replace(/[\\`]\r?\n/g, ' '))) {
     const w = words(segment);
     const cd = w.findIndex((x) => /^(?:cd|chdir|pushd|sl|set-location)$/i.test(x.replace(/^[({]+/, '')));
@@ -129,7 +139,7 @@ export function shellDecide(input, isOnMain = (_, path) => onMain(path)) {
     if (!w.some((x) => programOf(x) === 'cp') && !/^\s*(?:mv|git\s+mv)\s/.test(segment) && targets.some(folder)) return SHELL_MESSAGE;
     if (/^\s*(?:mv|git\s+mv)\s/.test(segment) && targets.slice(0, -1).some(folder)) return SHELL_MESSAGE;
     if (w.some((x) => INTERPRETER.test(programOf(x))) && WRITES.test(command)) {
-      const named = command.match(/supabase\/migrations\/[\w-]+\.sql/g) ?? [];
+      const named = command.replace(COPY_NAMED, '').match(/supabase\/migrations\/[\w-]+\.sql/g) ?? [];
       if (named.some((word) => held(word) === 'applied')) return SHELL_MESSAGE;
     }
   }
