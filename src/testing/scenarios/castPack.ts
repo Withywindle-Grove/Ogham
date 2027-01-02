@@ -73,8 +73,18 @@ const PACK = {
   classes: [{ id: 'mere-walker', name: 'Mere walker', spellcasting: { known: { listId: 'mere-powers', listLevel: 1, usesPerDay: 2, memorise: 'all', byLevel: [{ level: 1, count: 2 }] } } }],
 };
 
-export function castPack(): ReadPack {
-  const read = readPackJson(JSON.stringify(PACK));
+/** What a pack may hold beside the charms. */
+export interface CastPackParts {
+  conditions?: object[];
+  spells?: object[];
+  patches?: object[];
+}
+
+/** One more spell for `CastPackParts`, in the shape of the charms. */
+export const charm = spell;
+
+export function castPack({ conditions = [], spells = [], patches = [] }: CastPackParts = {}): ReadPack {
+  const read = readPackJson(JSON.stringify({ ...PACK, conditions: [...CONDITIONS, ...conditions], spells: [...SPELLS, ...spells], patches: [...PACK.patches, ...patches] }));
   if (!read.ok) throw new Error(read.message);
   return read.pack;
 }

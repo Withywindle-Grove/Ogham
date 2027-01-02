@@ -14,12 +14,12 @@ import { leaksIn, logRead, type Scenario, type ScenarioContext, type Who } from 
 import type { Row } from './sceneBuilder.ts';
 
 const mirrors = {
-  rule: 'public.copy_spell, private.copy_rules and private.entry_now (supabase/migrations/20261228000030_mgt2_2140_copy_spell.sql; entry_now is now in 20261230000110_mgt_2182_closed_patches_and_tables.sql, copy_rules in 20261230000140_mgt_copy_with_supplement.sql)',
+  rule: 'public.copy_spell, private.copy_rules and private.entry_now (supabase/migrations/20261228000030_mgt2_2140_copy_spell.sql; entry_now is now in 20270102002340_fix_2668_cast_reads_patches_as_app.sql, copy_rules in 20261230000140_mgt_copy_with_supplement.sql)',
   test: 'supabase/tests/mgt2-2140-copy-spell.test.ts',
 };
 
-const NOTHING = 'This character carries nothing that holds that spell.';
-const FULL = "That spell book is full at this spell's level.";
+export const NOTHING = 'This character carries nothing that holds that spell.';
+export const FULL = "That spell book is full at this spell's level.";
 
 interface Desk {
   ctx: ScenarioContext;
@@ -78,7 +78,7 @@ async function desk(ctx: ScenarioContext, classRef: string, rule: BookRule, int 
 }
 
 /** A desk with Kind ink on, whose pack says `more`. */
-async function inkDesk(ctx: ScenarioContext, classRef: string, rule: BookRule, int: number, more: CopyPackParts): Promise<Desk> {
+export async function inkDesk(ctx: ScenarioContext, classRef: string, rule: BookRule, int: number, more: CopyPackParts): Promise<Desk> {
   const d = await desk(ctx, classRef, rule, int, more);
   const [link] = await ctx.stored('campaign_packs', { campaign_id: d.campaignId, pack_id: d.packId });
   await ctx.as('gm', setPackOptions, { campaignId: d.campaignId, campaignPackId: String(link!.id), optionChoices: { 'kind-ink': 'on' } });
@@ -98,7 +98,7 @@ async function supplementDesk(ctx: ScenarioContext, classRef: string, rule: Book
 }
 
 /** What each copy answers, in turn: its answer, or the last words of its refusal. */
-async function answersOf(copies: (() => Promise<{ usedUp: boolean }>)[]): Promise<unknown[]> {
+export async function answersOf(copies: (() => Promise<{ usedUp: boolean }>)[]): Promise<unknown[]> {
   const said: unknown[] = [];
   for (const copy of copies) said.push(await copy().catch((error: Error) => [NOTHING, FULL].find((words) => error.message.includes(words)) ?? error.message));
   return said;

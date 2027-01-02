@@ -50,6 +50,9 @@ export interface CopyPackParts {
   choices?: object[];
   tables?: object[];
   patches?: object[];
+  /** Things and classes beside the pack's own. */
+  items?: object[];
+  classes?: object[];
 }
 
 /** The advanced rule's table as a pack may hold it: open, open but changed by an option, or out of the players' reach. */
@@ -91,6 +94,7 @@ const pack = (rule: BookRule, more: CopyPackParts) => ({
     scribe('again', {}),
     scribe('keeps', { consumesScroll: false }),
     scribe('slow', { when: 'downtime' }),
+    ...(more.classes ?? []),
   ],
   patches: [{ id: 'kind-ink-scroll', name: 'Kind ink scroll', byOption: 'kind-ink=on', match: { kind: 'class', ids: ['never'] }, change: { 'spellcasting.scrollCopy.consumesScroll': false } }, ...(more.patches ?? [])],
   items: [
@@ -99,6 +103,7 @@ const pack = (rule: BookRule, more: CopyPackParts) => ({
     { id: 'marsh-book', name: 'Marsh book', category: 'book', spells: ['reed-hum', 'mud-wink'] },
     { id: 'plain-scroll', name: 'Plain scroll', category: 'scroll', stack: 10 },
     { id: 'item-01', name: COPY_SECRETS[0], category: 'scroll', appearsAs: 'Damp scroll', startsUnidentified: true, stack: 10, spells: ['fen-sleep'] },
+    ...(more.items ?? []),
   ],
 });
 
