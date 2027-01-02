@@ -1,5 +1,6 @@
 // The tiles of creation's Who they are (#2399; page 106, frame 106-3, approved 2026-12-28): a field in a raised tile with
 // its small name over it. The hit points and the alignment are Characters.tsx's own, in the same tile and rows.
+import type { HighestLevel } from '../modules/characters/highestLevel.ts';
 import { useId, type ReactNode } from 'react';
 import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { SmallName } from '../ui/SmallName.tsx';
@@ -18,9 +19,10 @@ export function WhoTile({ label, children }: { label: string; children: ReactNod
 /** The highest level the stepper goes to. */
 const TOP_LEVEL = 20;
 
-/** The campaign's limit on a new character's level, and what the hint says. */
+/** The campaign's limit on a new character's level, the highest level of the class and the kindred with its line (#2635; 124-2c), and what the hint says. */
 export interface Levels {
   max: number | null;
+  highest?: HighestLevel | null;
   hint: string;
 }
 
@@ -31,15 +33,16 @@ export const levelHint = (levels: Levels | undefined): string => levels?.hint ??
 export function LevelStepper({ level, onLevel, levels }: { level: number; onLevel: (value: number) => void; levels: Levels | undefined }) {
   const setLevel = levels?.max ?? null;
   if (setLevel !== null) return <p className="character-level">You start at level {setLevel}.</p>;
+  const highest = Math.min(TOP_LEVEL, levels?.highest?.level ?? TOP_LEVEL);
   return (
     <LimitStepper
       label="starting level"
       value={level}
       min={1}
-      max={TOP_LEVEL}
+      max={highest}
       onChange={onLevel}
       atLeast={{ title: 'Level 1 is the lowest.' }}
-      atMost={{ title: `Level ${TOP_LEVEL} is the highest.` }}
+      atMost={{ title: levels?.highest && levels.highest.level <= TOP_LEVEL ? levels.highest.words : `Level ${highest} is the highest.` }}
     />
   );
 }

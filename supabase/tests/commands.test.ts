@@ -13,6 +13,7 @@ import { assetPath, FILES_BUCKET } from '../../src/core/files.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { setHp } from '../../src/modules/characters/hp.ts';
+import { patronPickOf, pickPatron, undoPickPatron } from '../../src/modules/characters/patronPick.ts';
 import { toPartyXpLine } from '../../src/modules/characters/partyXp.ts';
 import { toMentor, toTraining } from '../../src/modules/characters/levelUpData.ts';
 import { toClock, toExpedition, toSession } from '../../src/modules/expedition/play.ts';
@@ -68,7 +69,9 @@ async function refusedUndos(who: Who, requestId: string): Promise<string[]> {
       const input = { campaignId, authorUserId: main.actorUserId };
       const undone = runId
         ? await runCommand(registry, db, user, undoActivity, { ...input, runId })
-        : await runCommand(registry, db, user, undoChange, { ...input, eventId: main.id });
+        : patronPickOf(entry)
+          ? await runCommand(registry, db, user, undoPickPatron, { ...input, characterId: patronPickOf(entry)! })
+          : await runCommand(registry, db, user, undoChange, { ...input, eventId: main.id });
       if (!undone.ok) refused.push(`${line}, ${main.type}: ${undone.message}`);
       // The Undo's own request: a death's names itself.
       else requests.push(...must(await world.admin.from('events').select('request_id').eq('reverts_event_id', main.id)).flatMap((e) => (e.request_id ? [e.request_id as string] : [])));
@@ -220,6 +223,35 @@ beforeAll(async () => {
           .single(),
       );
       return toCharacterRef(row);
+    },
+    async freshPatronlessCharacter(picked = false) {
+      const packs = must(await world.admin.from('packs').select('id').eq('campaign_id', world.campaignId));
+      const packId = packs[0]?.id ?? must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: world.campaignId, name: 'Homebrew', kind: 'homebrew' }).select().single()).id;
+      if (packs.length === 0) must(await world.admin.from('campaign_packs').insert({ campaign_id: world.campaignId, pack_id: packId, priority: 100 }).select());
+      const circle = { id: 'circle-ombrey', name: 'Circle Ombrey', followers: { classes: ['lantern-warden'] } };
+      if (must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).eq('pack_entry_id', circle.id)).length === 0)
+        must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'patron', pack_entry_id: circle.id, name: circle.name, data: circle }).select());
+      const character = await this.freshClassedCharacter('playerA');
+      if (picked) {
+        const done = await runCommand(registry, world.playerA.db as unknown as Db, users.playerA, pickPatron, { character, patronId: circle.id, garb: [] });
+        if (!done.ok) throw new Error(done.message);
+      }
+      return character;
+    },
+    async freshOwedPick() {
+      const mark = crypto.randomUUID().slice(0, 8);
+      const entries = [
+        { kind: 'class', data: { id: `caller-${mark}`, name: 'Reed caller', spellcasting: { listId: `rites-${mark}`, firstSpells: { choose: 1 } }, progression: [{ level: 1, spellSlots: [1] }] } },
+        { kind: 'spellList', data: { id: `rites-${mark}`, name: 'Reed rites', levels: [{ level: 1, spells: [`water-${mark}`] }] } },
+        { kind: 'spell', data: { id: `water-${mark}`, name: 'Calm water' } },
+      ];
+      const pack = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: `Rites ${mark}`, kind: 'setting' }).select().single());
+      const links = must(await world.admin.from('campaign_packs').select('priority').eq('campaign_id', world.campaignId));
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: world.campaignId, pack_id: pack.id, priority: Math.max(0, ...links.map((l) => l.priority)) + 1 }).select());
+      must(await world.admin.from('library_entries').insert(entries.map(({ kind, data }) => ({ pack_id: pack.id, kind, pack_entry_id: data.id, name: data.name, data }))).select());
+      const made = await this.freshCharacter('playerA', 'approved');
+      must(await world.admin.from('actors').update({ classes: [{ classRef: `caller-${mark}`, level: 1, xp: 0 }] }).eq('id', made.id).select());
+      return { character: made, pick: { spellIds: [`water-${mark}`] } };
     },
     async freshTraining() {
       const character = await this.freshClassedCharacter('playerA');

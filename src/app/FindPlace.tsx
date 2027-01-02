@@ -20,7 +20,7 @@ export const bareName = (p: Named) => nameWithoutKey(p.key ?? '', p.name) || p.n
  * The places up from the one shown, outermost first, each a link; the place itself is the heading under them. `inPlace`:
  * a name opens its places on the same card (End expedition), not in a sheet.
  */
-export function PlaceTrail<P extends Named>({ up, inPlace = false, onOpen }: { up: readonly P[]; inPlace?: boolean; onOpen: (place: P) => void }) {
+export function PlaceTrail<P extends Named>({ up, inPlace = false, onOpen }: { up: readonly P[]; inPlace?: boolean | ((place: P) => boolean); onOpen: (place: P) => void }) {
   if (up.length === 0) return null;
   return (
     <nav className="place-trail" aria-label="Where it sits">
@@ -28,7 +28,7 @@ export function PlaceTrail<P extends Named>({ up, inPlace = false, onOpen }: { u
         {up.map((p, at) => (
           <li key={p.entryId}>
             {at > 0 && <Icon name="chevron" size={16} />}
-            <button type="button" className="place-trail__link" aria-haspopup={inPlace ? undefined : 'dialog'} onClick={() => onOpen(p)}>
+            <button type="button" className="place-trail__link" aria-haspopup={(typeof inPlace === 'function' ? inPlace(p) : inPlace) ? undefined : 'dialog'} onClick={() => onOpen(p)}>
               {bareName(p)}
             </button>
           </li>

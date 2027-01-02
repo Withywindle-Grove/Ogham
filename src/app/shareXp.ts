@@ -2,6 +2,7 @@
 // the split adds (the prime score's, the kindred's and each picked trait's `xpBonus`; pp-23, lu-10), the XP and level
 // the one-level cap reads, and the End card's words for the waiting party XP. The split itself is pure
 // (`splitOf`, src/modules/characters/split.ts).
+import type { HighestLevel } from '../modules/characters/highestLevel.ts';
 import type { Db } from '../core/supabase.ts';
 import { primeXpBonus } from '../modules/characters/creationSteps.ts';
 import { loadFieldDefinitions } from '../modules/characters/fields.ts';
@@ -21,6 +22,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 /** One person on Who shares: the split's person, and the circle's portrait. */
 export interface ShareFolk extends SharePerson {
   portraitAssetId: string | null;
+  /** The highest level (#2635), which Give a level asks about. `xpLevels` stays the whole table: the one-level cap counts on it. */
+  highest?: HighestLevel | null;
 }
 
 /** A class's XP table's rows (`levels: [{ level, xp }]`), whole numbers only; null without a table. */
@@ -57,7 +60,8 @@ export async function loadSharePeople(db: Db, campaignId: string, setting: Campa
       bonuses: [...(prime ? [{ name: 'Prime requisite', percent: prime }] : []), ...figures.xpBonuses.map((b) => ({ name: b.source, percent: b.value }))],
       xp: typeof first?.xp === 'number' ? Math.floor(first.xp) : 0,
       level,
-      xpLevels: xpLevelsOf(figures.explaining.xpTable),
+      xpLevels: xpLevelsOf(figures.explaining.wholeXpTable),
+      highest: figures.explaining.highest ?? null,
       sessionXp: sessionXp.get(id) ?? 0,
       inTraining: training.has(id),
       portraitAssetId: typeof r.portrait_asset_id === 'string' ? r.portrait_asset_id : null,
@@ -104,3 +108,5 @@ export function sourcesInWords(view: PartyXpView): string {
   const held = view.buckets.filter((b) => b.sum > 0).map((b, i) => `${i === 0 ? b.source.name : b.source.name.charAt(0).toLowerCase() + b.source.name.slice(1)} ${b.sum.toLocaleString('en')}`);
   return held.join(', ');
 }
+
+export { loadGivenLevels } from '../modules/characters/levelTaking.ts';

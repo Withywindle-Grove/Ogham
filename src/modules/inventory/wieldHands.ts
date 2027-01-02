@@ -14,14 +14,24 @@ import { isWornSlot, shownName, wornText } from './packView.ts';
 /** The hands a character has. */
 export const HANDS = 2;
 
-/** How many hands an item takes: its `hands`, a whole number of 1 or more, else 1 (the pack's silence never blocks). */
-export function handsOf(line: Pick<InventoryLine, 'details'>): number {
-  const hands = line.details.hands;
+/**
+ * How many hands an item takes: those this character needs for it (`handsFor`, #2651), else its own `hands`; a whole
+ * number of 1 or more, else 1 (the pack's silence never blocks).
+ */
+export function handsOf(line: Pick<InventoryLine, 'details' | 'handsFor'>): number {
+  const hands = line.handsFor ?? line.details.hands;
   return typeof hands === 'number' && Number.isInteger(hands) && hands >= 1 ? hands : 1;
 }
 
+/** The hands that some of the lines take for their user (`handsFor`), by the line's id, kept for a plan made later. */
+export type HandsKept = Readonly<Record<string, number>>;
+
+/** The lines with the hands kept for them; the others as they are. */
+export const withHandsKept = (lines: readonly InventoryLine[], kept: HandsKept | undefined): InventoryLine[] =>
+  lines.map((l) => (kept && Object.hasOwn(kept, l.id) ? { ...l, handsFor: kept[l.id]! } : l));
+
 /** What the plan reads of the thing put on: a line carried, or one about to be bought into the hands (#1016). */
-export type PutOnLine = Pick<InventoryLine, 'id' | 'name' | 'category' | 'details' | 'equipped'>;
+export type PutOnLine = Pick<InventoryLine, 'id' | 'name' | 'category' | 'details' | 'equipped' | 'handsFor'>;
 
 /** What putting `line` on does beside it: the lines it takes out of hand, and the toast's words (sc-4). */
 export interface EquipPlan {

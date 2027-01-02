@@ -7,7 +7,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
 import { Dialog } from './Dialog.tsx';
-import { ownLevelRow, SpreadReader } from './SpreadReader.tsx';
+import { ownLevelRow } from './ownLevelRow.ts';
+import { SpreadReader } from './SpreadReader.tsx';
 
 type Table = Extract<RuleBlock, { kind: 'table' }>;
 const table = (columns: string[], rows: string[][], die: string | null = null): Table => ({ kind: 'table', title: 'Warden advancement', die, columns, rows });

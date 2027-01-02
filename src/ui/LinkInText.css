@@ -26,3 +26,9 @@
   width: max(100%, var(--tap));
   height: 100%;
 }
+
+/* In a shaded row of a book's table the accent is 4.35:1 in dark mode, under the 4.5:1 that words need (#2216): the
+   stronger accent is over it in both modes. */
+.book-table__box:not(.book-table__box--tile) .book-table tbody tr:nth-child(even) .link-in-text {
+  color: var(--accent-4);
+}

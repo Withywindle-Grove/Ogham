@@ -16,7 +16,8 @@ import { CreationLoading, CreationStep, EntryPanel, ReviewSections, type ReviewP
 import { WarningLine } from '../ui/parts.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { loadEquipContext, type EquipContext } from './EquipWarning.tsx';
+import type { EquipContext } from './equipAsItem.ts';
+import { loadEquipContext } from './EquipWarning.tsx';
 import { Breakdown } from '../ui/parts.tsx';
 import { ToFinishCard } from '../ui/organisms.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -147,7 +148,9 @@ export function CreationReview({
   }
   // The foot (proposal mockup creation/13): a failed send, else the first unmet check with its card's name ("▲
   // Languages: Pick 1 more."), else what Send does. Send stays tappable and lands on the failing step (cr-2).
-  const problemCard = built.problem ? built.parts.find((p) => p.id === built.problem!.step || p.id === `trait:${built.problem!.step}`)?.title : undefined;
+  // The spells step has a card for each source (#2644): its first.
+  const cardsOf = (step: string) => [step, `trait:${step}`, ...(step === 'spells' ? ['powers', 'kindred'] : [])];
+  const problemCard = built.problem ? built.parts.find((p) => cardsOf(built.problem!.step).includes(p.id))?.title : undefined;
   const stopLine = failed ?? (built.problem ? (problemCard ? `${problemCard}: ${built.problem.message}` : built.problem.message) : null);
   const n = built.toFinish.length;
   return (

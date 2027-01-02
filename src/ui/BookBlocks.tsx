@@ -12,6 +12,7 @@ import type { RuleBlock, RuleTextBlocks } from '../modules/library/ruleText.ts';
 import { StyledWords } from './BookMarks.tsx';
 import { BookTable } from './BookTable.tsx';
 import { LinkInText } from './LinkInText.tsx';
+import { ownLevelRow, YOUR_LEVEL } from './ownLevelRow.ts';
 import './BookBlocks.css';
 import './RuleText.css';
 
@@ -38,9 +39,9 @@ const wordsColumns = (rows: readonly (readonly string[])[]): number[] => {
 
 type TableBlock = Extract<RuleBlock, { kind: 'table' }>;
 
-function Table({ table, links, ownRow }: { table: TableBlock; links: BookLinks | undefined; ownRow: ((table: TableBlock) => number | null) | undefined }) {
+function Table({ table, links, level }: { table: TableBlock; links: BookLinks | undefined; level: number | undefined }) {
   const { title, columns, rows } = table;
-  const own = ownRow?.(table) ?? null;
+  const own = ownLevelRow(table, level);
   return (
     <BookTable
       title={plainLinks(title) || 'Table'}
@@ -49,16 +50,16 @@ function Table({ table, links, ownRow }: { table: TableBlock; links: BookLinks |
       head={columns.map(plainLinks)}
       rows={rows.map((row) => row.map((cell, m) => <BookWords key={m} text={cell} links={links} />))}
       wordsColumn={wordsColumns(rows)}
-      {...(own !== null ? { marked: own, markedSpoken: ', your level' } : {})}
+      {...(own !== null ? { marked: own, markedSpoken: YOUR_LEVEL } : {})}
     />
   );
 }
 
 /**
  * A text's blocks, in the pack's order, every one drawn (mc-34). `tableOf`: the tables the reader's setting holds.
- * `ownRow`: the row of a table that is the character's own level's, drawn bold (`ownLevelRow`); null for none.
+ * `level`: the character's own, whose row in a level table is bold (`ownLevelRow`); without it no row is.
  */
-export function BookBlocks({ text, tableOf, links, ownRow }: { text: RuleTextBlocks; tableOf?: TableOf; links?: BookLinks; ownRow?: (table: TableBlock) => number | null }) {
+export function BookBlocks({ text, tableOf, links, level }: { text: RuleTextBlocks; tableOf?: TableOf; links?: BookLinks; level?: number | undefined }) {
   const drawn = (block: RuleBlock) => {
     switch (block.kind) {
       case 'h':
@@ -92,11 +93,11 @@ export function BookBlocks({ text, tableOf, links, ownRow }: { text: RuleTextBlo
         );
       }
       case 'table':
-        return <Table table={block} links={links} ownRow={ownRow} />;
+        return <Table table={block} links={links} level={level} />;
       case 'tableRef': {
         // A table the setting holds, drawn where the text names it (pp-9); one it lacks draws nothing.
         const [found] = blocksOfRead({ blocks: [block] }, tableOf);
-        return found?.kind === 'table' ? <Table table={{ ...found, die: null }} links={undefined} ownRow={ownRow} /> : null;
+        return found?.kind === 'table' ? <Table table={{ ...found, die: null }} links={undefined} level={level} /> : null;
       }
       case 'box':
         // A box left with nothing to draw and no title draws nothing, as the shared reader has it.

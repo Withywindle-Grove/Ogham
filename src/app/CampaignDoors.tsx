@@ -9,7 +9,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadBigMapLevels, loadDungeons, type BigMapLevels } from '../modules/expedition/bigMap.ts';
 import { doorsToSend, loadDoorLevels, MOST_LEVELS, sendDoorsOfLevels, type DoorLevel, type SendDoorsInput } from '../modules/expedition/levelDoors.ts';
-import { loadGroupViews, loadHeldAssets } from '../modules/expedition/playersMap.ts';
+import { loadGroupDrawings, loadGroupViews, loadHeldAssets } from '../modules/expedition/playersMap.ts';
 import { loadTakeBacks, type TakeBacks } from '../modules/expedition/takeBacks.ts';
 import { useDoorsVersion } from './campaignLog.tsx';
 import { gridsOnScreen, onScreenChange, TURN_MOST_MS } from './copySends.ts';
@@ -73,12 +73,19 @@ async function sendOwed(db: Db, user: CurrentUser, campaignId: string, levels: r
   return { failed, some };
 }
 
-/** The grids with a players' copy that the database holds back; null when they can't be read. */
+/** The grids with a players' copy that the database holds back, a picture or a drawing that a take-back emptied (#1865);
+ *  null when they can't be read. */
 async function heldGrids(db: Db, campaignId: string): Promise<Set<string> | null> {
-  const assets = await loadHeldAssets(db, campaignId);
-  if (!assets || assets.size === 0) return assets && new Set();
+  const [assets, drawings] = await Promise.all([loadHeldAssets(db, campaignId), loadGroupDrawings(db, campaignId)]);
+  if (!assets || !drawings) return null;
+  const emptied = drawings.filter((d) => d.held);
+  if (assets.size === 0 && emptied.length === 0) return new Set();
   const views = await loadGroupViews(db, campaignId);
-  return views && new Set(views.filter((v) => v.assetId !== null && assets.has(v.assetId)).map((v) => v.gridId));
+  if (!views) return null;
+  const pictures = views.filter((v) => v.assetId !== null);
+  // A picture sent since took the drawing's place: that empty drawing is nobody's wait.
+  const waits = emptied.filter((d) => !pictures.some((v) => v.gridId === d.gridId && v.group === d.group));
+  return new Set([...pictures.filter((v) => assets.has(v.assetId!)), ...waits].map((v) => v.gridId));
 }
 
 /** One dungeon's held pictures, made from a read of its own, within `most` ms. `onEnd`: the grids done with, and whether

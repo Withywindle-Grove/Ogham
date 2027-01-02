@@ -129,6 +129,14 @@ describe('a carried line as the choices make it (bq3-17 (5)–(7))', () => {
     expect(lineInPlay(campaign('bronze'), { ...coat, sourceEntryId: null }).details).toBe(coat.details);
   });
 
+  // Purpose (#461): a line that an Update's rename left with its item's old id gets the patch that names the item now.
+  it('patches a line that still has its item’s old id', () => {
+    const setting = campaign('bone');
+    const renamed = { ...setting, all: setting.all.map((e) => (e.packEntryId === 'waxed-coat' ? { ...e, data: { ...e.data, replaces: ['old-coat'] } } : e)) };
+    expect(lineInPlay(setting, coat).details.armourType).toBe('hide');
+    expect(lineInPlay(renamed, { ...coat, sourceEntryId: 'old-coat' }).details.armourType).toBe('hide');
+  });
+
   // Purpose: a line whose entry a choice removes says "Off · <choice>", nothing deleted.
   it('says Off with the choice for a removed item', () => {
     expect(lineInPlay(campaign('stone'), shield).off).toBe('Off: Stone');

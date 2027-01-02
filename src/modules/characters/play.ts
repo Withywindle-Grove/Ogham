@@ -6,7 +6,8 @@ import { situationScale, targetAdds, type TargetAtTimes } from '../library/skill
 import { successChance, type SkillChance } from '../library/skillChance.ts';
 import type { FieldDefinition } from './fields.ts';
 import { AC_KEY, signed } from './explain.ts';
-import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus, type ClassUnarmouredAc } from './bonuses.ts';
+import { acBonusCounts, armourStateOf, type AcBonus, type ClassUnarmouredAc, type PickedBonuses } from './bonuses.ts';
+import { saveBonusesOn, saveBonusLead } from './saveBonuses.ts';
 import { ruleDieFor } from './weaponDamage.ts';
 import { alwaysOn, atTimesOn, type BonusesOnWeapon, type RollAtTimes } from './attackBonuses.ts';
 import { adjustDice } from '../library/patches.ts';
@@ -834,8 +835,10 @@ export interface SaveModifierInput {
   scores: Record<string, number>;
   /** A score's long name ("Lore"). */
   label: (key: string) => string;
-  /** The picked trait-list entries' `saveBonus`, each named by its entry (pp-14; bonuses.ts PickedBonuses). */
-  traits?: readonly { name: string; saveBonus?: unknown }[];
+  /** The picked trait-list entries' bonuses to saves, each named by its entry (pp-14, #2600; bonuses.ts PickedBonuses). */
+  traits?: readonly Pick<PickedBonuses, 'name' | 'saveBonus' | 'bonuses' | 'abilities'>[];
+  /** The character's level, for a bonus by level and an ability that comes at one. */
+  level: number;
 }
 
 const whole = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) ? value : null);
@@ -919,9 +922,8 @@ export function saveModifierLines(saveKey: string, input: SaveModifierInput): st
       if (key === saveKey) lines.push(`${saveBonusLead(against)}: ${signed(byCon)} from ${kindred}.`);
     }
   }
-  for (const b of saveBonusesOn(input.race, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${kindred}.`);
-  for (const b of saveBonusesOn(input.klass, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${klass}.`);
-  for (const t of input.traits ?? []) for (const b of saveBonusesOn({ saveBonus: t.saveBonus }, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${t.name}.`);
+  const owners = [[input.race, kindred], [input.klass, klass], ...(input.traits ?? []).map((t) => [t, t.name] as const)] as const;
+  for (const [owner, from] of owners) for (const b of saveBonusesOn(owner, saveKey, input.level)) lines.push(`${saveBonusLead(b.against, b.when)}: ${signed(b.bonus)} from ${from}.`);
   return lines;
 }
 
@@ -981,6 +983,15 @@ export interface WornGear {
   patched?: { before: unknown; lines: string[] };
   /** What the conditions on it do (PKT6; `effectsOnThing`): their `ac` counts while it is worn. */
   conditions?: readonly NamedEffects[];
+  /** The line's own details and its entry's id, for the equip check's test of it (#2643). */
+  details?: Record<string, unknown>;
+  entryId?: string | null;
+}
+
+/** What gear the class does not allow costs while the setting's option opens it (07 `disallowedGear`, #2643): 0 or less, worse by so much. */
+export interface AcPenalty {
+  label: string;
+  value: number;
 }
 
 /** AC worked out from the setting (ruled 2026-10-29, B9): the number, or null when the setting can't say. */
@@ -1093,6 +1104,8 @@ export function workOutAc(input: {
   bonuses?: readonly AcBonus[];
   /** The class's armour class by level (pp-8; bonuses.ts classUnarmouredAcOf): the base with no armour worn. */
   classAc?: ClassUnarmouredAc | null;
+  /** The penalty for armour or a shield that the class does not allow (#2643), a line of its own; counted once. */
+  penalty?: AcPenalty | null;
 }): AcWorkedOut {
   if (input.worn === null) return { value: null, lines: [], known: false };
   const direction = acDirection(input.rulesSets, input.chosenStyle);
@@ -1151,6 +1164,10 @@ export function workOutAc(input: {
       lines.push(`${item.name}, ${condition.name}: ${signed(better(condition.ac))}`);
       if (total !== null) total += better(condition.ac);
     }
+  }
+  if (input.penalty && input.penalty.value !== 0) {
+    lines.push(`${input.penalty.label}: ${signed(better(input.penalty.value))}`);
+    if (total !== null) total += better(input.penalty.value);
   }
   for (const [name, row] of Object.entries(input.filled)) {
     if (!name.startsWith('abilityModifiers.') || !isRecord(row)) continue;

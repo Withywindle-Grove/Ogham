@@ -10,7 +10,8 @@ import type { Db } from '../core/supabase.ts';
 import { baseArmourChoices } from '../modules/characters/play.ts';
 import { equipBlocks } from '../modules/inventory/equipWarnings.ts';
 import { loadInventory, setBaseArmour, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { asItem, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
+import { asItem, type EquipContext } from './equipAsItem.ts';
+import { loadEquipContext } from './EquipWarning.tsx';
 import { registry } from './services.ts';
 
 const textOf = (value: unknown, fallback: string) => (typeof value === 'string' && value.trim() ? value.trim() : fallback);

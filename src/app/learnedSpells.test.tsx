@@ -134,7 +134,7 @@ describe('Spells learned above level 1 (dec-1b)', () => {
     await firstSpells(user);
     expect(hint()).toBe('1 spell to go');
     await next(user);
-    // Said from Next (92-8); its pop-up takes the next tap, so it is closed before the walk goes on.
+    // Said from Next (92-8); Escape closes its pop-up before the walk goes on.
     expect(await tipSays('1 spell to go, or Decide later')).toBeTruthy();
     await closeTip(user);
     // A spell already in the book from the first spells isn't offered again (#633 picture review): only Lily lamp is left.

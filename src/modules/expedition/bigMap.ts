@@ -13,6 +13,7 @@ import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { readArea } from './areas.ts';
 import type { Square } from './dungeonMaps.ts';
+import { drawnSquares, hiddenSteps, routesOnLevel, type DrawnSquares } from './drawnLevels.ts';
 import { doorTies, hiddenWays, unfoundDoors, walledDoors, type DoorTie } from './doorTies.ts';
 import { inLevelOrder, levelOf } from './levelFile.ts';
 import { loadLevelGrids, num, squaresOf, type LevelGridRow } from './levelGrids.ts';
@@ -40,6 +41,10 @@ export interface BigMapLevel {
   /** The level's live grid; null while it keeps none (no map file added yet). */
   grid: LevelGridRow | null;
   rooms: BigMapRoom[];
+  /** The pack's squares, where they are enough for the app to draw the level (#1864); null or left out where they are not. */
+  squares?: DrawnSquares | null;
+  /** The pack names a map file of the level, which the GM can add. */
+  hasFile?: boolean;
   /** Which of the grid's doors is which way of the pack; none without a grid. */
   ties: DoorTie[];
   /** The grid's doors that players may not know of yet, by number (`unfoundDoors`). */
@@ -184,8 +189,12 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
     const rooms = (map?.rooms ?? []).map((room) => ({ ...room, entryId: onLevel.find((q) => q.key === room.key)?.id ?? null }));
     const grid = placeId ? (gridOf.get(placeId) ?? null) : null;
     const doors = grid?.doors ?? [];
-    const ties = doorTies(doors, p.id, byId, routes);
-    return { entryId: p.id, name: p.name, placeId, grid, rooms, ties, unfound: unfoundDoors(doors, ties, reveals), walled: walledDoors(doors, ties, reveals), pictures: levelSources(packId, own?.data.vtt, !grid || grid.assetId !== null) };
+    const kept = !grid || grid.assetId !== null;
+    const onRoutes = routesOnLevel(p.id, byId, routes);
+    // A level drawn already stays so, whatever an Update of the pack leaves out: its floor and walls are its grid's.
+    const squares = drawnSquares(map, onRoutes) ?? (map && !kept ? { map, routes: onRoutes } : null);
+    const ties = doorTies(doors, p.id, byId, routes, kept || !squares ? [] : hiddenSteps(squares));
+    return { entryId: p.id, name: p.name, placeId, grid, rooms, squares, hasFile: !!map?.file, ties, unfound: unfoundDoors(doors, ties, reveals), walled: walledDoors(doors, ties, reveals), pictures: levelSources(packId, own?.data.vtt, kept, squares !== null) };
   });
   const area = level.parentId ? byId.get(level.parentId) : undefined;
   const indexOf = new Map(siblings.map((p, i) => [p.id, i]));

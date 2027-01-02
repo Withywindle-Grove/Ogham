@@ -63,6 +63,11 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       // The Selected wash (tf-4): ink and muted text on it, and its edge against it and the pop-up behind.
       for (const fg of ['ink', 'muted']) if (contrast(c[fg]!, c.selected!) < 4.5) short.push(`${fg} on selected`);
       for (const bg of ['selected', 'popup', 'sheet']) if (contrast(c['selected-edge']!, c[bg]!) < 3) short.push(`selected-edge on ${bg}`);
+      // The row of choices (std-51): its quiet words on the track, and the picked ones on the pill.
+      if (contrast(c.muted!, c['choice-track']!) < 4.5) short.push('muted on choice-track');
+      const pill = c['choice-pill'] ?? c.popup!;
+      if (contrast(c.ink!, pill) < 4.5) short.push('ink on choice-pill');
+      for (const tone of ['danger', 'safe', 'spent']) if (contrast(c.ink!, mix(c[tone]!, pill, 0.22)) < 4.5) short.push(`ink on the pill of ${tone}`);
       // Notes: the ramp's quiet fill behind the darkest step (light) or ink (dark).
       for (const tone of ['warning', 'danger', 'info']) {
         const text = theme === 'light' ? c[`${tone}-5`]! : c.ink!;
@@ -560,16 +565,38 @@ const smallTypeTokens = (css: string): string[] =>
   [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--text-[\w-]+)\s*:\s*(?:calc\(\s*)?(\d+(?:\.\d+)?)px/g)].flatMap(([, name, size]) => (Number(size) < 14 ? [`${name}: ${size}px`] : []));
 
 describe('no :has() on what a part changes while it measures', () => {
-  // Purpose: no sheet asks with `:has()` for an attribute that a part changes while it measures (ButtonRow's data-shape,
-  // RaisedTile's data-measuring and data-smallest). With such a rule, each change makes the browser work through the
-  // whole page again: two of them made the gallery take 25 s to open in place of 5, and every page of the app loaded them.
+  // Purpose: no sheet asks with `:has()` for an attribute that a part changes while it measures. With such a rule, each
+  // change makes the browser work through the whole page again: two of them made the gallery take 25 s to open in place
+  // of 5, and every page of the app loaded them.
+  // The attributes are those a part sets from what it has measured: ButtonRow's data-shape, RaisedTile's data-measuring
+  // and data-smallest, SceneBand's data-fit, LevelTabs' data-share, data-cut-start and data-cut-end, and GmDungeonMap's
+  // data-scrolled. A new part that measures itself adds its attribute here. Classes that a part toggles while it measures
+  // are not covered.
   it('no sheet has such a rule', () => {
+    const measured = /\[data-(shape|measuring|smallest|fit|share|cut-start|cut-end|scrolled)(?![\w-])/;
+    /** What stands inside the brackets of each `:has(…)` of a selector, nested brackets included. A bracket in a quoted value is counted too: no sheet has one. */
+    const insideHas = (selector: string): string[] =>
+      [...selector.matchAll(/:has\(/g)].map((has) => {
+        const from = has.index + has[0].length;
+        let depth = 1;
+        let to = from;
+        for (; to < selector.length; to++) {
+          if (selector[to] === '(') depth++;
+          else if (selector[to] === ')' && --depth === 0) break;
+        }
+        return selector.slice(from, to);
+      });
     const slowRules = (css: string): string[] =>
-      [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].flatMap(([, selector]) => (/:has\(.*\[data-(shape|measuring|smallest)\b/s.test(selector!) ? [selector!.trim()] : []));
+      [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].flatMap(([, selector]) => (insideHas(selector!).some((inside) => measured.test(inside)) ? [selector!.trim()] : []));
     expect(Object.entries(styles).flatMap(([path, css]) => slowRules(css).map((s) => `${path} ${s}`))).toEqual([]);
-    // The check finds one, and leaves a comment, a plain attribute rule and another `:has()` alone.
+    // The check finds one, also past a nested bracket, and leaves a comment, a plain attribute rule, another `:has()`
+    // and an attribute that stands after the `:has()` alone.
     const slow = ".fen-row:has(> :is([data-shape='two'], [data-shape='list'])) + .fen-tile";
-    expect(slowRules(`/* .old:has([data-shape]) {} */ ${slow} { display: block; } .fen > [data-shape='list'] + .fen-tile { gap: 0; } .fen:has(> .lantern) { gap: 0; }`)).toEqual([slow]);
+    const nested = '.fen:has(> :not(.lantern) [data-cut-end])';
+    const harmless = ".fen:has(> .lantern) > [data-shape='list']";
+    expect(
+      slowRules(`/* .old:has([data-shape]) {} */ ${slow} { display: block; } ${nested} { gap: 0; } .fen > [data-shape='list'] + .fen-tile { gap: 0; } .fen:has(> .lantern) { gap: 0; } ${harmless} { gap: 0; }`),
+    ).toEqual([slow, nested]);
   });
 });
 

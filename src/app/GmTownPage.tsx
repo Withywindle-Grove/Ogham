@@ -142,7 +142,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const cardComing = fromPack && (reading ? reads.ahead === null : reads.entryComing || opening);
   const cardLines = useCardLines(db, campaign.id, settingUnread !== null);
 
-  const actions = usePlaceActions({ db, user, campaign, group, groupLabel, regionalTables, onChanged, explain: blocked.explain });
+  const actions = usePlaceActions({ db, user, campaign, group, groupLabel, regionalTables, standing: { expeditionId, from: place?.pack ?? null, places: packPlaces }, onChanged, explain: blocked.explain });
   const { editing, setEditing, who } = actions;
   const { linesRef, editPiece } = usePlayersLine(setEditing, () => blocked.explain(NO_WAY_YET.notRead.title, NO_WAY_YET.notRead.why, tappedButton()));
   const hoards = useHoards({ db, user, campaign, row: own, place: cardEntry?.data ?? null, from: cardEntry?.from ?? null, turns, onEdit: editPiece, onChanged });
@@ -225,6 +225,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     db,
     user,
     campaignId: campaign.id,
+    group,
     townId,
     visitId: !between && place?.id === townId ? row.id : null,
     packPlaces,
@@ -252,7 +253,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   );
 
   // Out of the town, on the GM's word: Relocate at a place read ahead, which asks the turns first, or the caller's ask.
-  const relocate = useTownRelocate({ db, user, campaignId: campaign.id, expeditionId, group, groupLabel, away, placeId: place?.id ?? null, night, coming, units, places: packPlaces, chain: reads.chain, entries: cardLines?.read ?? null, move: actions.move, explain: blocked.explain, onChanged });
+  const relocate = useTownRelocate({ db, user, campaignId: campaign.id, expeditionId, group, groupLabel, away, placeId: place?.id ?? null, night, coming, units, places: packPlaces, chain: reads.chain, regionalTables, entries: cardLines?.read ?? null, move: actions.move, explain: blocked.explain, onChanged });
   const moveTo = (at: PackPlace, ask: string | null = null) => actions.move({ kind: 'pack', place: at }, undefined, ask);
   const moveNoTime = async (to: MoveRequest['to'], openLock: () => Promise<boolean>, ask: string | null = null): Promise<boolean> => {
     const far = placeAt(to);
@@ -306,6 +307,8 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   // The places up from the one shown. A town that nothing holds stands there itself, or its own places had no way in.
   const above = shown && packPlaces ? ancestorsOf(packPlaces, shown).reverse() : [];
   const trail = above.length === 0 && inside.length > 0 && town ? [town] : above;
+  // The town's name over a place in it leads back to the town's own page, and moves nobody (TWN2; r27). On that page itself it opens the list.
+  const backToTown = (at: PackPlace) => samePlace(at, town) && !samePlace(shown, town);
   const card = (
     <section className="place-page__card" aria-label={away ? `Reading ahead: ${placeName}` : placeName}>
       {away && <ReadAheadBar partyAt={current ? keyedName(current.key, current.name) : (place?.name ?? '')} relocate={{ words: relocate.words, accent: relocateAccent, onTap: () => void relocate.tap() }} onBack={back} />}
@@ -315,7 +318,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
           <span className="skeleton__row" />
         </span>
       ) : (
-        <PlaceTrail up={trail} onOpen={setFinding} />
+        <PlaceTrail up={trail} inPlace={backToTown} onOpen={(at) => (backToTown(at) ? read(at) : setFinding(at))} />
       )}
       <h2 className="place-page__name">{placeName}</h2>
       {book}

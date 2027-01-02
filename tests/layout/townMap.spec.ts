@@ -159,6 +159,39 @@ for (const width of [1180, 375] as const) {
         await clean(page);
       });
 
+      // Purpose (#2843): while the names are read again the list shows the loading lines, and no row.
+      test('a player’s Places while the names are read again', async ({ page }) => {
+        await open(page, `${PLAYER}&map=none&read=again`);
+        await openPlaces(page);
+        await expect(rows(page).first()).toBeVisible();
+        // The network coming back is always a new read (src/core/comingBack.ts).
+        await page.evaluate(() => ['offline', 'online'].forEach((event) => window.dispatchEvent(new Event(event))));
+        await expect(page.getByRole('status', { name: 'Reading the places here' })).toBeVisible();
+        await expect(rows(page)).toHaveCount(0);
+        await shot(page, 'places-player-loading');
+        await clean(page);
+      });
+
+      // Purpose (#2842; Francis, 2 Jan 2027, the picture): the map's eye open and nothing shown: one line over the foot.
+      test('the GM’s map that players do not have yet', async ({ page }) => {
+        await openMap(page, `${GM}&open=none`);
+        const words = page.getByText('Players get this map once you show them a paragraph of the town.');
+        await expect(words).toHaveCount(0);
+        await page.getByRole('switch', { name: 'The map shown to the players' }).click();
+        await expect(words).toBeVisible();
+        await shot(page, 'map-not-held');
+        await clean(page);
+      });
+
+      // Purpose (#2842): on an expedition the foot has no Start expedition, so the line stands there alone.
+      test('the GM’s map that players do not have yet, on an expedition', async ({ page }) => {
+        await openMap(page, '?as=gm&session=running&townPage=town&places=many&open=none');
+        await page.getByRole('switch', { name: 'The map shown to the players' }).click();
+        await expect(page.getByText('Players get this map once you show them a paragraph of the town.')).toBeVisible();
+        await shot(page, 'map-not-held-expedition');
+        await clean(page);
+      });
+
       // Purpose (M108): the GM's list has an eye on each row, and no Move on.
       test('the GM’s Places', async ({ page }) => {
         await open(page, `${GM}&map=none`);

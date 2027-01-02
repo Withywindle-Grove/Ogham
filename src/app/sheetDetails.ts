@@ -5,8 +5,7 @@ import { ALIGNMENT_KEY } from '../core/alignments.ts';
 import type { SheetCharacter } from '../core/characterSheet.ts';
 import type { CharacterChanges } from '../modules/characters/commands.ts';
 import { fieldInputsFrom, readFieldInput, shortLabel, type FieldDefinition } from '../modules/characters/fields.ts';
-import { detailLines, detailsOf, PHYSICAL, type CharacterDetails, type KindredTables, type PhysicalKey } from '../modules/characters/kindredTables.ts';
-import { literacyFollowsRules } from '../modules/characters/literacy.ts';
+import { detailLines, detailsOf, growthsTyped, PHYSICAL, type CharacterDetails, type KindredTables, type PhysicalKey } from '../modules/characters/kindredTables.ts';
 import { handEditMarks, movementOf } from '../modules/characters/movement.ts';
 import { acShown, combatFieldKeys, combatFields, everySkill, savesOf, skillsOf, type WornGear } from '../modules/characters/play.ts';
 import { attackFigures } from '../modules/characters/sheetCombat.ts';
@@ -142,10 +141,10 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
   const readers = setting ? saveReaders(setting, character, figures) : null;
   const saveOf = (fill: string) => saves.find((s) => fill === `saves.${s.key}`);
   // Creation stores what the rules filled for a save, a skill or the title: with no mark it is nobody's typing, and the
-  // setting's figure stands (#1846), and so does the literacy of a class with one of its own (#2594). A hidden field's value is the GM's own.
+  // setting's figure stands (#1846), and so does the literacy of a class with one of its own (#2594), the attack and the hit dice (#2629). A hidden field's value is the GM's own.
   const followsRules = (f: FieldDefinition) => {
     const fill = f.fill?.trim() ?? '';
-    if (literacyFollowsRules(f, saved[f.key], character.editedFields ?? [], figures.klass, setting?.rulesSets ?? [])) return true;
+    if (figures.byRules.has(f.key)) return true;
     return !f.hidden && isTypedOverFill(fill) && figures.filled[fill] !== undefined && !(character.editedFields ?? []).includes(f.key);
   };
   /** A save, a skill or the title as the sheet shows it, typed or not. */
@@ -168,7 +167,7 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
     if (/^movement(\.|$)/.test(fill)) return movementShown(fill, f.key);
     const over = !f.hidden && isTypedOverFill(fill) ? overShown(fill) : '';
     if (over) return over;
-    if (followsRules(f)) return shownField(figures.values[f.key]);
+    if (followsRules(f)) return f.key === attackField?.key ? (attackWith(null) ?? '') : shownField(figures.values[f.key]);
     const typed = (typeof saved[f.key] === 'string' ? lookup(f, saved[f.key] as string) : null) ?? shownField(saved[f.key]);
     if (typed) return typed;
     if (f.key === attackField?.key) return attackWith(saved[f.key]) ?? '';
@@ -220,7 +219,7 @@ export function detailRefusal(row: DetailRow, value: string | boolean): string |
 
 /** One setting field's new value, the others left as they are (review on #567, B: a figure the GM changed meanwhile is never sent back). */
 export function fieldChange(character: SheetCharacter, row: DetailRow, value: string | boolean): CharacterChanges {
-  // A speed, a save, a skill or the title typed here is marked as typed by hand (mv-2, #1846). Saved unchanged, it keeps its mark as it was (an unmarked one
+  // A speed, a save, a skill, the title, the attack or the hit dice typed here is marked as typed by hand (mv-2, #1846, #2629). Saved unchanged, it keeps its mark as it was (an unmarked one
   // stays the rules' figure; review of PR 1052).
   const { save } = value === row.typed ? {} : handEditMarks(row.field?.fill, (character.editedFields ?? []).includes(row.id));
   return { field: { key: row.id, value, ...(save === undefined ? {} : { mark: save }) } };
@@ -238,8 +237,8 @@ export function wordsChange(character: SheetCharacter, edits: readonly { row: De
     else {
       details ??= { ...saved, tables: { ...saved.tables } };
       if (row.kind === 'detail') details.tables[row.id] = text;
-      // The sheet reads the growths, joined by commas, from their own list.
-      else if (row.kind === 'growth') details.growth = text.split(',').map((g) => g.trim());
+      // The sheet reads the growths, in one line, from their own list.
+      else if (row.kind === 'growth') details.growth = growthsTyped(text, saved.growth ?? []);
       else {
         details[row.id as PhysicalKey] = text;
         // Typed, it is no longer the average, which the sheet leaves out (FB-2).

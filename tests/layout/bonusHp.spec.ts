@@ -192,7 +192,7 @@ for (const size of SIZES) {
       await box(page).getByRole('button', { name: 'Hit points 11 of 16. Type a value' }).click();
       const pop = page.getByRole('dialog', { name: 'Hit points' });
       const less = pop.getByRole('button', { name: 'Less temporary hit points' });
-      // At 0, − says why from the button, over the pop-up; the next tap only closes the words.
+      // At 0, − says why from the button, over the pop-up; a tap on − again only closes the words.
       await less.click();
       const tip = page.locator('.button-tip__words');
       await expect(tip.locator('strong')).toHaveText('Brannoch Fenward has no temporary hit points');

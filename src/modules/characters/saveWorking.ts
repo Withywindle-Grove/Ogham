@@ -6,7 +6,9 @@
 //  - Always holds, counted into the figure (S1, S2): a `saveBonus` with no condition, the "otherwise" part of a list
 //    ("+4 vs venom, +2 otherwise"), a `saveBonusByCon` entry that names a whole save. A row each, with the number
 //    after it, in the order: the kindred's by Constitution, the kindred's, the class's, each picked trait's (pp-14).
-//  - Holds at times on this save: a `saveBonus` with a condition, a `saveBonusByCon` entry for part of a save. One
+//  - Each list is the owner's older `saveBonus` and the `saves` of its `bonuses` (saveBonuses.ts; #2600).
+//  - Holds at times on this save: a bonus against something or with a `when` (a situation in its own words, never
+//    "vs"; #2586), a `saveBonusByCon` entry for part of a save. One
 //    row a condition, its sources summed (ruling 6), with the number to roll then. Beside an "otherwise" in the same
 //    list, only the difference is added ("+2 more vs venom").
 //  - Every save has at times: each `saveModifiers` entry, with its parts (a score's, the kindred's, or the rules
@@ -27,7 +29,8 @@
 import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { conSaveBonus, saveKeyOf } from '../library/fills.ts';
 import { rollInForce, type RollPass, type RollSides } from '../library/rolls.ts';
-import { isOtherwise, saveBonusesOn } from './bonuses.ts';
+import { isOtherwise } from './bonuses.ts';
+import { saveBonusesOn } from './saveBonuses.ts';
 import { saveModifierEntries, saveModifierName, saveModifierParts, type SaveModifierInput } from './play.ts';
 
 /** Where a part of a bonus comes from: the kindred, the class, a score, or the rules set's own number. */
@@ -52,8 +55,10 @@ export interface CountedRow extends SavePart {
 
 /** A bonus that holds at times on this save: its condition, its parts (one row for one condition), the number then. */
 export interface AtTimesRow {
-  /** The condition as the pack words it, without a leading "vs" ("venom"). */
-  condition: string;
+  /** What the save is against as the pack words it, without a leading "vs" ("venom"); null when the situation alone says it. */
+  condition: string | null;
+  /** The situation in its own words ("while the lantern ward burns"); null with none. */
+  when: string | null;
   parts: SavePart[];
   bonus: number;
   number: number;
@@ -128,11 +133,12 @@ export function saveWorking(saveKey: string, input: SaveWorkingInput): SaveWorki
   const kindred = input.raceName ?? (text(input.race?.name) || null);
   const klass = input.klass ? (input.className ?? (text(input.klass.name) || null)) : null;
   const always: SavePart[] = [];
-  const atTimes: { condition: string; parts: SavePart[] }[] = [];
-  const addAtTimes = (condition: string, part: SavePart) => {
-    const found = atTimes.find((r) => r.condition.toLowerCase() === condition.toLowerCase());
+  const atTimes: Pick<AtTimesRow, 'condition' | 'when' | 'parts'>[] = [];
+  const same = (a: string | null, b: string | null) => a?.toLowerCase() === b?.toLowerCase();
+  const addAtTimes = (condition: string | null, when: string | null, part: SavePart) => {
+    const found = atTimes.find((r) => same(r.condition, condition) && same(r.when, when));
     if (found) found.parts.push(part);
-    else atTimes.push({ condition, parts: [part] });
+    else atTimes.push({ condition, when, parts: [part] });
   };
 
   // The kindred's bonus by its Constitution row: whole saves always, "F(marsh-rot)" at times.
@@ -143,27 +149,30 @@ export function saveWorking(saveKey: string, input: SaveWorkingInput): SaveWorki
       const { key, against } = saveKeyOf(s);
       if (key !== saveKey) continue;
       const part: SavePart = { bonus: byCon, from: kindred, kind: 'kindred', more: false };
-      if (against) addAtTimes(bare(against), part);
+      if (against) addAtTimes(bare(against), null, part);
       else always.push(part);
     }
   }
   // The kindred's, the class's and each picked trait's `saveBonus` (pp-14: a trait's beside the kindred's, by the same
   // rules), each list read on its own for its "otherwise".
-  const sources: [Record<string, unknown> | null, string | null, SaveSourceKind][] = [
+  const sources: [Parameters<typeof saveBonusesOn>[0], string | null, SaveSourceKind][] = [
     [input.race, kindred, 'kindred'],
     [input.klass, klass, 'class'],
-    ...(input.traits ?? []).map((t): [Record<string, unknown>, string, SaveSourceKind] => [{ saveBonus: t.saveBonus }, t.name, 'trait']),
+    ...(input.traits ?? []).map((t): (typeof sources)[number] => [t, t.name, 'trait']),
   ];
   for (const [entry, from, kind] of sources) {
-    const bonuses = saveBonusesOn(entry, saveKey);
-    const otherwise = bonuses.filter((b) => isOtherwise(b.against)).reduce((sum, b) => sum + b.bonus, 0);
+    const bonuses = saveBonusesOn(entry, saveKey, input.level);
+    const otherwise = bonuses.filter((b) => b.when === null && isOtherwise(b.against)).reduce((sum, b) => sum + b.bonus, 0);
     for (const b of bonuses) {
-      if (b.against === null || isOtherwise(b.against)) {
-        always.push({ bonus: b.bonus, from, kind, more: false });
+      const against = b.against === null || isOtherwise(b.against) ? null : bare(b.against);
+      if (against === null) {
+        const part: SavePart = { bonus: b.bonus, from, kind, more: false };
+        if (b.when === null) always.push(part);
+        else addAtTimes(null, b.when, part);
         continue;
       }
       const bonus = b.bonus - otherwise;
-      if (bonus !== 0) addAtTimes(bare(b.against), { bonus, from, kind, more: otherwise !== 0 });
+      if (bonus !== 0) addAtTimes(against, b.when, { bonus, from, kind, more: otherwise !== 0 });
     }
   }
 
@@ -196,7 +205,7 @@ export function saveWorking(saveKey: string, input: SaveWorkingInput): SaveWorki
     figure: shown(total).number,
     atTimes: atTimes.flatMap((r) => {
       const bonus = summed(r.parts);
-      return bonus === 0 ? [] : [{ condition: r.condition, parts: r.parts, bonus, ...shown(move(total, bonus), true) }];
+      return bonus === 0 ? [] : [{ ...r, bonus, ...shown(move(total, bonus), true) }];
     }),
     shared,
     stops: { easy, hard },

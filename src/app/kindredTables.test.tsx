@@ -143,7 +143,7 @@ describe('the Name field’s roll (cs-1)', () => {
     const head = sheet.querySelector('.book-tap-head')!;
     expect(head.querySelector('.book-tap-head__bar')?.textContent).toBe(within(sheet).getByRole('group', { name: 'Parts of the name' }).querySelector('[aria-pressed="true"]')?.textContent);
     expect(head.querySelector('.book-tap-head__row')?.textContent).toBe('d6Name');
-    expect(within(sheet).getByRole('group', { name: 'Parts of the name' }).className).toBe('button-row');
+    expect(within(sheet).getByRole('group', { name: 'Parts of the name' }).className).toBe('button-row button-row--choice');
     await user.click(within(sheet).getByRole('radio', { name: /^1 Bramble/ }));
     // The list stays open after a tap (Francis, 2026-12-31): the player opens the next one.
     await user.click(within(within(sheet).getByRole('group', { name: 'Parts of the name' })).getAllByRole('button')[1]!);
@@ -240,7 +240,7 @@ describe('the trinket in Gear (cs-1)', () => {
     // Any table with a die has the typed roll too, the fast path for a rolled result (m5b-long-tables, #571 round 3).
     expect(within(sheet).getByLabelText('What you rolled').getAttribute('inputmode')).toBe('numeric');
     await user.click(within(sheet).getByRole('button', { name: 'Take it' }));
-    // Said from Take it (92-8); its pop-up takes the next tap, so it is closed first.
+    // Said from Take it (92-8); Escape closes its pop-up.
     expect(await tipSays('Mark a row first.')).toBeTruthy();
     await closeTip(user);
     await user.click(within(sheet).getByRole('radio', { name: /^11–12 A pebble that is always warm/ }));
@@ -817,7 +817,7 @@ describe('a short trinket table marks, then Take it (cts-8)', () => {
     expect(within(sheet).getByText('Roll d4, then mark your row.')).toBeTruthy();
     expect(within(sheet).queryByRole('textbox', { name: 'Or type your own' })).toBeNull();
     await user.click(within(sheet).getByRole('button', { name: 'Take it' }));
-    // Said from Take it (92-8); its pop-up takes the next tap, so it is closed first.
+    // Said from Take it (92-8); Escape closes its pop-up.
     expect(await tipSays('Mark a row first.')).toBeTruthy();
     await closeTip(user);
     await user.click(within(sheet).getByRole('radio', { name: /A snail shell painted blue/ }));

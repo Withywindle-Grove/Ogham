@@ -186,7 +186,7 @@ export interface PlayersTownPageProps extends Pick<PlayersPlaceCardProps, 'bookR
   /** Null: not read yet since a change. */
   known: TownKnown | null;
   /** For Move on (#2250): who signs its command, whose page this is, the town, its names and the characters there. */
-  moves: { user: CurrentUser; reader: string; asPlayer?: string | undefined; townId: string | null; /** On an expedition with the party at a place of the town: its name, as this player was sent it. */ stands: string | null; names: readonly TownName[]; people: readonly TownPerson[]; /** They may suggest where to go next (#2255): their character is in the town, and no expedition is under way. */ suggests: boolean };
+  moves: { user: CurrentUser; reader: string; asPlayer?: string | undefined; townId: string | null; /** On an expedition with the party at a place of the town: its name, as this player was sent it. */ stands: string | null; names: readonly TownName[]; /** The town's name for this player, where the read has it. */ townName: string | null; people: readonly TownPerson[]; /** They may suggest where to go next (#2255): their character is in the town, and no expedition is under way. */ suggests: boolean };
   /** For the action tiles (#2256): the setting's towns, the character whose page this is, and a new read of names that got no answer. */
   trade: Pick<PlayersTownTradeProps, 'rules' | 'lifestyle' | 'character' | 'unread'>;
   /** Under the card: today's parts of a day's travel. */
@@ -200,6 +200,27 @@ export function placeInTown(town: PlayersScene['town'], actor: string, here: Pla
   return { placeId: here.placeId ?? '', name: name && keyedName(town.where?.get(actor)?.at?.mapNumber, name) };
 }
 
+/** In the trail of a player who was sent no name of the town they are in. */
+const THE_TOWN = 'The town';
+
+/** The town round a place in it: its name in the trail, and its id among the visited places, where it has one. */
+interface TownRound {
+  name: string;
+  placeId: string | null;
+}
+
+/**
+ * The town where no read names it, as on an expedition: the nearest place above that is no region and no place of the town
+ * itself. Above a place with open words the town is always among them (private.known_entry_name); with none, it has no name
+ * here. Pure.
+ */
+export function townRound(visited: PlayersPlaceCardProps['visited'], placeId: string, names: readonly TownName[]): TownRound {
+  const above = visited.find((p) => p.placeId === placeId)?.above ?? [];
+  const inTown = (name: string) => names.some((n) => !n.common && n.name === name);
+  const near = [...above].reverse().find((p) => p.kind !== 'region' && !inTown(p.name));
+  return near ? { name: near.name, placeId: visited.find((v) => v.at === near.at)?.placeId ?? null } : { name: THE_TOWN, placeId: null };
+}
+
 export function PlayersTownPage({ db, userId, campaignId, group, place, map, known, moves, trade, foot, ...card }: PlayersTownPageProps) {
   const online = useOnline();
   const blocked = useBlockedSheet();
@@ -207,13 +228,23 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
-  const { suggests, ...ofTown } = moves;
+  const { suggests, townName, ...ofTown } = moves;
   const { id, ownerUserId } = trade.character;
   const onSuggest = suggests && moves.townId !== null ? () => setSuggesting(true) : null;
   // The road where they stand, by what they were sent of it: a hidden one says nothing.
   const at = moves.people.find((person) => person.id === id)?.at ?? null;
   const onRoad = at !== null && moves.names.some((name) => name.key === at && name.wayOut);
-  const townMap = { db, campaignId, group, explain: blocked.explain, onSuggest, ...ofTown };
+  // At a place in the town its name leads to the town's own page, with its Shops and Services (TWN2; r27). Reading moves nobody:
+  // once the character or the party moves on, the page is the new place's. While who is where is read again (another
+  // character moved, say), nobody is known to have moved: the town's page stays.
+  const spot = at ?? moves.stands;
+  const [readFrom, setReadFrom] = useState<{ spot: string; town: TownRound } | null>(null);
+  if (readFrom && known && readFrom.spot !== spot) setReadFrom(null);
+  const readsTown = readFrom !== null && (readFrom.spot === spot || (!known && spot === null));
+  const ofPlace = (): TownRound => (townName === null ? townRound(card.visited, place.placeId, moves.names) : { name: townName, placeId: moves.townId });
+  const townHere = spot !== null ? ofPlace() : readsTown ? readFrom.town : null;
+  const round = townHere && { ...townHere, reading: readsTown, onRead: () => spot !== null && setReadFrom({ spot, town: townHere }), onBack: () => setReadFrom(null) };
+  const townMap = { db, campaignId, group, explain: blocked.explain, onSuggest, ...ofTown, names: known && moves.names };
   const explain = (words: string) => (event: { currentTarget: Element }) => blocked.explain(words, '', event.currentTarget);
   const mapIcon = <Icon name="treasure-map" size={TILE_ICON} />;
   // The Weather tile, where the setting has weather (twn-5): the map's then has twice its width (M57).
@@ -254,13 +285,13 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
         top={top}
         actions={
           <>
-            <PlayersTownTrade db={db} campaignId={campaignId} {...ofTown} {...trade} names={known && moves.names} explain={blocked.explain} />
-            {onRoad && onSuggest && <WayOutTile icon={SUGGEST_ICONS.travel} word={SUGGEST_A_PLACE} onTap={onSuggest} />}
+            <PlayersTownTrade db={db} campaignId={campaignId} {...ofTown} {...trade} townPage={readsTown} names={known && moves.names} explain={blocked.explain} />
+            {onRoad && !readsTown && onSuggest && <WayOutTile icon={SUGGEST_ICONS.travel} word={SUGGEST_A_PLACE} onTap={onSuggest} />}
           </>
         }
         card={
           <>
-            <PlayersPlaceCard {...card} here={{ placeId: place.placeId, name: place.name || 'Somewhere new' }} town={{ slot, userId, campaignId, mark: online ? null : <OfflineMark /> }}>
+            <PlayersPlaceCard {...card} here={{ placeId: place.placeId, name: place.name || 'Somewhere new' }} town={{ slot, userId, campaignId, mark: online ? null : <OfflineMark />, round }}>
               {!place.name && <p className="players-page__line">Your GM hasn’t described this place yet.</p>}
             </PlayersPlaceCard>
             {foot}

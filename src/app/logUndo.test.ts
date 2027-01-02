@@ -36,6 +36,8 @@ describe("the Undo on a player's own line", () => {
     ['the Undo of an activity', line('player', 'activity.undo', ['activity_runs', { undone: false }, { undone: true }])],
     ['a rest called for a group', line('player', 'rest.call', REST, REST)],
     ["the Undo of a group's answer to a rest", line('player', 'event.undo', REST, REST)],
+    ['the Undo of a spell picked', line('player', 'event.undo', ['actors', { spell_book: ['glow', 'mist'] }, { spell_book: ['glow'] }])],
+    ['the Undo of a spell list picked', line('player', 'event.undo', ['actors', { creation: { spellList: 'marsh-rites' } }, { creation: {} }])],
   ];
   // Purposes 1 and 2.
   it.each(onlyGm)('is offered to the GM alone: %s', (_what, entry) => {
@@ -62,6 +64,9 @@ describe("the Undo on a player's own line", () => {
     ['charges set again', line('player', 'inventory.setCharges', ['inventory_lines', { charges_left: 7 }, { charges_left: 6 }])],
     ['a forced march', line('player', 'travel.forceMarch', ['travel_groups', { forced: 0 }, { forced: 1 }], ['scene_suggestions', { ended_at: null }, { ended_at: 'now' }])],
     ['a rest called for their one character', line('player', 'rest.call', REST)],
+    ['a patron picked in play, with the garb it made (#2681)', line('player', 'character.pickPatron', ['actors', { creation: {} }, { creation: { patron: { id: 'circle-ombrey' } } }], ['inventory_lines', null, { name: 'Dusk hood' }])],
+    ['a spell picked', line('player', 'character.pickOwed', ['actors', { spell_book: ['glow'] }, { spell_book: ['glow', 'mist'] }])],
+    ['the Undo of another part of the creation record', line('player', 'event.undo', ['actors', { creation: { spellList: 'marsh-rites', motto: 'x' } }, { creation: { spellList: 'marsh-rites' } }])],
   ])('is offered to both: %s', (_what, entry) => {
     expect(offered(entry, 'player')).toBe(true);
     expect(offered(entry, 'gm')).toBe(true);
@@ -74,6 +79,7 @@ describe('the Undo that nobody is offered', () => {
     ['company.answer', ['company_invitations', { status: 'open' }, { status: 'accepted' }]],
     ['company.cancel', ['company_invitations', { status: 'open' }, { status: 'cancelled' }]],
     ['message.read', ['messages', { read_at: null }, { read_at: 'now' }]],
+    ['character.undoPickPatron', ['actors', { creation: { patron: { id: 'circle-ombrey' } } }, { creation: {} }]],
   ])('%s', (type, change) => {
     for (const by of ['gm', 'player'] as const) expect(offered(line(by, type, change), by)).toBe(false);
   });

@@ -84,7 +84,7 @@ export function BigMap({
               <MapWait load="failed" onRetry={retry} failedNote={FAILED_NOTE} />
             ) : (
               <>
-                <div ref={frameRef} className={`map-picture big-map__frame gm-map__frame${map.fitted ? ' map-picture--fitted' : ''}`} {...handlers}>
+                <div ref={frameRef} className={`map-picture big-map__frame gm-map__frame${source.drawn ? ' gm-map__frame--drawn gm-map__frame--players' : ''}${map.fitted ? ' map-picture--fitted' : ''}`} {...handlers}>
                   <MapGround source={source} frame={frame} grid={grid} />
                   {ready && points.length > 1 && (
                     <svg className="gm-map__marks" aria-hidden="true" focusable="false">

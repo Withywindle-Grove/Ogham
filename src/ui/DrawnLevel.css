@@ -1,0 +1,63 @@
+/* A level that the app draws (crosshatch-maps CM4, #1864; approved 29 Dec 2026), on the dungeon map and on its tile: the
+   ground runs to the frame's edge, and what stands on it takes that ground's colours. */
+.gm-map .gm-map__frame--drawn,
+.drawn-tile {
+  background: var(--map-ground);
+
+  --map-mark: var(--map-drawn-mark);
+  --map-mark-edge: var(--map-drawn-mark-edge);
+  --map-plan: var(--map-drawn-plan);
+  --map-plan-rest: var(--map-drawn-plan-rest);
+  --map-guide: var(--map-drawn-guide);
+  --map-door: var(--map-drawn-door);
+}
+
+.gm-map .gm-map__frame.gm-map__frame--players,
+.drawn-tile--players {
+  background: var(--map-players-ground);
+}
+
+/* The hatch goes on past the level's squares. */
+.gm-map__frame--drawn .crosshatch {
+  overflow: visible;
+}
+
+:is(.gm-map__frame--drawn, .drawn-tile) :is(.door-mark__leaf, .door-mark__edge) {
+  stroke: var(--map-drawn-door-edge);
+}
+
+:is(.gm-map__frame--drawn, .drawn-tile) .door-mark--secret .door-mark__leaf {
+  fill: var(--map-floor-unexplored);
+  stroke: var(--map-guide);
+}
+
+:is(.gm-map__frame--drawn, .drawn-tile) .door-mark__gap {
+  stroke: var(--map-floor);
+}
+
+:is(.gm-map__frame--drawn, .drawn-tile) .door-mark__gap--unseen {
+  stroke: var(--map-floor-unexplored);
+}
+
+/* The tile (98-4): a part of the level, cut at the tile's edges. */
+.drawn-tile {
+  position: relative;
+}
+
+.drawn-tile > svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.drawn-tile .gm-map__marker {
+  inline-size: 28px;
+  block-size: 28px;
+  border-width: var(--line-selected);
+  font-family: var(--font-book-text);
+  font-size: var(--text-14);
+  font-weight: 700;
+  line-height: 1;
+  cursor: inherit;
+}

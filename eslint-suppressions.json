@@ -183,11 +183,6 @@
       "count": 1
     }
   },
-  "src/app/PlacePicker.tsx": {
-    "tome/max-lines": {
-      "count": 1
-    }
-  },
   "src/app/PlayerScreen.tsx": {
     "tome/max-lines": {
       "count": 1

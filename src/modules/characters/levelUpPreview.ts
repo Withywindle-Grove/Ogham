@@ -3,10 +3,13 @@
 // brings, in four groups.
 //   Hit points: the class's die and its average for the stepper (dice entry A), with the scores' modifier as creation
 //     counts it; or the progression row's set gain (`hpGain`, E44, G-250), no roll, and the reason.
-//   What changes: every figure the sheet works out that differs between the old and the new level, old → new (each
-//     spell level's spells a day its own row); the scores' hit point modifier that stops applying as its own row.
+//   A challenge: the book's words, where the class's level asks for one (`progression[].challenge`; clw-8).
+//   What changes: every figure the sheet works out that differs between the old and the new level, old → new (the armour
+//     class too, #2641; each spell level's spells or prayers a day its own row, by the list's word for the level); the
+//     scores' hit point modifier that stops applying as its own row.
 //   Abilities and traits: the class's and the kindred's abilities that come at the new level (New), those whose uses or
-//     own table change (Changed), and a patron's garb tier reached with the new spell level (New, given free; lu-27).
+//     own table change or begin (Changed), the powers held that grow, the first prayers (New; clw-7), and a patron's garb
+//     tier reached with the new spell level (New, given free; lu-27).
 //   Choices: a trait list whose `atLevels` holds the new level, for the class (G-263, lu-23); Learn a spell from
 //     `learnByLevel` (none for a book-only caster, lu-24); new level-0 spells (`known.byLevel`); the class's roll at each
 //     level (`runeRoll`, #2569); new expertise points; a language (`languagesAtLevels`, #2569); the kindred's growth (`tables.growth`, #2569). In the book's order: the
@@ -16,15 +19,17 @@
 import { plainLinks, plainTrimmed as text } from '../library/linkMarks.ts';
 import { rowAtLevel } from '../library/byLevel.ts';
 import { showFilled, type Filled } from '../library/fills.ts';
-import { abilityLevelsOf, hpGainOf, languageLevelsOf, traitListLevelsOf } from '../library/levelUpRules.ts';
+import { abilityLevelsOf, challengeAt, hpGainOf, languageLevelsOf, traitListLevelsOf } from '../library/levelUpRules.ts';
 import { diceAverage } from './creationRules.ts';
 import { pointsAllowed, pointsRule } from './expertise.ts';
 import { conModifierApplies, hpModifierOf } from './guidance.ts';
-import { topSpellLevel, type Patron } from './patrons.ts';
+import { aOrAn, topSpellLevel, type Patron } from './patrons.ts';
+import { levelWord, type LevelName } from './levelNames.ts';
 import { runeRollOf } from './levelRoll.ts';
+import { restSheetOf } from './magicTabView.ts';
 import { optionSpecOn } from './traitLists.ts';
 import { possessive } from '../../core/nameWords.ts';
-import type { HpRoll } from './whoTheyAre.ts';
+import { rollsTwice, type HpRoll } from './whoTheyAre.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isRecord) : []);
@@ -44,6 +49,12 @@ export interface LevelUpPreviewInput {
   filled: { from: Filled; to: Filled };
   /** A filled value's name in words (`fillName`). */
   nameOf: (key: string) => string;
+  /** The armour class at each level, as the sheet works it out with what is worn; left out where it is not known. */
+  armourClass?: { from: number | null; to: number | null };
+  /** The class's spell list: its name, for the first prayers, and its own word for a spell level. */
+  spellList?: { name: string; levelName: (level: number) => LevelName | null } | null;
+  /** The powers the character holds (spells of its book), in an ability's shape, for those that grow with its level. */
+  powers?: readonly Record<string, unknown>[];
   /** An ability score's long name ("Grit"). */
   abilityName: (key: string) => string;
   /** The setting's trait lists, as entries (their `atLevels` and `forClasses` are read here). */
@@ -75,7 +86,7 @@ export interface PreviewAbility {
   key: string;
   name: string;
   tag: 'New' | 'Changed';
-  from: 'class' | 'race' | 'garb';
+  from: 'class' | 'race' | 'power' | 'garb';
   /** The garb's line under its name ("The Heron Mother’s tier 3 garb. Given free, into your pack"); '' for an ability. */
   sub: string;
   /** The ability's own words (Read opens them). */
@@ -111,6 +122,8 @@ export interface LevelUpPreview {
   from: number;
   to: number;
   hp: PreviewHp;
+  /** The challenge this level asks for, in the book's words (clw-8); null or left out for none. It locks nothing. */
+  challenge?: string | null;
   changes: PreviewChange[];
   abilities: PreviewAbility[];
   choices: PreviewChoice[];
@@ -149,7 +162,15 @@ function hpOf(input: LevelUpPreviewInput): PreviewHp {
   const average = die ? diceAverage(die) : null;
   if (!die || average === null) return { kind: 'none' };
   const modifier = mod && modifierCounts(input.klass, input.to) ? { value: mod.value, ability: input.abilityName(mod.ability) } : null;
-  return { kind: 'roll', rule: { dice: die, modifier, minimum: null }, average, before: input.hpMax };
+  const twice = rollsTwice(input.race, input.to);
+  return { kind: 'roll', rule: { dice: die, modifier, minimum: null, ...(twice ? { twice } : {}) }, average, before: input.hpMax };
+}
+
+/** "Spells a day, level 2", or the list's own word for that level ("Spells a day, Ring 2"); a class that prays has prayers. A level's word and its number stay on one line. */
+function slotWords(input: LevelUpPreviewInput, level: number): string {
+  const name = input.spellList?.levelName(level) ?? null;
+  const word = name ? levelWord(name, level, 'title') : `level ${level}`;
+  return `${restSheetOf(input.klass) === 'pray' ? 'Prayers' : 'Spells'} a day, ${word.replace(/ (\d+)$/, '\u00a0$1')}`;
 }
 
 /** The figures that differ, old → new, in the new level's order; each spell level's spells a day its own row. */
@@ -166,13 +187,19 @@ function changesOf(input: LevelUpPreviewInput): PreviewChange[] {
       for (let i = 0; i < Math.max(a.length, b.length); i++) {
         const x = typeof a[i] === 'number' ? (a[i] as number) : 0;
         const y = typeof b[i] === 'number' ? (b[i] as number) : 0;
-        if (x !== y) rows.push({ key: `spellSlots.${i + 1}`, what: `Spells a day, level ${i + 1}`, now: String(x), then: String(y) });
+        if (x !== y) rows.push({ key: `spellSlots.${i + 1}`, what: slotWords(input, i + 1), now: String(x), then: String(y) });
       }
       continue;
     }
     const a = was === undefined ? '—' : showFilled(was);
     const b = now === undefined ? '—' : showFilled(now);
     if (a !== b) rows.push({ key, what: input.nameOf(key), now: a, then: b });
+  }
+  // The armour class (#2641), after the attack or the hit dice, else last; a fill of its own stands in its place among the figures already.
+  const ac = input.armourClass;
+  if (ac && ac.from !== null && ac.to !== null && ac.from !== ac.to && !keys.includes('ac')) {
+    const after = Math.max(...['attack', 'hitDice'].map((key) => rows.findIndex((r) => r.key === key)));
+    rows.splice(after < 0 ? rows.length : after + 1, 0, { key: 'ac', what: 'Armour class', now: String(ac.from), then: String(ac.to) });
   }
   // The scores' modifier that stops applying (lu-20; 75-E3: "Grit adds to hit points · Yes · No, from level 10").
   const mod = hpModifierOf(input.filled.from);
@@ -196,7 +223,7 @@ function tableChange(rows: unknown, from: number, to: number): string | null {
   const b = rowAtLevel(rows, to);
   if (!b) return null;
   const parts = Object.keys(b)
-    .filter((k) => k !== 'level')
+    .filter((k) => k !== 'level' && k !== 'note')
     .flatMap((k) => {
       const x = a?.[k] === undefined ? '—' : showFilled(a[k] as Filled[string]);
       const y = showFilled(b[k] as Filled[string]);
@@ -205,7 +232,13 @@ function tableChange(rows: unknown, from: number, to: number): string | null {
   return parts.length > 0 ? parts.join(', ') : null;
 }
 
-function abilitiesFrom(list: unknown, from: 'class' | 'race', input: LevelUpPreviewInput): PreviewAbility[] {
+/** The new words an ability's own table writes for a level just reached (`byLevel[].note`, #2641); '' for none. */
+const newWords = (rows: unknown, from: number, to: number): string => {
+  const row = rowAtLevel(rows, to);
+  return row && row.level > from ? text(row.note) : '';
+};
+
+function abilitiesFrom(list: unknown, from: 'class' | 'race' | 'power', input: LevelUpPreviewInput): PreviewAbility[] {
   return records(list).flatMap((a, i): PreviewAbility[] => {
     const name = text(a.name);
     if (!name) return [];
@@ -217,10 +250,24 @@ function abilitiesFrom(list: unknown, from: 'class' | 'race', input: LevelUpPrev
     if ((levels.fromLevel ?? 1) > input.from) return [];
     if (!levels.changesAt.some((l) => l > input.from && l <= input.to)) return [];
     const was = usesAt(a, input.from);
-    const usesChange = was && uses && was.count !== uses.count ? `${was.count} → ${uses.count}${uses.per ? ` a ${uses.per}` : ''}` : null;
+    const usesChange = uses && was?.count !== uses.count ? `${was?.count ?? 0} → ${uses.count}${uses.per ? ` a ${uses.per}` : ''}` : null;
     const change = [usesChange, tableChange(a.byLevel, input.from, input.to)].filter(Boolean).join(', ');
-    return change ? [{ ...base, tag: 'Changed' as const, change }] : [];
+    const words = newWords(a.byLevel, input.from, input.to);
+    // A use that begins says its count in the change (124-4a): no row of uses beside it.
+    return change || words ? [{ ...base, ...(was ? {} : { uses: null }), tag: 'Changed' as const, change: change || null, ...(words ? { note: words } : {}) }] : [];
   });
+}
+
+/** What a class that begins to pray at this level reads under its list's name. */
+export const FIRST_PRAYERS_WORDS = 'You pray at dawn, from this level on.';
+
+/** The first prayers (clw-7): New, at the level that brings the first prayers a day; named by the class's list. */
+function firstPrayersOf(input: LevelUpPreviewInput, others: readonly PreviewAbility[]): PreviewAbility[] {
+  const any = (f: Filled) => Array.isArray(f.spellSlots) && f.spellSlots.some((n) => typeof n === 'number' && n > 0);
+  const name = input.spellList?.name;
+  if (!name || restSheetOf(input.klass) !== 'pray' || any(input.filled.from) || !any(input.filled.to)) return [];
+  if (others.some((a) => a.tag === 'New' && a.name.toLowerCase() === name.toLowerCase())) return [];
+  return [{ key: 'class:first-prayers', name, tag: 'New', from: 'class', sub: '', note: FIRST_PRAYERS_WORDS, uses: null, change: null }];
 }
 
 /** The garb tiers reached with the new spell level (lu-27): New, their items given free into the pack. */
@@ -251,7 +298,14 @@ function garbOf(input: LevelUpPreviewInput): PreviewAbility[] {
     });
 }
 
-const learnChoice = (count: number): PreviewChoice => ({ kind: 'spell', key: 'spell', name: count === 1 ? 'Learn a spell' : `Learn ${count} spells`, count, sub: `Pick ${count} for your book` });
+/** `word`: the pack's own for what a class of powers learns ("Learn 2 mental powers"; #2657); powers go in no book. */
+export const learnChoice = (count: number, word?: { one: string; many: string } | null): PreviewChoice => ({
+  kind: 'spell',
+  key: 'spell',
+  name: count === 1 ? `Learn ${word ? aOrAn(word.one) : 'a spell'}` : `Learn ${count} ${word?.many ?? 'spells'}`,
+  count,
+  sub: `Pick ${count}${word ? '' : ' for your book'}`,
+});
 const knownSub = (count: number) => `Pick ${count} more`;
 
 /**
@@ -313,12 +367,14 @@ function choicesOf(input: LevelUpPreviewInput): PreviewChoice[] {
 
 /** What one level brings (lu-20): the four groups. */
 export function levelUpPreviewOf(input: LevelUpPreviewInput): LevelUpPreview {
+  const ofClass = abilitiesFrom(input.klass?.abilities, 'class', input);
   return {
     from: input.from,
     to: input.to,
     hp: hpOf(input),
+    challenge: challengeAt(input.klass, input.to),
     changes: changesOf(input),
-    abilities: [...abilitiesFrom(input.klass?.abilities, 'class', input), ...abilitiesFrom(input.race?.abilities, 'race', input), ...garbOf(input)],
+    abilities: [...ofClass, ...firstPrayersOf(input, ofClass), ...abilitiesFrom(input.race?.abilities, 'race', input), ...abilitiesFrom(input.powers, 'power', input), ...garbOf(input)],
     choices: choicesOf(input),
     source: text(input.klass?.source) || null,
   };

@@ -3,6 +3,7 @@ import type { LogEntry } from '../core/events.ts';
 import type { UndoKinds } from '../core/commands.ts';
 import { mayUndo, undoOffered } from '../core/undo.ts';
 import { takeBackAdded } from '../modules/inventory/addedNotes.ts';
+import { patronPickOf, undoPickPatron } from '../modules/characters/patronPick.ts';
 import { runOfEntry } from '../modules/expedition/activityPlay.ts';
 
 /**
@@ -16,10 +17,11 @@ const GM_UNDOES_ONLY: ReadonlySet<string> = new Set(['level.confirm', 'character
  * The lines the log offers no one an Undo on. A new character's first sending to the GM (Francis, 2026-12-24): the
  * database refuses the player's (#2127), and the GM's would take the character out of the GM's own sight (#2167). What
  * the GM took back of a player's adds (#1825): coin can't be put back by an Undo, so none of it is. The starting coin
- * (#2628): the database writes it with the approval, and only the approval's own Undo takes it back. A company's
+ * (#2628): the database writes it with the approval, and only the approval's own Undo takes it back. A pick
+ * in play taken back (#2681): one picks again. A company's
  * invitation answered or taken back, and a message read, stay so.
  */
-const NO_UNDO: ReadonlySet<string> = new Set(['character.send', 'character.startingCoin', takeBackAdded.name, 'company.answer', 'company.cancel', 'message.read']);
+const NO_UNDO: ReadonlySet<string> = new Set(['character.send', 'character.startingCoin', undoPickPatron.name, takeBackAdded.name, 'company.answer', 'company.cancel', 'message.read']);
 
 /**
  * Whether this line's Undo would start one of the GM's old reminders: it stopped one, by hand or by undoing its start,
@@ -66,15 +68,24 @@ const undoStays = (entry: LogEntry): boolean =>
     (e) => e.targetTable === 'purses' || TOWN_UNDO_STAYS.has(e.targetTable) || (UNDONE_FOR_GOOD.has(e.targetTable) && e.after?.undone === true) || (e.targetTable === 'actors' && e.before?.status === 'dead'),
   );
 
+/** A character's line that took spells or powers out of the book, or the spell list off. */
+const takesPickBack = ({ targetTable, before, after }: LogEntry['events'][number]): boolean => {
+  if (targetTable !== 'actors') return false;
+  const listIn = (row: typeof before) => !!(row?.creation as { spellList?: unknown } | null | undefined)?.spellList;
+  return (!!after && 'spell_book' in after) || (listIn(before) && !listIn(after));
+};
+
 /**
  * Whether the database refuses a player this Undo of their own line, though the GM may do it: a first roll of charges
  * (Francis, 2026-11-21); the Undo of a forced march; and a rest called, or its answer's Undo, that wrote a group's
- * rests (#1895: when a player's Undo of a called rest works, 'rest.call' leaves this rule).
+ * rests (#1895: when a player's Undo of a called rest works, 'rest.call' leaves this rule); and the Undo of a pick that
+ * was owed (#2803): whether it still is, only a new pick asks.
  */
 function refusedToPlayer({ main, events }: LogEntry): boolean {
   if (main.type === 'inventory.setCharges') return events.some((e) => e.before !== null && e.before.charges_left === null);
   const undo = main.type === 'event.undo';
   if (undo && events.some((e) => e.targetTable === 'travel_groups')) return true;
+  if (undo && takesPickBack(main)) return true;
   return (undo || main.type === 'rest.call') && events.filter((e) => e.targetTable === 'character_rests').length > 1;
 }
 
@@ -91,4 +102,4 @@ export const logOffersUndo = (entry: LogEntry, viewer: { gm: boolean; userId: st
   !NO_UNDO.has(entry.main.type) &&
   !undoStartsReminder(entry) &&
   !undoStays(entry) &&
-  (mayUndo(entry.main.type, entry.events, kinds) || activityRunOf(entry) !== null);
+  (mayUndo(entry.main.type, entry.events, kinds) || activityRunOf(entry) !== null || patronPickOf(entry) !== null);

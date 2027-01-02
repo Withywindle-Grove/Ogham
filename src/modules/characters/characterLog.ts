@@ -2,7 +2,7 @@
 // GM's fields and creation. Moved word for word from core's describeEntry, with the one value only these lines use
 // (the review note's "Allowed: "). Who did it, the character's name, a party's, a field's, and the words for a
 // character's changed columns are LogWords'.
-import type { LogNames, LogSentence } from '../../core/events.ts';
+import type { LogEntry, LogNames, LogSentence } from '../../core/events.ts';
 import { possessive } from '../../core/nameWords.ts';
 import { castOn } from '../expedition/castLog.ts';
 import { readSource, sameSource } from './hpParts.ts';
@@ -241,6 +241,23 @@ export const spellBookSentence: LogSentence = (_entry, { by, character }) => by(
 
 // The list of an approved character whose class got its choice of lists later (#2575). The line holds the list's id alone, so it names no list.
 export const spellListSentence: LogSentence = (_entry, { by, character }) => by(`picked ${possessive(character())} spell list`);
+
+// A patron picked by a character in play, and that pick taken back (#2681). The line names it alone, never its kind (#2190).
+const pickedName = (record: unknown) => {
+  const patron = typeof record === 'object' && record !== null ? (record as { patron?: { name?: unknown } | null }).patron : null;
+  return typeof patron?.name === 'string' ? patron.name : '';
+};
+const characterLine = (entry: LogEntry) => entry.events.find((e) => e.targetTable === 'actors') ?? entry.main;
+export const pickPatronSentence: LogSentence = (entry, { by, names, named }) => {
+  const line = characterLine(entry);
+  return by(`picked ${pickedName(line.after?.creation) || 'whom to follow'} for ${named(names.characters, line.targetId, 'a character')}`);
+};
+export const undoPickPatronSentence: LogSentence = (entry, { by, names, named }) => {
+  const line = characterLine(entry);
+  return by(`undid the pick of ${pickedName(line.before?.creation) || 'whom to follow'} for ${named(names.characters, line.targetId, 'a character')}`);
+};
+// A pick that was owed since the character was made (#2803): the spell list, or spells for the book.
+export const pickOwedSentence: LogSentence = ({ main }, { by, character }) => by(main.after && 'creation' in main.after ? `picked ${possessive(character())} spell list` : `picked new spells for ${character()}`);
 
 // The GM's changes to a character's books (MGT2, #996). A book's change holds only what changed, so its line names the
 // character where the line has it (a book added, a spell new to the character or gone from it) and else says "a spell

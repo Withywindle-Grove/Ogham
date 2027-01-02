@@ -15,8 +15,11 @@ import { divinePowersOf, listedActivities, usesWords } from '../modules/characte
 import { powersGroupOf } from '../modules/characters/powers.ts';
 import { toFinishOf } from '../modules/characters/creationGuide.ts';
 import { NO_PICKS } from '../modules/characters/firstSpells.ts';
+import { madeFreeform } from '../modules/characters/freeform.ts';
 import { startCapital } from '../modules/characters/levelNames.ts';
-import { ownerMayWriteSpellBook, setSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
+import { picksAsPlayer } from '../modules/characters/pickOwed.ts';
+import { ownerMayWriteSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
+import { addToBook } from './addToBook.ts';
 import { powerIconOf } from '../modules/library/magicTabFields.ts';
 import { turnsAt } from '../modules/characters/turning.ts';
 import { BookType } from '../ui/creation.tsx';
@@ -33,10 +36,11 @@ import type { characterFigures } from './fromSetting.ts';
 import { ArcanaDivinitySheet } from './ArcanaDivinity.tsx';
 import { PatronEntrySheet } from './PatronEntrySheet.tsx';
 import type { ServedPatron } from './patronStandingRead.ts';
-import { MagicKeptTiles, MagicTiles } from './MagicTiles.tsx';
+import { MagicKeptTiles, MagicTiles, type PatronToPick } from './MagicTiles.tsx';
 import { saveChoice, usePlayNow } from './choiceSaves.ts';
 import { SpellPicker } from './levelUpPickers.tsx';
-import { spellListOwed, useSpellListPick } from './SpellListPick.tsx';
+import { spellListOwed } from './spellListOwed.ts';
+import { useSpellListPick } from './SpellListPick.tsx';
 import { spellsDone } from './spellsLeft.ts';
 import { loadRolledSpells } from '../modules/characters/rolledSpells.ts';
 import { saveToFinish } from './toFinish.ts';
@@ -111,6 +115,7 @@ export function MagicTab({
   onPlayer,
   lightUnits = null,
   served,
+  patronToPick = null,
 }: {
   db: Db;
   user: CurrentUser;
@@ -129,6 +134,8 @@ export function MagicTab({
   lightUnits?: TimeUnits | null;
   /** The caster's patron, its standing and what it withholds, as the screen read them (`useServedPatron`). */
   served: ServedPatron;
+  /** Its patron still to pick (#2681): the tile in the patron's place. */
+  patronToPick?: PatronToPick | null;
 }) {
   // The choice as last saved, though the row read after that save isn't here yet (#1991); never one still on its way.
   const choiceOwner = { db, userId: user.id, campaignId: character.campaignId, characterId: character.id };
@@ -174,6 +181,7 @@ export function MagicTab({
     classKeys,
     turns: turning !== null,
     activities: activities.length > 0,
+    picksPatron: patronToPick !== null,
   });
   const choiceOf = (row: MagicTabViewRow) => facts.choiceOf(row.spell, row.level, row.inPack);
   // A spell memorised its reversed way is a row of its own (MP-2), keyed apart from its normal way's (`castKey`).
@@ -221,10 +229,11 @@ export function MagicTab({
     const row = rowOf.get(key);
     return row ? <EntryPinStar db={db} user={user} character={character} name={choiceOf(row).name} kind="spell" pinKey={row.spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} named plain /> : null;
   };
-  // The power the kindred still owes: picked by who may write the book, as at creation (`setSpellBook`).
+  // The power the kindred still owes: picked by who may write the book, as at creation (`setSpellBook`), and by the player
+  // of a character in play (`pickOwed`, #2803), unless it was made by hand: the database owes that one nothing.
   const { owed } = source.kindred;
   const holder = { ...character, toFinish: toFinishOf(character.creation) };
-  const mayPick = !character.archived && (isGm(user, character.campaignId) || ownerMayWriteSpellBook(holder));
+  const mayPick = !character.archived && (isGm(user, character.campaignId) || ownerMayWriteSpellBook(holder) || (picksAsPlayer(user, character) && !madeFreeform(character.creation)));
   function pickKindred() {
     if (mayPick) setPicking(true);
     else if (character.archived) blocked.explain(`${character.name} is archived`, 'Restore the character to change it.', tappedButton());
@@ -234,7 +243,7 @@ export function MagicTab({
     setPicking(false);
     if (picked.length === 0) return;
     const book = [...spellsKnown(character.spellBook), ...picked];
-    const result = await runCommand(registry, db, user, setSpellBook, { character: holder, spellIds: book });
+    const result = await addToBook(db, user, holder, character.spellBook, picked);
     // The step put off at creation is done when this was the last pick it asked for.
     const rolled = result.ok && holder.toFinish.includes('spells') ? await loadRolledSpells(db, character.id) : null;
     const done = rolled && spellsDone(setting, { ...character, spellBook: book }, rolled) ? await saveToFinish(db, user, character, 'spells', false) : result;
@@ -247,7 +256,7 @@ export function MagicTab({
   const listPick = useSpellListPick({ db, user, character, onSet: onCopied }, lists, blocked.explain);
   const toPick: OwedRow[] = [
     ...(owed ? [{ key: 'kindred', title: `No ${owed.one} yet`, line: 'From your kindred', label: `Pick ${owed.one}`, quiet: !mayPick, onPick: pickKindred }] : []),
-    ...(lists ? [{ key: 'list', title: 'No spell list yet', line: lists.lists.map((l) => l.name).join(' or '), label: 'Pick a spell list', quiet: !listPick.gm || character.archived, onPick: listPick.tap }] : []),
+    ...(lists ? [{ key: 'list', title: 'No spell list yet', line: lists.lists.map((l) => l.name).join(' or '), label: 'Pick a spell list', quiet: !listPick.may || character.archived, onPick: listPick.tap }] : []),
   ];
   const listed = (row: MagicTabViewRow): PreparedSpell => {
     const choice = choiceOf(row);
@@ -259,7 +268,7 @@ export function MagicTab({
     // The way memorised (MP-3, story 10), or the other way of a spell whose way is chosen at the cast (104-A2).
     const way = row.reversed ? `⇄ memorised as ${facts.reversedOf(choice)?.name || `${choice.name}, reversed`}` : row.reverse?.at === 'cast' && row.reverse.name ? `⇄ or ${row.reverse.name}` : '';
     // Commas for the drawn middle dots (06, words rule 11).
-    const line = [facts.levelLine(row.level), row.always && !row.usesPerDay ? 'at will' : '', row.blocked === 'withheld' ? withheldBy(setting, patron) : '', way, facts.lineOf(choice)].filter(Boolean).join(', ');
+    const line = [facts.levelLine(row.level), row.always && !row.usesPerDay ? 'at will' : '', row.blocked === 'withheld' ? withheldBy(setting, patron) : '', way, facts.lineOf(choice), source.replaced.has(row.spell) ? 'until your next rest' : ''].filter(Boolean).join(', ');
     return { key: keyOf(row), name: choice.name, line, embers: row.embers, blocked: row.blocked !== null && row.blocked !== 'unread' };
   };
 
@@ -279,6 +288,7 @@ export function MagicTab({
             onRest={() => setPreparing(true)}
             onBooks={() => setSheet({ kind: 'book' })}
             onPatron={(served) => setSheet({ kind: 'patron', patron: served })}
+            pick={patronToPick}
             onArcana={() => setSheet({ kind: 'arcana' })}
             onDivinity={() => setSheet({ kind: 'divinity' })}
             onSpellcasting={() => setSheet({ kind: 'rules', at: null })}

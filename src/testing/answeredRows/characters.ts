@@ -8,6 +8,7 @@ import { editCharacter, type CharacterRef } from '../../modules/characters/comma
 import { characterDies } from '../../modules/characters/dies.ts';
 import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
 import { movePoints } from '../../modules/characters/movePoints.ts';
+import { pickOwed } from '../../modules/characters/pickOwed.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
 import { setSpellList } from '../../modules/characters/spellListSet.ts';
 import { addToPartyXp, giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
@@ -15,6 +16,7 @@ import { rollEarlier } from '../../modules/characters/earlierRoll.ts';
 import { giveLevel } from '../../modules/characters/levelUpData.ts';
 import { allowTraining, askTraining, confirmLevel, notYetTraining } from '../../modules/characters/levelUpData.ts';
 import { castSpell } from '../../modules/characters/magicState.ts';
+import { pickPatron } from '../../modules/characters/patronPick.ts';
 import { setPatronStanding } from '../../modules/characters/patronStanding.ts';
 import { addSpellBook, markSpellBook, renameSpellBook } from '../../modules/characters/spellBook.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
@@ -105,6 +107,27 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     return { character: wrenRef(w), seen: { WL: 2, SB: 1 }, points: { WL: 1, SB: 2 } };
   }),
   rowCase('the GM sets a missing spell list', setSpellList, 'gm', (w) => ({ character: wrenRef(w), list: 'marsh-rites', offered: ['lamp-lore', 'marsh-rites'] })),
+  // A patron picked in play (#2681): the character's row; the Undo takes the patron off the record.
+  rowCase('a player picks a patron in play', pickPatron, 'player', (w) => {
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 1, classes: [{ classRef: 'reed-singer', level: 1, xp: 0 }], creation: {} });
+    w.fake.tables.packs.push({ id: 'pack-circles', owner_user_id: w.gm.id, campaign_id: null, name: 'Dusk circles', version: '1', kind: 'homebrew', format_version: 2, source: '', notes: '', updated_at: '2026-12-11T05:00:00Z', extra_meta: {} });
+    w.fake.tables.campaign_packs.push({ id: 'link-circles', campaign_id: w.campaignId, pack_id: 'pack-circles', pack_name: 'Dusk circles', option_choices: {}, overrides: {}, priority: 9 });
+    for (const [kind, data] of [['class', { id: 'reed-singer', name: 'Reed singer' }], ['patron', { id: 'circle-ombrey', name: 'Circle Ombrey', followers: { classes: ['reed-singer'] } }]] as const)
+      w.fake.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-circles', pack_entry_id: data.id, kind, name: data.name, data });
+    return { character: wrenRef(w), patronId: 'circle-ombrey', garb: [] };
+  }),
+  rowCase('the player picks the spells their class gives since', pickOwed, 'player', (w) => {
+    w.fake.tables.packs.push({ id: 'pack-rites', owner_user_id: w.gm.id, campaign_id: null, name: 'Rites', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z', extra_meta: {} });
+    const entries: [string, { id: string; name: string } & Record<string, unknown>][] = [
+      ['class', { id: 'reed-caller', name: 'Reed caller', spellcasting: { listId: 'reed-rites', firstSpells: { choose: 1 } }, progression: [{ level: 1, spellSlots: [1] }] }],
+      ['spellList', { id: 'reed-rites', name: 'Reed rites', levels: [{ level: 1, spells: ['calm-water'] }] }],
+      ['spell', { id: 'calm-water', name: 'Calm water' }],
+    ];
+    for (const [kind, data] of entries) w.fake.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-rites', pack_entry_id: data.id, kind, name: data.name, data });
+    w.fake.tables.campaign_packs.push({ id: 'link-rites', campaign_id: w.campaignId, pack_id: 'pack-rites', pack_name: 'Rites', option_choices: {}, overrides: {}, priority: 1 });
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 1, classes: [{ classRef: 'reed-caller', level: 1, xp: 0 }], spell_book: [] });
+    return { character: wrenRef(w), pick: { spellIds: ['calm-water'] } };
+  }),
   rowCase("a player changes their draft's class from the review", redoCreation, 'player', (w) => {
     const moss = w.fake.addCharacter(w.campaignId, 'Moss', { ownerId: w.player.id, approval: 'draft' });
     const draft = w.fake.tables.actors.find((a) => a.id === moss)!;

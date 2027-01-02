@@ -2,7 +2,7 @@
 // sheet's empty pages and the drawing, in one call for the Print pop-up (PrintSheet.tsx). It reads only: printing makes
 // no event and no line in the log. The order of the steps is the one that src/gallery/print/PrintTrial.tsx proved on an iPad.
 import { campaignUnreached } from '../core/campaignCommands.ts';
-import { fileLinks, assetPath } from '../core/files.ts';
+import { assetPath, fileLinks, largePath } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { filledPages } from '../modules/characters/filledPages.ts';
 import { optionSpecOn } from '../modules/library/optionGate.ts';
@@ -32,17 +32,21 @@ async function readsFor(db: Db, userId: string, campaignId: string, characterId:
   return reads ?? ((await campaignUnreached(db, campaignId)) ? printReadsFromDevice(db, userId, campaignId, characterId) : null);
 }
 
-/** The character's portrait, or null: without one, or when it can't be loaded now, its frame stays empty. */
+/**
+ * The character's portrait, or null: without one, or when it can't be loaded now, its frame stays empty. Its larger copy
+ * first, which a large frame needs to be sharp on paper; an older portrait, or one from a small picture, has none (#2736).
+ */
 async function portraitOf(db: Db, campaignId: string, assetId: string | null): Promise<ImageBitmap | null> {
   if (!assetId) return null;
-  try {
-    const path = assetPath(campaignId, assetId);
-    const address = (await fileLinks(db, [path])).get(path);
-    const answer = address ? await fetch(address) : null;
-    return answer?.ok ? await createImageBitmap(await answer.blob()) : null;
-  } catch {
-    return null;
+  const paths = [largePath(campaignId, assetId), assetPath(campaignId, assetId)];
+  const links = await fileLinks(db, paths).catch(() => null);
+  for (const path of paths) {
+    const address = links?.get(path);
+    const answer = address ? await fetch(address).catch(() => null) : null;
+    const picture = answer?.ok ? await answer.blob().then((blob) => createImageBitmap(blob)).catch(() => null) : null;
+    if (picture) return picture;
   }
+  return null;
 }
 
 /**

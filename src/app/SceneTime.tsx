@@ -23,7 +23,7 @@ import { addToPartyXp, ENCOUNTER_FROM, loadEncounterXp } from '../modules/charac
 import { itemPowersOf } from '../modules/characters/itemPowers.ts';
 import { loadHeldItems, type HeldItem } from '../modules/characters/restLoad.ts';
 import { useTapState, WAITING_AFTER, wentBackWords } from './tapShown.tsx';
-import { addHandModifier, allDone, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
+import { addHandModifier, allDone, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, stepOnCard, stepsOffCard, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { dawnAndDusk, timesOfDayAfter, type TimeOfDay } from '../modules/expedition/dawnAndDusk.ts';
 import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
@@ -142,7 +142,7 @@ import { ACTIVE_NIGHT, afterFlip, OUT_DAY, runsNow, switchesLine, SWITCHES_OFF, 
 import { useStatusBook } from './Statuses.tsx';
 import { gmSceneReads, useGmClock, useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { clockMovedOf, type GmCard, type GmPlace } from '../modules/expedition/sceneForGm.ts';
-import { advanceBy, advanceSeconds, checkNow, encounterCheckOf, hasWeatherRules, hourTrackNow, needsSeason, nextStep, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
+import { advanceBy, advanceSeconds, checkNow, encounterCheckOf, enteringHex, hasWeatherRules, hourTrackNow, needsSeason, nextStep, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
 import { AdvanceTimeSheet, type AdvanceUnit } from '../ui/AdvanceTimeSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
@@ -163,12 +163,13 @@ import { GmSceneMenu, type GmSceneMenuRows } from './GmSceneMenu.tsx';
 import { useTimersDoor } from './gmTimers.tsx';
 import { GiveXp } from './GiveXp.tsx';
 import { HooksAndRumours } from './HooksAndRumours.tsx';
+import { campMorning } from './campMorning.ts';
 import { campInfo } from './campView.ts';
 import { loadOpenCamps, openCamp, openCamps as openCampsIn, whyNoCamp } from '../modules/expedition/campPlay.ts';
 import { loadTravelGroups } from '../modules/expedition/travelPlay.ts';
 import { loadTravelMorning } from './travelView.ts';
 import { ordinal, watchesOf } from '../modules/expedition/camp.ts';
-import type { NightAsked } from '../modules/expedition/nightCheck.ts';
+import { nightChecksOf, type NightAsked } from '../modules/expedition/nightCheck.ts';
 import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
 import { ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { Icon as UiIcon } from '../ui/icons.tsx';
@@ -184,7 +185,7 @@ import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPla
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
 import { EndExpedition, type EndPlace } from './EndExpedition.tsx';
-import { alsoTablesOf, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
+import { alsoTablesOf, hexTablesOf, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadMoveOn, moveTime, stepUnitHere } from '../modules/expedition/moveOnWays.ts';
 import { loadRecharging } from '../modules/expedition/recharging.ts';
 import type { MoveOnFrom } from '../modules/expedition/wayStates.ts';
@@ -270,6 +271,8 @@ interface CardStep {
 }
 /** The most steps whose lines are kept for a clock that goes back. */
 const STEPS_KEPT = 100;
+/** Next day, when who slept in camp can't be read: nothing happened. */
+const CAMP_UNREAD = "Couldn't read who slept. Check your connection and try again.";
 const STEP_UNREAD = "This mode's step can't be read. Check its setting rules.";
 const STILL_SAVING = 'Still saving…';
 
@@ -535,11 +538,7 @@ function SceneTimeNow({
     const were = stepsNow.current;
     const left = backTo === undefined ? were.slice(0, -1) : were.filter((step) => step.at <= backTo);
     const taking = were.filter((step) => !left.includes(step)).flatMap((step) => step.lines);
-    setCard((c) => {
-      let left = c;
-      for (const line of taking) for (let i = 0; i < line.count; i += 1) left = takeOne(left, line.key);
-      return left;
-    });
+    setCard((c) => stepsOffCard(c, taking));
     keepSteps(left);
     // Set-aside lines (an ended expedition) are none now too, as main's last lines are: none come back later.
     setEndedLines((e) => (e ? { ...e, lines: [] } : e));
@@ -1357,7 +1356,7 @@ function SceneTimeNow({
   /** A step's fresh lines (it came to `at`) join the card (a line already there counts up; a note that can't be checked shows once). */
   function addToCard(unsplit: CardLine[], title: string, at: number, split = true) {
     const fresh = withLightNames(split ? perGroup(unsplit, groupNumbers) : unsplit, lights ?? []);
-    setCard((c) => mergeCard(c, fresh.filter((l) => l.decision !== 'info' || !c.some((x) => x.key === l.key))));
+    setCard((c) => stepOnCard(c, fresh.filter((l) => l.decision !== 'info' || !c.some((x) => x.key === l.key))));
     keepSteps([...stepsNow.current, { at, lines: fresh }]);
     setEndedQuiet(false);
     // These are the last lines now (a Downtime day, say): an expedition starting later doesn't bring the old ones back.
@@ -1444,6 +1443,8 @@ function SceneTimeNow({
       handedIn: {
         travelMorning,
         count: countTreasureOnArrival,
+        campMorning: async (camps) => (setting ? campMorning(db, campaign.id, { setting, info: campRule, rule: nightRuleFor({ setting, mode, modes: exploration.modes, choices }), now }, camps) : null),
+        campUnread: CAMP_UNREAD,
         stepUnread: STEP_UNREAD,
       },
       sending: () => {
@@ -2089,8 +2090,10 @@ function SceneTimeNow({
         makes = { entry, regionalTables: regionalTablesOfRulesSets(setting) };
       }
       const place = placeId ? placeByLink(campaign.id, placeId, request.to) : null;
-      const moveOn = { placeId, makes, place, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null, opens: request.opens ?? null, ask: request.ask ?? null, line: moveToastLine(request) };
-      return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn }, shown, request.after);
+      // The checks of a move into another hex use the entered hex's tables and chance (#2805), one that falls due on the way too.
+      const hexTables = request.hex ? hexTablesOf(request.hex, regionalTablesOfRulesSets(setting)) : null;
+      const moveOn = { placeId, makes, place, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, hexTables, method: request.method ?? null, opens: request.opens ?? null, ask: request.ask ?? null, line: moveToastLine(request) };
+      return withSeason((engine) => advanceBy(enteringHex(engine, hexTables), { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn }, shown, request.after);
     },
     // Move on's "End expedition" at a Location the pack marks a way out (B10, p2p-22): it ends the expedition as the
     // menu's End expedition does (`endExpeditionTap`), with no escape rolls: the pack says the party is at a way out. While the last change is still saving, it says so
@@ -2453,7 +2456,7 @@ function SceneTimeNow({
   // Camp (M5b step 4, D13): the GM makes camp for the evening, for every group in play but those asleep (SB26: a
   // group's own night gives its morning, so a camp beside it would give a second); Quick camp is one tap when the pack's
   // quick camping rule is on. The groups' camp cards show the steps.
-  const campRule = expedition && mode && setting ? campInfo({ setting, mode, modes: exploration.modes, units, choices, gm }) : null;
+  const campRule = expedition && mode && setting ? campInfo({ setting, mode, modes: exploration.modes, units, choices, gm, season: date?.season ?? null }) : null;
   async function makeCamp(quick: boolean) {
     if (!expedition || !perStep || !campRule || heldBySave(true)) return;
     const day = expeditionDay(now, expedition.startedAt, perStep) ?? 0;
@@ -2470,7 +2473,7 @@ function SceneTimeNow({
     // No toast: each group's camp card shows the camp (92-7); each camp's Undo is in the log.
   }
   // Which watch? (D18): a hit of the camp's night check while the group camps asks which watch was awake.
-  const nightChecks = new Set((campRule?.steps ?? []).flatMap((s) => (s.part === 'night' && s.step?.checkId ? [s.step.checkId] : [])));
+  const nightChecks = nightChecksOf(campRule?.steps ?? []);
   const watchChoicesFor = (card: EncounterCard): string[] | null => {
     // An Encounter check during camp keys its line "now:check:mode:<id>" and names it "<check>, now" (card.ts; " · now"
     // on lines kept from before the sweep).

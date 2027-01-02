@@ -8,6 +8,7 @@
 //   4. Long names, 999, a bag past its most, many places and larger text keep inside the screen.
 //   5. The GM's rows stand over the places, and the form they open is a card, from a phone's foot.
 //   6. A flask of oil stands as gear: its row, and its pop-up with the die before each roll (`&packPage=flask`; #2579).
+//   7. A light with a rule has the open book, in the pack and in the Party Stash (`&left=rule`; #2463).
 //   Each: 44 px targets, no sideways scroll, nothing cut, axe clean. Pictures go to test-results/layout-screens (1875-*).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -130,6 +131,28 @@ for (const scheme of ['light', 'dark'] as const) {
         await shot(page, 'flask');
         await sound(page, popup);
       });
+
+      // Purpose 7: a light with a rule (#2463), in the pack and in the Party Stash: the open book at the left of the ✕.
+      for (const where of ['pack', 'stash'] as const) {
+        test(`the open book on a light (${where})`, async ({ page }) => {
+          await openPage(page, where === 'pack' ? '1&left=rule' : '1&packParty=1&packStash=1&left=rule');
+          let popup: Locator;
+          if (where === 'pack') popup = await openThing(page, 'Storm lantern');
+          else {
+            await page.locator('.pack-top').getByRole('button', { name: 'Party Stash' }).click();
+            await page.getByRole('dialog', { name: 'Party Stash' }).getByRole('button', { name: /^Lamp oil/ }).first().click();
+            popup = page.getByRole('dialog', { name: 'Lamp oil' });
+            await expect(popup).toBeVisible();
+            await waitForSettled(page, 'the pop-up');
+          }
+          const [book, shut] = [await box(popup.getByRole('button', { name: 'Storm lantern rule' })), await box(popup.getByRole('button', { name: 'Close' }))];
+          expect(book.right).toBeLessThanOrEqual(shut.x);
+          await page.screenshot({ path: `test-results/layout-screens/2463-${where}-light-${at}.png` });
+          await sound(page, popup);
+          await popup.getByRole('button', { name: 'Storm lantern rule' }).click();
+          await expect(page.getByRole('dialog').last()).toContainText('Lantern road extras, p. 41');
+        });
+      }
 
       // Purpose 1: a full bag (100-P6, Q6): flat, and its tap says why from the tile.
       test('a full bag says why', async ({ page }) => {

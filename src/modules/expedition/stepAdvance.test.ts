@@ -13,16 +13,17 @@
 //   9. The Undo of the season saved for the step follows the clock's.
 //  10. The compact strip counts what came due in its toast.
 //  12. A refusal moves nothing, puts nothing on the card and counts nothing.
-import { beforeEach, describe, expect, it } from 'vitest';
+//  13. The morning after a camp gives back the spells of whoever slept well, in the same move; one Undo takes them again.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetCampaignSetting } from '../../app/campaignSetting.ts';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { stepAsker, type Stepped } from '../../testing/stepAsk.ts';
 import { chalice, DAY, drownedMill, fenRules, fenTrekRules, firstDay, stepTable, TURN, underWay, type StepTable } from '../../testing/stepWorlds.ts';
-import { openCamp } from './campPlay.ts';
+import { campSleep, openCamp } from './campPlay.ts';
 import { recordCheck } from './reminderPlay.ts';
-import type { MoveOnStep, StepAdvanced } from './stepAdvance.ts';
+import { advanceStep, type MoveOnStep, type StepAdvanced } from './stepAdvance.ts';
 
 let world: FakeWorld;
 beforeEach(() => {
@@ -57,7 +58,7 @@ async function inTheHall(): Promise<StepTable> {
 }
 
 const moveTo = (place: string, over: Partial<MoveOnStep> = {}): { moveOn: MoveOnStep } => ({
-  moveOn: { placeId: `place-${place}`, turns: 1, way: { by: 'walk', name: 'Walk' }, throughCheck: null, intoNone: false, method: null, opens: null, ask: null, line: 'Walk, 1 turn. Then Lurkers, 1 in 6.', ...over },
+  moveOn: { placeId: `place-${place}`, turns: 1, way: { by: 'walk', name: 'Walk' }, throughCheck: null, intoNone: false, hexTables: null, method: null, opens: null, ask: null, line: 'Walk, 1 turn. Then Lurkers, 1 in 6.', ...over },
 });
 
 type Moved = Extract<StepAdvanced, { result: 'moved' }>;
@@ -298,6 +299,60 @@ describe('the night check', () => {
     const step = await stepAsker(world, t).ask();
     expect(step.got.result).toBe('moved');
     expect(t.clock()).toBe(DAY);
+  });
+
+  /** Both have one spell ready, cast today; the night check is answered, so the next step goes on. */
+  async function castInCamp(outcome: 'hit' | 'miss', slept: Record<string, 'good' | 'bad'> = {}): Promise<StepTable> {
+    const t = await inCamp();
+    for (const who of [t.wren, t.ash]) {
+      world.tables.character_play.push({ actor_id: who, campaign_id: t.campaign, pins: [], prepared: [{ spell: 'mire-lamp', level: 1 }], chosen: null, uses_spent: {}, spells_cast: { '1:mire-lamp': 1 }, ac_override: null, form_id: null, rested_once: true });
+    }
+    const camp = world.tables.camps[0]!.id as string;
+    for (const [id, how] of Object.entries(slept)) {
+      const said = await runCommand(registry, world.db, t.user, campSleep, { campId: camp, actor: { campaignId: t.campaign, id: id === 'wren' ? t.wren : t.ash, ownerUserId: null }, outcome: how });
+      expect(said.ok).toBe(true);
+    }
+    await runCommand(registry, world.db, t.user, recordCheck, { campaignId: t.campaign, record: { checkKey: 'check:mode:fen-prowl', name: 'Prowlers', source: 'mode', outcome, modifiers: [] } });
+    return t;
+  }
+  const spent = (t: StepTable) => [t.wren, t.ash].map((who) => Object.keys(world.tables.character_play.find((p) => p.actor_id === who)!.spells_cast as object).length);
+
+  // Purpose 13: a quiet night in camp gives spells back to everyone but those marked Slept badly; an encounter in the
+  // night leaves them to those marked Slept well (nrs-2).
+  it.each([
+    ['a quiet night, nobody marked', 'miss', {}, [0, 0]],
+    ['a quiet night, Ash marked Slept badly', 'miss', { ash: 'bad' }, [0, 1]],
+    ['an encounter, nobody marked', 'hit', {}, [1, 1]],
+    ['an encounter, Ash marked Slept well', 'hit', { ash: 'good' }, [1, 0]],
+  ] as const)('the morning after a camp gives the spells back: %s', async (_what, outcome, slept, left) => {
+    const t = await castInCamp(outcome, slept);
+    const s = stepAsker(world, t);
+    const step = await s.ask();
+    expect([t.clock(), spent(t)]).toEqual([DAY, left]);
+    await s.undo(movedBy(step).undo);
+    expect([t.clock(), spent(t)]).toEqual([0, [1, 1]]);
+  });
+
+  // Purpose 13: an encounter in the night that can't be read must not pass for a quiet night.
+  it('the night’s checks not read: refused before anything is sent, and the clock stays', async () => {
+    const t = await castInCamp('hit');
+    const s = stepAsker(world, t);
+    const from = world.db.from.bind(world.db);
+    const failing = { select: () => failing, eq: () => failing, order: () => failing, limit: () => Promise.resolve({ data: null, error: { message: 'offline' } }) };
+    const { advance } = await s.asking();
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'check_results' ? failing : from(table as 'check_results'))) as typeof from);
+    expect(await advanceStep(advance)).toEqual({ result: 'refused', words: 'The camp is not read yet.' });
+    expect([t.clock(), spent(t)]).toEqual([0, [1, 1]]);
+  });
+
+  // Purpose 13: unread, the day would pass and the spells be lost unsaid.
+  it('the party not read for the morning: refused, and the clock stays', async () => {
+    const t = await castInCamp('miss');
+    const s = stepAsker(world, t);
+    const { advance } = await s.asking();
+    const step = await s.ask({ over: { handedIn: { ...advance.handedIn, campMorning: () => Promise.resolve(null) } } });
+    expect(step.did).toEqual(['sending', 'send time.advance', 'refused time.advance: The camp is not read yet.']);
+    expect([t.clock(), spent(t)]).toEqual([0, [1, 1]]);
   });
 });
 

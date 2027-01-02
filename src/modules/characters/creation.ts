@@ -108,6 +108,18 @@ export function kindredOf<T extends { packEntryId: string }>(klass: Record<strin
 }
 
 /**
+ * The kindred of a character made by a method with no Kindred step (#2636): the setting's default one, for a class that
+ * is no kindred itself (no `race`, not `demihuman`), when that kindred gives score changes or abilities as the
+ * campaign's options stand and leaves the class open to it. Else null, and the character has no kindred, as before.
+ */
+export function unaskedKindred<T extends CreationEntry>(klass: CreationEntry, usual: T | null): T | null {
+  if (!usual || classKindredId(klass.data) || klass.data.demihuman === true || !raceClassLimit(usual.data, klass.packEntryId).open) return null;
+  const { abilityModifiers, abilities } = usual.data;
+  const gives = (isRecord(abilityModifiers) && Object.values(abilityModifiers).some((n) => typeof n === 'number' && n !== 0)) || (Array.isArray(abilities) && abilities.length > 0);
+  return gives ? usual : null;
+}
+
+/**
  * Whether a class replaces this kindred's traits with its own (cs-4): a kindred-class on its own kindred, unless it
  * says `replacesRaceTraits: false`. (A kindred-class is the kindred as a class: its traits, score changes, saves and
  * grants are the class's. Only an explicit `false` keeps the kindred's beside them.)
@@ -125,7 +137,7 @@ export function replacesKindredTraits(klass: Record<string, unknown> | null | un
  * optional abilities, score changes, skills, saves, AC, vision, weapon limits, first spells, starting items, class
  * limits) comes from the class.
  */
-export const KINDRED_KEEPS = ['id', 'name', 'blurb', 'source', 'notes', 'languages', 'tables', 'size', 'creatureType', 'age', 'height', 'weight', 'lifespan', 'shareable'] as const;
+export const KINDRED_KEEPS = ['id', 'name', 'blurb', 'source', 'notes', 'languages', 'tables', 'size', 'creatureType', 'age', 'height', 'weight', 'lifespan', 'usual', 'shareable'] as const;
 
 /** A race's data as a character of this class plays it (cs-4): its own, or only what it keeps when the class replaces its traits. */
 export function raceDataAsPlayed(race: Record<string, unknown> | null, raceId: string | readonly string[] | null | undefined, klass: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
@@ -366,19 +378,4 @@ export function readScore(text: string): number | null {
   if (!/^\d{1,2}$/.test(text.trim())) return null;
   const n = Number(text.trim());
   return n >= 1 ? n : null;
-}
-
-/** "Bog folk Lantern Warden"; a kindred-class named as its kindred reads once ("Elf", not "Elf Elf"; F49). */
-export function kindredAndClassWords(kindred: string | null, klass: string): string {
-  return kindred && kindred.trim().toLowerCase() !== klass.trim().toLowerCase() ? `${kindred} ${klass}` : klass;
-}
-
-/**
- * The review's one-line kindred and class (plan dec-1 1d on 1c): the raw names decide whether the kindred is read
- * (so "Elf (from Fen rules) Elf" never comes back), then each name read gets its source words, `fromWords(entry)`
- * (" (from Fen rules)" for a namesake, else ""): "Bog folk (from Fen rules) Lantern Warden".
- */
-export function kindredAndClassNamed<E extends { name: string }>(kindred: E | null | undefined, klass: E, fromWords: (entry: E) => string): string {
-  const named = (entry: E) => `${entry.name}${fromWords(entry)}`;
-  return kindred && kindredAndClassWords(kindred.name, klass.name) !== klass.name ? `${named(kindred)} ${named(klass)}` : named(klass);
 }

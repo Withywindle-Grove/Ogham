@@ -366,8 +366,13 @@ export interface PhysicalField {
   usual?: Usual;
 }
 
+const DICE = /\d*d\d+/i;
+
 /** Whether the step asks for it: a lifespan without dice ("Immortal") is only a word to read, nothing to fill in (lrs-3). */
-export const asksRoll = (field: Pick<PhysicalField, 'key' | 'dice' | 'usual'>): boolean => field.key !== 'lifespan' || !!field.usual || /\d*d\d+/i.test(field.dice);
+export const asksRoll = (field: Pick<PhysicalField, 'key' | 'dice' | 'usual'>): boolean => field.key !== 'lifespan' || !!field.usual || DICE.test(field.dice);
+
+/** The line under a typed age, height or weight: the dice to roll at the table, or the book's words alone when they hold none (#564). */
+export const typedHint = (field: Pick<PhysicalField, 'dice'>): string => (DICE.test(field.dice) ? `${field.dice} at the table` : field.dice);
 
 export function physicalOf(race: { data: Record<string, unknown> } | null | undefined): PhysicalField[] {
   if (!race) return [];
@@ -605,6 +610,38 @@ export function detailsCount(details: CharacterDetails, tables: KindredTables, p
   return { filled, of: tables.details.length + asked.length + (tables.growth ? 1 : 0) };
 }
 
+/** A trait's words without the full stop its table ends them with, so two stand in one line. */
+const withoutStop = (words: string) => words.trim().replace(/\.$/, '');
+
+/** Several growths in one line (clw-11, 124-7): "Moss on the brow; Reeds in the hair". One alone keeps its table's words. */
+export const growthsInWords = (growth: readonly string[]): string => (growth.length === 1 ? growth[0]! : growth.map(withoutStop).join('; '));
+
+/**
+ * The growths a line typed on the sheet names: the saved ones first, each whole and in its table's words (a roll finds its
+ * row by them) whatever marks it holds, then what was typed, parted at each semicolon.
+ */
+export function growthsTyped(line: string, saved: readonly string[]): string[] {
+  if (line.trim() === growthsInWords(saved)) return [...saved];
+  const found: { at: number; words: string }[] = [];
+  let rest = line;
+  // The longest first: one trait's words may begin another's.
+  for (const words of [...saved].sort((a, b) => b.length - a.length)) {
+    const bare = withoutStop(words);
+    const at = bare ? rest.search(new RegExp(`(?<=^|;)\\s*${bare.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.?\\s*(?=;|$)`)) : -1;
+    if (at < 0) continue;
+    const end = rest.slice(at).match(new RegExp(`^\\s*${bare.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.?\\s*`))![0].length;
+    found.push({ at, words });
+    // Blanks in its place keep every other trait where it stands.
+    rest = rest.slice(0, at) + ' '.repeat(end) + rest.slice(at + end);
+  }
+  let at = 0;
+  for (const part of rest.split(';')) {
+    if (part.trim()) found.push({ at, words: part.trim() });
+    at += part.length + 1;
+  }
+  return found.sort((a, b) => a.at - b.at).map((f) => f.words);
+}
+
 /**
  * The details as lines for the review and the sheet ("Head: Ears notched from old fights"), in the step's order: the
  * kindred's detail tables, age, lifespan, height, weight, then the growth. A table the kindred no longer has isn't shown (its
@@ -618,7 +655,7 @@ export function detailLines(details: CharacterDetails, tables: KindredTables, ph
   return [
     ...tables.details.flatMap((t) => (clean.tables[t.id] ? [{ key: t.id, label: shortTableName(t.name, kindred), value: clean.tables[t.id]! }] : [])),
     ...physical.flatMap((p) => (clean[p.key] && !hidden(p.key) ? [{ key: p.key, label: p.label, value: physicalWords(p, clean[p.key]!) }] : [])),
-    ...(tables.growth && (clean.growth ?? []).length > 0 ? [{ key: tables.growth.id, label: shortTableName(tables.growth.name, kindred), value: clean.growth!.join(', ') }] : []),
+    ...(tables.growth && (clean.growth ?? []).length > 0 ? [{ key: tables.growth.id, label: shortTableName(tables.growth.name, kindred), value: growthsInWords(clean.growth!) }] : []),
   ];
 }
 

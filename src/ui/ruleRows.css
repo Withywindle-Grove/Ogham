@@ -92,6 +92,7 @@
 }
 
 .rule-row__about {
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
@@ -224,6 +225,7 @@
 }
 
 .rule-sheet__notes {
+  white-space: pre-line;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -238,6 +240,7 @@
 }
 
 .rule-sheet__about {
+  white-space: pre-line;
   margin: 0 0 var(--space-3);
 }
 
@@ -268,6 +271,11 @@
   font-family: var(--font-body);
   font-weight: 400;
   font-size: var(--text-14);
+}
+
+/* A line break in a choice's notes is a new line (#570). */
+.rule-sheet__choice-notes {
+  white-space: pre-line;
 }
 
 /* A topic group's fold line (Rules for this campaign's groups, lr-7), shared by the ruleKey card and the "New choice"

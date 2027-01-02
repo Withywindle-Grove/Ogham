@@ -44,6 +44,7 @@ import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { MapPin } from '../modules/library/packMaps.ts';
 import { noFeetWords, stepFeet, typedFeet } from '../modules/expedition/squareFeet.ts';
 import { useBlockedSheet } from './BlockedSheet.tsx';
+import type { DrawnMap } from '../modules/expedition/drawnViews.ts';
 import { Dialog, SHEET_PHONE, SheetScope } from './Dialog.tsx';
 import { Icon } from './icons.tsx';
 import { InfoButton, TypedStepper, WarningLine } from './parts.tsx';
@@ -65,6 +66,8 @@ export interface MapSource {
   /** The picture's words for a screen reader ("The Drowned Harbour, the pack's map"). */
   alt: string;
   failed?: boolean;
+  /** The app draws the level: there is no picture to wait for (#1864). The same object while nothing of it changes. */
+  drawn?: DrawnMap | null;
 }
 
 type Load = 'loading' | 'ready' | 'failed';
@@ -327,7 +330,7 @@ export function useLoad(source: MapSource, onRetry?: () => void) {
     setLoadedFor(source.src);
     setLoad('loading');
   }
-  const shown: Load = source.failed ? 'failed' : source.src === null ? 'loading' : load;
+  const shown: Load = source.failed ? 'failed' : source.drawn ? 'ready' : source.src === null ? 'loading' : load;
   const retry = () => {
     setLoad('loading');
     setAttempt((n) => n + 1);
@@ -681,10 +684,12 @@ export function MapWanted({
  * stands while the pack names a VTT file the level hasn't kept a grid from. A tile: "This level's map file", ⓘ right after
  * the words (std-21) with the pack's file named behind it, and "Add the map file" across the tile, the easel at its left; while the
  * file is read and sent, one line in the button's place (finding 7 of the PR 972 review). `feet`: the row "Feet in one
- * square" (`SquareFeet`), on a level that keeps a map whose pack gives no size (#2429).
+ * square" (`SquareFeet`), on a level that keeps a map whose pack gives no size (#2429). `file` null: the app draws the
+ * level and there is no file to add, so the tile holds `feet` alone (#1864).
  */
-export function LevelFileTile({ file, sending, sendingWords = 'Adding the map…', feet, onAdd }: { file: string; sending: boolean; sendingWords?: string; feet?: ReactNode; onAdd: () => void }) {
+export function LevelFileTile({ file, sending, sendingWords = 'Adding the map…', feet, onAdd }: { file: string | null; sending: boolean; sendingWords?: string; feet?: ReactNode; onAdd: () => void }) {
   const [info, setInfo] = useState(false);
+  if (file === null) return <div className="tile-surface level-file">{feet}</div>;
   return (
     <div className="tile-surface level-file">
       <span className="level-file__head">

@@ -6,13 +6,15 @@
 // know how a command is queued: the caller hands it "run this command".
 // Three things are handed in because they live in the app (`StepHandedIn`): the travel morning, the arrival's count and
 // the refusal's words.
-import { ok, type Command, type CommandRegistry, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { fromError, ok, type Command, type CommandRegistry, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import type { Json } from '../../core/database.types.ts';
 import { taggedDb } from '../../core/eventTags.ts';
 import { groupName } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import { groupArrived, type CountOnArrival } from './arrival.ts';
-import { cardFrom, checkNowLines, perGroup, type CardLine } from './card.ts';
+import { cardFrom, checkNowLines, markHexEntered, perGroup, type CardLine } from './card.ts';
 import { undoClockMove, type ClockUndo, type ClockUndone } from './clockUndo.ts';
+import { nightResultsSent, type NightResult } from './groupNights.ts';
 import type { TurnPart } from './groupPlans.ts';
 import type { PartyLight } from './lightPlay.ts';
 import { FALLBACK_MODES, modeById, type Check, type Mode } from './modes.ts';
@@ -21,11 +23,12 @@ import type { MethodChange } from './moveOnRows.ts';
 import type { NightAsked } from './nightCheck.ts';
 import { moveOn, type MovedOn, type MoveOnInput, type WayTaken } from './placeMove.ts';
 import { advanceTime, advanceTimeBy, nextPartOfDay, noteLine, type Clock, type Expedition, type ProcedureSummary, type TravelDayStart } from './play.ts';
-import { checkNow, type Expedition as Running } from './procedure.ts';
+import type { HexTables } from './placeRegion.ts';
+import { checkNow, enteringHex, type Expedition as Running } from './procedure.ts';
 import { loadCheckResults } from './reminderPlay.ts';
 import type { ScheduleInfo } from './reminders.ts';
 import { restArg } from './restFlow.ts';
-import { readsNightResults, stepPlan, type AdvancePlan, type AdvanceStep, type StepScene } from './stepPlan.ts';
+import { readsNightResults, stepPlan, type AdvancePlan, type AdvanceStep, type CampClosing, type StepScene } from './stepPlan.ts';
 import { stepToasts, type StepToast } from './stepSaid.ts';
 import { loadTravelGroups, type TravelGroup } from './travelPlay.ts';
 import { loadTurnParts, type TurnReads } from './turnPlans.ts';
@@ -46,6 +49,8 @@ export interface MoveOnStep {
   throughCheck: Check | null;
   /** The place it goes into has its "none" in force (dg-4). */
   intoNone: boolean;
+  /** The tables and the terrain of the hex it enters (#2805), which `summary` was worked out with too; null: it enters no other hex. */
+  hexTables: HexTables | null;
   method: MethodChange | null;
   /** The lock the GM let them through (EB8), with the toast's sentence. */
   opens: { route: string; label: string | null; words: string } | null;
@@ -76,6 +81,10 @@ export interface StepHandedIn {
    * Its `turn` is read only when a group's plan stands.
    */
   travelMorning: ((at: number) => Promise<TravelMorning | null>) | null;
+  /** What these camps' night gives each one; null: it can't be read, so the step is refused (the spells would be lost unsaid). */
+  campMorning: (camps: readonly CampClosing[]) => Promise<NightResult[] | null>;
+  /** Why, then. */
+  campUnread: string;
   /** The treasure count an arrival runs (`groupArrived`). */
   count: CountOnArrival;
   /** Why no step can be taken when the clock, the expedition or its step can't be read. */
@@ -157,7 +166,9 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
   const moving = typeof a.step === 'string' ? null : a.step.moveOn;
   const step = askedOfPlan(a, summary, expedition);
   // A night check recorded at this time (on any GM device, or before a reload) counts as answered.
-  const nightResults = readsNightResults({ ...scene, nightResults: [] }, step) ? ((await loadCheckResults(db, campaignId, 24)) ?? []) : [];
+  const nightResults = readsNightResults({ ...scene, nightResults: [] }, step) ? await loadCheckResults(db, campaignId, 24) : [];
+  // Unread, an encounter in the night would pass for a quiet one, and give spells that the table did not earn.
+  if (!nightResults) return { result: 'refused', words: handedIn.campUnread };
   const planned = stepPlan({ ...scene, nightResults }, step);
   if ('stop' in planned) return { result: 'stopped', lines: planned.stop, asked: planned.asked, toast: planned.toast };
   const { plan } = planned;
@@ -196,7 +207,8 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
   const dayWords = morning && days.length > 0 && !quiet ? await wordsOfDays(a, expedition, morning, days) : [];
   // dec-4 piece d: after a move, its encounter check goes on the card as Encounter check (⋯) puts it there, at the time
   // the move lands. The town switches turned off with the move have their line too (sw-3, CS2).
-  const lines = [...plan.lines.due, ...plan.lines.rest, ...plan.lines.camps, ...(plan.town ? [plan.town] : []), ...(moving ? moveChecks(a, moving, plan.to, expedition) : [])];
+  const brought = [...plan.lines.due, ...plan.lines.rest, ...plan.lines.camps, ...(plan.town ? [plan.town] : []), ...(moving ? moveChecks(a, moving, plan.to, expedition) : [])];
+  const lines = moving?.hexTables ? markHexEntered(brought) : brought;
   const toasts = stepToasts({
     title: a.title,
     at: plan.to,
@@ -253,12 +265,19 @@ const CLOCK_COMMANDS = { advanceBy: advanceTimeBy, partOfDay: nextPartOfDay } as
  */
 async function send(a: StepAdvance, clock: Clock, plan: AdvancePlan, days: Promise<TravelDayStart[]> | undefined, plans: Promise<CommandResult<TurnPart[]>> | null): Promise<Clock | MovedOn | null> {
   const both = { campaignId: a.campaignId, clock, seconds: plan.seconds, rest: plan.rest ? restArg(plan.rest) : null, resetTown: plan.town !== null };
-  const day = { ...(plan.camps.length ? { camps: plan.camps } : {}), ...(days ? { days } : {}) };
+  const day = { ...(plan.camps.length ? { camps: plan.camps, gave: campsGive(a, plan.campNights) } : {}), ...(days ? { days } : {}) };
   if (a.step === 'advance') return a.run(advanceTime, { ...both, ...day, ...(plans ? { plans } : {}) });
   if (typeof a.step === 'string') return a.run(CLOCK_COMMANDS[a.step], { ...both, ...day });
-  const { placeId, makes, place, turns, way, method, opens, ask } = a.step.moveOn;
-  return a.run(moveOn, { ...both, placeId, makes, place, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask });
+  const { placeId, makes, place, turns, way, hexTables, method, opens, ask } = a.step.moveOn;
+  const ground = hexTables && a.expedition ? { expeditionId: a.expedition.id, terrainId: hexTables.terrainId } : null;
+  return a.run(moveOn, { ...both, placeId, makes, place, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask, ground });
 }
+
+/** What the camps' night gives, as the command sends it. */
+const campsGive = async ({ handedIn }: StepAdvance, camps: readonly CampClosing[]) => {
+  const results = await handedIn.campMorning(camps).catch(() => null);
+  return results ? ok(nightResultsSent(results)) : fromError<Json>({ message: handedIn.campUnread });
+};
 
 /** What the morning brought each group: the day's points, what went unused, an arrival or what's owed. */
 async function wordsOfDays(a: StepAdvance, expedition: Expedition, morning: TravelMorning, days: readonly TravelDayStart[]): Promise<string[]> {
@@ -271,11 +290,12 @@ async function wordsOfDays(a: StepAdvance, expedition: Expedition, morning: Trav
 }
 
 /** The lines of a move's encounter check (dec-4 piece d), one per group, at the time the move lands. */
-function moveChecks(a: StepAdvance, { throughCheck, intoNone }: MoveOnStep, at: number, expedition: Expedition): CardLine[] {
+function moveChecks(a: StepAdvance, { throughCheck, intoNone, hexTables }: MoveOnStep, at: number, expedition: Expedition): CardLine[] {
   // Into a place whose "none" is in force the move asks for no check (dg-4); a crossing's own check still rolls.
   if (intoNone && !throughCheck) return [];
-  const here = a.checkEngine(at);
-  if (!here) return [];
+  const read = a.checkEngine(at);
+  if (!read) return [];
+  const here = enteringHex(read, hexTables);
   // The move's own check by name, with the passing place's chance and table (frame 13: "Encounter check, with the
   // breakwater’s chance").
   const passing = (check: Check): Running => {

@@ -29,3 +29,12 @@ export async function loadLevelTaking(db: Db, actorId: string): Promise<LevelTak
     undoneFor: (level) => undone.find((r) => r.level === level) ?? null,
   };
 }
+
+/** The levels the GM gave in the campaign and did not take back, by character (first class; #2657). Null when they can't be read. */
+export async function loadGivenLevels(db: Db, campaignId: string): Promise<Map<string, number[]> | null> {
+  const { data, error } = await db.from('given_levels').select('actor_id, level').eq('campaign_id', campaignId).eq('class_index', 0).eq('undone', false);
+  if (error) return null;
+  const given = new Map<string, number[]>();
+  for (const row of data ?? []) given.set(row.actor_id, [...(given.get(row.actor_id) ?? []), row.level]);
+  return given;
+}

@@ -2,15 +2,16 @@
 // cr-9, cr-10, cr-11; docs/05 "Guided creation, rebuilt"; mockups creation/00–03). Pure: what Next says when a step
 // isn't ready, the fit lines under race and class rows, the modifier words under a score tile, and the ability
 // adjustment trade (which taps the rule allows, the bank, the undo). The screens and the tests read these the same way.
-import { inRange } from '../library/fills.ts';
+import { inRange, rowForScore } from '../library/fills.ts';
 import { raceClassLimit } from '../library/classLimits.ts';
 import { idsOfEntry } from '../library/stack.ts';
 import { classLevelCap, methodHides, raceAsPlayed, replacesKindredTraits, type CreationEntry, type CreationMethod } from './creation.ts';
 import { abilitiesByKind, languageNamer, type AdjustmentRule, type ScoresRule } from './creationRules.ts';
 import { aOrAn } from './patrons.ts';
-import { columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
+import { columnFigure, columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
 import { possessive, withThe } from '../../core/nameWords.ts';
 import { percent } from '../library/percent.ts';
+import { magicWords } from './powerWords.ts';
 import { castingTypeOf } from '../library/minorCaster.ts';
 import { plainLinks, plainTrimmed as text } from '../library/linkMarks.ts';
 
@@ -77,22 +78,37 @@ export function modifierWords(rulesSets: readonly Record<string, unknown>[], key
   return '';
 }
 
+/** One thing a score's row changes: its column, the column's words ("Open doors"), and what it gives in words. */
+export interface ScoreEffect {
+  column: string;
+  name: string;
+  /** The cell: a number, or the pack's words. */
+  value: number | string;
+  kind: 'value' | 'modifier' | 'text';
+  /** "+1", "no change", a value column's figure ("7"), a text cell as the pack writes it. */
+  gives: string;
+}
+
 /**
  * A score's "Modifiers" on its sheet (sv-2a; plan dec-player-figure-sheet piece 2, mockup 14 frame P7b): each thing
- * the score's row changes, once, in the table's order, with what it gives: "Melee: +1.", a value column's figure
- * ("Loyalty: 7."), a text cell as the pack writes it, and an effect that gives nothing still listed ("Open doors: no
- * change.") so a middling score doesn't look as if it does nothing. The row is the one the top rules set's table gives
- * this score (as `modifierWords` finds it), else `row` (the character's filled row). `own` gives a column the class
- * decides in the score's place (its literacy, #2594). No new arithmetic.
+ * the score's row changes, once, in the table's order, with what it gives; an effect that gives nothing still listed
+ * ("Open doors", "no change") so a middling score doesn't look as if it does nothing. The row is the one the top rules
+ * set's table gives this score (as `modifierWords` finds it), with the columns in `steps` read higher, else `row` (the
+ * character's filled row). `own` gives a column the class decides in the score's place (its literacy, #2594). No new arithmetic.
  */
-export function modifierEffects(rulesSets: readonly Record<string, unknown>[], key: string, score: number | null, row: unknown = undefined, own: Readonly<Record<string, string>> = {}): string[] {
+export function scoreEffects(
+  rulesSets: readonly Record<string, unknown>[],
+  key: string,
+  score: number | null,
+  { row, own = {}, steps = {} }: { row?: unknown; own?: Readonly<Record<string, string>>; steps?: Readonly<Record<string, number>> } = {},
+): ScoreEffect[] {
   let at: unknown = row;
   if (score !== null) {
     for (const rules of [...rulesSets].reverse()) {
       const rows = isRecord(rules.abilityModifiers) ? rules.abilityModifiers[key] : undefined;
       if (!Array.isArray(rows)) continue;
       // The top table decides, as `modifierWords`: a score outside its ranges changes nothing that can be said.
-      at = rows.find((r) => isRecord(r) && inRange(r.range, score));
+      at = rowForScore(rows, score, steps);
       break;
     }
   }
@@ -100,18 +116,17 @@ export function modifierEffects(rulesSets: readonly Record<string, unknown>[], k
   if (!isRecord(at)) return [];
   const kinds = columnKinds(rulesSets);
   const seen = new Set<string>();
-  return Object.entries(at).flatMap(([column, scoreGives]): string[] => {
+  return Object.entries(at).flatMap(([column, scoreGives]): ScoreEffect[] => {
     if (column === 'range') return [];
     const value = own[column] ?? scoreGives;
     const words = columnWords(column);
     const name = words.charAt(0).toUpperCase() + words.slice(1);
     if (seen.has(name)) return [];
-    let gives: string;
-    if (typeof value === 'number') gives = (kinds[column] ?? 'modifier') === 'value' ? String(value) : value === 0 ? 'no change' : signedNumber(value);
-    else if (typeof value === 'string' && value.trim() !== '') gives = value.trim();
-    else return [];
+    if (typeof value !== 'number' && !(typeof value === 'string' && value.trim() !== '')) return [];
     seen.add(name);
-    return [`${name}: ${gives}${/[.!?]$/.test(gives) ? '' : '.'}`];
+    if (typeof value === 'string') return [{ column, name, value: value.trim(), kind: 'text', gives: value.trim() }];
+    const kind = kinds[column] ?? 'modifier';
+    return [{ column, name, value, kind, gives: kind === 'value' ? columnFigure(value, kind) : value === 0 ? 'no change' : signedNumber(value) }];
   });
 }
 
@@ -238,12 +253,12 @@ export function methodLeavesOut(method: CreationMethod, classes: readonly Creati
 
 /**
  * A class row's fit line (cr-10): the prime requisite and the XP bonus it earns, the hit die, the level cap for the
- * chosen race, "casts" for a caster; an unmet requirement first, in bold; "Not open to <race>" when the race's hard
+ * chosen race, "casts" for a caster ("has mental powers" for a class of powers, clw-11); an unmet requirement first, in bold; "Not open to <race>" when the race's hard
  * limit rules it out (then it can't be picked: `blocked`), and the special-approval note when a soft limit allows it
  * (cs-3) or the method leaves it out (ruled 2026-11-02). The book's word on the pair ("Rare") stands first, on its own
  * line, and asks no approval (lrs-4, lrs-5).
  */
-export function classFit(klass: CreationEntry, picked: CreationEntry | null, method: CreationMethod | null, scores: Record<string, number>, rulesSets: readonly Record<string, unknown>[], label: Label): Fit {
+export function classFit(klass: CreationEntry, picked: CreationEntry | null, method: CreationMethod | null, scores: Record<string, number>, rulesSets: readonly Record<string, unknown>[], label: Label, /** The setting's spell lists, for a class's own word for its powers (#2657). */ spellLists: readonly CreationEntry[] = []): Fit {
   // A kindred-class on its own kindred (cs-4): the kindred's class limits don't apply to it, and the row says it replaces the traits.
   const race = raceAsPlayed(picked, klass);
   const replaces = !!picked && replacesKindredTraits(klass.data, idsOfEntry(picked));
@@ -265,7 +280,7 @@ export function classFit(klass: CreationEntry, picked: CreationEntry | null, met
   if (bonus !== null) lists.push([{ text: `${percent(bonus === 0 ? '+0' : signed(bonus))} experience` }]);
   const cap = classLevelCap(klass, race);
   if (cap !== null) lists.push([{ text: `to level ${cap}${race && limit.maxLevel === cap ? ` as ${race.name}` : ''}` }]);
-  if (isRecord(klass.data.spellcasting)) lists.push([{ text: 'casts' }]);
+  if (isRecord(klass.data.spellcasting)) lists.push([{ text: magicWords(klass.data.spellcasting, spellLists) }]);
   if (replaces) lists.push([{ text: 'replaces your kindred’s traits' }]);
   if (hard) {
     const blocked = `${klass.name} isn't open to ${raceWord}${limit.closedBy === 'npc-only' ? ' (only the GM’s characters)' : ''}. Pick another class, or go back.`;

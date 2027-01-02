@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { blocksOfRead, type RuleBlock, type TableOf } from '../modules/expedition/placeRules.ts';
 import { leadWords, type RuleTextBlocks } from '../modules/library/ruleText.ts';
 import { StyledWords } from './BookMarks.tsx';
+import { ownLevelRow, YOUR_LEVEL } from './ownLevelRow.ts';
 import './RuleText.css';
 
 /**
@@ -16,13 +17,15 @@ import './RuleText.css';
  * `marked`: a lead-in paragraph is a special case, with the book's red pointer before it (a spell's and a power's pop-up;
  * page 104). `marked="ability"` (#2536; an ability's pop-up): as the open book sets it out, so a lead-in that ends with a
  * colon is a red label with no pointer, and a list has the pointer, with a roll result that starts an item in bold.
+ * `level`: the character's own, whose row in a level table is bold (`ownLevelRow`, #2530).
  * The book's bold, italic and underlined words print as the book has them (#2366).
  * A table wider than its box is a stop for the keyboard (`TableBox`, #1952).
  */
-export function RuleText(props: { blocks: readonly RuleBlock[]; marked?: boolean | 'ability'; className?: string } | { text: RuleTextBlocks; tableOf?: TableOf; className?: string }) {
+export function RuleText(props: { blocks: readonly RuleBlock[]; marked?: boolean | 'ability'; level?: number | undefined; className?: string } | { text: RuleTextBlocks; tableOf?: TableOf; className?: string }) {
   const blocks = 'blocks' in props ? props.blocks : blocksOfRead(props.text, props.tableOf);
   const marked = 'marked' in props && props.marked;
-  return <div className={['rule-text', marked && 'rule-text--marked', props.className].filter(Boolean).join(' ')}>{blocks.map((block, i) => ruleBlock(block, i, marked === 'ability'))}</div>;
+  const level = 'level' in props ? props.level : undefined;
+  return <div className={['rule-text', marked && 'rule-text--marked', props.className].filter(Boolean).join(' ')}>{blocks.map((block, i) => ruleBlock(block, i, marked === 'ability', level))}</div>;
 }
 
 /** What a roll gives, at the start of a list's item: "8 or lower:", "9–17:", "18+:". */
@@ -69,7 +72,7 @@ function TableBox({ title, children }: { title?: string | undefined; children: R
  * One block. A boxed aside (pf-18 `box`; mockup december/01 frame 7b, approved 2026-11-12) is a bordered box inside the
  * text, its title bold and its blocks in the text face; a numbered list keeps its numbers.
  */
-function ruleBlock(block: RuleBlock, i: number, ability = false) {
+function ruleBlock(block: RuleBlock, i: number, ability = false, level?: number) {
   if (block.kind === 'h') return <h4 key={i} className="rule-text__heading">{block.text}</h4>;
   if (block.kind === 'list') {
     const Items = block.numbered ? 'ol' : 'ul';
@@ -85,11 +88,12 @@ function ruleBlock(block: RuleBlock, i: number, ability = false) {
     return (
       <div key={i} className="rule-text__box">
         {block.title && <p className="rule-text__box-title">{block.title}</p>}
-        {block.blocks.map((inner, j) => ruleBlock(inner, j, ability))}
+        {block.blocks.map((inner, j) => ruleBlock(inner, j, ability, level))}
       </div>
     );
   if (block.kind === 'source') return <p key={i} className="rule-text__source">{block.text}</p>;
-  if (block.kind === 'table')
+  if (block.kind === 'table') {
+    const own = ownLevelRow(block, level);
     return (
       <TableBox key={i} title={block.title}>
         <table className={block.byRoll ? 'rule-text__table rule-text__table--by-roll' : 'rule-text__table'}>
@@ -107,10 +111,11 @@ function ruleBlock(block: RuleBlock, i: number, ability = false) {
           )}
           <tbody>
             {block.rows.map((row, j) => (
-              <tr key={j}>
+              <tr key={j} className={j === own ? 'rule-text__own' : undefined}>
                 {row.map((cell, k) => (
                   <td key={k}>
                     <StyledWords>{cell}</StyledWords>
+                    {j === own && k === 0 && <span className="visually-hidden">{YOUR_LEVEL}</span>}
                   </td>
                 ))}
               </tr>
@@ -119,6 +124,7 @@ function ruleBlock(block: RuleBlock, i: number, ability = false) {
         </table>
       </TableBox>
     );
+  }
   if (ability && block.lead.endsWith(':'))
     return (
       <p key={i} className="rule-text__p">

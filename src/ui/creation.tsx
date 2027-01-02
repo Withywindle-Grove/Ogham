@@ -1067,7 +1067,7 @@ function leadIn(name: string): string {
  * small-capitals line, the paragraphs, the labelled lines (a label in the book's label colour, the value on its line;
  * gathered before the lists, ruled with A2), then each list under its sub-heading with bold lead-ins, chips under theirs.
  */
-export function BookBody({ tagline, lead, description, headings, factsFirst = false, onChip, tableOf, links }: { /** The labelled lines stand over the paragraphs: a spell's facts on First spells (#2501). */ factsFirst?: boolean; tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf; links?: BookLinks }) {
+export function BookBody({ tagline, lead, description, headings, factsFirst = false, onChip, tableOf, links, level }: { /** The character's own, for its row in a level table (#2530). */ level?: number | undefined; /** The labelled lines stand over the paragraphs: a spell's facts on First spells (#2501). */ factsFirst?: boolean; tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf; links?: BookLinks }) {
   const isList = (h: EntrySection) => !h.lines && ((h.bullets?.length ?? 0) > 0 || (h.chips?.length ?? 0) > 0);
   const warns = headings.filter((h) => h.warn && h.text);
   const lines = headings.filter((h) => !(h.warn && h.text) && !isList(h));
@@ -1109,7 +1109,7 @@ export function BookBody({ tagline, lead, description, headings, factsFirst = fa
           </p>
         )
       ) : (
-        lead && <BookBlocks text={lead} tableOf={tableOf} links={links} />
+        lead && <BookBlocks text={lead} tableOf={tableOf} links={links} level={level} />
       )}
       {description?.map((paragraph, n) => (
         <p key={n} className="book-paragraph">
@@ -2173,9 +2173,9 @@ export interface ReviewPart {
    * alignment, a trait, each language); `after`: plain words after them (" · level 1"). `sub`: a muted line under the
    * text (cw-11: a row's what-it-is, "Warden's kit" over what it gave, a spell over "From your class"). `fold`: a
    * folded row ("Given · 6 items", a + square), its items one per line once opened. `lead`: bold words before the text
-   * ("Changed:"; "Broken rule:" in the warning colour, with the sign), on the review that the GM sent back (#2501).
+   * ("Changed:"; "Broken rule:" in the warning colour, with the sign), on the review that the GM sent back (#2501); `quiet`: muted words, not bold ("Picked:"; #2644).
    */
-  lines: { text: string; strong?: boolean; why?: string; values?: ReviewValue[]; joiner?: string; after?: string; sub?: string; fold?: { note?: string; items: string[] }; onChange?: () => void; changeLabel?: string; warn?: string[]; tiles?: ReviewTiles; lead?: { text: string; warn?: boolean; sign?: boolean } }[];
+  lines: { text: string; strong?: boolean; why?: string; values?: ReviewValue[]; joiner?: string; after?: string; sub?: string; fold?: { note?: string; items: string[] }; onChange?: () => void; changeLabel?: string; warn?: string[]; tiles?: ReviewTiles; lead?: { text: string; warn?: boolean; sign?: boolean; quiet?: boolean } }[];
   /** After the title, muted ("given"). */
   note?: string;
   /** Left out where nothing is changed here (Derived values). */
@@ -2269,7 +2269,7 @@ export function ReviewSections({
       <>
         {line.lead && (
           <>
-            <strong className={line.lead.warn ? 'creation-review__lead--warn' : undefined}>
+            <strong className={line.lead.quiet ? 'creation-review__lead--quiet' : line.lead.warn ? 'creation-review__lead--warn' : undefined}>
               {line.lead.sign && <WarningSign />}
               {line.lead.text}
             </strong>{' '}

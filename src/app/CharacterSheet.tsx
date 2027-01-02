@@ -1,7 +1,7 @@
 import { classAsCast } from "../modules/characters/spellListPick.ts";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTabState } from "../ui/tabShown.ts";
-import { alwaysLines } from "../modules/characters/attackBonuses.ts";
+import { scoreWorking } from "../modules/characters/scoreBonuses.ts";
 import {
   loadCharacterSheet,
   type SheetCharacter,
@@ -23,6 +23,7 @@ import { readExpertise } from "../modules/characters/expertise.ts";
 import { HpInPlace } from "./HpInPlace.tsx";
 import { BonusHpTake, takeableAt, withBonusTake } from "./BonusHpTake.tsx";
 import { PortraitTap } from "./PortraitSheet.tsx";
+import { AttackSheet } from "./AttackSheet.tsx";
 import { SheetEdit } from "./SheetEdit.tsx";
 import type { SheetEditing } from "./playerPage/EditBook.tsx";
 import {
@@ -61,7 +62,8 @@ import { Portrait } from "./Portrait.tsx";
 import { registry } from "./services.ts";
 import { TopRow } from "./TopRow.tsx";
 import "./CharacterSheet.css";
-import { useLogVersion } from "./campaignLog.tsx";
+import { useLevelVersion, useLogVersion } from "./campaignLog.tsx";
+import { useEarlierRolls } from "./playerPage/EarlierRolls.tsx";
 import type { CharacterPlay, LimitedAbility } from "../modules/characters/playState.ts";
 import type { InventoryLine } from "../modules/inventory/inventory.ts";
 import type { TreasureSwitch } from "../modules/inventory/treasureSwitch.ts";
@@ -89,7 +91,6 @@ import {
   raceAsPlayed,
 } from "../modules/characters/creation.ts";
 import {
-  explainAttack,
   explainLevel,
   skillRollOf,
 } from "../modules/characters/explain.ts";
@@ -139,6 +140,7 @@ import {
   skillsOf,
   type Skill,
   type WornGear,
+  attackIsBonus,
 } from "../modules/characters/play.ts";
 import {
   acTileCaption,
@@ -147,7 +149,6 @@ import {
 } from "../modules/characters/sheetCombat.ts";
 import {
   columnWords,
-  modifierEffects,
 } from "../modules/characters/creationSteps.ts";
 import { movementOf, withCommas } from "../modules/characters/movement.ts";
 import {
@@ -193,7 +194,8 @@ import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
 import { magicSummary } from "../modules/characters/sheetSummaries.ts";
 import { acStyleOf, attackStyleOption, titleOf } from "./fromSetting.ts";
-import { classLiteracyAt, literacyFollowsRules, ownLiteracyWords } from "../modules/characters/literacy.ts";
+import { classLiteracyAt, ownLiteracyWords } from "../modules/characters/literacy.ts";
+import { typedFigureOf } from "../modules/characters/savedFigures.ts";
 import { isTypedOverFill, withTyped } from "../modules/characters/typedFigures.ts";
 import { tappedButton, useRefusal } from "../ui/refusal.tsx";
 import {
@@ -499,6 +501,8 @@ export interface StoredSheet {
   purse?: Coins | null;
   /** Reads the store again (after a change made here). */
   retry: () => void;
+  /** Shows what was just saved of the sheet, until a read sent after the save answers (#2778). */
+  show: (saved: Partial<SheetCharacter>) => void;
 }
 
 // The full character sheet, for its owner (from the menu, on its own page) or the GM
@@ -775,6 +779,11 @@ export function CharacterSheet({
     character !== "error" &&
     !character.archived &&
     (gm || character.ownerUserId === user.id);
+  // The rolls still to make for levels already passed: To finish lists them (2027-01-01).
+  const levelVersion = useLevelVersion();
+  // The sheet's own row may lack the book; the rolls' reader names it.
+  const rolling = useMemo(() => (canEdit && sheetOf ? { ...sheetOf, spellBook: sheetOf.spellBook } : null), [canEdit, sheetOf]);
+  const earlierRolls = useEarlierRolls({ db, user, setting, character: rolling, version: `${levelVersion}:${version}` });
 
   // Clear in AC's pop-up (ruled 2026-10-29): the worked-out AC comes back, with Undo.
   // Table 92-T: AC shows the worked-out figure again, so no toast (a result the screen shows; Undo in the log,
@@ -1045,14 +1054,23 @@ export function CharacterSheet({
       expertise={sheetOf.expertise}
       campaignFields={campaignFields}
       spellBook={sheetOf.spellBook}
-      onSaved={() => setVersion((v) => v + 1)}
+      earlier={earlierRolls}
+      onSaved={(saved) => {
+        // What was saved shows at once: a read of the whole sheet takes seconds on a slow line (#2778).
+        if (!saved) setVersion((v) => v + 1);
+        else if (stored) stored.show(saved);
+        else
+          setCharacter((was) =>
+            was === null || was === "error" ? was : { ...was, ...saved },
+          );
+      }}
       notice={!!host}
     />
   );
 
   // "To finish" in the notices box while it has a step (row C1, tfn-2): the card itself, whose rows open the steps.
   const finishNotice: SheetNotice[] =
-    finishCard && finishSteps({ creation: sheetOf.creation, classRef: sheetOf.classRef, raceRef: sheetOf.raceRef, fieldDefs, setting, level: sheetOf.level, weaponSkills: sheetOf.weaponSkills, expertise: sheetOf.expertise, fields: sheetOf.fields, campaignFields, spellBook: sheetOf.spellBook }).length > 0
+    finishCard && finishSteps({ creation: sheetOf.creation, classRef: sheetOf.classRef, raceRef: sheetOf.raceRef, fieldDefs, setting, level: sheetOf.level, weaponSkills: sheetOf.weaponSkills, expertise: sheetOf.expertise, fields: sheetOf.fields, campaignFields, spellBook: sheetOf.spellBook, approved: sheetOf.approval === "approved", earlier: earlierRolls.rows }).length > 0
       ? [{ key: "to-finish", title: "To finish", body: finishCard }]
       : [];
 
@@ -1456,7 +1474,6 @@ function SheetView({
   const typedValues: Record<string, unknown> = isPlainRecord(character.fields)
     ? character.fields
     : {};
-  const typedAttack = attackField ? typedValues[attackField.key] : undefined;
   const short = (k: string) => abilityName(k).short;
   const attack = attackFigures({
     filled: figures.filled,
@@ -1464,15 +1481,15 @@ function SheetView({
     rulesSets,
     chosenStyle: setting ? acStyleOf(setting) : null,
     fieldLabel: attackField ? shortLabel(attackField.label) : null,
-    typed:
-      typeof typedAttack === "string" || typeof typedAttack === "number"
-        ? String(typedAttack)
-        : null,
+    typed: typedFigureOf(attackField, character.fields, figures.byRules),
     shortName: short,
     klassName: className,
     level: character.level,
     styleOption: setting ? attackStyleOption(setting) : null,
     bonuses: figures.bonuses,
+    isBonus: attackIsBonus(figures.klass, character.level, figures.acDirectionStated),
+    longName: (k) => abilityName(k).long,
+    itemName: (id) => entryByRef(setting?.all, "item", id)?.name ?? null,
   });
   const attackLabel = attack.label;
   const attackValue = attack.value ?? "—";
@@ -1480,13 +1497,6 @@ function SheetView({
     "explain:ac": {
       title: "Armour class",
       lines: acLines(acTyped, acWorked, acOverride),
-    },
-    "explain:attack": {
-      title: attack.value ? `${attackLabel} ${attack.value}` : attackLabel,
-      lines:
-        attack.rows.length > 0
-          ? []
-          : [...explainAttack(explaining, attackLabel), ...(typeof figures.filled.attack === "number" ? alwaysLines(figures.bonuses) : [])],
     },
     "explain:level": { title: "Level", lines: explainLevel(explaining) },
   };
@@ -1539,10 +1549,10 @@ function SheetView({
     if (!f.fill?.trim()) continue;
     const own = typedValues[f.key];
     // A save, a skill or the title counts as typed only with its mark (#1846): with none, creation filled it.
-    // So does the literacy of a class with one of its own (#2594).
+    // So does the literacy of a class with one of its own (#2594), and the attack and the hit dice (#2629).
     const handWritten = isTypedOverFill(f.fill)
       ? figures.typed[f.fill.trim()] !== undefined
-      : own !== undefined && own !== null && own !== "" && !literacyFollowsRules(f, own, character.editedFields ?? [], figures.klass, rulesSets);
+      : own !== undefined && own !== null && own !== "" && !figures.byRules.has(f.key);
     explained[`figure:${f.key}`] = {
       title: f.label,
       lines: [
@@ -2609,43 +2619,18 @@ function SheetView({
     return figureSourceOf(setting, fill, character.classRef);
   };
   const breakdown = (key: string) => {
-    if (key === "explain:attack" && attack.rows.length > 0) {
-      // Attack's breakdown (sr-8): the class figure, melee and missile, the to-hit row under descending AC.
-      return (
-        <BreakdownSheet
-          title={attackLabel}
-          figure={attackValue}
-          figureHead
-          rows={attack.rows.map((r) => ({
-            label: commas(r.label),
-            value: r.value,
-          }))}
-          toHit={attack.toHit}
-          {...(attack.ending ? { ending: commas(attack.ending) } : {})}
-          source={figureSource(key)}
-          onClose={() => setOpen(null)}
-        />
-      );
-    }
+    if (key === "explain:attack") return <AttackSheet attack={attack} figure={attackValue} explaining={explaining} source={figureSource(key)} onClose={() => setOpen(null)} />;
     if (explained[key]) {
-      // Armour class and attack are figure sheets: the number in the head (the Figure head), so the title is the name
+      // Armour class is a figure sheet, as attack is (AttackSheet.tsx): the number in the head (the Figure head), so the title is the name
       // alone. A figure that is not a roll (Level, the Experience bonus, a movement speed, a field's figure, the title)
       // is not repeated: its pop-up starts with its sentence, "Level 2 Warden." (tfb-3, 2026-11-19; plan
       // test-feedback-2026-11-19 row C4; mockup december/26 frame M2e).
-      const figure =
-        key === "explain:ac"
-          ? acValue
-          : key === "explain:attack"
-            ? attackValue
-            : undefined;
-      const figureHead = key === "explain:ac" || key === "explain:attack";
-      const title =
-        key === "explain:attack" ? attackLabel : explained[key].title;
+      const figure = key === "explain:ac" ? acValue : undefined;
       return (
         <BreakdownSheet
-          title={title}
+          title={explained[key].title}
           figure={figure}
-          figureHead={figureHead}
+          figureHead={key === "explain:ac"}
           {...(key === titleKey && titleRows ? { rows: titleRows } : { lines: explained[key].lines.map(commas) })}
           source={figureSource(key)}
           onClose={() => setOpen(null)}
@@ -2676,27 +2661,30 @@ function SheetView({
       );
     }
     // A score (sv-2a; plan dec-player-figure-sheet piece 2, mockup 14 frame P7b): under "Modifiers", each thing its row
-    // changes, once, with what it gives, one that gives nothing still listed ("Open doors: no change."); then, with no
+    // changes, once, with what it gives, one that gives nothing still listed ("Open doors", "no change"), then what holds only at times (scoreBonuses.ts, #2600); then, with no
     // heading, the setting's words on the ability (its blurb, its note). What it affects ("Melee, doors") would name
     // the effects twice, so it shows only where the setting has no modifier table for the score.
     const blurb = abilityBlurb(rulesSets, key);
     const row = figures.filled[`abilityModifiers.${key}`];
     const score = scores[key];
     const ownLiteracy = classLiteracyAt(figures.klass, character.level);
-    const effects = modifierEffects(
+    const sheet = scoreWorking({
       rulesSets,
       key,
-      typeof score === "number" ? score : null,
+      name: abilityName(key).long,
+      score: typeof score === "number" ? score : null,
       row,
-      ownLiteracy === null
-        ? {}
-        : {
-            literacy: `${ownLiteracy}, ${ownLiteracyWords(figures.className, character.level)}`,
-          },
-    );
-    const affects = effects.length === 0 ? captionOf(key) : undefined;
+      own:
+        ownLiteracy === null
+          ? {}
+          : {
+              literacy: { gives: ownLiteracy, from: ownLiteracyWords(figures.className, character.level) },
+            },
+      bonuses: figures.bonuses,
+    });
+    const affects = sheet.counted.length === 0 ? captionOf(key) : undefined;
     const others =
-      effects.length === 0 && row === undefined
+      sheet.counted.length === 0 && row === undefined
         ? filledRows.filter((r) => r.label === key).map((r) => r.value)
         : [];
     const rule = withoutRepeats([
@@ -2724,7 +2712,8 @@ function SheetView({
         title={abilityName(key).long}
         figure={scoreValue(key)}
         figureHead
-        modifiers={effects.map(commas)}
+        working={sheet.counted.map((r) => ({ words: r.words, number: commas(r.number) }))}
+        atTimes={sheet.atTimes}
         rule={rule.map(commas)}
         source={scoreSource}
         onClose={() => setOpen(null)}
@@ -2856,6 +2845,7 @@ function SheetView({
               entry={book.entry}
               headings={entryHeadings(book.entry, true, { onAsk: () => setAskingBonus({ entry: book.entry, inBook: true }), onClose: () => undefined })}
               later={book.later}
+              level={character.level}
               db={linksFrom.db}
               campaignId={linksFrom.campaignId}
               tableOf={setting ? tablesOf(setting.all, book.entry.packId ?? null) : undefined}

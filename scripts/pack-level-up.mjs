@@ -3,12 +3,12 @@
 // `xp.excess`, `xp.maxOneLevelPerSession`, `levelUp.gates` (and the older `levelUp.when`, mapped), a person's
 // `mentor`, the roll a class makes at each level (`spellcasting.runeRoll`) and its languages (`languagesAtLevels`;
 // #2569), an ability's own `byLevel`, a trait list's `atLevels` without classes
-// or with no field to ask or keep it (pack-trait-asks.mjs, #2610), and a progression row's `hpGain`.
+// or with no field to ask or keep it (pack-trait-asks.mjs, #2610), and a progression row's `hpGain` and `challenge`.
 // Every field is optional: these are notes, never refusals. The shapes are read with the app's own reader
 // (src/modules/library/levelUpRules.ts), so the checker and the app agree on what is read.
 //
 // Used by scripts/pack-format.mjs; tested in scripts/pack-level-up.test.mjs with invented packs.
-import { CORE_XP_SOURCES, GATE_KINDS, XP_EXCESS, abilityLevelsOf, hpGainOf, languageLevelsOf, mentorOf, readGate } from '../src/modules/library/levelUpRules.ts';
+import { CORE_XP_SOURCES, GATE_KINDS, XP_EXCESS, abilityLevelsOf, challengeAt, hpGainOf, languageLevelsOf, mentorOf, readGate } from '../src/modules/library/levelUpRules.ts';
 import { traitAskNotes } from './pack-trait-asks.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -138,20 +138,21 @@ function mentorNotes(file) {
   return notes;
 }
 
-/** An ability's own `byLevel` table (the pack check, gap 7): each row a whole level, so the preview can say Changed. */
+/** An ability's own `byLevel` table, and a power's (a spell's, #2641): each row a whole level, so the preview can say Changed. */
 function abilityByLevelNotes(file) {
   const notes = [];
-  for (const part of ['classes', 'races']) {
+  for (const part of ['classes', 'races', 'spells']) {
     for (const entry of entriesOf(file, part)) {
-      for (const ability of (Array.isArray(entry.abilities) ? entry.abilities : []).filter(isObject)) {
+      for (const ability of part === 'spells' ? [entry] : (Array.isArray(entry.abilities) ? entry.abilities : []).filter(isObject)) {
         if (ability.byLevel === undefined) continue;
-        const at = `${part}: "${label(entry)}", ability "${ability.name ?? ability.id ?? '?'}"`;
+        const at = part === 'spells' ? `spells: "${label(entry)}"` : `${part}: "${label(entry)}", ability "${ability.name ?? ability.id ?? '?'}"`;
         const rows = Array.isArray(ability.byLevel) ? ability.byLevel : null;
         if (!rows || rows.length === 0 || rows.some((row) => !isObject(row) || !Number.isInteger(row.level) || row.level < 1)) {
           notes.push(`${at}: byLevel should be a list of rows, each with a whole level of 1 or more ([{ "level": 1, … }, { "level": 5, … }]); a row without one isn't read at level-up.`);
         } else if (abilityLevelsOf(ability).changesAt.length === 0 && rows.length > 1) {
           notes.push(`${at}: byLevel's rows all share one level; level-up shows no change.`);
         }
+        for (const row of (rows ?? []).filter((r) => isObject(r) && r.note !== undefined && !isText(r.note))) notes.push(`${at}: byLevel, level ${row.level ?? '?'}: note should be the new words of that level; it isn't shown.`);
       }
     }
   }
@@ -232,6 +233,15 @@ function hpGainNotes(file) {
   return notes;
 }
 
+/** The challenge a progression row asks for (`challenge`, #2641): words, on a row with a whole level. */
+function challengeNotes(file) {
+  return entriesOf(file, 'classes').flatMap((klass) =>
+    (Array.isArray(klass.progression) ? klass.progression : [])
+      .filter((row) => isObject(row) && row.challenge !== undefined && (!isText(row.challenge) || challengeAt(klass, row.level) === null))
+      .map((row) => `classes: "${label(klass)}": level ${row.level ?? '?'} challenge should be the book's words on what must be won for that level; none is shown.`),
+  );
+}
+
 /** Every level-up note of one pack file. */
 export function levelUpNotes(file) {
   if (!isObject(file)) return [];
@@ -240,5 +250,5 @@ export function levelUpNotes(file) {
     const where = `rulesSets: "${label(rules)}"`;
     notes.push(...xpNotes(where, rules.xp), ...gateNotes(where, rules.levelUp));
   }
-  return [...notes, ...mentorNotes(file), ...abilityByLevelNotes(file), ...runeRollNotes(file), ...languageLevelNotes(file), ...traitLevelNotes(file), ...traitAskNotes(file), ...hpGainNotes(file)];
+  return [...notes, ...mentorNotes(file), ...abilityByLevelNotes(file), ...runeRollNotes(file), ...languageLevelNotes(file), ...traitLevelNotes(file), ...traitAskNotes(file), ...hpGainNotes(file), ...challengeNotes(file)];
 }

@@ -138,7 +138,7 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     // The first line after the time it took (S19, T11); the row of choices (#2322) with neither side lit, neither the accent.
     const line = question(summary).parentElement!;
     expect(line.previousElementSibling?.className).toContain('end-card__took');
-    expect(question(summary).className).toBe('button-row');
+    expect(question(summary).className).toBe('button-row button-row--choice');
     for (const name of ['Yes', 'No']) {
       const button = within(question(summary)).getByRole('button', { name });
       expect(button.className).not.toContain('button-primary');

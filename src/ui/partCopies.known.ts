@@ -29,8 +29,6 @@ export const KNOWN_COPIES: ListedCopy[] = [
   { file: '/src/app/PlayerScreen.css', kind: 'line', selector: '.ability-row' },
   { file: '/src/app/PurseSheet.css', kind: 'line', selector: '.purse-sheet__row' },
   { file: '/src/app/SceneExplore.css', kind: 'line', selector: '.scene-card__line' },
-  { file: '/src/app/SceneTime.css', kind: 'line', selector: '.depart-pick__group .depart-pick__group .depart-pick__head--area' },
-  { file: '/src/app/SceneTime.css', kind: 'line', selector: '.depart-pick__row' },
   { file: '/src/app/StatBlock.css', kind: 'line', selector: '.stat-block__rule' },
   { file: '/src/app/SwitchedOffFlag.css', kind: 'line', selector: '.switched-off__row' },
   { file: '/src/app/SwitchedOffFlag.css', kind: 'line', selector: '.switched-off--top .switched-off__row' },

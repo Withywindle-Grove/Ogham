@@ -1,4 +1,4 @@
-// Two groups of one creature met at one place (#2096, #2010; docs/07 §2, `contents`): what an encounter keeps of them, and
+// Two groups of one creature met at one place, one of them only by chance (#2096, #2010, #2446; docs/07 §2, `contents`): what an encounter keeps of them, and
 // that no player reads their marks, their numbers or their hit points (hard rule 5). Invented names.
 import { expect } from 'vitest';
 import { metCardParts } from '../../app/placeMeet.ts';
@@ -23,14 +23,14 @@ const REEDS = {
   type: 'location',
   contents: [
     { id: 'lurkers-by-day-7q', statBlockId: LURKER.id, count: 1, hp: DAY_HP },
-    { id: 'lurkers-by-night-7q', statBlockId: LURKER.id, count: 2, hp: NIGHT_HP },
+    { id: 'lurkers-by-night-7q', statBlockId: LURKER.id, count: 2, hp: NIGHT_HP, ifMet: true },
   ],
   gm: { text: { blocks: [{ title: 'By night', box: [{ p: 'Lurkers rise.' }], tap: { fight: ['lurkers-by-night-7q'] } }] } },
 };
 
 export const scenarios: Scenario[] = [
   {
-    says: 'an encounter with two groups of one creature keeps both, each with its number and its hit points; the other side goes by the creature’s name, its XP is one row with the sum, and no player reads a group’s mark or its hit points',
+    says: 'an encounter with two groups of one creature keeps both, each with its number and its hit points; the other side goes by the creature’s name, its XP is one row with the sum, and no player reads a group’s mark, its hit points or that it is met only by chance',
     mirrors: { rule: 'public.meet_encounter in supabase/migrations/20261226021622_fight_2074_multiplied_count.sql, and the policies of public.waiting_encounters', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
     async run(ctx) {
       const campaign = await ctx.build.campaign({ mode: 'adventure' });
@@ -58,7 +58,7 @@ export const scenarios: Scenario[] = [
       expect(answer.otherName, ctx.side).toBe('Lurkers');
       expect(foesXpRows(met.pieces!.map((p) => ({ id: p.statBlockId!, name: LURKER.name, count: p.count, data: LURKER }))).map((r) => [r.id, r.count])).toEqual([[LURKER.id, 3]]);
 
-      const secrets = ['lurkers-by-day-7q', 'lurkers-by-night-7q', String(DAY_HP), String(NIGHT_HP)];
+      const secrets = ['lurkers-by-day-7q', 'lurkers-by-night-7q', String(DAY_HP), String(NIGHT_HP), 'ifMet'];
       const everything = async (who: 'gm' | 'playerA' | 'outsider') =>
         readText(
           await ctx.read(who, async (db) => {

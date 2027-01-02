@@ -18,7 +18,7 @@ import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { mapsForPlace, readStoredMap, type MapPin, type PackMap } from '../library/packMaps.ts';
 import { loadMapCopyName, MAP_NOT_SAVED_WORDS } from './placeMapName.ts';
 import { levelTile, type LevelTile } from './levelTile.ts';
-import type { Place } from './placePlay.ts';
+import { readsAs, type Place } from './placePlay.ts';
 import { setMapSentence, shareMapSentence } from './placeLog.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
@@ -341,8 +341,8 @@ export interface PlayersMap {
  * The maps a player reads, by group (public.map_for_players; plan dec-9-the-players-scene P5, Francis's yes "1a",
  * 2026-11-22): only a copy whose eye is open, of the last place shown to one of their groups; null when it can't be read.
  */
-export async function loadPlayersMaps(db: Db, campaignId: string): Promise<Map<number, PlayersMap> | null> {
-  const { data, error } = await db.rpc('map_for_players', { campaign: campaignId });
+export async function loadPlayersMaps(db: Db, campaignId: string, asPlayer?: string): Promise<Map<number, PlayersMap> | null> {
+  const { data, error } = await db.rpc('map_for_players', readsAs(campaignId, asPlayer));
   if (error) return null;
   return readPlayersMaps(data ?? []);
 }

@@ -10,6 +10,7 @@ import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type Cu
 import type { Json } from '../../core/database.types.ts';
 import { taggedDb } from '../../core/eventTags.ts';
 import type { Db } from '../../core/supabase.ts';
+import { writeGround, type GroundEntered } from './hexGround.ts';
 import { closeWaitingAsks } from './moveOnAsks.ts';
 import { placeFromPack, type PackPlaceEntry } from './placeFromPack.ts';
 import type { Place } from './placePlay.ts';
@@ -59,6 +60,8 @@ export interface MoveOnInput {
    * party is answered No by the move either way (closeWaitingAsks).
    */
   ask?: string | null;
+  /** The ground of another hex the move enters (#2808), stored on the party's travel row in the same request. */
+  ground?: GroundEntered | null;
 }
 
 /** Move on's answer: the new visit's row id, how many pieces came back shown (0: a first visit), and the clock. */
@@ -156,6 +159,8 @@ export const moveOn = defineCommand({
     meta?.landed?.();
     const closing = await closeWaitingAsks(db, input.campaignId, PARTY, input.ask ?? null);
     if (closing) return failed(`The party moved, but the caller's ask to move on couldn't be closed: ${closing.message}`);
+    const ground = input.ground ? await writeGround(db, input.campaignId, PARTY, input.ground) : null;
+    if (ground) return failed(`The party moved, but the terrain it is in couldn't be saved: ${ground.message}`);
     return ok({ id: String(visit.id ?? ''), placeId: to.value, backShown: typeof made!.back_shown === 'number' ? made!.back_shown : 0, clock: toClock(clock) });
   }),
 });

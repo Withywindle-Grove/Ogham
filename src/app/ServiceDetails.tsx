@@ -7,6 +7,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import type { ServiceRow } from '../modules/requests/townServices.ts';
 import { Dialog } from '../ui/Dialog.tsx';
+import { acStyleOf } from './fromSetting.ts';
 import { ItemFieldLines } from './ItemFields.tsx';
 import { LinkedNote } from './LinkedNote.tsx';
 import type { LinkDetails } from './placeLinesAtHand.ts';
@@ -18,7 +19,7 @@ export type ServiceWords = Pick<ServiceRow, 'name' | 'per' | 'ask' | 'note' | 'i
 export function ServiceDetails({ row, setting, links, children, foot, onClose }: { row: ServiceWords; setting: CampaignSetting; links: LinkDetails | null; /** After the line's words: an ask's own, and its state. */ children?: ReactNode; /** The buttons; left out for the GM. */ foot?: ReactNode; onClose: () => void }) {
   const item = entryByRef(setting.items, 'item', row.item);
   // The price stands on the button (std-18), so the book's own cost of the item is left out.
-  const fields = item && itemFields(item, { rulesSets: setting.rulesSets, cost: '' });
+  const fields = item && itemFields(item, { rulesSets: setting.rulesSets, acStyle: acStyleOf(setting), cost: '' });
   return (
     <Dialog label={row.name} onClose={onClose}>
       <div className="service-details">

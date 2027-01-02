@@ -22,6 +22,8 @@ export interface RestLimits {
    * anew; one still in memory stays ready. Absent: every spell comes back.
    */
   lost?: (spell: string) => boolean;
+  /** The spells that the patron's own take the place of (`swappedOut`): no rest brings one back, chosen or not (pcp-6). */
+  replaced?: ReadonlySet<string>;
 }
 
 /** A list cut to the penalty's counts: at each cut level its first `count` entries, in the list's order; others kept. */
@@ -53,10 +55,12 @@ export function stillInMemory(play: Pick<CharacterPlay, 'prepared' | 'spellsCast
  * first; those in memory keep the places left at their level (`slots`), the ones the choice names before the others.
  */
 export function afterRest(
-  play: Pick<CharacterPlay, 'prepared' | 'chosen'> & Partial<Pick<CharacterPlay, 'spellsCast'>>,
+  before: Pick<CharacterPlay, 'prepared' | 'chosen'> & Partial<Pick<CharacterPlay, 'spellsCast'>>,
   limits: RestLimits = {},
   slots: readonly number[] = [],
 ): Pick<CharacterPlay, 'prepared' | 'chosen' | 'spellsCast'> {
+  const kept = (list: readonly PreparedSpell[]) => list.filter((p) => !limits.replaced?.has(p.spell));
+  const play = { ...before, prepared: kept(before.prepared), chosen: before.chosen && kept(before.chosen) };
   const cut = limits.cut ?? [];
   const lost = limits.lost ?? (() => false);
   const inMemory = stillInMemory({ prepared: play.prepared, spellsCast: play.spellsCast ?? {} }).filter((p) => lost(p.spell));

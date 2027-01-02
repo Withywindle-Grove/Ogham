@@ -161,3 +161,4 @@ One line each, added when a review flags the same mistake twice (`REVIEW.md`, Fe
 - A GM's read that decides what players are sent reads entries with `hidden: true`: without it a mark the pack keeps for the GM reads as missing, and a secret way as an open one (flagged twice: #1785).
 - A new pack field goes into the skill's role file, the list in `roles/reviewer.md` and the list in `SKILL.md` together (flagged twice: #1795, #1943).
 - When a part is moved, renamed or deleted, search the whole of `docs/06-screens-and-design.md` for its old name, not only its own row: other rows' Code columns name it too (flagged twice: PR 2023).
+- When a rule of a shared part changes, search every test's comments in `src` and `tests` for the old rule's words, also in files the change does not touch (flagged three times: PR 2761).
