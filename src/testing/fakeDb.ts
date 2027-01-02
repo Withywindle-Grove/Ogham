@@ -1887,10 +1887,10 @@ export function createFakeDb(): FakeWorld {
     found_company: ({ actor, company_name, cofounders }) => {
       const founder = tables.actors.find((a) => a.id === actor);
       if (!mayActFor(founder)) return refused("You can't found a company for that character.");
-      if (!companiesOnIn(founder!.campaign_id)) return { data: null, error: { message: 'Companies are switched off in this campaign.' } };
-      if (founder!.company_id) return { data: null, error: { message: 'That character is already in a company.' } };
+      if (!companiesOnIn(founder!.campaign_id)) return { data: null, error: { message: 'Parties are switched off in this campaign.' } };
+      if (founder!.company_id) return { data: null, error: { message: 'That character is already in a party.' } };
       const name = String(company_name ?? '').trim();
-      if (!name) return { data: null, error: { message: 'Give the company a name.' } };
+      if (!name) return { data: null, error: { message: 'Give the party a name.' } };
       const id = `company-${tables.companies.length + 1}`;
       tables.companies.push({ id, campaign_id: founder!.campaign_id, name, founder_ids: [founder!.id] });
       joinCompany(founder!, id);
@@ -1903,9 +1903,9 @@ export function createFakeDb(): FakeWorld {
     ask_or_invite: ({ company, actor, ask }) => {
       const co = tables.companies.find((c) => c.id === company);
       const target = tables.actors.find((a) => a.id === actor);
-      if (!co || !target || co.campaign_id !== target.campaign_id || !isMemberOf(co.campaign_id)) return { data: null, error: { message: "That company or character isn't here." } };
-      if (!companiesOnIn(co.campaign_id)) return { data: null, error: { message: 'Companies are switched off in this campaign.' } };
-      if (target.company_id) return { data: null, error: { message: 'That character is already in a company.' } };
+      if (!co || !target || co.campaign_id !== target.campaign_id || !isMemberOf(co.campaign_id)) return { data: null, error: { message: "That party or character isn't here." } };
+      if (!companiesOnIn(co.campaign_id)) return { data: null, error: { message: 'Parties are switched off in this campaign.' } };
+      if (target.company_id) return { data: null, error: { message: 'That character is already in a party.' } };
       if (ask ? !mayActFor(target) : !(isGmOf(co.campaign_id) || memberOf(co.id))) return refused('Not yours to do.');
       return { data: invite(co.campaign_id, String(co.id), String(target.id), ask ? 'ask' : 'invite'), error: null };
     },
@@ -1917,7 +1917,7 @@ export function createFakeDb(): FakeWorld {
       if (!mine) return refused("That isn't yours to answer.");
       inv.status = accept ? 'accepted' : 'declined';
       if (accept && target) {
-        if (target.company_id) return { data: null, error: { message: 'That character is already in a company.' } };
+        if (target.company_id) return { data: null, error: { message: 'That character is already in a party.' } };
         joinCompany(target, String(inv.company_id));
         if (inv.kind === 'cofounder') {
           const co = tables.companies.find((c) => c.id === inv.company_id);

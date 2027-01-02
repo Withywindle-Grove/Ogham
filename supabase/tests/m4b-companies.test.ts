@@ -6,6 +6,8 @@ import { answerInvitation, askToJoin, foundCompany } from '../../src/core/campai
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
+import { runSql } from './sqlQuery.mjs';
+import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -65,5 +67,46 @@ describe('companies run by the players', () => {
     const late = await freeCharacter(world.playerA, 'Late');
     expect((await as(world.playerA, foundCompany, { campaignId: world.campaignId, character: { id: late, ownerUserId: world.playerA.id }, name: 'Too Late' })).ok).toBe(false);
     await world.admin.from('campaigns').update({ settings: row!.settings }).eq('id', world.campaignId);
+  });
+
+  // Purpose (#1260): a person who gets past the app's own check reads "party" in the database's refusals, never "company".
+  it('each refusal a person can meet says "party"', async () => {
+    const message = async (call: PromiseLike<{ error: { message: string } | null }>) => (await call).error?.message;
+    const found = (actor: string, name = 'The Tide Bells') => message(world.playerA.db.rpc('found_company', { actor, company_name: name }));
+    const ask = (person: Person, company: string, actor: string, asks: boolean) => message(person.db.rpc('ask_or_invite', { company, actor, ask: asks }));
+    const wick = await freeCharacter(world.playerA, 'Wick');
+    const sedge = await freeCharacter(world.playerB, 'Sedge');
+    expect(await found(sedge)).toBe("You can't found a party for that character.");
+    expect(await found(wick, ' ')).toBe('Give the party a name.');
+    expect(await found(wick)).toBeUndefined();
+    expect(await found(wick)).toBe('That character is already in a party.');
+    const theirs = (await companyOf(wick))!;
+    expect(await ask(world.playerA, theirs, wick, true)).toBe('That character is already in a party.');
+    expect(await ask(world.playerB, theirs, sedge, false)).toBe("Only the party's members invite.");
+    expect(await ask(world.playerB, crypto.randomUUID(), sedge, true)).toBe("That party or character isn't here.");
+    expect(await message(world.playerA.db.from('actors').update({ company_id: null }).eq('id', wick))).toBe("Only the GM can change a character's owner, kind or party.");
+    must(await world.admin.from('actors').update({ status: 'archived' }).eq('id', wick).select('id'));
+    expect(await message(world.gm.db.from('actors').update({ company_id: null }).eq('id', wick))).toBe('An archived character keeps its party.');
+    const [row] = must(await world.admin.from('campaigns').select('settings').eq('id', world.campaignId));
+    must(await world.admin.from('campaigns').update({ settings: { ...(row!.settings as object), companies: false } }).eq('id', world.campaignId).select('id'));
+    try {
+      expect(await ask(world.playerB, theirs, sedge, true)).toBe('Parties are switched off in this campaign.');
+    } finally {
+      await world.admin.from('campaigns').update({ settings: row!.settings }).eq('id', world.campaignId);
+    }
+  });
+
+  // Purpose (#1260): no function of the database, one added later included, refuses a person with the word "company".
+  it('no refusal in the database says "company"', () => {
+    const answer = JSON.parse(
+      runSql(
+        sqlTarget(),
+        `select p.proname as name, r.said[1] as said
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+         cross join lateral regexp_matches(p.prosrc, 'raise exception ''((?:[^'']|'''')*)''', 'gi') r(said)
+         where n.nspname in ('public', 'private') and r.said[1] ~* '\\mcompan(y|ies)\\M'`,
+      ),
+    ) as unknown[] | { rows: unknown[] };
+    expect(Array.isArray(answer) ? answer : answer.rows).toEqual([]);
   });
 });

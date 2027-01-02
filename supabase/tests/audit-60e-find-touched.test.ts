@@ -4,7 +4,8 @@
 //   * a find with a thing put inside it stops the Undo, and both stand;
 //   * a find given away and given back stops it too: those changes stand;
 //   * an untouched find still goes, and so does one whose later change was undone;
-//   * a find whose count the clean-up of #1995 hid, with no log line, is untouched; one whose count a GM hid is not.
+//   * a find whose count the clean-up of #1995 hid, with no log line, is untouched; one whose count a GM hid is not;
+//   * a find whose charges a pack Update took off its entry meanwhile is untouched (#2121).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -23,6 +24,7 @@ let world: World;
 let campaignId = '';
 let reed = '';
 let moss = '';
+let pack = '';
 let sackEntry = '';
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
@@ -37,7 +39,7 @@ beforeAll(async () => {
   campaignId = must(await world.admin.from('campaigns').insert({ name: 'The Fen Crossing', created_by: world.gm.id }).select('id').single()).id as string;
   const member = (person: Person, role: 'gm' | 'player') => ({ campaign_id: campaignId, user_id: person.id, base_role: role });
   must(await world.admin.from('members').insert([member(world.gm, 'gm'), member(world.playerA, 'player'), member(world.playerB, 'player')]).select());
-  const pack = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: 'Fen gear' }).select('id').single()).id as string;
+  pack = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: 'Fen gear' }).select('id').single()).id as string;
   sackEntry = must(
     await world.admin
       .from('library_entries')
@@ -57,8 +59,8 @@ afterAll(async () => {
   await tearDownWorld(world);
 }, 60_000);
 
-/** Reed finds one sack in an activity: the run and the sack's line. */
-async function find() {
+/** Reed finds one sack (or one of another entry) in an activity: the run and the find's line. */
+async function find(libraryEntryId = sackEntry) {
   const run = await as(world.playerA, applyActivity, {
     target: { campaignId, group: 1, mine: true, who: 'one', ownersNamed: [world.playerA.id] },
     activity: { id: 'comb-the-bank', name: 'Comb the bank' },
@@ -67,7 +69,7 @@ async function find() {
     rolls: [{ actorId: reed, roll: 4 }],
     outcome: 'worked',
     spend: 1,
-    yield: { item: { libraryEntryId: sackEntry, name: 'Eel-skin sack', category: 'gear', weightCoin: 10, slots: null, stack: 1 }, qty: 1 },
+    yield: { item: { libraryEntryId, name: 'Eel-skin sack', category: 'gear', weightCoin: 10, slots: null, stack: 1 }, qty: 1 },
   });
   const line = must(await world.admin.from('activity_runs').select('yield_line_id').eq('id', run.id).single()).yield_line_id as string;
   return { run: run.id, line };
@@ -150,6 +152,19 @@ describe('undoing an activity whose find was touched (#2006)', () => {
     must(await world.admin.from('inventory_lines').update({ charges_hidden: true }).eq('id', hidden.line).select('id'));
     expect(await undo(hidden.run)).toMatchObject({ ok: false, message: expect.stringContaining('was used or moved') });
     expect(await lineOf(hidden.line)).toHaveLength(1);
+  });
+
+  // Purpose (#2121): an Update that takes the charges off a hidden find's entry keeps them for the GM. Nobody touched the
+  // find, so its Undo still works.
+  it('takes out a find whose charges a pack Update took off its entry', async () => {
+    const data = { id: 'eel-wand', name: 'Wand of the eel run', category: 'gear', appearsAs: 'Wet stick', startsUnidentified: true, weightCoin: 10 };
+    const charges = { initial: '2d7' };
+    const wand = must(await world.admin.from('library_entries').insert({ pack_id: pack, kind: 'item', pack_entry_id: data.id, name: data.name, data: { ...data, charges } }).select('id').single()).id as string;
+    const f = await find(wand);
+    must(await world.admin.from('library_entries').update({ data }).eq('id', wand).select('id'));
+    expect(must(await world.gm.db.from('inventory_line_secrets').select('charges').eq('id', f.line))).toEqual([{ charges }]);
+    expect(await undo(f.run)).toMatchObject({ ok: true });
+    expect(await lineOf(f.line)).toEqual([]);
   });
 
   // Purpose: the refusal says "Undo the later change first", so once that change is undone, the activity's Undo works.

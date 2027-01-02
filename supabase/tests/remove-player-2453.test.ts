@@ -265,7 +265,7 @@ describe('2b. rules that asked who owns or sent a thing', () => {
       expect(await said(cancel(world.playerA, invitation))).toEqual(over);
       expect(await said(answer(world.playerA, invitation))).toEqual(over);
     }
-    const notHere = ['P0001', "That company or character isn't here."];
+    const notHere = ['P0001', "That party or character isn't here."];
     const ask = (company: string, actor: string, asks: boolean) => world.playerA.db.rpc('ask_or_invite', { company, actor, ask: asks });
     // In no company, in one already, their own, and none.
     for (const actor of [crake, t.ash, t.reed, nothing]) {
