@@ -141,6 +141,12 @@ describe('a .fails test whose title is not a plain string', () => {
     expect(refused(LOOP, weak + bag)).toBe(true);
     expect(refused(LOOP, weak.replace('`the load says the suit ${says}`', "'the load'") + bag)).toBe(true);
     expect(refused(bag.replace('it.fails', 'it') + LOOP, weak + FAILING)).toBe(true);
+    expect(refused(bag.replace('it.fails', 'it') + LOOP, weak)).toBe(true);
+    // Under the title of a .fails test that keeps its mark (the second review).
+    expect(refused(FAILING + LOOP, FAILING + weak.replace('`the load says the suit ${says}`', "'counts the lantern'"))).toBe(true);
+    // A changed test that keeps its mark, beside a changed plain one: nothing tells it from a weakened one.
+    const both = bag.replace('it.fails', 'it') + LOOP;
+    expect(refused(both, both.replaceAll('says', 'suit'))).toBe(true);
     // The first step stays free: a new .fails test, and a plain test of any title, beside one that keeps its mark.
     expect(judge(LOOP, LOOP + bag + FAILING)).toEqual([null, null]);
     expect(judge(LOOP, LOOP + bag.replace('it.fails', 'it'))[1]).toBeNull();

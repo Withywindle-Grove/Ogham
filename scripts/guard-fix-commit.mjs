@@ -13,8 +13,9 @@
 // And (#1162) a commit without a source change that leaves a file fewer `.fails` tests and a plain test under a title
 // the last commit does not hold: a `.fails` test renamed and rewritten in one step (dropsFailsForNewTitle).
 // A test whose title is not a plain string (a template, a variable) can't be paired by title. It passes as the second
-// step only when the whole file changes by nothing but dropped `.fails` marks (onlyDropsMarks, #2853); any other commit,
-// tests alone included, that drops its mark is refused (promotesUntitledTest).
+// step only when the whole file changes by nothing but dropped `.fails` marks (onlyDropsMarks, #2853). Any other commit,
+// tests alone included, is refused when such a `.fails` test is changed, unmarked or gone and the file gains a plain
+// test (promotesUntitledTest); a text that can't be read passes in a commit of tests alone, as for a plain title.
 // A test file the commit renames is compared with its text under the old name (#1579).
 // Usage (in the hook): node scripts/guard-fix-commit.mjs. Exit 1 with the message when refused, else 0.
 import { execFileSync } from 'node:child_process';
@@ -85,7 +86,9 @@ export function addsPlainTest(before, after) {
   const now = testsOf(after);
   if (!old || !now) return true;
   for (const [title, count] of now.plain) {
-    const allowed = (old.plain.get(title) ?? 0) + (title === null ? 0 : (old.fails.get(title) ?? 0));
+    // A `.fails` test that keeps its mark makes no room for a plain one of its title (review of PR 2858).
+    const freed = title === null ? 0 : Math.max(0, (old.fails.get(title) ?? 0) - (now.fails.get(title) ?? 0));
+    const allowed = (old.plain.get(title) ?? 0) + freed;
     if (count > allowed) return true;
   }
   return false;
@@ -95,9 +98,9 @@ export function addsPlainTest(before, after) {
  * The title of the first test that `before` holds as `.fails` and `after` holds plain, with any other change to its
  * text: the ruled second step removes `.fails` and changes nothing else in that test (bq-6; retro of the clock-step
  * loop, finding 1: the fix commit of PR 1101 rewrote the test's expectation). Null when none. A test whose title is
- * not a plain string is left to `promotesUntitledTest`, and so is a title whose count changed. `it.fails.each`
- * is not read (guard-tests' TEST_CALL does not match it). '' when either text can't be read for sure: `addsPlainTest` refuses that
- * text when the commit changes src/, and a commit of tests alone goes through, as before.
+ * not a plain string is left to `promotesUntitledTest`; a title whose count changed is left to `addsPlainTest`.
+ * `it.fails.each` is not read (guard-tests' TEST_CALL does not match it). '' when either text can't be read for sure:
+ * `addsPlainTest` refuses that text when the commit changes src/, and a commit of tests alone goes through, as before.
  */
 export function changedPromotedTest(before, after) {
   const was = lf(before);
@@ -175,7 +178,7 @@ function promotesUntitledTest(before, after) {
   const old = untitled(lf(before));
   const now = untitled(lf(after));
   if (!old || !now) return false;
-  // What `some` holds more often than `others` does.
+  // Whether `some` holds a text more often than `others` does.
   const more = (some, others) => {
     const left = [...others];
     return some.some((body) => {
@@ -210,7 +213,7 @@ export function decide({ branch, merging, staged, textsOf }) {
     const changed = changedPromotedTest(before, after);
     if (changed) return `Refused: ${path} removes \`.fails\` from "${changed}" and changes the test.\n${CHANGED_MESSAGE}`;
     if (promotesUntitledTest(before, after)) {
-      return `Refused: ${path} removes \`.fails\` from a test without a plain title and changes the file.\n${UNTITLED_MESSAGE}`;
+      return `Refused: ${path} changes, removes or unmarks a \`.fails\` test without a plain title and adds a plain test.\n${UNTITLED_MESSAGE}`;
     }
   }
   if (!staged.some(isSourceFile)) {
