@@ -4,7 +4,7 @@ loop: maps the app draws (crosshatch), a loop of its own
 rulings: docs/design/rulings/crosshatch-maps-2026-12-22.md (chm-1 to chm-6). Read with them: pts-7 to pts-35 (the dungeon map of the new Scene), dxa-10 (what a move clears)
 intent: docs/intents/2026-12-22-crosshatch-maps.md
 gaps: G-319 (docs/11-modelling-gaps.md)
-mockups: december/98-crosshatch-maps.html, frames 98-1 to 98-5, approved 2026-12-22 (Francis); 98-P1 and 98-P2, approved 2026-12-22 (Claude, phone). The sheet round the map is page 97's (97-G60, 97-P31, 97-H21, 97-Q14)
+mockups: december/98-crosshatch-maps.html, frames 98-1 to 98-5, approved 2026-12-22 (Francis); december/146-when-the-app-draws-a-map.html, 146-1 and 146-2, waits for Francis; 98-P1 and 98-P2, approved 2026-12-22 (Claude, phone). The sheet round the map is page 97's (97-G60, 97-P31, 97-H21, 97-Q14)
 migrations: two, both CM3 (#1862, #1863), on Home One
 order: after the new Scene's dungeon map (#1790 to #1794) and PR 1809 (#1785). CM1 and CM2 can start before them
 parent: #1820
@@ -185,21 +185,30 @@ It starts from the functions as #1790 and #1791 (M10 and M11) leave them.
 
 ### CM6: when a level is drawn
 
-| The level has | Players and GM see |
-|---|---|
-| `draw: true` and complete squares | The drawn map |
-| `draw: true` and squares that are not complete | The GM sees the source map; the players' map waits and shows no picture. The checker has noted it |
-| No picture, complete squares | The drawn map |
-| A picture that does not fit, complete squares | The drawn map |
-| A blurry picture, and complete squares | The drawn map |
-| Any other picture | The source map, as today |
+Each side has its own answer. The rows are tried in this order (`levelGrounds` and `levelSources`, `src/modules/expedition/levelPictures.ts`). "Complete" is CM1's word. "A map file kept" is one that the GM picked and the campaign holds.
 
-- The rows are tried in this order.
-- **Blurry:** fewer than 40 picture points a square in the picture as the app keeps it. A picture that the app itself made smaller does not count as blurry: the app cuts every map to 2,400 points on its longest side, so each level wider than 60 squares would fail (reading 2).
-- **Does not fit:** the file's columns or rows are not the pack's, or the grid does not start at the picture's corner.
-- **A file added to a level that stays drawn** (it is blurry or does not fit, and the squares are complete) does not replace the grid, so the party's explored part stays.
-- The choice is made from stored data each time the GM's device reads the level. So it holds for levels that were added before this loop, and a later change of the number 40 needs no migration.
-- **From a map file's walls: left out** (Francis, 2026-12-22 23:29 UTC, a card; #1866): no map file of today is blurry. It gets a ticket when one is. A blurry level with no complete squares keeps its source map.
+| # | The level has | The GM sees | The players see |
+|---|---|---|---|
+| 1 | `draw: true`, complete squares, no map file kept | The drawn map | The drawn map |
+| 2 | `draw: true`, and squares that are not complete or a map file kept | What rows 3 to 9 give | No picture: their map waits. The checker has noted squares that are not complete |
+| 3 | `gmPicture` and `playersPicture` | `gmPicture` | `playersPicture` |
+| 4 | `gmPicture` only | `gmPicture` | The drawn map when the squares are complete and no map file is kept; else no picture |
+| 5 | `playersPicture` and a map file kept | The file's picture | `playersPicture` |
+| 6 | `playersPicture` only | `playersPicture` | `playersPicture` |
+| 7 | A map file kept | The file's picture | The file's picture, darkened where they do not know it |
+| 8 | Complete squares only | The drawn map | The drawn map |
+| 9 | None of these | No map | No map |
+
+The table is what `main` does today. CM6 builds what follows:
+
+- **A file is judged when the GM picks it,** before anything is kept (dam-1). On a level with complete squares, a file that is blurry or does not fit is not kept: the pop-up says why, and the level stays drawn, with its grid and its explored part (146-1, 146-2). So no file replaces a drawn grid by mistake, and `place.addGrid` does not change.
+- **Blurry:** fewer than **⚑ 40** picture points a square (`pixelsPerSquare`) in the file as picked, before the app makes its smaller copy. So a picture that the app made smaller is never blurry. The number waits for Francis: 30 or 40.
+- **Does not fit:** the file's columns or rows are not the pack's, or its grid does not start at the picture's corner. On a level whose squares are not complete, a grid off the corner is refused with today's words (`GRID_OFF_CORNER`).
+- **A level whose squares are not complete keeps its source map,** blurry or not. The pop-up is as today.
+- **`draw: true` with complete squares:** the tile "This level's map file" does not show, because no file would be used (dam-3).
+- **A pack's own pictures** (`gmPicture`, `playersPicture`) are never judged by the app: the pack's writer chose them (dam-2). The same number tells the writer when to leave a picture out and write the squares; the writer measures it on the picture that goes in the pack.
+- **A file kept before CM6 stays,** whatever its size. The four map files of today have 45 points a square and fit. A level that keeps a file when an Update of its pack writes `draw: true` is row 2: nothing leaks, and the players' map waits. No pack does this today, so no way back is built (`docs/11-modelling-gaps.md`, its first rule).
+- **From a map file's walls: left out** (Francis, 2026-12-22 23:29 UTC, a card; #1866): no map file of today is blurry. It gets a ticket when one is.
 
 ## Testing Decisions
 
@@ -217,7 +226,7 @@ The checker's notes are tested as today, from an invented pack file.
 - **Groups:** a player of the other group gets nothing of this group's drawing. An outsider gets nothing.
 - **One or the other:** a level that changes from a picture to a drawing and back never has both.
 - **One grid:** two devices that open the level at once, and one that opens it twice.
-- **The order of CM6's table:** for each row and the next one, a level that fits both.
+- **The order of CM6's table:** for each row and the next one, a level that fits both. And a picked file: blurry, off the pack's size and off the corner, each on a level with complete squares (nothing is kept, the explored part stays) and on one without (the source map, or today's refusal).
 - **The same map works:** a plan, a stop at a wall, at a shut door and at an opening; Next turn; the light; an eye on a room; Players' view. The tests of SB20 to SB23 run on a drawn level too, where they do not depend on a picture.
 - **A new room moves nothing:** the drawing of two rooms holds the drawing of the first one unchanged, but for the wall at the way between them.
 - **Layout checks,** with pictures, in light and dark: each frame of page 98 at 1180 and 375 px, and at 1024 px and on a PC. Also: a level of 100 by 100 squares at Fit and zoomed in, a long room name, room number 999, a level of one room, and a cave with three ways in.
@@ -242,13 +251,13 @@ Francis can overrule each. The last column says what he was told.
 | # | Reading | Told |
 |---|---|---|
 | 1 | Light theme: the GM's map is light; the players' map and Players' view are dark. Dark theme: both dark | 2026-12-22 20:24 UTC; no objection |
-| 2 | "Blurry" is under 40 picture points a square. A guess: CM6 measures real files first (no longer: the measuring went with "From a map file's walls", #1866) | 2026-12-22 20:34 UTC |
+| 2 | "Blurry" is under 40 picture points a square. A guess. Measured since on five printed maps: 33, 38, 40, 47 and 59. The one of 33 is easy to read, so the number is asked again (CM6) | 2026-12-22 20:34 UTC |
 | 3 | A pack Update does not redraw a level that has a grid, and a usable map file added later starts the level's explored part again, as a newer file does today | With this spec |
 | 4 | The tests sit where the new Scene's tests sit | With this spec |
 
 ### Owed
 
-- **A picture for Francis:** one more line in the pop-up "What the file holds" (82-7), when the file is blurry or does not fit: "The app draws this level: the picture is blurry." Without it the GM adds a map file and sees another map. CM6 builds the rest and stops before this line until he approves a picture.
+- **The pop-up "What the file holds"** (82-7) for a file that is not used: drawn as 146-1 and 146-2 (page 146), waits for Francis.
 - **Not drawn yet:** 1024 px and the PC. The layout is page 97's, so the first built picture goes to him at sitting C.
 
 ### Order
