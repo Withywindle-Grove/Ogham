@@ -225,9 +225,9 @@ export function itemFields(item: { name: string; data: Record<string, unknown> }
     if (damage) lines.push({ label: 'Damage', value: damage });
     lines.push(...bonusOf(weapon));
   } else if (kind === 'armour') {
-    // "none" says only what the suit carries as, and while it is unidentified any category could tell that it is magic
-    // (#2448): its word is then the type it is worn as.
-    const own = unidentified ? '' : text(armour?.type);
+    // "none" says only what the suit carries as (#2448): its word is then the type it is worn as. An unidentified suit
+    // keeps its category, as a plain suit shows it: another kind of word would tell that it is magic.
+    const own = text(armour?.type);
     const type = (own.toLowerCase() === 'none' ? '' : own) || (text(d.armourType) !== 'chosen' ? text(d.armourType) : '');
     const word = type ? capital(tidiedCategory(type)) : d.slot === 'shield' ? 'Shield' : '';
     if (word) lines.push({ label: 'Armour', value: word });
