@@ -3,7 +3,7 @@
 // `contents` lines for the danger boxes (`bookRowsOf`), the Encounter tile's Location, a creature's own sheet
 // (src/app/placeMeet.ts) and the pack checker's notes on them (scripts/pack-book-marks.mjs). It says which lines are met as one, their count and their
 // hit points. The place's own card keeps a row for each line (chp-7) and does not read it. Pure, and the GM's alone.
-import { contentsHpOf, settingRefOf } from './settingEntries.ts';
+import { contentsHpOf, settingRefOf, withoutOwnPack } from './settingEntries.ts';
 
 /** The most a count in an encounter may be, a multiplied dice count's highest roll too. */
 export const MOST_MET = 999;
@@ -25,7 +25,7 @@ export interface PlaceCreatures {
   /** The stat block's id, in the place's own pack or, by a `statBlockRef`, in the one whose `meta.id` is `pack`. */
   id: string;
   pack: string | null;
-  /** The lines' `statBlockId` as written; null for a creature named by `statBlockRef` alone. */
+  /** The lines' `statBlockId` as written, else the id by which a ref names the place's own pack's creature; null for another pack's. */
   ownId: string | null;
   /** The line's `id`: a group that stands apart, never joined to another line (#2096); null for a line with no mark. */
   group: string | null;
@@ -73,19 +73,19 @@ function together(lines: readonly Line[]): PlaceCreatures {
  * The creatures of a place's `contents`, in the pack's order: the lines that name one creature are met as one, with
  * their counts summed (chp-1), but for a line whose count can't be summed, which stands alone (chp-4), and one the pack
  * marks with an `id`, which is a group of its own (#2096). An `id` that is badly written, or an earlier line's, marks
- * nothing.
+ * nothing. `own`: the id other packs name the place's pack by; a `statBlockRef` that names it is the pack's own creature (#2052).
  */
-export function creaturesOf(contents: unknown): PlaceCreatures[] {
+export function creaturesOf(contents: unknown, own: string | null = null): PlaceCreatures[] {
   const found: Line[][] = [];
   const summed = new Map<string, Line[]>();
   const groups = new Set<string>();
   (Array.isArray(contents) ? contents : []).forEach((raw: unknown, at) => {
-    const ref = settingRefOf(raw, 'statBlock');
+    const ref = withoutOwnPack(settingRefOf(raw, 'statBlock'), own);
     if (!ref || !isObject(raw)) return;
     const mark = typeof raw.id === 'string' ? raw.id.trim() : '';
     const group = MARK_ID.test(mark) && !groups.has(mark) ? mark : null;
     if (group !== null) groups.add(group);
-    const line: Line = { at, id: ref.id, pack: ref.pack, ownId: words(raw.statBlockId), group, count: words(raw.count), hp: contentsHpOf(raw), note: words(raw.note) };
+    const line: Line = { at, id: ref.id, pack: ref.pack, ownId: words(raw.statBlockId) ?? (ref.pack === null ? ref.id : null), group, count: words(raw.count), hp: contentsHpOf(raw), note: words(raw.note) };
     const key = JSON.stringify([line.pack, line.id, line.ownId]);
     const joins = group === null && addsUp(line.count) !== null;
     const beside = joins ? summed.get(key) : undefined;
@@ -101,10 +101,10 @@ export function creaturesOf(contents: unknown): PlaceCreatures[] {
  * Who a `fight` meets at the place, by the names it gives, each once: a group's `id`, that group alone (#2096); else a
  * stat block's id, every line of that creature (chp-5), its groups each on their own. A creature no line names is met
  * alone. A line names it by `statBlockId`, or by `statBlockRef` when it is a required pack's (07 ZS-T9); where both have
- * the id, the adventure's own.
+ * the id, the adventure's own. `own` as `creaturesOf` takes it.
  */
-export function creaturesNamed(contents: unknown, names: readonly string[]): CreaturesMet[] {
-  const here = creaturesOf(contents);
+export function creaturesNamed(contents: unknown, names: readonly string[], own: string | null = null): CreaturesMet[] {
+  const here = creaturesOf(contents, own);
   const met = new Set<PlaceCreatures>();
   return [...new Set(names)].flatMap((name): CreaturesMet[] => {
     const group = here.find((c) => c.group === name);

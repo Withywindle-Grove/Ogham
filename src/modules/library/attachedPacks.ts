@@ -102,6 +102,7 @@ export function ruleSourcesOf(
         kind: link.kind,
         rules: readOptions(own.filter((e) => e.kind === 'option')),
         choices: link.optionChoices,
+        link,
         ...(presets.length > 0 ? { presets } : {}),
         ...(link.parts
           ? {

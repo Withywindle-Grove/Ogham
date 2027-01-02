@@ -30,7 +30,7 @@ import '../ui/bookFaces.css';
 import './RulesBrowser.css';
 import { ErrorToast } from '../ui/ToastHost.tsx';
 import { asOfWords, loadCampaignPacksAndEntries } from './campaignSetting.ts';
-import { bookView } from '../modules/library/settingInPlay.ts';
+import { bookView, withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
 import { useLogUserId } from './campaignLog.tsx';
 import { withThe, withTheStart } from '../core/nameWords.ts';
 import { Icon } from '../ui/icons.tsx';
@@ -159,14 +159,15 @@ export function RulesBrowser({
   // a link there is its label.
   const links = useMemo(() => (stack ? linkDetailsOf({ packs: stack, entries: entries.flatMap((e) => (e.packId ? [{ ...e, packId: e.packId }] : [])), gm }) : null), [stack, entries, gm]);
   // An item's "Category" (fxl-5; SB-5): the shared rule (`categoryWord`) over the rules sets here, lowest first: in a
-  // campaign the stack's, so the highest that names the category wins; in the Rules library the browsed pack's own.
+  // campaign the stack's in force (#2048), so the highest that names the category wins; in the Rules library the browsed pack's own.
   // A kindred's skill targets (#2101) take each skill's name from the same rules sets.
   const { categoryOf, skillOf } = useMemo(() => {
     const rank = (packId: string | undefined) => {
       const at = stack?.findIndex((pack) => pack.packId === packId) ?? -1;
       return at < 0 ? Number.MAX_SAFE_INTEGER : at;
     };
-    const sets = given.filter((entry) => entry.kind === 'rulesSet').sort((a, b) => rank(b.packId) - rank(a.packId)).map((entry) => entry.data);
+    const counted: readonly BrowsedEntry[] = stack ? withRulesSetsInForce(stack, given.flatMap((e) => (e.packId ? [{ ...e, packId: e.packId }] : []))) : given;
+    const sets = counted.filter((entry) => entry.kind === 'rulesSet').sort((a, b) => rank(b.packId) - rank(a.packId)).map((entry) => entry.data);
     return { categoryOf: (category: string) => categoryWord(category, sets), skillOf: (id: string) => skillName(id, sets) };
   }, [given, stack]);
   // One pack's entries without a stack (the library): its own name, short name and sources map, never "other setting rules".

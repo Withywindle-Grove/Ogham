@@ -24,7 +24,7 @@ import { plainLinks } from '../../modules/library/linkMarks.ts';
 import { factFields, hiddenLabels, isMagicItem } from '../../modules/inventory/hiddenFacts.ts';
 import { faceCategory } from '../../modules/inventory/playerFace.ts';
 import { entryOptionSpec, optionSpecOn, specParts } from '../../modules/library/optionGate.ts';
-import { resolveRules, rulesSetsInForce, type Choices } from '../../modules/library/options.ts';
+import { resolveRules, type Choices } from '../../modules/library/options.ts';
 import type { PackEntry } from '../../modules/library/packFile.ts';
 import { choicesReadThrough } from '../../modules/library/renamedChoices.ts';
 import { oneHiddenLabels } from './library.ts';
@@ -112,12 +112,13 @@ export function setsInForce(tables: Pick<ItemCopyTables, 'campaign_packs' | 'lib
     .sort((a, b) => Number(b.priority ?? 0) - Number(a.priority ?? 0))
     .map((cp) => ({
       packId: cp.pack_id,
-      choices: (cp.option_choices ?? {}) as Record<string, string>,
       entries: tables.library_entries
         .filter((e) => e.pack_id === cp.pack_id)
         .map((e) => ({ kind: e.kind, packEntryId: String(e.pack_entry_id), name: String(e.name ?? ''), data: isObject(e.data) ? e.data : {} }) as PackEntry),
     }));
-  return rulesSetsInForce(packs).map(({ pack, entry }) => ({ packId: pack.packId, packEntryId: entry.packEntryId, data: entry.data }));
+  // private.rules_set_option_on: a set is left out only where the database is sure that its option is off.
+  const counts = (data: Row) => specParts(entryOptionSpec(data)).length === 0 || optionOn(tables, campaign, entryOptionSpec(data), false) !== false;
+  return packs.flatMap((pack) => pack.entries.filter((e) => e.kind === 'rulesSet' && counts(e.data)).map((e) => ({ packId: pack.packId, packEntryId: e.packEntryId, data: e.data })));
 }
 
 /** The item categories of those sets: what a category's word is read from. */
@@ -133,14 +134,14 @@ const optionCopies = (tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_e
 /**
  * private.option_spec_on: whether one of a spec's choices is made in the campaign; null when the database can't tell
  * (another pack's option, an add-on, an id two packs have, a choice the option doesn't list), and, as
- * private.option_spec_stray, when no pack holds the option while one still stores a choice for it.
+ * private.option_spec_stray, when no pack holds the option while one still stores a choice for it (not with `strays` false).
  */
-export function optionOn(tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_entries'>, campaign: unknown, spec: string): boolean | null {
+export function optionOn(tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_entries'>, campaign: unknown, spec: string, strays = true): boolean | null {
   let unsure = false;
   for (const part of specParts(spec)) {
     const copies = optionCopies(tables, campaign, part.option);
     const unlisted = copies.some(({ data, stored }) => typeof stored[part.option] === 'string' && !(Array.isArray(data.choices) && data.choices.some((c) => isObject(c) && c.id === stored[part.option])));
-    const stray = copies.length === 0 && tables.campaign_packs.some((cp) => cp.campaign_id === campaign && isObject(cp.option_choices) && part.option in cp.option_choices);
+    const stray = strays && copies.length === 0 && tables.campaign_packs.some((cp) => cp.campaign_id === campaign && isObject(cp.option_choices) && part.option in cp.option_choices);
     if (part.pack || copies.length > 1 || unlisted || stray || copies.some(({ data }) => 'requires' in data || 'extends' in data || 'part' in data)) unsure = true;
     else if (copies[0] && (copies[0].stored[part.option] ?? copies[0].data.default) === (part.choice || 'on')) return true;
   }

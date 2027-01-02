@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { PackEntry } from '../library/packFile.ts';
 import { readPackFile } from '../library/packMarkdown.ts';
 import fixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
+import { CREATURE, OWN_PACK, OWN_PACK_REF_CASES } from '../../testing/ownPackRefCases.ts';
 import { bookCardTable, bookRowName } from './bookCard.ts';
 import { bookRowsOf, sheetsOf } from './bookRows.ts';
 
@@ -128,6 +129,14 @@ describe('the count of a danger box whose creature is of a pack the adventure re
   it('reads a ref written with spaces, and a count of 0', () => {
     expect(counts([{ statBlockRef: ' fen-rules : bog-lurker ', count: 4 }])).toEqual(['4']);
     expect(counts([{ statBlockRef: 'fen-rules:bog-lurker', count: 0 }])).toEqual(['0']);
+  });
+
+  // Purpose (#2052): a ref with the place's own pack's prefix is the pack's own creature, so its line adds to the count; the
+  // pack checker is held to the same cases.
+  it.each(OWN_PACK_REF_CASES)('reads $says as the pack checker does', ({ line, own }) => {
+    const place = { contents: [{ statBlockId: CREATURE, count: 2 }, { ...line, count: 3 }], gm: { text: { blocks: [{ box: [{ p: 'Reeds part.' }], tap: { fight: [CREATURE] } }] } } };
+    const tap = bookRowsOf(place, [], OWN_PACK)[0]!.tap;
+    expect(tap?.kind === 'fight' && tap.foes.map((f) => f.count)).toEqual([own ? '5' : '2']);
   });
 });
 

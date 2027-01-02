@@ -2,6 +2,7 @@
 // Packs vary a lot between systems, so this reads whatever an entry holds: known keys get plain labels, ids
 // become the names of the entries they point to, and anything else shows as "Label: value". Formulas stay as
 // text; working them out is the formula evaluator's job.
+import { amountText } from '../inventory/coinWords.ts';
 import { tidiedCategory } from './categoryWord.ts';
 import { percent } from './percent.ts';
 import { packAndPage, sourceWords, titledSource, type SourceTitles } from './sourceTitles.ts';
@@ -236,6 +237,7 @@ function linesOf(record: Record<string, unknown>, ctx: Ctx, depth: number, hidde
 }
 
 function lineOf(label: string, value: unknown, ctx: Ctx, depth: number, hidden: Set<string>, gm: boolean): Line {
+  if (label === LABELS.costGp && typeof value === 'number') return { label, value: amountText(value) };
   const text = inline(value, ctx);
   if (text !== null) return { label, value: text };
   if (depth >= MAX_DEPTH) return { label, value: JSON.stringify(value) };
@@ -250,9 +252,9 @@ function lineOf(label: string, value: unknown, ctx: Ctx, depth: number, hidden: 
     };
   }
   if (isRecord(value)) {
-    // Money: { gp: 1 } reads "1 gp".
+    // Money: { gp: 1 } reads "1 gp", { gp: 12500 } "12,500 gp" (#571).
     if (label === 'Value' && Object.values(value).every((v) => typeof v === 'number')) {
-      return { label, value: Object.entries(value).map(([k, v]) => `${String(v)} ${k}`).join(', ') };
+      return { label, value: Object.entries(value).map(([k, v]) => `${amountText(v as number)} ${k}`).join(', ') };
     }
     // Keys that are ids of other entries ({ "lantern-warden": 1 }) show as those entries' names.
     const renamed = Object.fromEntries(Object.entries(value).map(([k, v]) => [ctx.nameOf(k) ?? k, v]));

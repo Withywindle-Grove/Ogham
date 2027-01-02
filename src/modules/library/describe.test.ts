@@ -60,6 +60,15 @@ describe('describing an entry', () => {
     ]);
   });
 
+  // Purpose (#571): a value or a cost of 1,000 or more has a comma between its thousands, in each coin; an amount that is
+  // not whole stays as written.
+  it('a price of 1,000 or more has its comma', () => {
+    const linesOf = (data: Record<string, unknown>) => describeEntry(entry('item', { id: 'lantern-barge', name: 'Lantern barge', ...data }), nameOf).lines;
+    expect(linesOf({ value: { heron: 12500, bit: 5 } })).toEqual([{ label: 'Value', value: '12,500 heron, 5 bit' }]);
+    expect(linesOf({ value: { heron: 1250.5 } })).toEqual([{ label: 'Value', value: '1250.5 heron' }]);
+    expect(linesOf({ costGp: 12500 })).toEqual([{ label: 'Cost (gp)', value: '12,500' }]);
+  });
+
   // Purpose: a stat block's details list its abilities by name and its free-form fields as written; its tags print no
   // row (of-7, 2026-11-20).
   it('a stat block lists its abilities by name, and its free-form fields as they were written', () => {
