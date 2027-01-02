@@ -304,7 +304,7 @@ describe('run', () => {
       'npm run --silent db:dry-run',
       'npm run db:push -- --yes',
       'npm run --silent db:types',
-      'npx supabase db advisors --linked --output-format json',
+      'npx supabase db advisors --remote --output-format json',
       'npx supabase migration list --remote',
     ]);
     // Francis's approval of the typed command is the push's one yes (his ruling, 12 Dec 2026).

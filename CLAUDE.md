@@ -125,7 +125,7 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 - Apply a loop's migrations to the test project (Home One; a builder never does): `npm run db:push:test` (it lists them and asks at a terminal, or applies nothing from an agent's shell; `-- --yes` applies the list)
 - New command: register it in its module, write its log sentence there (`describe`), not in `describeEntry`, its undo kind on its definition (`undo`), and its row in the database's list in a new migration (if Undo makes or puts back a row), and add allowed/not-allowed cases to `src/testing/permissionCases.ts`; if it's logged, add its row to `public.logged_commands` in a new migration (`supabase/tests/m3-health.test.ts` checks they match)
 - Layout and accessibility checks (real browser): `npm run test:layout`
-- Security advisor (main project): `npx supabase db advisors --linked`
+- Security advisor (main project): `npx supabase db advisors --remote`
 - Check a setting-rules pack: `npm run pack:check -- <file>`
 - Function-lineage check: part of `npm run check` (rvw-7); see `docs/testing.md`
 - Backup of the main project before a migration: `npm run db:backup` (see `docs/testing.md`, Backups)

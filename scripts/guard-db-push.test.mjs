@@ -31,6 +31,7 @@ describe('the database commands of a cloud thread', () => {
     'npx supabase link --project-ref abc',
     'npx --yes supabase@latest db query --linked x',
     'supabase db advisors --linked',
+    'supabase db advisors --remote',
     'npm exec supabase -- link',
     'node node_modules/supabase/dist/supabase.js link',
     'node scripts/db-push-test.mjs --yes',
@@ -229,7 +230,9 @@ describe('the database push guard', () => {
     'supabase db push',
     'npx supabase db push',
     'npx supabase db push --linked',
+    'npx supabase db push --remote',
     'npx.cmd supabase db push --include-all --linked',
+    'npx.cmd supabase db push --include-all --remote',
     'npx supabase --yes db push --remote',
     'npx supabase db push --db-url postgres://x',
     'npx supabase db push --project-ref abc',
@@ -258,6 +261,7 @@ describe('the database push guard', () => {
     'npm run db:push:test -- --yes',
     'npm run db:dry-run',
     'npx supabase db advisors --linked',
+    'npx supabase db advisors --remote',
     'git push origin supabase-db',
     'grep -rn "supabase db push" docs',
     "rg 'npm run db:push' docs",
@@ -316,6 +320,7 @@ describe('the push to main in manual mode', () => {
   // Purpose: in manual mode only db:push:main, typed on its own, may push: never the raw CLI or a push inside a longer line.
   it.each([
     'npx supabase db push --linked',
+    'npx supabase db push --remote',
     'npx --yes supabase db push',
     'npx supabase db push --db-url postgres://x',
     'npm run db:push -- --db-url postgres://x',
