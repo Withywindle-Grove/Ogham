@@ -92,6 +92,9 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
       expect(screen.queryByRole('button', { name: 'Move on' })).toBeNull();
       expect(screen.queryByRole('group', { name: 'Overview' })).toBeNull();
     };
+    // The stand-in looks at the first start only now, when the place is a town, so the arrival (#2844) lies over the page.
+    await user.click(within(await screen.findByRole('dialog', { name: 'Quay Gate' })).getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Quay Gate' })).toBeNull());
     await isTheTownsPage();
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));

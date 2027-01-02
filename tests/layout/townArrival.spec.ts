@@ -3,6 +3,7 @@
 // light and dark. What it checks, in plain words:
 //   * it covers the whole screen, for the GM with Not now and End expedition at the foot, for a player with no button;
 //   * the town's name is one size with its line: a name of 72 characters and one long word hold, and nothing is cut;
+//   * at the campaign's first start in the town it is the same screen (#2844);
 //   * with no picture the drawn skyline stands there; a picture that comes late moves no word;
 //   * the words hold 4.5:1 on a white, a black and a black and white picture, measured on the screen's own dots;
 //   * with reduced motion nothing moves;
@@ -90,6 +91,22 @@ for (const width of [1180, 1440, PHONE] as const) {
         await shot(page, 'player-close-focus');
         await page.mouse.click(width / 2, 200);
         await expect(arrival(page)).toHaveCount(0);
+      });
+
+      // Purpose (#2844): the campaign's first start in the town: the same screen, for the GM and for a player. A player knows
+      // no region yet, so none is named to them.
+      test('at the campaign’s first start', async ({ page }) => {
+        await openArrival(page, 'as=gm&arrival=art&start=1');
+        await expect(page.locator('.arrival__picture--shown')).toBeVisible();
+        await expect(page.locator('.arrival__words')).toHaveText('The Pale ShoreSallowmereDay 1, 1 Reedmonth');
+        await expect(arrival(page).getByRole('button')).toHaveText(['Not now', 'End expedition']);
+        await shot(page, 'gm-first-start');
+        await clean(page);
+        await openArrival(page, 'as=player&arrival=art&start=1');
+        await expect(page.locator('.arrival__picture--shown')).toBeVisible();
+        await expect(page.locator('.arrival__words')).toHaveText('SallowmereDay 1, 1 Reedmonth');
+        await shot(page, 'player-first-start');
+        await clean(page);
       });
 
       // Purpose (M105): a town with no picture, by its size; one of no known size is drawn as a village.

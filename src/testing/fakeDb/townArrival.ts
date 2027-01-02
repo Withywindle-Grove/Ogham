@@ -4,7 +4,7 @@
 // townArrivalHidden.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.stands_in_town from 20270102001960_town_2252_arrival.sql
 // mirrors: private.arrival_picture from 20270102001960_town_2252_arrival.sql
-// mirrors: private.note_town_arrival from 20270102001960_town_2252_arrival.sql
+// mirrors: private.note_town_arrival from 20270102002360_town_2844_first_start_arrival.sql
 // mirrors: private.arrivals_waiting from 20270102001960_town_2252_arrival.sql
 // mirrors: private.came_with_group from 20270102001960_town_2252_arrival.sql
 // mirrors: private.town_name_told from 20270102001960_town_2252_arrival.sql
@@ -70,8 +70,9 @@ export function townArrival<Tag>(tables: Record<string, Row[]>, parts: ArrivalPa
     const before = tables.town_arrivals!.find((t) => t.visit_id === visit.id);
     if (before) return before;
     const [made, started] = [madeBy(visit.id), madeBy(visit.expedition_id)];
-    // The start itself: only Fast travel (#2255) brings the party somewhere.
-    if (made && started && made.request_id === started.request_id && made.type !== 'expedition.fastTravel') return undefined;
+    // The start itself: only Fast travel (#2255) brings the party somewhere, and the campaign's first start (#2844).
+    const first = !tables.expeditions!.some((x) => x.campaign_id === visit.campaign_id && x.id !== visit.expedition_id && !x.undone);
+    if (made && started && made.request_id === started.request_id && made.type !== 'expedition.fastTravel' && !first) return undefined;
     const group = Number(visit.group_number);
     const town = parts.townOfGroup(visit.campaign_id, group);
     if (!town || (visit.came_at ?? null) !== null) return undefined;

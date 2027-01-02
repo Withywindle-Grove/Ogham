@@ -6,6 +6,7 @@
 //   * a player's tap closes it on that device alone, and it stays closed there; the GM's answer ends it for all;
 //   * a device that opens later, or has an old answer kept, shows no arrival that was answered;
 //   * End expedition ends the expedition at the town, from any tab, and its Undo brings the arrival back;
+//   * the campaign's first start in a town shows it too, and its End and its Undo work there (#2844);
 //   * with a split party it asks first, for the other group comes to the town too (twn-87);
 //   * a refused Not now says why, and the arrival stays;
 //   * the GM's device makes the players' copy of the picture, once; with none, the skyline stands;
@@ -16,8 +17,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
+import { undoEvent } from '../core/undo.ts';
 import { startNight } from '../modules/expedition/groupNights.ts';
 import { forgetPackPlaces, setPlace } from '../modules/expedition/placePlay.ts';
+import { startExpedition } from '../modules/expedition/play.ts';
 import { arrivalNotNow } from '../modules/expedition/townArrival.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openTab } from '../testing/playerTabs.ts';
@@ -378,6 +381,50 @@ describe('End expedition, in the whole app', () => {
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(underWay()).toBe(true));
     await shows('Smugglers Reach');
+  });
+
+  /** The campaign's first expedition, just begun in the town: the one of this file's start never was. */
+  async function firstStart() {
+    for (const trip of world.tables.expeditions) trip.undone = true;
+    const town = world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === TOWN.id && !p.undone)!;
+    await asGm(startExpedition, { campaignId: campaign, mode: 'wilderness', placeId: town.id });
+  }
+  /** The start's own line in the log, undone by the GM. */
+  const undoStart = async () => {
+    const line = world.tables.events.filter((e) => e.campaign_id === campaign && e.type === 'expedition.start').at(-1)!;
+    expect(await undoEvent(registry, world.db, gm, campaign, String(line.id), null)).toMatchObject({ ok: true });
+  };
+
+  // Purpose (#2844): the campaign's first start in a town shows the GM the arrival. End expedition ends it there with no
+  // time gone; the Undo of the end, and then of the start itself, work after the device made the players' picture.
+  it('shows at the campaign’s first start in a town; End works there, and both Undos', async () => {
+    await goTo(TOWN);
+    await firstStart();
+    const user = await openApp();
+    await waitFor(() => expect(world.tables.town_arrivals!.some((t) => t.players_copy && t.answered_at === null)).toBe(true));
+    await user.click((await shows('Smugglers Reach')).getByRole('button', { name: 'End expedition' }));
+    await waitFor(() => expect(underWay()).toBe(false));
+    expect(asks()).toBeNull();
+    const toast = (await screen.findByText(/^Expedition ended\./)).closest<HTMLElement>('.toast')!;
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(underWay()).toBe(true));
+    await shows('Smugglers Reach');
+    await act(() => undoStart());
+    expect(underWay()).toBe(false);
+    await gone();
+  });
+
+  // Purpose (#2844): a party that is split at the first start comes to the town together, so End expedition moves nobody
+  // and asks nothing.
+  it('asks nothing at the first start of a split party', async () => {
+    await split();
+    await goTo(TOWN);
+    await firstStart();
+    const user = await openApp();
+    await user.click((await shows('Smugglers Reach')).getByRole('button', { name: 'End expedition' }));
+    await waitFor(() => expect(underWay()).toBe(false));
+    expect(asks()).toBeNull();
+    await gone();
   });
 
   /** Jo's character goes with Group 2, which stands at the hut. */
