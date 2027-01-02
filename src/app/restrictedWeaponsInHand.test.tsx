@@ -95,8 +95,8 @@ describe('a weapon the race forbids, in hand (#2666)', () => {
   it('option off: Wield refuses it with the race’s reason', async () => {
     pikeWorld({ option: 'off', classRef: 'lantern-warden' });
     await wieldPike();
-    const popup = await screen.findByRole('dialog', { name: "Mire-kin can't use Great pike" });
-    expect(popup.textContent).toContain('Small: no great pikes.');
+    const title = await screen.findByText("Mire-kin can't use Great pike");
+    expect(title.closest('.button-tip')?.textContent).toContain('Small: no great pikes.');
     expect(equipped()).toBe(false);
   });
 });

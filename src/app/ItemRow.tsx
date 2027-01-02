@@ -309,15 +309,16 @@ export function ItemRow({
    */
   async function wieldIt(close = false) {
     if (held) return;
+    // Said from the tapped Wield while it is on screen (92-8), as every refusal of a button.
     const button = tappedButton();
-    const cantWield = () => blocked.explain(`Can't ${isWeaponByKind(line) ? 'wield' : 'hold'} ${withThe(line.name)}`, blockedEquip ?? offReason ?? '');
+    const cantWield = () => blocked.explain(`Can't ${isWeaponByKind(line) ? 'wield' : 'hold'} ${withThe(line.name)}`, blockedEquip ?? offReason ?? '', button);
     // An item that is off keeps its own pop-up and line.
     if (offReason) return cantWield();
     if (!carrier.actorId) return blockedEquip ? cantWield() : undefined;
     const check = await checkEquip(db, user.id, campaign.id, carrier.actorId, line, lines);
     // Against the class's rules: the rule is the title, said once, with the pack's note under it and nothing else (tfw-4).
     const block = check.blocks[0];
-    if (block) return blocked.explain(block.rule, block.note);
+    if (block) return blocked.explain(block.rule, block.note, button);
     if (blockedEquip) return cantWield();
     for (const hookId of check.skipped) void runCommand(registry, db, user, noteRuleSkipped, { campaignId: campaign.id, hookId });
     if (check.blocked.length > 0 || check.warnings.length > 0) {

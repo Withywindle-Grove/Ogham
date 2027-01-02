@@ -3,7 +3,7 @@
 // the rule itself ("Lantern Warden can't use Marsh bow"), with the pack's own note under it when the rule has one, and
 // no "Can't wield" or "Can't use" title. Invented rules and names only (hard rule 2). Purposes:
 //   A blocked Wield on the Player tab's pinned row opens a pop-up titled by the rule, with no line under it when the
-//   rule has no note.
+//   rule has no note. It points at the tapped Wield (92-8), for a class's rule and for an item that is off.
 //   A blocked Wield whose rule carries a note shows the note under the title, and nothing else.
 //   A blocked Wear on the item's sheet titles its pop-up by the rule, the note under it, OK the way on.
 //   A blocked Wield by a rules set's weapon rule leaves the rule's verdict out: the title, and the class's note if any.
@@ -72,7 +72,14 @@ async function wieldTheBow() {
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   const pinned = within(await screen.findByRole('region', { name: 'Pinned' }));
   await user.click(await pinned.findByRole('button', { name: 'Wield Marsh bow' }));
-  return screen.findByRole('dialog', { name: "Lantern Warden can't use Marsh bow" });
+  return tipTitled("Lantern Warden can't use Marsh bow");
+}
+
+/** The pop-up from the button (92-8) with this title; the centred pop-up must not open with it. */
+async function tipTitled(title: string): Promise<HTMLElement> {
+  const tip = (await screen.findByText(title, { selector: '.button-tip__title' })).closest<HTMLElement>('.button-tip')!;
+  expect(screen.queryByRole('dialog', { name: title })).toBeNull();
+  return tip;
 }
 
 describe("a class that can't use a thing: the pop-up says the rule once (tfw-4, B5)", () => {
@@ -80,14 +87,14 @@ describe("a class that can't use a thing: the pop-up says the rule once (tfw-4, 
     wardenWorld({ mode: 'list', ids: ['knife'] });
     const popup = await wieldTheBow();
     expect(popup.textContent).not.toMatch(/Can't wield|Can't use/);
-    expect(popup.querySelector('.blocked-sheet__why')).toBeNull();
+    expect(popup.querySelector('.button-tip__why')).toBeNull();
     expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: false });
   });
 
   it("a blocked Wield whose rule carries a note shows the pack's note under the title, and nothing else", async () => {
     wardenWorld({ mode: 'list', ids: ['knife'], note: 'Knives only: a warden keeps one hand for the lantern.' });
     const popup = await wieldTheBow();
-    expect([...popup.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Knives only: a warden keeps one hand for the lantern.']);
+    expect([...popup.querySelectorAll('.button-tip__why')].map((p) => p.textContent)).toEqual(['Knives only: a warden keeps one hand for the lantern.']);
     expect(popup.textContent).not.toContain("can't use Marsh bow.");
   });
 
@@ -95,7 +102,7 @@ describe("a class that can't use a thing: the pop-up says the rule once (tfw-4, 
     const longbows = { id: 'fen-rules', kind: 'rulesSet', name: 'Fen rules', weaponRules: [{ category: 'Longbow', classCategories: ['martial'], note: 'The marsh referee decides for chaplains.' }] };
     wardenWorld({ mode: 'list', ids: ['knife'] }, { more: [longbows], bow: { weaponTags: ['Longbow', 'Missile'] }, warden: { weaponProficiencyCategory: 'gentle' } });
     const popup = await wieldTheBow();
-    expect(popup.querySelector('.blocked-sheet__why')).toBeNull();
+    expect(popup.querySelector('.button-tip__why')).toBeNull();
     expect(popup.textContent).not.toMatch(/Longbow rule|referee/);
   });
 
@@ -105,7 +112,7 @@ describe("a class that can't use a thing: the pop-up says the rule once (tfw-4, 
     const reedBows = { id: 'fen-rules', kind: 'rulesSet', name: 'Fen rules', weaponRules: [{ category: 'Reed-bow', classCategories: ['lettered'], bars: { classCategories: ['lettered'] }, note: 'Too loud for the lettered.' }] };
     wardenWorld({ mode: 'list', ids: ['marsh-bow'] }, { more: [reedBows], bow: { weaponTags: ['Reed-bow', 'Missile'] }, warden: { weaponProficiencyCategory: 'lettered' } });
     const popup = await wieldTheBow();
-    expect([...popup.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['The Reed-bow rule bars lettered classes. Too loud for the lettered.']);
+    expect([...popup.querySelectorAll('.button-tip__why')].map((p) => p.textContent)).toEqual(['The Reed-bow rule bars lettered classes. Too loud for the lettered.']);
     expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: false });
   });
 
@@ -118,8 +125,8 @@ describe("a class that can't use a thing: the pop-up says the rule once (tfw-4, 
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     const pinned = within(await screen.findByRole('region', { name: 'Pinned' }));
     await user.click(await pinned.findByRole('button', { name: 'Wield Marsh bow' }));
-    const popup = await screen.findByRole('dialog', { name: "Can't wield the Marsh bow" });
-    expect(popup.querySelector('.blocked-sheet__why')?.textContent).toBe("Marsh bow is off under Wheel guns: it can't be worn, held or used.");
+    const popup = await tipTitled("Can't wield the Marsh bow");
+    expect(popup.querySelector('.button-tip__why')?.textContent).toBe("Marsh bow is off under Wheel guns: it can't be worn, held or used.");
   });
 
   // Purpose (#466, frame 61-2): an item its pack no longer holds says so, with what can still be done; it was called "off
@@ -132,8 +139,8 @@ describe("a class that can't use a thing: the pop-up says the rule once (tfw-4, 
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     const pinned = within(await screen.findByRole('region', { name: 'Pinned' }));
     await user.click(await pinned.findByRole('button', { name: 'Wield Marsh bow' }));
-    const popup = await screen.findByRole('dialog', { name: "Can't wield the Marsh bow" });
-    expect(popup.querySelector('.blocked-sheet__why')?.textContent).toBe("The Marsh bow is no longer in Fen Rules, so it is off. It can't be worn, held or used. You can still drop it or give it away.");
+    const popup = await tipTitled("Can't wield the Marsh bow");
+    expect(popup.querySelector('.button-tip__why')?.textContent).toBe("The Marsh bow is no longer in Fen Rules, so it is off. It can't be worn, held or used. You can still drop it or give it away.");
   });
 
   it("a blocked Wear's pop-up is titled by the rule, the note under it and nothing else, OK the way on", () => {
@@ -174,8 +181,7 @@ describe('a name that starts with "The" keeps its own (withThe, #50)', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     const pinned = within(await screen.findByRole('region', { name: 'Pinned' }));
     await user.click(await pinned.findByRole('button', { name: 'Wield The Marsh bow' }));
-    const popup = await screen.findByRole('dialog', { name: /wield/ });
-    expect(popup.getAttribute('aria-label') ?? popup.querySelector('h2')?.textContent).toBe("Can't wield The Marsh bow");
+    await tipTitled("Can't wield The Marsh bow");
   });
 
   // Purpose: a weapon rule whose name starts with "The" is not called "the The … rule" on the row it allows.
