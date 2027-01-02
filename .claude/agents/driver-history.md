@@ -77,6 +77,31 @@ The retro citations that once sat inside the rules of `.claude/agents/driver.md`
 - A hard rule 5 fix brief lists the whole set: every path the review n … — retro of the keep pack gaps loop, finding 1b: five rounds, five migrations, about 31 hours, one sibling per round
 - The fix worker's brief: the review-fix branch is never `fix-…` … — retro of log words, the rest, finding 5 (#1569)
 - The fix worker's brief: after its push it updates the pull request's text itself … — visual reworks retro, finding 2 (#1575): in 6 of 14 pull requests the second review had an Important finding for old text; the brief had asked only for a report in a comment
+- A clash between two specs Francis ruled (a main merge brings another l … — retro of the Notices loop, finding 4: the light-speed-charge burnout toast against table 92-T waited for sitting C as a ⚑, a fix round built tests for the toast, and his answer dropped it: one more fix thread
+- Tickets from one list, with no spec (a feedback list, an audit's rows, … — retro of the visual reworks, finding 6b: the six groups of #1133 went to `main` one by one, and two of them broke it together, PR 1467
+- Tickets that must run one at a time (they share a file): each next tic … — Magic 9b retro, finding 3: MP-6 did this
+- Before the briefs, the open loops' shared files: run npm run loops:ove … — review of PR 1277, Important 1
+- A brief that carries a speed target lists each wait between the tap or … — retro of device copy two, finding 1: DC2's brief fenced `campaignSetting.ts`, which held the wait; the open was 0.90 s, not 0.3 s
+- A brief for a thread that joins branches says it too: the full review … — retro of the shared look, finding 5: two reports were lost
+- After each merge is pushed, read the tip's database check before the n … — retros of dungeon maps, finding 3, and the visual reworks, finding 6a
+- After each merge is pushed, read the tip's database check before the n … — retro of light, speed and charge, finding 1
+- Hand-offs: before each ticket thread and before the review brief, run … — retro of Magic 9b, finding 1
+- Before the review: run npm run pr-text:check -- <pr>: it names each Cl … — retro of Magic 9b, finding 6: PR 1320 closed #989 and #990 with no section, so MP-2's departures were only on its ticket comment
+- Posting: post a pull request's or an issue's text with npm run pr-text … — retro of the level-up loop, finding 4
+- The middle review (#2234): a loop of more than 25 tickets gets one loc … — retro of the Scene build, finding 5: the extra review found 20 must-fix faults in time
+- Once the last ticket is merged: run the local review on the whole inte … — retro of the visual reworks, finding 1
+- Once the last ticket is merged: run the local review on the whole inte … — retro of Magic 9b, finding 2
+- Once the last ticket is merged: run the local review on the whole inte … — retro of Pack tab 10a, finding 3
+- A loop that waits in the lane behind a loop that shares its files (npm … — retro of the level-up loop, finding 2: two of review 4's three Important were Notices rules, 92-8 and 92-1, on its spec a day before level-up's first review; the wait for Notices cost three delta reviews and three fix rounds
+- A frame break the review makes Important goes to Francis that hour. Po … — retro of Pack tab 10a, finding 2: three waited three days for sitting C, then were built to the frame, four fix rounds on the last day
+- A fix round's merge and its text: merge a fix branch named review-<pr> … — retro of Pack tab 10a, finding 4
+- A hard rule 5 fix brief lists the whole set: every path the review nam … — retro of the level-up loop, finding 3
+- Keep the spec pull request's text short. Append one short block per ti … — retro of speed at the table, finding 5: 99 KB, about 25k tokens, read by the driver, the reviewer and every fix worker
+- Before sitting C, the review covers the head: npm run review:covers -- … — retro of light, speed and charge, findings 3 and 5
+- Before sitting C, the review covers the head: npm run review:covers -- … — three-loop retro of 20 Dec 2026, finding 2
+- Before building a sitting C ruling that changes a shared part, run npm … — retro of the Scene loop, finding 4: sc-2 moved the town card off 54-1
+- Before and after: the backup is its own step (npm run db:backup); db:p … — dungeon maps retro, finding 1
+- Before each Home One migration brief, and before each push to TEST or … — retro of the takeover, 11 Dec 2026, finding 2: speed batch and keep pack gaps each replaced the read path of `campaign_library`, every branch was green, and only TEST held both
 
 ## .claude/README.md
 

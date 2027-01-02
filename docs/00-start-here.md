@@ -44,7 +44,7 @@ A name with no folder in front is in `docs/`. Live: what is true now, kept curre
 | `archive/` | Old pieces, among them the closed gate checklists (its `README.md`); cited only as history | History |
 | `REVIEW.md` (the root) | What a review checks, and what counts as Important | Live |
 | `CHANGELOG.md` (the root) | What changed, in words a player can read | Live |
-| `.claude/README.md`, `.claude/agents/`, `.claude/skills/README.md` (the root) | The build loop, roles, models, seats and budget; one file per agent; the skills and who starts each | Live |
+| `.claude/README.md`, `.claude/agents/`, `.claude/driver/`, `.claude/skills/README.md` (the root) | The build loop, roles, models, seats and budget; one file per agent; one file per stage of a loop; the skills and who starts each | Live |
 | `.claude/skills/pack-creation/` (the root) | How a pack is made from a book (private packs stay in `packs/`, never committed) | Live |
 
 ## How the docs stay healthy
