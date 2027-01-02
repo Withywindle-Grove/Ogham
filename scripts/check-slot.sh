@@ -83,6 +83,30 @@ if [ "$1" = "git" ] && [ "${2#-}" != "$2" ]; then
   fi
 fi
 
+# Under Claude Code a commit or merge runs only in a background call: a foreground one is stopped at 10 minutes, inside
+# the hook. A command's text can hide the slot's words from the hook that reads it, so the slot asks here which call it
+# runs in (scripts/guard-slot-background.mjs caller, #1397). Exit 2 = a foreground call; any other answer goes on.
+parent_lines() { # the command lines of this script's parents, one on a line; none where there is no /proc
+  local pid=$PPID
+  while [ "${pid:-0}" -gt 1 ] 2>/dev/null && [ -r "/proc/$pid/cmdline" ]; do
+    tr '\0\n' '  ' <"/proc/$pid/cmdline"
+    echo
+    pid=$(sed 's/.*) //' "/proc/$pid/stat" | tail -n 1 | cut -d ' ' -f 2)
+  done
+}
+if [ -n "$CLAUDECODE" ] && [ "$1" = "git" ] && { [ "$2" = "commit" ] || [ "$2" = "merge" ]; }; then
+  said=$(parent_lines 2>/dev/null | node "$(dirname "$0")/guard-slot-background.mjs" caller 2>/dev/null)
+  if [ $? = 2 ]; then
+    mkdir -p "$OUTD"
+    out=$OUTD/$(basename "$PWD")-$(date -u +%H%M%S).log
+    echo "check-slot: $said" >"$out"
+    cat "$out"
+    now=$(date -u +%T)
+    printf '%s\n%s\n' "$now end args rc=1 secs=0 $PWD" "$now out args $out" >>"$LOG"
+    exit 1
+  fi
+fi
+
 # A commit runs the check only through the pre-commit hook, and a merge through pre-merge-commit (retro of the kindred
 # abilities line, finding 1): with the hooks off either would run none, so refuse it.
 if [ "$1" = "git" ] && { [ "$2" = "commit" ] || [ "$2" = "merge" ]; }; then

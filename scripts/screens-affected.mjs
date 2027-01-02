@@ -6,8 +6,8 @@
 //
 // Usage: npm run screens:affected [-- <base>] [--all]   (--all: list every screen; without it, more than FOLD_AT screens
 // reached only through one shared file are one line with their count)
-//   (base: default the merge base with origin/main; a ticket names its
-// integration branch, origin/<spec-name>, so other tickets' screens stay out)
+//   (base: default the merge base with the remote branch HEAD was cut from, else origin/main, so other tickets' screens
+// stay out: scripts/changed-files.mjs, #924)
 // A screen is a .tsx file under src/app/ (or a folder in it) whose name ends in Screen, Page, Sheet, Sheets, Tab,
 // Card or Dialog, or a .tsx file the shell (App.tsx, SignedIn.tsx, campaignScreens.tsx) imports directly: GmCampaign, Characters, TopRow
 // and the like (review of #922: the GM's campaign screen was dropped). A changed screen is listed as it is. From any
@@ -20,11 +20,10 @@
 // class) marks each screen it reaches: its line names what the file adds, and pr-text:scan refuses "no visible change"
 // on a marked line (retro of the level-up loop, finding 1: fixes E and F wrote "no visible change" for a new tip and a
 // glow, and each needed one more review round for its pictures). A state that a tap opens is a visible change.
-import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { withoutGitVariables } from './git-test-env.mjs';
+import { forkPoint, git, RELATIVE_IMPORT } from './changed-files.mjs';
 
 /** The heading of the section pr-text:scan reads (it imports this). */
 export const SECTION = 'Screens affected';
@@ -37,7 +36,6 @@ const DRAWN = /\.(?:tsx|css)$/;
 const ROOT_LEFT_OUT = 'src/main.tsx';
 const TEST = /\.test\.(?:ts|tsx)$/;
 const START = /^src\/(?:app|ui)\//;
-const IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
 
 /** The words a marked line holds; pr-text:scan refuses "no visible change" on a line that holds them. */
 export const ADDS_MARK = 'adds what a tap shows';
@@ -117,7 +115,7 @@ export function importers(files) {
   const known = new Set(Object.keys(files));
   const up = new Map();
   for (const [file, text] of Object.entries(files)) {
-    for (const match of text.matchAll(IMPORT)) {
+    for (const match of text.matchAll(RELATIVE_IMPORT)) {
       const target = resolveImport(file, match[1], known);
       if (!target || target === file) continue;
       if (!up.has(target)) up.set(target, new Set());
@@ -206,10 +204,6 @@ export function section(screens, { all = false, adds = new Map() } = {}) {
   return [`### ${SECTION}`, '', ...lines].join('\n');
 }
 
-function git(args, cwd) {
-  return execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), encoding: 'utf8' });
-}
-
 /** The source files under src/, tests, src/gallery/ and src/testing/ left out, with their text. */
 function sourceFiles(cwd) {
   const files = {};
@@ -225,7 +219,7 @@ function sourceFiles(cwd) {
 export function run(argv, { cwd = process.cwd(), log = console.log } = {}) {
   const all = argv.includes('--all');
   const args = argv.filter((a) => a !== '--all');
-  const base = args[0] ?? git(['merge-base', 'HEAD', 'origin/main'], cwd).trim();
+  const base = args[0] ?? forkPoint(cwd).base;
   const changed = [
     ...git(['diff', '--name-only', base, '--', 'src/'], cwd).split('\n'),
     ...git(['ls-files', '--others', '--exclude-standard', '--', 'src/'], cwd).split('\n'),

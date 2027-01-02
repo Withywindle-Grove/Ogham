@@ -7,13 +7,12 @@
 // other side needs no change, because …; or it is changed in …). Fixes loop 2: the burden words were renamed in the
 // app alone and travel speed broke in play (#791).
 //
-// Usage: node scripts/twin-check.mjs [<base>]   (base: default the merge base with origin/main). npm run check:quick
-// runs it with its own base.
-import { execFileSync } from 'node:child_process';
+// Usage: node scripts/twin-check.mjs [<base>]   (base: default the merge base with the remote branch HEAD was
+// cut from, else origin/main: scripts/changed-files.mjs, #924). npm run check:quick runs it with its own base.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { withoutGitVariables } from './git-test-env.mjs';
+import { forkPoint, git } from './changed-files.mjs';
 
 const TWIN = /^\s*\/\/\s*twin:\s*(.+)$/;
 const DECLARATION = /^(?:export\s+)?(?:async\s+)?(?:function\s+([\w$]+)|const\s+([\w$]+)\s*=)/;
@@ -102,10 +101,6 @@ export function oneSided({ twins, changed, migrations }) {
   return lines;
 }
 
-function git(args, cwd) {
-  return execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-}
-
 /** Every non-test TypeScript file under src/. */
 function sourceFiles(dir, cwd) {
   const out = [];
@@ -119,7 +114,7 @@ function sourceFiles(dir, cwd) {
 
 /** Runs the check; returns 0 always (it lists, it never fails). */
 export function run(argv, { cwd = process.cwd(), log = console.log, base: givenBase } = {}) {
-  const base = givenBase ?? argv[0] ?? git(['merge-base', 'HEAD', 'origin/main'], cwd).trim();
+  const base = givenBase ?? argv[0] ?? forkPoint(cwd).base;
   const unread = [];
   const twins = sourceFiles('src', cwd).flatMap((file) => parseTwins(readFileSync(path.join(cwd, file), 'utf8'), file, unread));
   for (const spot of unread) log(`twins: ${spot}: a twin comment with no function the check can read under it; it is not checked.`);

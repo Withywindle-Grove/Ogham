@@ -147,18 +147,20 @@ export function hasRef(ref, cwd) {
 /**
  * The migrations on disk: { texts, fresh }. `texts` maps every file name to its SQL; `fresh` lists the new ones (newer
  * than main's newest, on no remote branch, not excepted), sorted. Null when there is no origin/main to compare with.
- * Shared with scripts/migration-btrim.mjs and scripts/migration-list-order.mjs.
+ * With `pushedToo`, `fresh` is every migration that main lacks and no exception names, so a later edit of a pushed file
+ * is read as well (#1730). Shared with scripts/migration-btrim.mjs and scripts/migration-list-order.mjs.
  */
-export function newMigrations({ cwd = process.cwd(), exceptions = APPLIED_EXCEPTIONS } = {}) {
+export function newMigrations({ cwd = process.cwd(), exceptions = APPLIED_EXCEPTIONS, pushedToo = false } = {}) {
   if (!hasRef(MAIN, cwd)) return null;
   const folder = join(cwd, MIGRATIONS);
   const onDisk = existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.sql')).sort() : [];
   const onMain = migrationsOn(MAIN, cwd);
+  const texts = new Map(onDisk.map((file) => [file, readFileSync(join(folder, file), 'utf8')]));
+  const candidates = onDisk.filter((file) => !isExcepted(file, exceptions));
+  if (pushedToo) return { texts, fresh: candidates.filter((file) => !onMain.includes(file)) };
   const newestOnMain = onMain.map(timestampOf).sort(compareTimestamps).pop();
   const pushed = new Set(remoteBranches(cwd).flatMap((ref) => migrationsOn(ref, cwd)));
-  const texts = new Map(onDisk.map((file) => [file, readFileSync(join(folder, file), 'utf8')]));
-  const fresh = onDisk
-    .filter((file) => !isExcepted(file, exceptions))
+  const fresh = candidates
     .filter((file) => !pushed.has(file) && (!newestOnMain || compareTimestamps(timestampOf(file), newestOnMain) > 0));
   return { texts, fresh };
 }

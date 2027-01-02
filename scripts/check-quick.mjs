@@ -37,6 +37,7 @@ import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { configDefaults as vitestDefaults } from 'vitest/config';
+import { RELATIVE_IMPORT } from './changed-files.mjs';
 import { diffBase } from './diff-base.mjs';
 import { byGroup, HEAP_MB } from './lint.mjs';
 import { changedSpecTexts, run as frameIds } from './frame-ids.mjs';
@@ -110,7 +111,6 @@ export function chunkPaths(paths, limit) {
 
 const DB_TESTS = 'supabase/tests';
 const CODE_EXT = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
-const RELATIVE_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
 // The unit test files vitest runs (vite.config.ts, test.include).
 export const UNIT_TEST = /^(src\/.*\.test\.(ts|tsx)|scripts\/.*\.test\.mjs)$/;
 

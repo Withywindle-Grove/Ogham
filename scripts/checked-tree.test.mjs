@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { reflogMergeName, untrackedThatCount, withoutTrailer } from './checked-tree.mjs';
+import { reflogMergeNames, untrackedThatCount, withoutTrailer } from './checked-tree.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -620,11 +620,59 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     expect([repeats(), repeatArgs()]).toEqual([1, '--staged']);
   });
 
+  /** A branch `int` with two open branches, `ticket-a` (a.txt) and `ticket-b` (b.txt, and a.txt when `clash`). */
+  function twoTickets({ clash = false } = {}) {
+    const ctx = repo();
+    const { git, write } = ctx;
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    for (const [branch, ...names] of [['ticket-a', 'a.txt'], ['ticket-b', 'b.txt', ...(clash ? ['a.txt'] : [])]]) {
+      git('checkout', '-q', '-b', branch, 'int');
+      for (const name of names) write(name, branch);
+      git('add', ...names);
+      git('commit', '-qm', branch);
+    }
+    git('checkout', '-q', 'int');
+    return ctx;
+  }
+
+  // Purpose: a merge of two branches at once repeats its related tests 5 times, as a merge of one does, and says so
+  // (#2040: it ran none, and said nothing).
+  it('repeats the related tests on a merge of two branches at once', () => {
+    const { git, run, checks, repeats, repeatArgs } = twoTickets();
+    const before = checks();
+    expect(run({}, 'merge', '--no-ff', '-m', 'merge both', 'ticket-a', 'ticket-b')).toMatch(/A merge of several branches/);
+    expect(git('rev-list', '--parents', '-1', 'HEAD').split(' ')).toHaveLength(4);
+    expect([checks() - before, repeats(), repeatArgs()]).toEqual([1, 1, '--related --staged']);
+  });
+
+  // Purpose: the same for a merge of two branches that stopped on a conflict and is committed by hand.
+  it('repeats the related tests on a merge of two branches committed after a conflict', () => {
+    const { git, status, write, repeats, repeatArgs } = twoTickets({ clash: true });
+    expect(status('merge', '--no-ff', '-m', 'merge both', 'ticket-a', 'ticket-b')).not.toBe(0);
+    expect(git('rev-parse', '-q', '--verify', 'MERGE_HEAD')).not.toBe('');
+    write('a.txt', 'both');
+    git('add', 'a.txt');
+    git('commit', '-qm', 'merge both');
+    expect(git('rev-list', '--parents', '-1', 'HEAD').split(' ')).toHaveLength(4);
+    expect([repeats(), repeatArgs()]).toEqual([1, '--related --staged']);
+  });
+
+  // Purpose: when main holds every branch of the merge it owes no repeat, as a merge of main alone.
+  it('repeats nothing on a merge of several branches that main holds', () => {
+    const { git, run, repeats } = twoTickets();
+    git('checkout', '-q', '-b', 'later', 'ticket-a');
+    git('-c', 'core.hooksPath=/dev/null', 'merge', '-q', '--no-ff', '-m', 'main has both', 'ticket-b');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('checkout', '-q', 'int');
+    run({}, 'merge', '--no-ff', '-m', 'merge both', 'ticket-a', 'ticket-b');
+    expect(repeats()).toBe(0);
+  });
+
   it('reads the message and the untracked files as described', () => {
     expect(withoutTrailer('a\n\nchecked-tree: x\nOther: y')).toBe('a\n\nOther: y');
     expect(untrackedThatCount(['pr-text.md', 'src/x.test.ts', 'docs/x.md', ''])).toEqual(['src/x.test.ts', 'docs/x.md']);
-    expect(reflogMergeName('merge ticket')).toBe('ticket');
-    expect(reflogMergeName('merge a b')).toBeNull();
-    expect(reflogMergeName('commit')).toBeNull();
+    expect(reflogMergeNames('merge ticket')).toEqual(['ticket']);
+    expect(reflogMergeNames('merge a b')).toEqual(['a', 'b']);
+    expect(reflogMergeNames('commit')).toEqual([]);
   });
 });

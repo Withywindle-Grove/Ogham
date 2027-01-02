@@ -18,6 +18,9 @@
 //                                                  writes no MERGE_HEAD before pre-merge-commit (a merge with no
 //                                                  conflict), so there it is the one name in GIT_REFLOG_ACTION
 //                                                  (`merge <name>`, as scripts/check-slot.sh git merge --no-ff gives it)
+//   node scripts/checked-tree.mjs merging-several  pre-commit: the same for a merge of two commits or more, one on a
+//                                                  line (a name git can't resolve is printed as it is); else nothing
+//                                                  (#2040)
 //   node scripts/checked-tree.mjs known            pre-commit (and so pre-merge-commit): exit 0 when this is a merge of
 //                                                  one commit, its tree equals that commit's tree, and that commit's
 //                                                  message has the trailer `Checked-tree: <that tree>`; else exit 1
@@ -81,21 +84,31 @@ function record(name, tree) {
   return 0;
 }
 
-/** The one name a `git merge` names in GIT_REFLOG_ACTION (`merge <name>`), or null for none or several. */
-export function reflogMergeName(action) {
-  const words = (action ?? '').trim().split(/\s+/);
-  return words[0] === 'merge' && words.length === 2 ? words[1] : null;
+/** The names a `git merge` names in GIT_REFLOG_ACTION (`merge <name> …`); none for any other action. */
+export function reflogMergeNames(action) {
+  const [verb, ...names] = (action ?? '').trim().split(/\s+/);
+  return verb === 'merge' ? names : [];
 }
+
+/** What is being merged, as git names it: the commits in MERGE_HEAD, else the names in GIT_REFLOG_ACTION. */
+function mergedNames() {
+  const mergeHeadFile = resolve(git('rev-parse', '--git-path', 'MERGE_HEAD'));
+  if (existsSync(mergeHeadFile)) return readFileSync(mergeHeadFile, 'utf8').trim().split('\n');
+  return reflogMergeNames(process.env.GIT_REFLOG_ACTION);
+}
+
+const commitOf = (name) => gitOk('rev-parse', '-q', '--verify', `${name}^{commit}`);
 
 /** The commit being merged (one only), or null. */
 function mergedCommit() {
-  const mergeHeadFile = resolve(git('rev-parse', '--git-path', 'MERGE_HEAD'));
-  if (existsSync(mergeHeadFile)) {
-    const heads = readFileSync(mergeHeadFile, 'utf8').trim().split('\n');
-    return heads.length === 1 ? gitOk('rev-parse', '-q', '--verify', `${heads[0]}^{commit}`) : null;
-  }
-  const name = reflogMergeName(process.env.GIT_REFLOG_ACTION);
-  return name ? gitOk('rev-parse', '-q', '--verify', `${name}^{commit}`) : null;
+  const names = mergedNames();
+  return names.length === 1 ? commitOf(names[0]) : null;
+}
+
+function mergingSeveral() {
+  const names = mergedNames();
+  if (names.length > 1) console.log(names.map((name) => commitOf(name) ?? name).join('\n'));
+  return 0;
 }
 
 function merging() {
@@ -136,9 +149,9 @@ function trailer(file) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [step, arg] = process.argv.slice(2);
-  const steps = { start, record: () => record(TRAILER, arg), settle: () => record(SETTLED, arg), merging, known, trailer: () => trailer(arg) };
+  const steps = { start, record: () => record(TRAILER, arg), settle: () => record(SETTLED, arg), merging, 'merging-several': mergingSeveral, known, trailer: () => trailer(arg) };
   if (!steps[step]) {
-    console.error('Usage: node scripts/checked-tree.mjs start | record <tree> | settle <tree> | merging | known | trailer <message file>');
+    console.error('Usage: node scripts/checked-tree.mjs start | record <tree> | settle <tree> | merging | merging-several | known | trailer <message file>');
     process.exit(2);
   }
   process.exit(steps[step]());
