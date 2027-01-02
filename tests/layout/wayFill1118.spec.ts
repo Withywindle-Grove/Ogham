@@ -9,6 +9,7 @@
 //   3. Edit opens the GM's sheet for the made thing (85-D2) with the form; its Send back and Approve are the foot's
 //      equal parts, of one height and one width (#2321).
 //   4. Neither screen scrolls sideways, and axe finds no serious problem.
+//   5. As its card moves into Notices, the group is never a cut row for a moment (#1488).
 // Named pictures go to test-results/layout-screens for sitting C. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -128,6 +129,29 @@ for (const size of SIZES) {
         await checkGroup(page, actions, ['Edit', 'Send back', 'Approve']);
         await checkEditMark(actions);
         await checkPageAndShoot(page, actions, `1121-made-up-group-${size.name}-${scheme}`);
+      });
+
+      // Purpose 5: no frame the browser draws shows the group as a row with cut words, from the tap on Notices on.
+      test('Notices: the group is never a cut row for a moment', async ({ page }) => {
+        await page.goto('/layout.html?as=gm&placePage=spot&session=running&madeUp=1');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        const notices = page.getByRole('button', { name: /^Notices, \d+ waiting$/ });
+        await expect(notices).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await page.evaluate((name) => {
+          const seen: string[] = [];
+          (window as unknown as { seen: string[] }).seen = seen;
+          const look = () => {
+            const buttons = [...document.querySelectorAll<HTMLElement>(`[role="dialog"] [role="group"][aria-label="${name}"] .button-group > button`)];
+            if (buttons.length > 0) seen.push(buttons.some((b) => b.scrollWidth > b.clientWidth + 1) ? 'cut' : 'whole');
+            requestAnimationFrame(look);
+          };
+          requestAnimationFrame(look);
+        }, ITEM_GROUP);
+        await notices.click();
+        const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+        await expect.poll(async () => (await seen()).length).toBeGreaterThan(5);
+        expect((await seen()).filter((look) => look === 'cut')).toEqual([]);
       });
 
       // Purpose 2 and 4: on the Players tab the panel spans the page, so at 1180 the group is one row (79-4 G2).

@@ -387,7 +387,15 @@ export interface LightCast {
   name: string;
   /** Its castings left and spent today, and the caster's kind, for their marks; null for one cast at will. */
   castings: { left: number; spent: number; kind: EmberKind } | null;
-  run: () => Promise<unknown>;
+  /** Casts it; false when it was refused and said so at its row, where the pop-up then stays (#1398). */
+  run: () => Promise<boolean>;
+}
+
+/** A way's row, tapped: a light closes the pop-up and acts at once; a cast closes it once it is answered, unless refused. */
+export async function takeWay(way: LightWay, close: () => void): Promise<void> {
+  if (!way.cast) close();
+  const done = await way.run();
+  if (way.cast && done) close();
 }
 
 /** What a light that is lit as it is takes: "3 left" for one used up as it burns, else the time it holds. */
@@ -658,7 +666,7 @@ export function LightRingHost({ view, casts = [] }: { view: CharacterLightView; 
  * a way that takes a refill says so, "It uses one refill (3 left)." and the row "Light (uses one refill)". Several:
  * "Light which?", a row each ("Light Storm lantern (uses one refill)", "Light Rushlight"). None: "‹light› is burnt
  * out", "No refills, and nothing else to light.", no row. A row closes the pop-up and acts at once, no toast (the light
- * shows it; Undo in the log; page 92 part 2, 92-7). A light spell the character can cast now is one more way, after the lights: "Cast ‹spell›" (#1326; 91-R4),
+ * shows it; Undo in the log; page 92 part 2, 92-7); a cast's closes it once it is answered (`takeWay`). A light spell the character can cast now is one more way, after the lights: "Cast ‹spell›" (#1326; 91-R4),
  * cast as the Magic tab casts it. With a spell the only way, still "Light which?" with its one Cast row: so "No refills,
  * and nothing else to light." never shows while a light spell is ready (a departure, docs/09-new/lsc-1326-cast-light.md).
  */
@@ -712,7 +720,7 @@ function LightRingSheet({ view, lit, name, ended, ways, onClose }: { view: Chara
               icon={way.cast ? palm : way.refill ? jug : flame}
               title={way.cast ? `Cast ${way.name}` : `Light ${way.name}${way.refill ? ' (uses one refill)' : ''}`}
               chevron={false}
-              onOpen={act(way.run)}
+              onOpen={() => void takeWay(way, onClose)}
             />
           ))}
         </RowList>

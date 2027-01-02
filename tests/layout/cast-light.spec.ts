@@ -11,6 +11,7 @@
 //      pop-up holds "Your <spell> ended" with Light another.
 //   3. The 44-letter glimmer wraps beside the ring, inside the block.
 //   4. The spell symbol stands before the name, lit and ended, on the name's first line however long it is (#2371).
+//   5. A cast that is refused from the ring's "Light which?" is said at its row, with the pop-up still open and no toast (#1398).
 // Each frame is saved to layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -102,6 +103,37 @@ for (const scheme of ['light', 'dark'] as const) {
             await screenshot(page, `${frame}-${size.name}-${scheme}`);
           });
         }
+
+        // Purpose 5: the refusal beside the row, the pop-up still open behind it, on the screen whole.
+        // From the light tile, and from the "!"'s Light another, which opens the pop-up in its other form (page 91).
+        for (const from of ['tile', 'urgent'] as const) test(`5. a refused cast from "Light which?" is said at its row (${from}, ${size.name}, ${scheme})`, async ({ page }) => {
+          await open(page, 'lightlongended&refusable=1', scheme, 'Player');
+          if (from === 'tile') await (await lightBlock(page)).getByRole('button', { name: `Light ${LONG}` }).click();
+          else {
+            await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).first().click();
+            await page.getByRole('dialog', { name: 'Urgent', exact: true }).getByRole('button', { name: 'Light another' }).click();
+          }
+          const which = page.getByRole('dialog', { name: 'Light which?' });
+          const row = which.getByRole('button', { name: new RegExp(`^Cast ${LONG}`) });
+          await expect(row).toBeVisible();
+          await page.evaluate(() => (window.__refused = ['cast_spell']));
+          await row.click();
+          const tip = page.locator('.button-tip');
+          await expect(tip).toBeInViewport({ ratio: 1 });
+          await expect(page.locator('.toast')).toHaveCount(0);
+          await expect(which).toBeVisible();
+          const [said, tapped] = [await boxOf(tip), await boxOf(row)];
+          expect(said.y + said.height <= tapped.y || said.y >= tapped.y + tapped.height, 'beside the row, not over it').toBe(true);
+          expect(await layoutProblems(page)).toEqual([]);
+          expect(await accessibilityProblems(page)).toEqual([]);
+          await page.screenshot({ path: `test-results/layout-screens/1398-refused-cast-${from === 'tile' ? '' : 'urgent-'}${size.name}-${scheme}.png` });
+          // A tap outside closes the words, then the pop-up, as everywhere.
+          await page.mouse.click(4, 4);
+          await expect(tip).toHaveCount(0);
+          await expect(which).toBeVisible();
+          await page.mouse.click(4, 4);
+          await expect(which).toHaveCount(0);
+        });
 
         for (const [flag, name, frame] of [['light', SPARK, '68-F2-light-ended'], ['lightlongended', LONG, '68-F3-light-ended-long']] as const) {
           test(`2, 3. ended: "Ended" under the name, the ring the tap and no Light another on the tile, fits (${flag}, ${size.name}, ${scheme})`, async ({ page }) => {

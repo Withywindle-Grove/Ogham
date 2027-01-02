@@ -3,7 +3,8 @@
 // ?p1=spells makes him: Marsh light ready twice (one cast), and a long-named spell with none left. What each row reads,
 // and a spell that is not ready, are playerPage/playerPageLeft.test.tsx's. Invented names only (hard rule 2). Purposes:
 //   Cast spends a casting with no toast, and the row's count follows; the log's Undo gives it back.
-//   With no casting left, Cast stays a button and opens a pop-up that says why; nothing is spent.
+//   With no casting left, Cast stays a button and opens the pop-up from the button that says why; nothing is spent.
+//   A cast that the database refuses says so in the same way, with no toast (#1398).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -79,8 +80,22 @@ describe('Cast on a pinned spell’s row (Player sitting piece 2)', () => {
     const long = row('The Lady of the Lanterns');
     expect(long.textContent).toContain('0 of 2 left');
     await user.click(within(long).getByRole('button', { name: `Cast ${P1_LONG_SPELL}` }));
-    const why = await screen.findByRole('dialog', { name: `Can't cast ${P1_LONG_SPELL}` });
+    const why = (await screen.findByText(`Can't cast ${P1_LONG_SPELL}`)).closest('[role="status"]')!;
+    expect(why.closest('.button-tip')).not.toBeNull();
     expect(why.textContent).toMatch(/no castings of it left today/i);
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(cast()['1:lady-lanterns']).toBe(2);
+  });
+
+  // Purpose (#1398): a cast that the database refuses says so in the pop-up from the tapped Cast, with no toast; nothing
+  // is spent.
+  it('a refused cast is said from its Cast, not in a toast', async () => {
+    const { user } = await caster();
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => (name === 'cast_spell' ? Promise.resolve({ data: null, error: { message: 'Something broke.' } }) : rpc(name, args))) as never);
+    await user.click(within(row('Marsh light')).getByRole('button', { name: 'Cast Marsh light' }));
+    await waitFor(() => expect(document.querySelector('.button-tip')).not.toBeNull());
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(cast()['1:marsh-light']).toBe(1);
   });
 });

@@ -55,7 +55,8 @@ export function ButtonTip({ title, why, anchor, onClose, takeFocus = false }: {
   const bookType = useContext(BookTypeScope);
   const faces = useContext(BookFacesScope) || bookType ? ' book-faces' : '';
   // On a creation step its sides stay inside the tiles' edges (#2401); on other pages, inside the screen's margins.
-  const { side, style } = useAnchored(card, anchor, onClose, `${title} ${why}`, anchor.closest('[data-creation]'));
+  // In a form it does not cover a field or its label, which its words may ask for, while it has room below (#2544).
+  const { side, style } = useAnchored(card, anchor, onClose, `${title} ${why}`, anchor.closest('[data-creation]'), anchor.closest('form'));
   const placed = style.visibility !== 'hidden';
 
   useEffect(() => {
