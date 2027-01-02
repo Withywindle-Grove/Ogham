@@ -659,7 +659,7 @@ jobs:
   # minutes; six from ci-layout-shards-6, 2026-11-21, because on
   # GitHub's machines a shard of three took 25 to 45 minutes and gallery tests timed out at 120 s, run 44878408726):
   # scripts/layout-parts.mjs shares the spec files out by measured time (#2341; --shard=N/12 cut them by count, and one
-  # shard could reach the time limit), each shard on its own runner with its own dev server. They run only when layout_plan is run;
+  # shard could reach the time limit), each shard on its own runner with its own pages, built once (#2866). They run only when layout_plan is run;
   # each keeps its gallery pictures and its screenshots under its own name (gallery-baselines-N, layout-screens-N),
   # since an artifact name can be used once per run.
   # The shards run inside Playwright's own ready-made image (2026-11-06): WebKit and its system libraries and fonts
@@ -675,6 +675,7 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
     timeout-minutes: 120
+    # Whoever raises this limit writes the cause here: one test had got slower for ten days and only the limit moved (#2866).
     # 120, not 90: on 1 Jan 2027 three shards of the town's run were cut off at 90, and main's longest took 84 (#2280).
     # 90, not 75: GitHub's machines differ by about half, and on 30 Dec 2026 a slow one cut a shard off in each of three
     # runs (#2725); a cut shard costs a whole new run of twelve. 75, not 40, since the move to them (B11 trial, 21 Nov).
@@ -741,13 +742,20 @@ jobs:
         continue-on-error: true
         run: |
           if [ -d test-results ]; then find test-results -name '*.png' | sed 's|^test-results/||' | sort; fi > layout-screens-index.txt
+      # This part's tests and machine minutes, for the sum in the layout job below (#2866). A part with no report writes none.
+      - name: Write this part's figures
+        if: always()
+        continue-on-error: true
+        run: if [ -f test-results/layout-report.json ]; then node scripts/layout-growth.mjs --part ${{ matrix.shard }} > figures.tmp && mv figures.tmp layout-figures.json; fi
       - name: Keep the pictures index
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: layout-screens-index-${{ matrix.shard }}
-          path: layout-screens-index.txt
+          path: |
+            layout-screens-index.txt
+            layout-figures.json
           retention-days: 1 # read with the screenshots, the same day
           if-no-files-found: ignore
       - name: Say when pictures weren't kept
@@ -778,6 +786,9 @@ jobs:
     if: ${{ always() }}
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     timeout-minutes: 5
+    permissions:
+      actions: read # the twelve parts' figures
+      contents: read
     steps:
       - name: Follow the plan
         env:
@@ -817,6 +828,40 @@ jobs:
               echo "::error::Unknown layout plan '$PLAN' from the changes job."
               exit 1 ;;
           esac
+      # How long one test takes, beside the stored figure (scripts/layout-growth.json; #2866). Only the night run goes
+      # red, when one test takes over 20% longer; on a pull request these steps never decide anything. Figures that can't
+      # be fetched turn no run red: the tests decide. Each step has its own limit, so a hang never ends the job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: "!cancelled() && needs.changes.outputs.layout_plan == 'run'"
+        id: growth_script
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          path: .growth
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Fetch the twelve parts' figures
+        if: "!cancelled() && needs.changes.outputs.layout_plan == 'run'"
+        id: growth_figures
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'layout-screens-index-*' --dir .growth/layout-figures
+      - name: How long does one test take?
+        if: "!cancelled() && needs.changes.outputs.layout_plan == 'run'"
+        continue-on-error: ${{ github.event_name != 'schedule' }}
+        timeout-minutes: 1
+        env:
+          FETCHED: ${{ steps.growth_script.outcome == 'success' && steps.growth_figures.outcome == 'success' }}
+        run: |
+          if [ "$FETCHED" != "true" ]; then
+            echo "The picture check: no figures, because they could not be fetched." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cd .growth
+          set -o pipefail
+          node scripts/layout-growth.mjs --sum layout-figures ${{ github.event_name == 'schedule' && '--night' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
 
   # OFF since 2026-12-24 (Francis: the API credit ran out, and the job only added a red mark). The `false &&` in its
   # condition is the switch; take it out to turn the triage on again.

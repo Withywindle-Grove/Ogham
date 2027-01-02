@@ -130,6 +130,13 @@ describe('the component gallery', () => {
     expect(buildPages({ BUILD_GALLERY: '1' })).toEqual({ main: 'index.html', gallery: 'gallery.html', printTrial: 'gallery-print.html' })
   })
 
+  // Purpose: the layout checks' page, with its stand-in database, is built only for the layout checks (#2866).
+  it('the layout page is built only when BUILD_LAYOUT=1 asks for it, and no workflow asks', async () => {
+    const { buildPages } = await import('../src/buildPages.ts')
+    expect(buildPages({ BUILD_LAYOUT: '1' })).toEqual({ main: 'index.html', layout: 'layout.html' })
+    for (const [file, text] of workflows) expect(text, file).not.toContain('BUILD_LAYOUT')
+  })
+
   // Purpose: vite.config.ts builds the pages that choice names, not a fixed list with the gallery in it.
   it('vite.config.ts builds the pages that choice names', () => {
     const text = readFileSync('vite.config.ts', 'utf8')

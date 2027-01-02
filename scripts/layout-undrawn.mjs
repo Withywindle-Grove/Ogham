@@ -185,6 +185,7 @@ function drawSpecs(specs, cwd, out) {
     NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import ${RECORDER}`.trim(),
   });
   delete env.CI; // with it the config retries failed tests and compares the gallery's approved WebKit pictures
+  delete env.LAYOUT_BUILT; // the record knows a line by its source file, which the built pages do not name
   const cli = path.join(cwd, 'node_modules/@playwright/test/cli.js');
   const args = [cli, 'test', '-c', 'playwright.chromium.config.ts', ...specs, '--workers=2', '--trace=off', '--reporter=line'];
   return spawnSync(process.execPath, args, { cwd, env, stdio: ['ignore', 'inherit', 'inherit'] }).status;

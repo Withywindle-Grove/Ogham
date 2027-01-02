@@ -2,7 +2,7 @@
 // Run with `npm run test:layout`. Uses layout.html, which loads the real screens against the stand-in
 // database, so it never touches Supabase. See docs/testing.md.
 import { defineConfig, devices } from '@playwright/test';
-import { layoutPort } from './src/testing/layoutPort.ts';
+import { layoutBuilt, layoutPort, sourcePort } from './src/testing/layoutPort.ts';
 
 // Set by GitHub Actions. (Declared here so the project needn't add Node's type definitions.)
 declare const process: { env: Record<string, string | undefined>; cwd(): string };
@@ -10,6 +10,26 @@ const CI = !!process.env.CI;
 // Locally each worktree gets its own port from its folder's path, so a run never reuses another folder's server;
 // LAYOUT_PORT overrides, and CI keeps 5180 (src/testing/layoutPort.ts).
 const PORT = layoutPort(process.env, process.cwd());
+// In CI the pages are built once, in a few seconds, and served as a few files. The dev server gives each source file on
+// its own, and each test opens the page afresh: 575 requests a page on 2 Jan 2027, 312 on 23 Dec, and growing with the
+// app (#2866). Mode and NODE_ENV stay "development", so React is the one the dev server gives. The dev server runs
+// beside them for the few specs that need a source file by its address (tests/layout/sourcePages.ts). On a computer it
+// serves every spec, so a run never tests an older build; LAYOUT_BUILT=1 asks for the built pages there.
+const BUILT = layoutBuilt(process.env);
+const PAGES = 'dev-dist/layout'; // never in dist/, which a deploy packs whole; git and lint leave dev-dist/ out
+const devServer = (port: number) => ({
+  command: `npx vite --port ${port} --strictPort`,
+  url: `http://localhost:${port}/layout.html`,
+  reuseExistingServer: !CI,
+  timeout: 60_000,
+});
+const builtServer = {
+  command: `npx vite build --mode development --minify false --outDir ${PAGES} && npx vite preview --outDir ${PAGES} --port ${PORT} --strictPort`,
+  env: { NODE_ENV: 'development', BUILD_GALLERY: '1', BUILD_LAYOUT: '1' },
+  url: `http://localhost:${PORT}/layout.html`,
+  reuseExistingServer: false,
+  timeout: 120_000,
+};
 
 export default defineConfig({
   testDir: 'tests/layout',
@@ -41,10 +61,5 @@ export default defineConfig({
     { name: 'webkit', use: { browserName: 'webkit' } },
     { name: 'chromium', testMatch: /(saveBonusTile|securityPolicy)\.spec\.ts$/, use: { ...devices['Desktop Chrome'], browserName: 'chromium' } },
   ],
-  webServer: {
-    command: `npx vite --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}/layout.html`,
-    reuseExistingServer: !CI,
-    timeout: 60_000,
-  },
+  webServer: BUILT ? [builtServer, devServer(sourcePort(process.env, process.cwd()))] : devServer(PORT),
 });

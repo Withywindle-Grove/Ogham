@@ -10,6 +10,9 @@
 import { expect, type Page, test } from '@playwright/test';
 import lowMarsh from '../../src/testing/printSheet/low-marsh.json' with { type: 'json' };
 import { accessibilityProblems } from './checks.ts';
+import { SOURCE_PAGES } from './sourcePages.ts';
+
+test.use({ baseURL: SOURCE_PAGES });
 
 /** The invented sheet is on A4, and a box is in tenths of a point: left, top, width, height. */
 const A4 = { width: 5953, height: 8419 };

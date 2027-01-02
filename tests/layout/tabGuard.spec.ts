@@ -12,6 +12,9 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
+import { SOURCE_PAGES } from './sourcePages.ts';
+
+test.use({ baseURL: SOURCE_PAGES });
 
 const SIZES = {
   tablet: { width: 1180, height: 820, top: 98 },

@@ -52,21 +52,25 @@ export function partList(parts, n) {
   return { option: '--test-list-invert', files: parts.slice(0, -1).flat() };
 }
 
-/** Every test in a Playwright JSON report, once for each browser: { file, name, ms }, ms being all its tries. */
-export function reportTimes(report) {
+/** Every test in a Playwright JSON report, once for each browser, with the spec it stands in, as the report has them. */
+export function reportTests(report) {
   const found = [];
   const walk = (suite) => {
-    for (const spec of suite.specs ?? []) {
-      for (const test of spec.tests ?? []) {
-        // The id is Playwright's own, made from the file and the whole title.
-        const name = `${test.projectName}, ${spec.file}:${spec.line}, ${spec.title} (${spec.id})`;
-        found.push({ file: spec.file, name, ms: (test.results ?? []).reduce((sum, result) => sum + result.duration, 0) });
-      }
-    }
+    for (const spec of suite.specs ?? []) for (const test of spec.tests ?? []) found.push({ spec, test });
     for (const child of suite.suites ?? []) walk(child);
   };
   for (const suite of report.suites ?? []) walk(suite);
   return found;
+}
+
+/** Every test in a Playwright JSON report, once for each browser: { file, name, ms }, ms being all its tries. */
+export function reportTimes(report) {
+  return reportTests(report).map(({ spec, test }) => ({
+    file: spec.file,
+    // The id is Playwright's own, made from the file and the whole title.
+    name: `${test.projectName}, ${spec.file}:${spec.line}, ${spec.title} (${spec.id})`,
+    ms: (test.results ?? []).reduce((sum, result) => sum + result.duration, 0),
+  }));
 }
 
 /** What is wrong with the parts: a test of the whole suite in no part, a test in two, one the suite lacks, a part with none. */

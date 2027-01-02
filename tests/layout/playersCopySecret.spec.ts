@@ -10,6 +10,9 @@
 // The invented pictures before and after, and the Players' view, are saved to test-results/layout-screens for the pull request.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { SOURCE_PAGES } from './sourcePages.ts';
+
+test.use({ baseURL: SOURCE_PAGES });
 
 // Node's Buffer, which the picture's bytes are served with (the tests' types leave Node's out).
 declare const Buffer: { from(text: string, encoding: 'base64'): never };

@@ -1,6 +1,6 @@
 // The layout checks' server port: each worktree gets its own, so a local picture run never tests another folder's code.
 import { describe, expect, it } from 'vitest';
-import { CI_PORT, LOCAL_PORT_COUNT, LOCAL_PORT_FIRST, layoutPort } from './layoutPort.ts';
+import { CI_PORT, LOCAL_PORT_COUNT, LOCAL_PORT_FIRST, layoutPort, sourcePort } from './layoutPort.ts';
 
 describe('layoutPort', () => {
   // One folder always gets the same port, so its own server is found again on the next run.
@@ -42,5 +42,25 @@ describe('layoutPort', () => {
     expect(CI_PORT).toBe(5180);
     expect(layoutPort({ CI: 'true' }, '/home/runner/work/a')).toBe(5180);
     expect(layoutPort({ CI: 'true' }, '/home/runner/work/b')).toBe(5180);
+  });
+});
+
+describe('the source pages (#2866)', () => {
+  // On a computer one server gives both; beside built pages (CI, or LAYOUT_BUILT=1) the source files have their own.
+  it('have a port of their own only beside built pages', () => {
+    const folder = '/home/lantern/wt-bog';
+    expect(sourcePort({}, folder)).toBe(layoutPort({}, folder));
+    expect(sourcePort({ CI: 'true' }, folder)).toBe(6180);
+    expect(sourcePort({ LAYOUT_BUILT: '1' }, folder)).toBe(layoutPort({}, folder) + 1000);
+  });
+
+  // The built pages hold no address of a source file or a package, so a spec that breaks one there would break nothing
+  // and could still pass. Helpers count too; the one that names the source pages (sourcePages.ts) is not a use of them.
+  it('are opened by every layout spec that names a source file or a package by its address', () => {
+    const files = import.meta.glob<string>(['../../tests/layout/*.ts', '../../tests/*.ts', '!**/sourcePages.ts'], { query: '?raw', import: 'default', eager: true });
+    const address = /['"`*(]\/(src|node_modules|@fs|@id|@vite)\/|\\\/(src|node_modules)\\\/|\*\.tsx?['"`]/;
+    const named = Object.entries(files).filter(([, text]) => address.test(text));
+    expect(named.length).toBeGreaterThanOrEqual(7);
+    expect(named.filter(([, text]) => !text.includes('baseURL: SOURCE_PAGES')).map(([file]) => file)).toEqual([]);
   });
 });
