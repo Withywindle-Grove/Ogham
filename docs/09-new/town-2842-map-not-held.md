@@ -1,0 +1,1 @@
+- 2027-01-02 — [expedition] The GM's big map of a town says "Players get this map once you show them something of the town." while its eye is open and the group's players have no map; what players may read does not change — Why: the eye stood open, players had nothing, and no word said so — Francis (the picture, card of 2 Jan 2027) — #2842

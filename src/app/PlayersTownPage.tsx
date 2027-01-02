@@ -244,7 +244,7 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
   const ofPlace = (): TownRound => (townName === null ? townRound(card.visited, place.placeId, moves.names) : { name: townName, placeId: moves.townId });
   const townHere = spot !== null ? ofPlace() : readsTown ? readFrom.town : null;
   const round = townHere && { ...townHere, reading: readsTown, onRead: () => spot !== null && setReadFrom({ spot, town: townHere }), onBack: () => setReadFrom(null) };
-  const townMap = { db, campaignId, group, explain: blocked.explain, onSuggest, ...ofTown };
+  const townMap = { db, campaignId, group, explain: blocked.explain, onSuggest, ...ofTown, names: known && moves.names };
   const explain = (words: string) => (event: { currentTarget: Element }) => blocked.explain(words, '', event.currentTarget);
   const mapIcon = <Icon name="treasure-map" size={TILE_ICON} />;
   // The Weather tile, where the setting has weather (twn-5): the map's then has twice its width (M57).

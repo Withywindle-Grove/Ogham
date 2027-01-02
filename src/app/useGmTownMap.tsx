@@ -6,6 +6,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { mapKeyOf } from '../modules/expedition/mapKey.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
+import { loadPlayersMaps } from '../modules/expedition/placeMap.ts';
 import { readableEntryAtHand, type Place } from '../modules/expedition/placePlay.ts';
 import { ancestorsOf, nameWithoutKey, placeOf, placesInTown, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { changedPlace, packTownPlaces, type TownPlaceRef } from '../modules/expedition/town.ts';
@@ -31,6 +32,7 @@ export interface GmTownMapProps {
   db: Db;
   user: CurrentUser;
   campaignId: string;
+  group: number;
   /** The town's place in the campaign; null: not made yet. */
   townId: string | null;
   packPlaces: readonly PackPlace[] | null;
@@ -56,10 +58,11 @@ export interface GmTownMapProps {
   onChanged: () => void;
 }
 
+export const MAP_NOT_HELD = 'Players get this map once you show them something of the town.';
 export const KEY_EYE_LABEL = 'The names in the key shown to the players';
 const TOWN_ROW_UNREAD = { title: 'Couldn’t read this town.', why: 'Check your connection and try again.' };
 
-export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces, town, shown, people, moveParty, quietMove, common, regionalTables, onStart, explain, onRead, onChanged }: GmTownMapProps) {
+export function useGmTownMap({ db, user, campaignId, group, townId, visitId, packPlaces, town, shown, people, moveParty, quietMove, common, regionalTables, onStart, explain, onRead, onChanged }: GmTownMapProps) {
   const picks = useTownPicks(user.id, campaignId, townId ?? '');
   const circles: TownCircles = { db, campaignId, people, picks, mayPick: () => moveParty === null, isOwn: () => false };
   const mover = useTownMover({ db, user, campaignId, picks, explain, onMoved: onChanged });
@@ -204,6 +207,8 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
   };
   const keyEye = town && (held || townId === null) && keyLines.length > 0 && eyeAt('key', KEY_EYE_LABEL, held?.keyShown === true, (next) => (at) => runCommand(registry, db, user, showTownKey, { campaignId, place: at, shown: next }));
 
+  /** The players whose characters are here, as one key: some may read nothing of this group (one who stayed, one of another group). */
+  const readers = [...new Set(people.flatMap((person) => person.ownerUserId ?? []))].sort().join(' ');
   const elsewhere = inTown ? people.filter((person) => person.at !== picked) : [];
   /** To a place of the town: those given, or the party as one. Whether they went. */
   const send = async (who: readonly TownPerson[], to: PackPlace, button: Element): Promise<boolean> => {
@@ -255,6 +260,7 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
         keyEye={keyEye}
         foot={
           <>
+            {given.sharedId && readers && <MapNotHeld db={db} campaignId={campaignId} group={group} readers={readers} assetId={given.sharedId} />}
             {eyesNote}
             {startFoot(given.onClose)}
           </>
@@ -297,6 +303,23 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
       },
     },
   };
+}
+
+/**
+ * The map's eye is open, and no player here has such a map: nothing of the town is open to them yet, which they must have
+ * first (public.map_for_players). Asked as each of them, so that the rule stands in one place; a read that fails says nothing.
+ */
+function MapNotHeld({ db, campaignId, group, readers, assetId }: { db: Db; campaignId: string; group: number; readers: string; assetId: string }) {
+  const logVersion = useLogVersion();
+  const [without, setWithout] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void Promise.all(readers.split(' ').map((reader) => loadPlayersMaps(db, campaignId, reader))).then((read) => live && setWithout(read.every((maps) => maps !== null && maps.get(group)?.assetId !== assetId)));
+    return () => {
+      live = false;
+    };
+  }, [db, campaignId, group, readers, assetId, logVersion]);
+  return without && <p className="auth__meta">{MAP_NOT_HELD}</p>;
 }
 
 function GmBigMap({ given, circles, lines, picked, keyEye, foot, onPlace, onOpen }: { given: TownMapGiven; circles: TownCircles; lines: readonly TownLine[]; picked: string | null; keyEye: ReactNode; foot: ReactNode; onPlace: (key: string) => void; onOpen: (open: boolean) => void }) {

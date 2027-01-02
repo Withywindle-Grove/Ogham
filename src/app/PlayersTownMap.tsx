@@ -6,6 +6,7 @@ import type { Db } from '../core/supabase.ts';
 import { linesFor } from '../modules/expedition/townMap.ts';
 import type { TownName } from '../modules/expedition/townNames.ts';
 import type { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { SkeletonRows } from '../ui/parts.tsx';
 import { NotRead } from './NotRead.tsx';
 import type { TownMapGiven } from './PlaceMap.tsx';
 import { alreadyThere, NOT_KNOWN, PICK_FIRST, TOGETHER, TownMapPopup, TownMoveOn, TownPlacesSheet, useTownMover, useTownSpots, type TownCircles, type TownPerson } from './TownMap.tsx';
@@ -18,7 +19,8 @@ export interface PlayersTownMapProps {
   group: number;
   /** The town's place in the campaign; null on an expedition, where the party moves as one. */
   townId: string | null;
-  names: readonly TownName[];
+  /** Null: not read yet since a change. */
+  names: readonly TownName[] | null;
   /** The characters in the town, as this player reads them. */
   people: readonly TownPerson[];
   /** Whose page this is: the player's id, also in the GM's view as the player. */
@@ -38,7 +40,7 @@ export function PlayersTownMap({ db, user, campaignId, group, townId, names, peo
   const own = people.filter(isOwn);
   const circles: TownCircles = { db, campaignId, people, picks, mayPick: (person) => own.length > 1 && isOwn(person), isOwn };
   const [picked, setPicked] = useState<string | null>(null);
-  const lines = linesFor(names);
+  const lines = linesFor(names ?? []);
   const mover = useTownMover({ db, user, campaignId, picks, explain, onMoved: onClose });
   const { spots, unread } = useTownSpots(db, campaignId, group, given !== null, asPlayer);
   // A place shut since it was picked is picked no more.
@@ -57,7 +59,9 @@ export function PlayersTownMap({ db, user, campaignId, group, townId, names, peo
   });
   const foot = <TownMoveOn moving={mover.moving} onTap={moveOn} onSuggest={suggest} />;
 
-  if (!given) return <TownPlacesSheet lines={lines.places} picked={target?.key ?? null} circles={circles} foot={foot} onPlace={(line) => setPicked(line.key)} onClose={onClose} />;
+  // While the names are read again the list says so: it never stands empty, nor with a name that may be shut since (#2843).
+  const note = names === null ? <SkeletonRows rows={5} label="Reading the places here" /> : null;
+  if (!given) return <TownPlacesSheet lines={lines.places} note={note} picked={target?.key ?? null} circles={circles} foot={foot} onPlace={(line) => setPicked(line.key)} onClose={onClose} />;
   return (
     <TownMapPopup
       source={given.source}

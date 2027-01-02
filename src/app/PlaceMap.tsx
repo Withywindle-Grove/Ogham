@@ -169,6 +169,8 @@ export interface TownMapGiven {
   place: string;
   /** The eye of the map itself: the GM's. */
   eye?: ReactNode;
+  /** The copy whose eye is open: the GM's. Null while it is closed or not read. */
+  sharedId?: string | null;
   /** Where the numbers stand: the GM's. */
   pins?: readonly MapPin[] | undefined;
   onClose: () => void;
@@ -430,7 +432,7 @@ export function PlaceMapPart({
       {levelMap(eyeButton) ?? (
         <>
           <MapTile source={source} onOpen={onOpen ?? (() => setOpen(true))} onRetry={retry} opensFailed={!!town} />
-          {open && (town ? town({ source, place: whose, eye: eyeButton, pins: tappable(state.pins), onClose: () => setOpen(false), onRetry: retry }) : <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onKey={onKeyRow} pins={tappable(state.pins)} onClose={() => setOpen(false)} onRetry={retry} />)}
+          {open && (town ? town({ source, place: whose, eye: eyeButton, sharedId: shown ? state.assetId : null, pins: tappable(state.pins), onClose: () => setOpen(false), onRetry: retry }) : <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onKey={onKeyRow} pins={tappable(state.pins)} onClose={() => setOpen(false)} onRetry={retry} />)}
         </>
       )}
       {addLevelFile(state.title, state.from ? null : state.assetId)}
