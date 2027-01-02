@@ -218,16 +218,14 @@ export const beenThere = (tables: BookRowTables, place: Row, group: number): boo
 /** private.place_in_town: a town, or a place one level under one. */
 export function placeInTown(tables: BookRowTables, place: Row): boolean {
   const isTown = (p: Row) => p.safety != null || p.settlement != null;
-  const now = (pack: unknown, id: unknown) => locationNow(tables, pack, id)?.pack_entry_id;
-  return (
-    isTown(place) ||
-    (place.pack_parent_id != null &&
-      tables.places.some(
-        (t) =>
-          t.campaign_id === place.campaign_id && t.pack_id === place.pack_id && t.id !== place.id && !t.undone && isTown(t) &&
-          (t.pack_entry_id === place.pack_parent_id || (now(t.pack_id, t.pack_entry_id) ?? null) === (now(place.pack_id, place.pack_parent_id) ?? '')),
-      ))
-  );
+  return isTown(place) || tables.places.some((t) => t.campaign_id === place.campaign_id && t.id !== place.id && !t.undone && isTown(t) && oneLevelUnder(tables, place, t));
+}
+
+/** The place is the pack's, one level under this town of its pack, each by the id it was made with or the one it has now (private.place_id_now, #1138). */
+export function oneLevelUnder(tables: EntryTables, place: Row, town: Row): boolean {
+  if (place.pack_id !== town.pack_id || place.pack_parent_id == null) return false;
+  const now = (id: unknown) => locationNow(tables, town.pack_id, id)?.pack_entry_id;
+  return place.pack_parent_id === town.pack_entry_id || (now(town.pack_entry_id) ?? null) === (now(place.pack_parent_id) ?? '');
 }
 
 /** private.special_line: the words of a special line of a merchant at this place that names an item (`service:<shop>:<line>`), or null. */

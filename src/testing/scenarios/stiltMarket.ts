@@ -8,7 +8,7 @@ import { showTownPlace } from '../../modules/expedition/townPlaces.ts';
 import { readEntries } from '../../modules/library/entryRead.ts';
 import { arrive, atTheHeron, type Heron, heron } from './heron.ts';
 import type { PlaceHandle, Row } from './sceneBuilder.ts';
-import { readText, type ScenarioContext, type Who } from './scenario.ts';
+import { readText, tableRows, type ScenarioContext, type Who } from './scenario.ts';
 
 export const TOWN = 'Stilt Market';
 const ref = (id: string, name: string, group: TownPlaceRef['group']): TownPlaceRef => ({ key: `place:${id}`, name, group });
@@ -110,7 +110,7 @@ export const everyRead = (ctx: ScenarioContext, who: Who, m: Market): Promise<st
       if (error) throw new Error(`${name} (${ctx.side}): ${error.message}`);
       found[name] = data;
     }
-    for (const table of TABLES) found[table] = (await db.from(table as 'places').select('*').eq('campaign_id', m.h.campaign.id)).data;
+    for (const table of TABLES) found[table] = tableRows((await db.from(table as 'places').select('*').eq('campaign_id', m.h.campaign.id)).data);
     // The setting's rules reach every player's device whole, as they did before: only the pack's places and maps count here.
     found.entries = await readEntries(db, { packIds: [m.h.packId], kinds: ['location', 'map', 'shop'], hidden: true });
     return readText(found);
