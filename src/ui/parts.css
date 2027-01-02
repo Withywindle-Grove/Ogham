@@ -1449,7 +1449,8 @@
   overflow-wrap: anywhere;
 }
 
-/* A figure's breakdown (sr-8): one row per part, the name left and the number right, dotted rules between. */
+/* A figure's breakdown (sr-8): one row per part, the name left and the number right, a thin line between
+   rows and none under the last (std-10). */
 .breakdown {
   margin: 0;
 }
@@ -1459,7 +1460,11 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-1) 0;
-  border-bottom: 1px dotted var(--row-rule);
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.breakdown__row:last-child {
+  border-block-end: 0;
 }
 
 .breakdown__row dt {
@@ -1474,12 +1479,8 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* A figure typed in Edit over the setting's, which stands under it quietly, a rule under each (99-P35). A title is
-   words, so it may wrap. */
-.breakdown__row:is(.breakdown__row--over, .breakdown__row--given) {
-  border-block-end: var(--line-hair) solid var(--rule);
-}
-
+/* A figure typed in Edit over the setting's, which stands under it quietly (99-P35). A title is words, so it may
+   wrap. */
 .breakdown__row--over dt {
   flex: none;
 }
@@ -1533,7 +1534,7 @@
 .breakdown__table th,
 .breakdown__table td {
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--row-rule);
+  border: var(--line-hair) solid var(--rule);
   text-align: center;
 }
 
@@ -1994,7 +1995,7 @@ details[open] > summary > .disclosure::before {
 }
 
 /* The notice variant (the Player tab's notices sheet, frame M1e; Francis's fix of 2026-11-20): no card; "You can play
-   now." a plain line, then the steps as dotted List rows with their chevrons. */
+   now." a plain line, then the steps as List rows with their chevrons. */
 .to-finish.to-finish--notice {
   padding: 0;
   border: none;
@@ -2226,6 +2227,10 @@ details[open] > summary > .disclosure::before {
 .row-list--dotted > .list-row {
   min-block-size: var(--tap);
   border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.row-list--dotted > .list-row:last-child {
+  border-block-end: 0;
 }
 
 /* The rows on a raised tile (std-15; #2514): `tile-surface` gives the tile. */
