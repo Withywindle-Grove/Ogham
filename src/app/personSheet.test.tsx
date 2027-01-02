@@ -33,6 +33,7 @@ import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '..
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openFromBox, ScenePlace } from '../testing/scenePlace.tsx';
+import { newToasts } from '../testing/toasts.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import type { EntryWords } from './entryWords.ts';
@@ -287,7 +288,8 @@ describe('3. from her box on the place page, through the stand-in database', () 
     await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' })).getByText('Take it back'));
     await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, Iron key.'));
     expect(screen.queryByText('Taken back from Wren: Warden’s lantern.')).toBeNull();
-    expect(document.querySelector('.toast')).toBeNull();
+    // The give's own toast may still stand (std-49).
+    expect(newToasts(['Warden’s lantern sent to Wren.'])).toEqual([]);
   });
 
   // Purpose (#1672, #1659): of a stack she gives two; the toast counts them, her sheet names what is left and
@@ -573,9 +575,9 @@ describe('3. from her box on the place page, through the stand-in database', () 
     await user.click(within(back).getByText('A string of rings'));
     await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: A string of rings' })).getByText('Take it back'));
     await waitFor(() => expect(carries()).toBe('Carries: 240 herons, A string of rings.'));
-    // Taking it back has no toast (the sheet shows it back).
+    // Taking it back has no toast (the sheet shows it back); the give's own may still stand (std-49).
     expect(screen.queryByText('Taken back from Wren: A string of rings.')).toBeNull();
-    expect(document.querySelector('.toast')).toBeNull();
+    expect(newToasts(['A string of rings sent to Wren.'])).toEqual([]);
   });
 
   // Purpose (#2097): two magic things on one listed item are two rows. The first, given before the app told them apart (its
@@ -1003,7 +1005,7 @@ describe('3. from her box on the place page, through the stand-in database', () 
     expect(await screen.findByText('Sent to Wren: Warden’s lantern, Iron key.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(world.tables.inventory_lines.filter((l) => ['Warden’s lantern', 'Iron key'].includes(l.name as string))).toHaveLength(2);
-    // Undo on the toast, tapped while it stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9), puts it back.
+    // Undo on the toast, tapped while it stands, puts it back.
     await user.click(screen.getByRole('button', { name: /Undo/ }));
     await waitFor(() => expect(world.tables.inventory_lines.filter((l) => ['Warden’s lantern', 'Iron key'].includes(l.name as string) && !l.removed_at)).toHaveLength(0));
     await herBox();

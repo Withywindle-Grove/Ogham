@@ -172,7 +172,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const cursed = sheet.getByRole('switch', { name: 'Shown to players: That it’s cursed' });
     await cursed.click();
     await expect(cursed).toHaveAttribute('aria-checked', 'true');
-    // From the keyboard, so a toast (were one shown) would still be up: a tap elsewhere closes it (⚑ 9).
+    // A toast (were one shown) would still be up: a tap elsewhere closes none (std-49).
     await sheet.getByRole('button', { name: 'Edit what players see' }).focus();
     await page.keyboard.press('Enter');
     const form = page.getByRole('dialog', { name: 'What players see' });

@@ -42,6 +42,7 @@ import { SmallName } from '../ui/SmallName.tsx';
 import { LaterTable, RollTables } from './SpellRollTables.tsx';
 import { StepRules } from './StepRules.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useScreenToast } from '../ui/screenToast.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { listChangeWords, listTapped } from '../modules/characters/spellListPick.ts';
@@ -90,6 +91,8 @@ export type FirstSpellsPicker = { body: ReactNode; hint: ReactNode; busy: boolea
 export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDone, onLater, onReturn, tables, tiles: asTiles = false }: FirstSpellsPickerProps): FirstSpellsPicker {
   const id = useId();
   const toast = useToast();
+  // A list's change puts back this picker's own picks.
+  const pickToast = useScreenToast();
   // A refusal says why from the tapped button, until the next tap (page 92 part 2, 92-8), not in a toast.
   const { tip, refuse } = useRefusal();
   const [busy, setBusy] = useState(false);
@@ -151,7 +154,7 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
     const tap = listTapped(plan, picks, listId);
     onPicks(tap.picks);
     const words = listChangeWords(plan, tap);
-    if (words) toast({ text: words, onUndo: () => onPicks(was) });
+    if (words) pickToast({ text: words, onUndo: () => onPicks(was) });
   }
 
   async function done() {

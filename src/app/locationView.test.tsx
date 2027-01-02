@@ -24,6 +24,7 @@ import { PlayersPlaceCard, type PlayersPlaceCardProps } from './PlayersPlaceCard
 import { startExpedition } from '../testing/depart.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { closePopUp, openDue } from '../testing/openWaiting.ts';
+import { newToasts, toastWords } from '../testing/toasts.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -151,12 +152,13 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     // No count at the foot (#1133 B, G3).
     expect(screen.queryByText(/of \d+ shown/)).toBeNull();
 
-    // Its eye shows it to the party with no toast, and a second tap hides it again.
+    // Its eye shows it to the party with no toast, and a second tap hides it again. (The Move's may still stand, std-49.)
+    const before = toastWords();
     await user.click(await screen.findByRole('button', { name: 'Show players the picture' }));
     await waitFor(() => expect(world.tables.piece_shows.some((s) => s.piece_id === pictureOf()!.id && s.shown === true && !s.undone)).toBe(true));
     expect(await screen.findByRole('button', { name: 'Hide the picture from players' })).toBeTruthy();
     expect(screen.queryByText('Shown to the party: the picture')).toBeNull();
-    expect(document.querySelector('.toast')).toBeNull();
+    expect(newToasts(before)).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Hide the picture from players' }));
     expect(await screen.findByRole('button', { name: 'Show players the picture' })).toBeTruthy();
 
@@ -236,10 +238,11 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     expect(row.querySelector('.place-page__thumb .place-picture--loading')).not.toBeNull();
     expect(within(row).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Try again', 'Show players the picture']);
 
-    // The eye stays live.
+    // The eye stays live, and has no toast of its own (the Move's may still stand, std-49).
+    const before = toastWords();
     await user.click(within(row).getByRole('button', { name: 'Show players the picture' }));
     await screen.findByRole('button', { name: 'Hide the picture from players' });
-    expect(document.querySelector('.toast')).toBeNull();
+    expect(newToasts(before)).toEqual([]);
     expect(screen.queryByRole('dialog', { name: 'Picture' })).toBeNull();
 
     // Try again brings the picture and the row's tap back; a second failure says so again.

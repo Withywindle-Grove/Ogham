@@ -56,7 +56,7 @@ describe('level.give (LU9, #831)', () => {
       expect(line.entry.main.fiat).toBe(true);
       expect(line.entry.main.reason).toBe('At the keep’s door');
       const on = done.ok ? (done.target ?? null) : null;
-      expect(on).toEqual({ table: 'given_levels', id: w.fake.tables.given_levels[0]!.id });
+      expect(on).toMatchObject({ table: 'given_levels', id: w.fake.tables.given_levels[0]!.id });
       expect((await undoLatest(registry, w.db, w.gm, w.camp, 'level.give', door === 'toast' ? on : null)).kind).toBe('undone');
       expect(classXp(w)).toBe(5210);
       expect(w.fake.tables.given_levels[0]!.undone).toBe(true);

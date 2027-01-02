@@ -25,6 +25,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { undoChange } from '../core/undo.ts';
 import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { newToasts, toastWords } from '../testing/toasts.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
@@ -175,7 +176,8 @@ describe('Gear (cr-14)', () => {
     await user.click(screen.getByRole('button', { name: 'Buy 2 Dry rations, 2 gp' }));
     await waitFor(() => expect(shopLeft()).toBe('68 gp to spend'));
     // The buy's toast Undo puts the rations back (cs-21: the shop's top says only the coin to spend).
-    await user.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
+    // The front toast is the newest; older ones stand behind it (std-49).
+    await user.click(within(document.querySelector<HTMLElement>('.toast')!).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(shopLeft()).toBe('70 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Done shopping' }));
     expect(hint()).toBe('1 kit, 1 thing bought');
@@ -370,7 +372,7 @@ describe('Gear (cr-14)', () => {
   });
 
   // Purpose (#1016; review of PR 1711, nit 1): a weapon bought into full hands whose put-on fails is still bought, carried;
-  // what was in hand stays there, and the toast left showing says why, not the purchase's.
+  // what was in hand stays there, and the front toast says why, with the purchase's own behind it (std-49).
   it('a buy In hand whose put-on fails keeps the weapon carried and says so last', async () => {
     fenWorld();
     world.tables.library_entries.push({ id: 'entry-item-eel-dart', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'eel-dart', name: 'Eel dart', data: { id: 'eel-dart', name: 'Eel dart', category: 'weapon', slot: 'hand', hands: 2, stack: 5, value: { gp: 1 }, weightCoin: 5, slots: 1, weapon: { damage: '1d4' } } });
@@ -394,10 +396,10 @@ describe('Gear (cr-14)', () => {
     }) as never);
     await user.click(screen.getByRole('button', { name: /^Buy 1 / }));
     await waitFor(() => expect(shopLeft()).toBe('77 gp to spend'));
-    // The purchase is saved first (#1715), so its own toast has had its turn before the words are looked for.
+    // The purchase is saved first (#1715), so its own toast has come before the words are looked for.
     await waitFor(() => expect((tam().creation as { bought?: { label: string }[] }).bought?.map((p) => p.label)).toContain('Eel dart'));
     expect(await screen.findByText('The connection dropped.')).toBeTruthy();
-    expect(screen.queryByText(/^Bought Eel dart/)).toBeNull();
+    expect(toastWords()[0]).toBe('The connection dropped.');
     const held = (name: string) => world.tables.inventory_lines.find((l) => l.actor_id === tam().id && l.name === name)!.equipped;
     expect({ dart: held('Eel dart'), spear: held('Reed spear') }).toEqual({ dart: false, spear: true });
   });
@@ -484,10 +486,12 @@ describe('Gear (cr-14)', () => {
     await waitFor(() => expect(coin()).toBe('25 rolled, 22 gp spent: 3 gp left'));
     await user.click(screen.getByRole('button', { name: 'Open The shop' }));
     await user.click(screen.getByRole('button', { name: /Adventuring gear/ }));
+    // The kit's toast may still stand (std-49); the refusal adds none.
+    const before = toastWords();
     await user.click(screen.getByRole('button', { name: 'Buy Whisper book, 15 gp' }));
     expect(await screen.findByText('12 gp short.', { selector: '.button-tip strong' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: '12 gp short.' })).toBeNull();
-    expect(document.querySelector('.toast')).toBeNull();
+    expect(newToasts(before)).toEqual([]);
     // A tap on empty space closes it, and does nothing else.
     await user.click(document.body);
     await waitFor(() => expect(shopLeft()).toBe('3 gp to spend'));

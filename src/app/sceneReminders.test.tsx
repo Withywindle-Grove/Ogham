@@ -14,6 +14,7 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { nextStep } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
+import { newestUndo } from '../testing/toasts.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
@@ -336,7 +337,8 @@ describe('the reminder card (M5 step 6)', () => {
     // Like the database (private.log_change): `spent_shown` was already false, so the stand-in logs nothing on the line
     // itself (FX3-15: the fake follows the real one); the change is on the secret row the command answers.
     expect(world.tables.events.filter((e) => e.type === 'inventory.recharge').map((e) => e.target_table)).toEqual(['inventory_line_secrets']);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    // The newest toast is Recharge's; the departure's may still stand behind it (std-49).
+    await user.click(newestUndo());
     await waitFor(() => expect(secret().charges_total).toBe(3));
   });
 

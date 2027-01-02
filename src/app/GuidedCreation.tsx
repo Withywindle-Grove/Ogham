@@ -67,7 +67,7 @@ import { useBackWord, useCreationLeave, useLeaveWord } from '../ui/creation.tsx'
 import { Note, WarningLine } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { AdjustTile, ApprovalFold, BookTable, CreationStep, EntryPanel, PickRow, PrimeXpTable, ScoresStrip, ScoreTile, ScoreTiles, StartOverCallout, TradeChips } from '../ui/creation.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useScreenToast } from '../ui/screenToast.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { groupChoice, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { packSaying, stepPage, stepRules, stepWords, type StepSection } from '../modules/library/stepWords.ts';
@@ -254,7 +254,7 @@ export function GuidedCreation({
   const id = useId();
   // The entry beside the list from 700 px (final drafts A10).
   const wide = useCreationSplit();
-  const toast = useToast();
+  const toast = useScreenToast();
   // Every refusal here is said from the tapped button, until the next tap (page 92 part 2, 92-8); the toasts left are
   // the changes that leave the view (92-9).
   const { tip, refuse } = useRefusal();

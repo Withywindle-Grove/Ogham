@@ -205,7 +205,8 @@ describe('the map of a step: the compact strip', () => {
     expect(s.record.shown()).toEqual(['send time.advance', 'saved time.advance', 'toast Next turn, nothing due [Undo]']);
     s.record.lines.length = 0;
     await tapStep(s, 'Next turn');
-    expect(s.record.shown()).toEqual(['toast none', 'send time.advance', 'saved time.advance', 'toast Next turn, 1 thing on the card [Undo]']);
+    // The first step's toast stands through the tap (std-49), and the next step's takes its place.
+    expect(s.record.shown()).toEqual(['send time.advance', 'saved time.advance', 'toast Next turn, 1 thing on the card [Undo]']);
     await undoStep(s);
     expect(s.record.shown()).toEqual(['toast none', 'send event.undo', 'saved event.undo']);
     expect(t.clock()).toBe(TURN);

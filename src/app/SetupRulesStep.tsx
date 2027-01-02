@@ -36,7 +36,7 @@ import { inChapters, type SupplementPart } from '../modules/library/supplementPa
 import type { PickOf } from '../modules/library/supplementGroups.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, RuleGroupTile, RuleSourceGroup, SupplementGroup, type RuleChoice } from '../ui/ruleRows.tsx';
 import { SettingGroup } from '../ui/settingGroup.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useScreenToast } from '../ui/screenToast.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { PickFirst } from './PickFirst.tsx';
 import { usePhone } from './useWide.ts';
@@ -125,7 +125,7 @@ export function SetupRulesStep({
    */
   app?: { groups: RuleGroup[]; onChange: (ruleId: string, value: string) => void };
 }) {
-  const toast = useToast();
+  const toast = useScreenToast();
   const phone = usePhone();
   // The rules on offer (A1): an add-on whose parent hasn't the choice it needs isn't shown (and is at its default).
   const shown = offeredSources(sources);

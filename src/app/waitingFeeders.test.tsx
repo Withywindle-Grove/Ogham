@@ -675,7 +675,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
     const toast = (await screen.findByText('Taken back from the players.')).closest('.toast') as HTMLElement;
     const undo = within(toast).getByRole('button', { name: 'Undo' });
     const end = hold((name) => name === 'end_expedition_at');
-    // Clicks alone: a whole tap elsewhere closes the toast.
+    // Clicks alone, so that End comes before the toast's 3 seconds are over.
     const click = { click: async (el: Element) => void fireEvent.click(el), type: async (el: Element, text: string) => void fireEvent.change(el, { target: { value: text } }) };
     await endExpeditionAway(click);
     await waitFor(() => expect(end.calls).toHaveLength(1));

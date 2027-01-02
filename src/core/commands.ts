@@ -7,7 +7,8 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import { enqueueCommand, type StoreChange } from './commandQueue.ts';
 import { taggedDb, type LogLevel } from './eventTags.ts';
 import type { Db } from './supabase.ts';
-import type { Database } from './database.types.ts';
+import type { ChangeTarget } from './changeTarget.ts';
+export type { ChangeTarget } from './changeTarget.ts';
 import type { LogSentence, LogSentences } from './events.ts';
 
 export type BaseRole = 'gm' | 'player';
@@ -18,15 +19,6 @@ export interface CurrentUser {
   roles: Readonly<Record<string, BaseRole>>; // campaignId -> role
   /** Campaigns retired by their GM: readable, but nothing in them can change. */
   retired?: readonly string[];
-}
-
-/**
- * The one row a change is on: its table and id, as the log keeps them (`events.target_table`, `target_id`). The table
- * is one the database has, by name, so a misspelt one is a type error rather than an Undo that finds nothing.
- */
-export interface ChangeTarget {
-  table: keyof Database['public']['Tables'];
-  id: string;
 }
 
 export type CommandResult<T> =
@@ -275,6 +267,11 @@ export function runCommand<Input, Target, Output>(
     if (!user || !registry.can(user, command.name, target)) return Promise.resolve(notAllowed());
     // A tap shown at once, or any command while one waits, goes through its campaign's queue (perf P7a).
     const change = command.change?.(input) ?? null;
+    // Its request id is known now, so that its toast's Undo finds this tap among others on the row.
+    if (change) {
+      change.request = context.requestId ?? crypto.randomUUID();
+      context = { ...context, requestId: change.request };
+    }
     const campaignId = change?.campaignId ?? campaignOf(target);
     const queued =
       campaignId === null
@@ -326,6 +323,7 @@ async function send<Input, Target, Output>(
       // The row it wrote, for its Undo (FX3-15): only a command that declares it says it.
       if (result.ok && command.wrote) {
         wrote = command.wrote(input, result.value);
+        if (wrote) wrote = { ...wrote, request: requestId };
         return { ...result, target: wrote };
       }
       return withRequest(result, requestId);

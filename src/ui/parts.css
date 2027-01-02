@@ -1739,19 +1739,64 @@ details[open] > summary > .disclosure::before {
   transition: none;
 }
 
-/* The app's toast, one at a time, above the tab bar (and the phone action bar's room). */
+/* The app's toasts, above the tab bar (and the phone action bar's room): a stack of up to three, the newest in front
+   (std-49, frame 125-8). All stand in one cell, as wide as the widest; what shows of the ones behind, and where each goes
+   in a spread stack, is a transform alone (never its height: an Undo behind stays 44 px). ToastHost gives each its
+   place (`--toast-at`), and its way up when spread (`--toast-up`). */
 .toast-host {
   position: fixed;
   inset-inline: var(--gutter);
   inset-block-end: calc(var(--tab-bar) + var(--space-3) + env(safe-area-inset-bottom, 0px));
   z-index: 40;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
   justify-content: center;
   pointer-events: none;
 }
 
 .toast-host > .toast {
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: calc(0 - var(--toast-at, 0));
   pointer-events: auto;
+  transform: translateY(calc(var(--toast-at, 0) * -1 * var(--toast-peek))) scaleX(calc(1 - var(--toast-at, 0) * 0.05));
+  transform-origin: top;
+  transition: transform var(--move-glide) var(--move-curve);
+}
+
+/* A folded stack: one behind is as tall as the front one, so only its top edge shows, whatever its words. */
+.toast-host:not(.toast-host--spread, .toast-host--measured) > .toast--behind {
+  box-sizing: border-box;
+  min-block-size: 0;
+  block-size: var(--toast-front);
+}
+
+.toast-host.toast-host--spread > .toast {
+  transform: translateY(calc(var(--toast-down, 0px) - var(--toast-up, 0px)));
+}
+
+/* A new one rises into its place; one that takes the place of the front one stands there at once. */
+.toast-host > .toast--rises {
+  animation: toast-rise var(--move-glide) var(--move-curve);
+}
+
+@keyframes toast-rise {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-host > .toast {
+    transition: none;
+    animation: none;
+  }
+}
+
+:root[data-motion='reduced'] .toast-host > .toast {
+  transition: none;
+  animation: none;
 }
 
 /* Under 600 px the toast fills the width between the margins (tr-12), and the page colour runs under it down to the
@@ -1761,8 +1806,8 @@ details[open] > summary > .disclosure::before {
    the toast. Only with a toast in its own place over the tab bar: none over an open pop-up, none while it is lifted over
    a sheet or a page's accent button, none where no tab bar is under it. It takes no taps. */
 @media (max-width: 599px) {
-  .toast-host > .toast {
-    inline-size: 100%;
+  .toast-host {
+    grid-template-columns: 100%;
   }
 
   :root:has(.toast-host:not(.toast-host--lifted, .toast-host--clear) > .toast):not(:has([aria-modal='true'])) .section-nav::before {
@@ -1779,7 +1824,7 @@ details[open] > summary > .disclosure::before {
 /* Over a pop-up that asks for it, on a phone (K22d, pick 10; ToastHost.tsx): just above the sheet's top edge, over the
    dimmed page, and never off the screen's top. */
 .toast-host.toast-host--lifted {
-  inset-block-end: min(calc(100dvh - var(--toast-lift-top) + var(--space-2)), calc(100dvh - var(--toast-height) - var(--top-clear)));
+  inset-block-end: min(calc(100dvh - var(--toast-lift-top) + var(--space-2)), calc(100dvh - var(--toast-height) - var(--toast-behind, 0) * var(--toast-peek) - var(--top-clear)));
 }
 
 /* Over a screen's accent button that asks for it (`data-toast-clear`, #807; ToastHost.tsx): just above the button, the

@@ -27,6 +27,7 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { openTab } from '../testing/playerTabs.ts';
 import { encounterTile, nextStep } from '../testing/nextStep.ts';
 import { openDue, openWaiting } from '../testing/openWaiting.ts';
+import { newToasts, toastWords } from '../testing/toasts.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -655,10 +656,14 @@ describe("Resolve encounter on the GM's Scene", () => {
     await user.click(dialog().getByRole('button', { name: 'Treasure' }));
     await user.click(await dialog().findByRole('button', { name: 'Give a shell comb' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Give a shell comb' })).getByRole('button', { name: 'Send to party stash' }));
-    await user.click(await undoOf('Put in the party stash: a shell comb.')());
+    const undo = await undoOf('Put in the party stash: a shell comb.')();
+    // An earlier step's toast may still stand (std-49).
+    const before = toastWords();
+    await user.click(undo);
     expect(await dialog().findByRole('button', { name: 'Give a shell comb' })).toBeTruthy();
     expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
-    expect(document.querySelector('.toast')).toBeNull();
+    expect(newToasts(before)).toEqual([]);
+    expect(screen.queryByText('Put in the party stash: a shell comb.')).toBeNull();
   });
 
   // Purpose (N8): an Undo tapped while the encounter's end is still on its way waits for it, then brings the encounter back.

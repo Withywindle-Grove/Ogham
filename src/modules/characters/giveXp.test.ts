@@ -54,7 +54,7 @@ describe('xp.give (LU6, #829)', () => {
       expect(line.entry.main.fiat).toBe(true);
       expect(line.entry.main.reason).toBe('At the keep’s door');
       const on = done.ok ? (done.target ?? null) : null;
-      expect(on).toEqual({ table: 'actors', id: w.wren });
+      expect(on).toMatchObject({ table: 'actors', id: w.wren });
       expect((await undoLatest(registry, w.db, w.gm, w.camp, 'xp.give', door === 'toast' ? on : null)).kind).toBe('undone');
       expect([classXp(w, w.wren), classXp(w, w.odo)]).toEqual([40, 0]);
     }

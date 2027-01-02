@@ -100,8 +100,7 @@ describe('the map of a step: the night check', () => {
     s.record.lines.length = 0;
     await tapStep(s, 'Next day');
     expect(s.record.shown()).toEqual([
-      // The stop's toast goes at the tap.
-      'toast none',
+      // The stop's toast stands on for its own time: a tap elsewhere closes none (std-49).
       'band Fen trek, day 2',
       // Two requests of one command and one Undo: the clock, then the evening's camp.
       'send time.advance',

@@ -415,10 +415,10 @@ describe('Edit piece behind the edit row (sf-16)', () => {
     expect(field().value).toBe(SAYS);
   });
 
-  // Purpose: "Changes dropped."'s Undo can never put the dropped words over another piece's form: the tap on the way to
-  // that form closes the toast (any tap elsewhere, page 92 part 2, ⚑ 9), and the form keeps the words typed in it
-  // (the local review of #120, finding 6).
-  it("the tap that leads to another piece's form closes the toast, and that form keeps its words", async () => {
+  // Purpose: "Changes dropped."'s Undo can never put the dropped words over another piece's form: the toast goes as soon
+  // as something else opens on the page (a tap elsewhere closes no toast, std-49), and the form keeps the words typed in
+  // it (the local review of #120, finding 6).
+  it("the toast goes when something else opens, and another piece's form keeps its words", async () => {
     await page();
     await editHim();
     await userEvent.type(field(), ' And gulls.');

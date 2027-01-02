@@ -93,26 +93,36 @@ export function takeShownUndo(change: StoreChange): { held: Held; stopWaiting: (
   return { held: shown.gone ? [] : shown.held, stopWaiting: shown.stopWaiting, wentBack };
 }
 
+/** Where an Undo's tap is: on a row as a command answered it, or on a value (a key such as `coin:<id>`), made by `request`. */
+export type UndoWhere = { row: { table: string; id: string; request?: string } } | { value: string; request?: string };
+
+/** This person's newest predicted tap of the command `kind` there, whoever asks: not undone yet, or null. */
+export function newestTapOn(queue: TapSignals, store: CampaignStore, map: StoreMapping, kind: string, where: UndoWhere): Tap | null {
+  const onIt = (tap: Tap) => {
+    if (!('row' in where)) return tap.change.values.includes(where.value);
+    const row = map.row?.(tap.change);
+    return !!row && row.table === where.row.table && row.id === where.row.id;
+  };
+  return [...(kept.get(queue) ?? [])].reverse().find((t) => t.change.kind === kind && t.store === store && t.undo === null && onIt(t)) ?? null;
+}
+
 /**
  * Finds this person's newest predicted tap of the command `kind` on `store`, on the row `where.row` (as the log keeps
  * it) or on the value `where.value` (a key such as `coin:<id>`), and shows its Undo now. Gives back the change to hand
- * `event.undo` (its input's `shown`), or null: no such tap, or its group shows no Undo.
+ * `event.undo` (its input's `shown`), or null: no such tap, or its group shows no Undo. Null too where the newest is
+ * not the request's own: an older change may not go back while a newer one stands on it, so the database answers first.
  */
 export function showUndoOn(
   queue: TapSignals,
   store: CampaignStore,
   map: StoreMapping,
   kind: string,
-  where: { row: { table: string; id: string } } | { value: string },
+  where: UndoWhere,
 ): StoreChange | null {
-  const onIt = (tap: Tap) => {
-    if (!('row' in where)) return tap.change.values.includes(where.value);
-    const row = map.row?.(tap.change);
-    return !!row && row.table === where.row.table && row.id === where.row.id;
-  };
-  const taps = kept.get(queue) ?? [];
-  const tap = [...taps].reverse().find((t) => t.change.kind === kind && t.store === store && t.undo === null && onIt(t));
+  const tap = newestTapOn(queue, store, map, kind, where);
   if (!tap || !map.undo) return null;
+  const request = 'row' in where ? where.row.request : where.request;
+  if (request && tap.change.request && tap.change.request !== request) return null;
   let slices: ReturnType<NonNullable<StoreMapping['undo']>>;
   try {
     slices = map.undo(tap.change, tap.was);

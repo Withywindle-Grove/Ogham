@@ -26,6 +26,7 @@ import { SceneWaitingProvider, useWaitingPanel, WaitingSource, type WaitingSourc
 import { openTab } from '../testing/playerTabs.ts';
 import { encounterTile, nextStep } from '../testing/nextStep.ts';
 import { openDue } from '../testing/openWaiting.ts';
+import { newToasts, toastWords } from '../testing/toasts.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -154,10 +155,12 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     expect(screen.queryByRole('button', { name: /^Encounter tables/ })).toBeNull();
     expect(document.querySelector('.encounter-row, .encounter-row__none')).toBeNull();
+    // The departure's toast may still stand (std-49); the turn adds none.
+    const before = toastWords();
     await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 2' });
     await stepSaved();
-    expect(toastTexts()).toEqual([]);
+    expect(newToasts(before)).toEqual([]);
     expect(screen.queryByText(/, nothing due$/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Encounter tables/ })).toBeNull();
   });
@@ -189,10 +192,12 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     expect(document.querySelector('.encounter-row, .encounter-row__none')).toBeNull();
+    // The departure's toast may still stand (std-49); the turn adds none.
+    const before = toastWords();
     await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Dungeon, turn 2' });
     await stepSaved();
-    expect(toastTexts()).toEqual([]);
+    expect(newToasts(before)).toEqual([]);
     expect(screen.queryByText(/, nothing due$/)).toBeNull();
     expect(document.querySelector('.encounter-row, .encounter-row__none')).toBeNull();
   });

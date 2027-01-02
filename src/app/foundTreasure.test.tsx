@@ -18,6 +18,7 @@ import { advanceTime } from '../modules/expedition/play.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { newestUndo, newToasts } from '../testing/toasts.ts';
 import { openFromBox, ScenePlace } from '../testing/scenePlace.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
@@ -98,7 +99,8 @@ const listed = (): (string | null)[] => [...sheet().querySelectorAll('.treasure-
 /** Where each thing sent from here went, as the lines under the list say it. */
 const sentLines = (): (string | null)[] => [...sheet().querySelectorAll('.hoard-sent')].map((n) => n.textContent);
 const toStash = async (name: string) => userEvent.click(within(sheet(name)).getByRole('button', { name: 'Send to party stash' }));
-const undo = async () => userEvent.click(screen.getByRole('button', { name: /Undo/ }));
+/** The newest toast's Undo; an older send's toast may stand behind it (std-49). */
+const undo = async () => userEvent.click(newestUndo());
 /** Everything in play, by name and count: what an Undo must put back. */
 const held = () => world.tables.inventory_lines.map((l) => [l.name, l.qty]);
 
@@ -279,7 +281,7 @@ describe('found treasure (sf-8)', () => {
 
   // Purpose: what was sent is listed under the treasure left, with where it went; its sheet offers "Take it back", with no
   // arrow; a tap runs the send's Undo once with no toast (page 92 part 2, 92-7: the list shows the thing back). The thing
-  // went under its plain name. The send keeps its toast.
+  // went under its plain name. The send's own toast may still stand (std-49).
   it('a sent treasure says where it went; Take it back undoes the send once, with no toast', async () => {
     await page();
     await openList();
@@ -303,7 +305,7 @@ describe('found treasure (sf-8)', () => {
     expect(world.tables.inventory_lines).toHaveLength(0);
     expect(world.tables.events.filter((e) => e.reverts_event_id).length).toBeGreaterThan(0);
     expect(screen.queryByText('Taken back from the party stash: bronze ring.')).toBeNull();
-    expect(document.querySelector('.toast')).toBeNull();
+    expect(newToasts(['Put in the party stash: bronze ring.'])).toEqual([]);
     expect(sentLines()).toEqual([]);
   });
 

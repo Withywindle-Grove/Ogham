@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { nextStep } from '../testing/nextStep.ts';
+import { newToasts, toastWords } from '../testing/toasts.ts';
 import { addPastExpedition } from '../testing/pastExpedition.ts';
 import { closePopUp, notWaiting, openDue, openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 import { Root } from './App.tsx';
@@ -225,12 +226,14 @@ describe('the time strip (M5 step 5)', () => {
     expect(world.tables.expeditions[0]!.who_went).toEqual([wren]);
     expect(world.tables.campaigns[0]!.mode).toBe('adventure');
 
+    // The departure's toast still stands: a tap elsewhere closes none (std-49). The turn adds none of its own.
+    const before = toastWords();
     await user.click(await nextStep());
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
     expect(inHeader()).toBe('Session 1, turn 2');
     // Nothing falls due in a fallback mode: no toast says so, and no line stands on the Scene (sf-3, ⚑ 4).
     expect(screen.queryByText(/nothing due/)).toBeNull();
-    expect(document.querySelector('.toast')).toBeNull();
+    expect(newToasts(before)).toEqual([]);
 
     await undoClockInLog(user);
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
@@ -530,13 +533,15 @@ describe('the time strip (M5 step 5)', () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     const release = holdRpc('advance_clock');
+    // The departure's toast may still stand (std-49); the turn adds none.
+    const before = toastWords();
     await user.click(await nextStep());
     expect(screen.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
-    expect(document.querySelector('.toast')).toBeNull();
+    expect(newToasts(before)).toEqual([]);
     expect(clock().seconds).toBe(0);
     release();
     await waitFor(() => expect(clock().seconds).toBe(600));
-    expect(document.querySelector('.toast')).toBeNull();
+    expect(newToasts(before)).toEqual([]);
     expect(screen.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
     vi.restoreAllMocks();
   });
@@ -571,11 +576,13 @@ describe('the time strip (M5 step 5)', () => {
       return from(name);
     }) as never);
     const release = holdRpc('advance_clock');
+    // The first tap's "The night check first, then Next day again" may still stand (std-49); this one adds none.
+    const before = toastWords();
     await user.click(await nextStep('Next day'));
     expect(await screen.findByRole('heading', { name: /^Fen trek, day 2/ })).toBeTruthy();
     expect(screen.getByText('Day 2')).toBeTruthy();
     expect(screen.queryByText('The Mustering Field, day 2.')).toBeNull();
-    expect(screen.queryByText('The night check first, then Next day again')).toBeNull();
+    expect(newToasts(before)).toEqual([]);
     expect(reads.filter((t) => t === 'check_results')).toHaveLength(1);
     expect(clock().seconds).toBe(0);
     release();
@@ -765,10 +772,8 @@ it("after End expedition the GM's reminder stays on the card, and End's toast Un
     return endFromMenu(user);
   };
   await endExpeditionAway(user);
-  // S19 (T11): End expedition has its own toast now, which takes the second turn's ("Turn 3.") place, so that turn's
-  // undo is no longer one tap away after the end (the town step's toast undo is the test above). End's toast Undo,
-  // tapped while the toast stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9), brings the expedition back with
-  // the clock where it was.
+  // S19 (T11): End expedition has its own toast, in front of any older one (the town step's toast undo is the test
+  // above). End's toast Undo, tapped while the toast stands, brings the expedition back with the clock where it was.
   await user.click(await toastUndo('Expedition ended. Took 20 minutes.'));
   await waitFor(() => expect(world.tables.expeditions.at(-1)!.ended_at).toBeNull());
   expect(clock().seconds).toBe(1200);

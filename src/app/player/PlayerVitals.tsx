@@ -15,6 +15,7 @@ import { Dialog } from '../../ui/Dialog.tsx';
 import { atTimesHeard, ListRow, RowList, StatTile } from '../../ui/parts.tsx';
 import { Tile, TileGrid } from '../../ui/TileGrid.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
+import { useScreenToast } from '../../ui/screenToast.tsx';
 import { AttackSheet } from '../AttackSheet.tsx';
 import { BaseArmourChoice } from '../BaseArmour.tsx';
 import { loadCampaignSetting } from '../campaignSetting.ts';
@@ -82,6 +83,8 @@ export function PlayerVitals({
   hpShown?: ShownHp;
 }) {
   const toast = useToast();
+  // Its Undo sets the number that stood before.
+  const acToast = useScreenToast();
   const seesAsGm = useSeesAsGm(user, character.campaignId);
   const [open, setOpen] = useState<'set-ac' | 'ac' | 'attack' | 'base' | null>(null);
   const [typed, setTyped] = useState('');
@@ -186,7 +189,7 @@ export function PlayerVitals({
     const before = acOverride;
     if (!(await saveAc(typedAc))) return;
     setOpen(null);
-    toast({ text: `AC set to ${acNumber(typedAc)}`, onUndo: () => void saveAc(before) });
+    acToast({ text: `AC set to ${acNumber(typedAc)}`, onUndo: () => void saveAc(before) });
   }
 
   async function clearAc() {
