@@ -6,7 +6,7 @@
 // A merchant's town fields (#2242; docs/specs/town.md, TWN1; 07 §6) are read here too: its `trades` (what it sells, and
 // the makes it sells it in), what it `buys`, its service lines, and any price of a town. Nothing is worked out here: the
 // database does the sum of a price (TWN7).
-import { priceText } from '../inventory/coinWords.ts';
+import { priceText, priceWords, type Denomination } from '../inventory/coinWords.ts';
 import { plainTrimmed as text } from './linkMarks.ts';
 
 /** One line of a shop's stock, its item as the bare id. */
@@ -62,19 +62,27 @@ const idOf = (entry: Record<string, unknown>): string => text(entry.id) || text(
 /** A price in a town: coins of the setting, or words that the GM has to answer (the row shows Ask). */
 export type TownPrice = { coins: Record<string, number> } | { ask: string };
 
+/** The setting's coins as a price is read by: their keys alone, or the coins whole, whose names an Ask then says (#571). */
+export type TownCoins = ReadonlySet<string> | readonly Denomination[];
+
+/** Coins as words: in the setting's names where they are given and each amount is whole ("5 herons"), else as the pack wrote them. */
+const coinsSaid = (value: unknown, coins: TownCoins): string =>
+  (!('has' in coins) && isRecord(value) && Object.values(value).every(whole) && priceWords(coins, value)) || priceText(value);
+
 /**
  * A price as a pack writes it. Coins that the setting names, in whole numbers, are a price, 0 included; anything else is
  * Ask, with what the pack says: words, a coin the setting does not name, or a lower and an upper end (`{ from, to }`).
  */
-export function readTownPrice(value: unknown, coins: ReadonlySet<string>): TownPrice {
+export function readTownPrice(value: unknown, coins: TownCoins): TownPrice {
+  const named = (key: string) => ('has' in coins ? coins.has(key) : coins.some((coin) => coin.key === key));
   if (typeof value === 'string') return { ask: text(value) };
   if (!isRecord(value)) return { ask: '' };
   if ('from' in value || 'to' in value) {
-    const [from, to] = [value.from, value.to].map((end) => text(end) || priceText(end));
+    const [from, to] = [value.from, value.to].map((end) => text(end) || coinsSaid(end, coins));
     return { ask: from && to ? `${from} to ${to}` : from ? `from ${from}` : to ? `up to ${to}` : '' };
   }
   const parts = Object.entries(value);
-  return parts.length > 0 && parts.every(([coin, amount]) => coins.has(coin) && whole(amount)) ? { coins: value as Record<string, number> } : { ask: priceText(value) };
+  return parts.length > 0 && parts.every(([coin, amount]) => named(coin) && whole(amount)) ? { coins: value as Record<string, number> } : { ask: coinsSaid(value, coins) };
 }
 
 /** What a service line costs and works on: a merchant's line, or a common service of the setting. */
@@ -158,20 +166,20 @@ export interface ShopTrade {
 /** The trade of a merchant that names none. */
 const GOODS = { id: 'goods', name: 'Goods', icon: '', makes: [], specialWork: '' };
 
-const goodsOf = (lines: unknown, coins: ReadonlySet<string>): TradeGood[] =>
+const goodsOf = (lines: unknown, coins: TownCoins): TradeGood[] =>
   records(lines).flatMap((line) => {
     const item = stockItemOf(line);
     return item ? [{ itemId: item.id, price: line.price === undefined ? null : readTownPrice(line.price, coins), availability: line.availability, inStock: typeof line.inStock === 'boolean' ? line.inStock : null, note: text(line.note) }] : [];
   });
 
 /** A make's cost: its own `price`, else its `factor`; a factor that is no whole percentage is Ask, never the plain price. */
-function costOf(make: Record<string, unknown>, coins: ReadonlySet<string>): TradeMake['cost'] {
+function costOf(make: Record<string, unknown>, coins: TownCoins): TradeMake['cost'] {
   if (make.price !== undefined) return readTownPrice(make.price, coins);
   if (make.factor === undefined) return null;
   return whole(make.factor) ? { factor: make.factor } : { ask: '' };
 }
 
-const makesOf = (list: unknown, coins: ReadonlySet<string>): TradeMake[] =>
+const makesOf = (list: unknown, coins: TownCoins): TradeMake[] =>
   records(list).flatMap((make) =>
     text(make.name)
       ? [{ id: idOf(make), name: text(make.name), note: text(make.note), conditionId: text(make.conditionId), cost: costOf(make, coins), items: itemList(make.items), inStock: typeof make.inStock === 'boolean' ? make.inStock : itemList(make.inStock) }]
@@ -179,7 +187,7 @@ const makesOf = (list: unknown, coins: ReadonlySet<string>): TradeMake[] =>
   );
 
 /** A merchant's trades, in the pack's order; with none, its stock lines as one trade, "Goods" (TWN1). */
-export function shopTrades(data: Record<string, unknown>, coins: ReadonlySet<string>): ShopTrade[] {
+export function shopTrades(data: Record<string, unknown>, coins: TownCoins): ShopTrade[] {
   const trades = records(data.trades).flatMap((trade): ShopTrade[] =>
     text(trade.name) ? [{ id: idOf(trade), name: text(trade.name), icon: text(trade.icon), goods: goodsOf(trade.goods, coins), makes: makesOf(trade.makes, coins), specialWork: text(trade.specialWork) }] : [],
   );

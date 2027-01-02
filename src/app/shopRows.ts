@@ -50,12 +50,11 @@ export function makeLineOf(make: { name: string; note: string; conditionId: stri
 
 /** `bookPrices`: a common shop, whose prices are the items' own (a merchant may have its own words, which are not sent). */
 export function shopRows(shop: OpenShop | null, setting: CampaignSetting | null, coins: readonly Denomination[], bookPrices: boolean): ShopRow[] {
-  const keys = new Set(coins.map((coin) => coin.key));
   return (shop?.trades ?? []).flatMap((trade) =>
     trade.rows.map((row) => {
       const item = row.ref && setting ? (entryByRef(setting.items, 'item', row.ref) ?? null) : null;
       const make = trade.makes.find((m) => m.id === row.make);
-      const own = row.price === null && bookPrices && !shop?.rule && item ? readTownPrice(item.data.value, keys) : null;
+      const own = row.price === null && bookPrices && !shop?.rule && item ? readTownPrice(item.data.value, coins) : null;
       return {
         ...row,
         id: JSON.stringify([trade.id, row.make, row.ref]),
