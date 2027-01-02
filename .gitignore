@@ -3,6 +3,8 @@
 # Checked-tree trailer (scripts/checked-tree.mjs; log words, the rest retro, finding 2).
 node_modules
 dist/
+# The layout checks' built pages (playwright.config.ts)
+dev-dist/
 .vite/
 
 # Vercel's local settings (vercel pull)

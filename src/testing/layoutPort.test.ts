@@ -54,11 +54,13 @@ describe('the source pages (#2866)', () => {
     expect(sourcePort({ LAYOUT_BUILT: '1' }, folder)).toBe(layoutPort({}, folder) + 1000);
   });
 
-  // No built address holds /src/, so a spec that breaks a source file there would break nothing and could still pass.
-  it('are opened by every layout spec that names a source file by its address', () => {
-    const specs = import.meta.glob<string>('../../tests/layout/*.spec.ts', { query: '?raw', import: 'default', eager: true });
-    const named = Object.entries(specs).filter(([, text]) => /['"`*]\/src\/|\\\/src\\\//.test(text));
-    expect(named.length).toBeGreaterThanOrEqual(6);
+  // The built pages hold no address of a source file or a package, so a spec that breaks one there would break nothing
+  // and could still pass. Helpers count too; the one that names the source pages (sourcePages.ts) is not a use of them.
+  it('are opened by every layout spec that names a source file or a package by its address', () => {
+    const files = import.meta.glob<string>(['../../tests/layout/*.ts', '../../tests/*.ts', '!**/sourcePages.ts'], { query: '?raw', import: 'default', eager: true });
+    const address = /['"`*(]\/(src|node_modules|@fs|@id|@vite)\/|\\\/(src|node_modules)\\\/|\*\.tsx?['"`]/;
+    const named = Object.entries(files).filter(([, text]) => address.test(text));
+    expect(named.length).toBeGreaterThanOrEqual(7);
     expect(named.filter(([, text]) => !text.includes('baseURL: SOURCE_PAGES')).map(([file]) => file)).toEqual([]);
   });
 });

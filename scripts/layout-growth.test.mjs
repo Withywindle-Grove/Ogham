@@ -5,7 +5,10 @@
 // - The sum of all parts counts, so one slow machine alone does not turn the run red.
 // - A run with a missing part, a part that came twice or a part with no test gives no figure, not a false one.
 // - The stored figure has its cause beside it.
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { growth, partFigures, runFigures, STORED } from './layout-growth.mjs';
 
@@ -18,7 +21,8 @@ describe('the warning', () => {
   // Purpose: the night run must go red for a slower test, and only past the limit.
   it('comes above 20% over the stored figure, not under it', () => {
     expect(growth(at(3.5), stored).slow).toBe(false);
-    expect(growth(at(3.7), stored).slow).toBe(true);
+    expect(growth(at(3.6), stored).slow).toBe(false); // exactly 20%
+    expect(growth(at(3.61), stored).slow).toBe(true);
     expect(growth(at(3.7), stored).text).toContain('One test takes 23% longer than the stored figure.');
   });
 
@@ -55,10 +59,39 @@ describe('a run that is not whole', () => {
 });
 
 describe('the figures', () => {
-  // Purpose: a part's figures come from Playwright's own report, a test in two browsers counting as two.
-  it("are read from a part's report", () => {
-    const spec = { file: 'bog.spec.ts', line: 1, title: 'the bog', id: 'a', tests: [{ projectName: 'webkit', results: [] }, { projectName: 'chromium', results: [] }] };
-    expect(partFigures({ stats: { duration: 90_000 }, suites: [{ specs: [spec] }] }, 7)).toEqual({ part: 7, tests: 2, minutes: 1.5 });
+  const report = (...statuses) => ({
+    stats: { duration: 90_000 },
+    suites: [{ specs: [{ file: 'bog.spec.ts', tests: statuses.map((status) => ({ results: status ? [{ status, duration: 5 }] : [] })) }] }],
+  });
+
+  // Purpose: a part's figures come from Playwright's own report, a test in two browsers counting as two; a skipped test
+  // takes no time, so it would make each test look quicker.
+  it("are read from a part's report, without the skipped tests", () => {
+    expect(partFigures(report('passed', 'failed', 'skipped'), 7)).toEqual({ part: 7, tests: 2, minutes: 1.5 });
+  });
+
+  // Purpose: a part stopped before its end lists tests it never ran; it counts as missing.
+  it('count no test for a part that was cut off', () => {
+    expect(partFigures(report('passed', null), 7).tests).toBe(0);
+  });
+
+  // Purpose: the script itself goes red, with --night only, so a pull request shows the growth and is not stopped.
+  it('turn the night run red, and no other run', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'layout-growth-'));
+    try {
+      for (const part of parts({ 1: { minutes: 5000 } })) {
+        mkdirSync(join(folder, `part-${part.part}`));
+        writeFileSync(join(folder, `part-${part.part}`, 'layout-figures.json'), JSON.stringify(part));
+      }
+      const run = (...options) => spawnSync(process.execPath, ['scripts/layout-growth.mjs', '--sum', folder, ...options], { encoding: 'utf8' });
+      expect(run('--night').status).toBe(1);
+      expect(run('--night').stdout).toContain('longer than the stored figure');
+      expect(run().status).toBe(0);
+      rmSync(join(folder, 'part-12'), { recursive: true });
+      expect(run('--night')).toMatchObject({ status: 0, stdout: 'The picture check: no figures, because a part is missing.\n' });
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   // Purpose: nobody raises the figure without the cause.

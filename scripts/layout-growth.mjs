@@ -13,14 +13,20 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PARTS, reportTimes } from './layout-parts.mjs';
+import { PARTS, reportTests } from './layout-parts.mjs';
 
 export const STORED = 'scripts/layout-growth.json';
 /** How much slower one test may get than the stored figure. */
 export const LIMIT = 1.2;
 
-/** One part's figures: how many tests it ran, and its minutes on the machine. */
-export const partFigures = (report, part) => ({ part, tests: reportTimes(report).length, minutes: report.stats.duration / 60_000 });
+/** One part's figures: how many tests it ran, and its minutes on the machine. A part cut off before its end (a test with
+ *  no result at all; a skipped one has a result that says so) counts no test, so the run gives no figure. */
+export function partFigures(report, part) {
+  const tests = reportTests(report).map(({ test }) => test.results ?? []);
+  const cut = tests.some((results) => results.length === 0);
+  const ran = tests.filter((results) => results.some(({ status }) => status !== 'skipped'));
+  return { part, tests: cut ? 0 : ran.length, minutes: report.stats.duration / 60_000 };
+}
 
 /** The whole run's figures, or null when a part is missing, came twice or ran no test. */
 export function runFigures(parts) {
@@ -37,7 +43,8 @@ export function growth(now, stored) {
   if (!stored.why?.trim()) throw new Error(`${STORED} has no "why": write the cause beside the figure`);
   if (!now) return { slow: false, text: 'The picture check: no figures, because a part is missing.' };
   const row = (name, f) => `| ${name} | ${f.tests} | ${Math.round(f.minutes)} | ${Math.round(f.longest)} | ${f.secondsPerTest.toFixed(2)} |`;
-  const slow = now.secondsPerTest > stored.secondsPerTest * LIMIT;
+  // In whole hundredths of a second, as the table shows them, so exactly 20% is not above 20%.
+  const slow = Math.round(now.secondsPerTest * 100) > Math.round(stored.secondsPerTest * LIMIT * 100);
   const more = Math.round((now.secondsPerTest / stored.secondsPerTest - 1) * 100);
   const lines = [
     '| The picture check | Tests | Machine minutes | Longest part (min) | Seconds per test |',

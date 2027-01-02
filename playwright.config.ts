@@ -16,7 +16,7 @@ const PORT = layoutPort(process.env, process.cwd());
 // beside them for the few specs that need a source file by its address (tests/layout/sourcePages.ts). On a computer it
 // serves every spec, so a run never tests an older build; LAYOUT_BUILT=1 asks for the built pages there.
 const BUILT = layoutBuilt(process.env);
-const PAGES = 'dist/layout'; // git and lint leave dist/ out
+const PAGES = 'dev-dist/layout'; // never in dist/, which a deploy packs whole; git and lint leave dev-dist/ out
 const devServer = (port: number) => ({
   command: `npx vite --port ${port} --strictPort`,
   url: `http://localhost:${port}/layout.html`,

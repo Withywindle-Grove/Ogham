@@ -11,6 +11,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { allOf } from './checks.ts';
+import { SOURCE_PAGES } from './sourcePages.ts';
 
 const specimen = (page: Page, caption: string) =>
   page.locator('#button-group .gallery__specimen').filter({ has: page.getByText(caption, { exact: true }) });
@@ -24,7 +25,7 @@ const boxes = async (page: Page, caption: string) => {
 // Purpose: the order in which the fonts come does not choose the shape (#2770). Each group is first drawn in a wide
 // stand-in font; once the real font is in, a group is the list only where its words do not fit its row.
 test.describe('the button group when the font comes late (phone)', () => {
-  test.use({ viewport: { width: 375, height: 812 } });
+  test.use({ viewport: { width: 375, height: 812 }, baseURL: SOURCE_PAGES });
 
   // The two faces that the groups' words are drawn in, `size` times as wide. The last faces added are the ones drawn.
   const faces = (as: string, size: string) =>

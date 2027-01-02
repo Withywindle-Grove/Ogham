@@ -52,6 +52,10 @@ export default defineConfig({
     }),
   ],
   build: {
+    // The layout checks' pages are cut into some 400 files, for the harness and the gallery load the app's pieces one by
+    // one. With a preload link for each, Safari's engine sometimes never opened New campaign (9 of 550 tests, #2866).
+    // The live site has 26 files and keeps its links.
+    modulePreload: process.env.BUILD_LAYOUT === '1' ? { resolveDependencies: (_, files) => files.filter((file) => file.endsWith('.css')) } : undefined,
     // The app, plus the hidden component gallery only when the build asks for it (src/buildPages.ts).
     // The libraries in files of their own, so a release of ours doesn't make devices fetch them again (src/buildChunks.ts).
     rolldownOptions: { input: buildPages(process.env), output: { codeSplitting: { groups: LIBRARY_CHUNKS } } },
