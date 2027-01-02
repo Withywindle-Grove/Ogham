@@ -116,7 +116,10 @@ export const newestTrip = async (ctx: ScenarioContext, m: Market): Promise<strin
   const scene = await ctx.read('gm', (db) => loadScene(db, m.h.campaign.id));
   if (scene?.expedition) return scene.expedition.id;
   const trips = await ctx.stored('expeditions', { campaign_id: m.h.campaign.id, undone: false });
-  return String(trips.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0]!.id);
+  // By the log's own numbers: on a fast machine two starts on the stand-in may have one time.
+  const starts = await ctx.stored('events', { campaign_id: m.h.campaign.id, target_table: 'expeditions', type: 'expedition.start' });
+  const madeAt = (id: unknown) => Math.max(-1, ...starts.filter((e) => e.target_id === id).map((e) => Number(e.seq)));
+  return String(trips.sort((a, b) => madeAt(b.id) - madeAt(a.id))[0]!.id);
 };
 /** Undo of the newest line of the campaign's newest expedition, of that kind. */
 export const undoTrip = async (ctx: ScenarioContext, m: Market, type: 'expedition.end' | 'expedition.start'): Promise<void> => {
