@@ -1073,7 +1073,8 @@ export function createFakeDb(): FakeWorld {
       // Players keep a rules set's open panels, unless its own gmOnly list names the whole GM reference (LR-10).
       const panels = panelsLeak ? gmReferenceForPlayers(data.gmReference) : null;
       if (panels && panels.length > 0 && !(Array.isArray(data.gmOnly) && (data.gmOnly as unknown[]).map(String).includes('gmReference'))) visible.gmReference = panels;
-      if (overridesLeak) visible.byOption = playersOverrides;
+      // Those that the rules set's own gmOnly list names stay the GM's whole (#1633, …_gaps_1633_553_players_reads.sql).
+      if (overridesLeak && !(Array.isArray(data.gmOnly) && (data.gmOnly as unknown[]).map(String).includes('byOption'))) visible.byOption = playersOverrides;
       // The checks of a town are the GM's; players keep the rest of the section (#2277).
       if (entry.kind === 'rulesSet' && checksLeak(data.betweenAdventures) && data.betweenAdventures.gmOnly !== true && !(Array.isArray(data.gmOnly) && (data.gmOnly as unknown[]).map(String).includes('betweenAdventures'))) {
         visible.betweenAdventures = betweenAdventuresForPlayers(data.betweenAdventures);
@@ -1668,6 +1669,12 @@ export function createFakeDb(): FakeWorld {
       if (used > 0 && 'qty' in before) before.qty = Number(before.qty) - used;
       if (change.target_table === 'town_room_shares') inns.shares.beforeBack(row, tag);
       Object.assign(row, before);
+      // An Undo that hides an unidentified item's magic names it by the category it shows (#2721).
+      // mirrors: private.check_face from 20270102002250_gaps_2721_undone_tell_name.sql
+      if (change.target_table === 'inventory_lines' && row.identified === false && !row.appears_as) {
+        const truth = trueCategoryOf(row);
+        if (row.category !== truth && row.name === singularOf(row.campaign_id, truth)) row.name = singularOf(row.campaign_id, String(row.category ?? ''));
+      }
       if (change.target_table === 'town_rooms' && was.undone === true && row.undone !== true) inns.shares.endShareOf(row.actor_id, row.id, tag);
       if (change.target_table === 'actors') clearSendBackNote(was, row);
       if (change.target_table === 'inventory_lines' && Number(row.qty) > Number(was.qty)) countedBack(change, Number(row.qty) - Number(was.qty));

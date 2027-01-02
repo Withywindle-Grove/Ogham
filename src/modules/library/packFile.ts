@@ -13,6 +13,7 @@ import { keptPictures, readBookPictures, readNamedArt, withArtWords, withBookPic
 import { ID, NAME_MAX, nameLength } from './entryId.ts';
 import { withPrintedSheets, type SheetPicture } from './printedSheet.ts';
 import { classReachNotes } from './raceReach.ts';
+import { withOpenTables } from './openTables.ts';
 import { isRumoursTable } from './rumours.ts';
 import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
@@ -355,16 +356,18 @@ function takeOutInheritedNames(file: unknown): string[] {
 export const unknownPart = (key: string) => `"${key}" isn't a part ${BRAND.appName} knows; it was left out.`;
 
 export function readPackJson(fileText: string): ReadResult {
-  let file: unknown;
+  let written: unknown;
   try {
-    file = JSON.parse(fileText);
+    written = JSON.parse(fileText);
   } catch {
     return { ok: false, message: "That file isn't valid JSON." };
   }
-  if (!isObject(file) || file.format !== 'tabletop-pack') {
+  if (!isObject(written) || written.format !== 'tabletop-pack') {
     return { ok: false, message: 'That file isn\'t a setting-rules pack (its "format" should be "tabletop-pack").' };
   }
-  const inherited = takeOutInheritedNames(file);
+  const inherited = takeOutInheritedNames(written);
+  // A table in a rules part comes in with the mark that opens it to players (#553).
+  const file = withOpenTables(written);
   const meta = isObject(file.meta) ? file.meta : {};
   const name = text(meta.name);
   if (!name) return { ok: false, message: 'The pack needs a name (meta.name).' };
