@@ -272,13 +272,13 @@ describe('a player asks for a service', () => {
 describe('the GM answers an ask for a service', () => {
   const number = () => screen.getByRole<HTMLInputElement>('textbox', { name: /heron/i });
 
-  // Purpose (twn-85): the title is the service; who asks and where, the book's price, the numbers at its lower end, and no day.
+  // Purpose (twn-85, #571): the title is the service; who asks and where, the book's price by the coins' names, the numbers at its lower end, and no day.
   it('starts at the lower end of a price with two ends, and offers it', async () => {
     await askLine(s.ctx, m, MAP);
     const { user, onClose } = await asGm();
     const card = screen.getByRole('dialog', { name: 'A map copied' });
     expect(card.textContent).toContain('Wren asks at The Quill House.');
-    expect(card.textContent).toMatch(/The book’s price: 2.herons? to 9.herons?/);
+    expect(card.textContent).toMatch(/The book’s price: 2.herons to 9.herons/);
     expect(card.textContent).not.toMatch(/Ready|day/i);
     expect(number().value).toBe('2');
     await user.click(await button('Offer'));

@@ -28,7 +28,7 @@ import { LEFT_WORDS, readyWords } from './leftItemWords.ts';
 import { ServiceDetails } from './ServiceDetails.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import { NotRead } from './NotRead.tsx';
-import { perWords, priceShown, SERVICE_WORDS, unbroken } from './serviceWords.ts';
+import { askShown, perWords, priceShown, SERVICE_WORDS, unbroken } from './serviceWords.ts';
 import { registry } from './services.ts';
 import type { GmsCounterAt } from './townCounters.tsx';
 import { useOpenRead } from './useOpenRead.tsx';
@@ -110,7 +110,7 @@ export function GmTownServices({ db, user, campaignId, townId, at, makePlace, on
                   name: row.name,
                   under: perWords(row.per),
                   onOpen: () => setOpened(row),
-                  beside: row.price ? <strong>{unbroken(priceShown(coins, row.price))}</strong> : <span className="town-services__ask">{unbroken(row.ask)}</span>,
+                  beside: row.price ? <strong>{unbroken(priceShown(coins, row.price))}</strong> : <span className="town-services__ask">{askShown(coins, row.ask)}</span>,
                   act: row.eye && at.place && (
                     <span className={eyes.glowClass('town-services__eye', row.ref)}>
                       <EyeToggle label={`Show players: ${row.name}`} shown={eyes.asked.get(row.ref) ?? row.shown} onChange={() => tapEye(row, at.place!)} />

@@ -35,7 +35,7 @@ import { useLinkDetails } from './LinkedNote.tsx';
 import { NotRead } from './NotRead.tsx';
 import { ServiceDetails } from './ServiceDetails.tsx';
 import { registry } from './services.ts';
-import { perWords, priceShown, SERVICE_WORDS, unbroken } from './serviceWords.ts';
+import { askShown, perWords, priceShown, SERVICE_WORDS, unbroken } from './serviceWords.ts';
 import { SHOP_WORDS } from './shopRows.ts';
 import { RowAct } from './ShopTable.tsx';
 import { TownLeaveItem } from './TownLeaveItem.tsx';
@@ -246,7 +246,7 @@ export function TownServices({ db, user, campaignId, townId, placeKey, name = ''
     key: row.ref,
     name: row.name,
     // A price that is an Ask stands beside the unit.
-    under: unbroken([perWords(row.per), row.price ? '' : row.ask].filter(Boolean).join(', ')),
+    under: unbroken([perWords(row.per), row.price ? '' : askShown(coins, row.ask)].filter(Boolean).join(', ')),
     onOpen: () => setOpened(row.ref),
     beside: asked?.ref === row.ref && asked.over === read && !row.price ? <span className="town-services__state">{ASK_WORDS.waiting}</span> : null,
     act: lineButton(row, false),

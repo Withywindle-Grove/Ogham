@@ -67,9 +67,10 @@ export function townNames(tables: Record<string, Row[]>, parts: TownNameParts) {
     return readStoredPlaces([{ downtime: { storedPlaces } }], campaignChoices(tables, campaign))[0];
   };
 
-  /** private.town_services; `shown`: its eye is open. */
-  const servicesOf = (town: Row): (TownService & { shown: boolean })[] => {
+  /** private.town_services; `shown`: its eye is open; `written`: its price as the pack has it. */
+  const servicesOf = (town: Row): (TownService & { shown: boolean; written: unknown })[] => {
     const sets = setsOf(town.campaign_id);
+    const raw = stackedList(sets.map(wholeOf), 'settlement', 'services');
     const kept = new Set(sets.filter((e) => 'settlement' in secretsOf(e)).flatMap((e) => ((wholeOf(e).settlement as { services?: Row[] }).services ?? []).map((s) => words(s.id))));
     const size = words((town.settlement as Row | null)?.size).toLowerCase();
     const state = (town.town ?? {}) as Record<string, { shown?: boolean }>;
@@ -77,7 +78,7 @@ export function townNames(tables: Record<string, Row[]>, parts: TownNameParts) {
       .filter((s) => s.kind !== 'other' && !kept.has(s.id))
       .filter((s) => !size || !s.sizes?.length || s.sizes.some((z) => z.toLowerCase() === size))
       .filter((s) => s.kind !== 'change' || coinChanging(town.campaign_id) || !!storedPlace(town.campaign_id))
-      .map((s) => ({ ...s, shown: eyeOf(state[`service:${s.id}`]?.shown) ?? town.common_shut !== true }));
+      .map((s) => ({ ...s, shown: eyeOf(state[`service:${s.id}`]?.shown) ?? town.common_shut !== true, written: raw.find((r) => words(r.id) === s.id)?.price }));
   };
   const commonRows = (town: Row): Row[] =>
     servicesOf(town)

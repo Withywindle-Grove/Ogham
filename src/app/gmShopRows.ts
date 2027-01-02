@@ -78,12 +78,11 @@ const madeItem = (made: Record<string, unknown> | ItemCopy): ShopRow['item'] => 
 };
 
 export function gmShopRows(shop: TownShop | null, at: ShopAt | null, setting: CampaignSetting | null, coins: readonly Denomination[]): GmShopRow[] {
-  const keys = new Set(coins.map((coin) => coin.key));
-  const ownPrices = new Map(at?.merchant ? shopTrades(at.merchant.data, keys).flatMap((trade) => trade.goods.map((good) => [JSON.stringify([trade.id, good.itemId]), good.price] as const)) : []);
+  const ownPrices = new Map(at?.merchant ? shopTrades(at.merchant.data, coins).flatMap((trade) => trade.goods.map((good) => [JSON.stringify([trade.id, good.itemId]), good.price] as const)) : []);
   return (shop?.trades ?? []).flatMap((trade) =>
     trade.rows.map((row) => {
       const item = row.made ? madeItem(row.made) : ((setting && entryByRef(setting.items, 'item', row.itemId)) ?? null);
-      const price = row.usualPrice ? null : (ownPrices.get(JSON.stringify([trade.id, row.itemId])) ?? readTownPrice(item?.data.value, keys));
+      const price = row.usualPrice ? null : (ownPrices.get(JSON.stringify([trade.id, row.itemId])) ?? readTownPrice(item?.data.value, coins));
       const said = readAvailability(row.availability);
       return {
         ...row,

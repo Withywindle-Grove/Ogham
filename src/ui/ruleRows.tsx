@@ -25,7 +25,7 @@
 //   PickListRow and PickListSheet: a pick list's row, "0 of 16 allowed ▾", and the choices' pop-up in its pick-many
 //     variant: Allow all, Allow none, a Switch per member; each switch saves at once, closing hands back the visit (C3).
 //     A member off that characters use says so on both (#328; 56-3): "Used by 2 characters" on its own row, "Ash-kin is
-//     off and used by 2 characters" on the list's row; the visit's toast names who ("Wren and Pell use it.").
+//     off and used by 2 characters" on the list's row.
 //   RuleKeyCard: two packs with the same `ruleKey` (tf-1): every pack's choices in one list, under each pack's name;
 //     one tap is the campaign's answer (that choice, and that pack for the group), ✓ on the one that counts. Folded
 //     to a plain row, "▸ Initiative ties, Roll again (Fen Rules)", while a choice counts; open (its box under the

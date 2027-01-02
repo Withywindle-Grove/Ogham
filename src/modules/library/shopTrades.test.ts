@@ -1,6 +1,8 @@
 // What a merchant sells, buys and does for coins (#2242; docs/specs/town.md, TWN1; 07 §6): the readers in packShops.ts
 // of `trades`, `buys`, service lines and a price. Invented shops and coins only (hard rule 2).
 import { describe, expect, it } from 'vitest';
+import { CURRENCY } from '../../testing/townPriceCases.ts';
+import { denominationsOf } from '../inventory/coinWords.ts';
 import { readPackJson } from './packFile.ts';
 import { packReferences } from './packReferences.ts';
 import { readTownPrice, shopBuys, shopServices, shopTrades } from './packShops.ts';
@@ -54,6 +56,17 @@ describe('a price in a town (readTownPrice)', () => {
     expect(readTownPrice({ from: { heron: 5 } }, COINS)).toEqual({ ask: 'from 5 heron' });
     expect(readTownPrice({ to: 'a boat' }, COINS)).toEqual({ ask: 'up to a boat' });
     expect(readTownPrice({ from: null }, COINS)).toEqual({ ask: '' });
+  });
+
+  // Purpose (#571): read by the setting's coins whole, an Ask says their names; a coin that the setting does not name, and
+  // an amount that is no whole number, stay as the pack wrote them. What is a price and what is an Ask does not change.
+  it('says the setting’s names for its coins where it has them', () => {
+    const coins = denominationsOf([{ currency: CURRENCY }]);
+    expect(readTownPrice({ from: { heron: 1000 }, to: { crown: 200, bit: 5 } }, coins)).toEqual({ ask: '1,000 herons to 200 crowns, 5 bits' });
+    expect(readTownPrice({ crown: 1, shell: 3 }, coins)).toEqual({ ask: '1 crowns, 3 shell' });
+    expect(readTownPrice({ crown: 1.5, heron: 2 }, coins)).toEqual({ ask: '1.5 crown 2 heron' });
+    expect(readTownPrice({ from: 'a song', to: { heron: 0 } }, coins)).toEqual({ ask: 'a song to 0 heron' });
+    expect(readTownPrice({ crown: 2, heron: 5 }, coins)).toEqual({ coins: { crown: 2, heron: 5 } });
   });
 
   // Purpose: words, a part of a coin, a debt and any other shape are Ask: nothing is guessed and nothing is thrown.

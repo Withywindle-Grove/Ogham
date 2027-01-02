@@ -156,7 +156,8 @@ describe('what a player may read in a shop', () => {
     expect(screen.queryByText(/Nets hang/)).toBeNull();
     expect(screen.queryByText('Briar is here.')).toBeNull();
     const rowOf = (name: string) => within(table.getByRole('link', { name }).closest('tr')!);
-    expect(rowOf('Skiff').getByText('50 gp to 200 gp')).toBeTruthy();
+    // A number never parts from its coin where the row's words wrap (#571).
+    expect(rowOf('Skiff').getByText('50 gp to 200 gp').textContent).toBe('50\u00a0gp to 200\u00a0gp');
     expect(rowOf('Net mending').getByText('by the job')).toBeTruthy();
     expect(rowOf('Lamp oil').getByText('Not in stock')).toBeTruthy();
     expect(rowOf('Lamp oil').getByText('5 sp')).toBeTruthy();

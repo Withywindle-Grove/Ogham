@@ -88,7 +88,8 @@ const NO_ENTRIES: readonly BookEntry[] = [];
 
 export function PlaceBook({ db, user, campaignId, data, packId, entryId, read, eyes, explain, onTap, onCreature, onTable, giving, links, traps, tiles }: PlaceBookProps) {
   const entries = read?.entries ?? NO_ENTRIES;
-  const card = useMemo(() => bookCardOf(bookRowsOf(data, entries), bookPicturesOf(data)), [data, entries]);
+  const ownRef = read?.packs.find((p) => p.packId === packId)?.refId ?? null;
+  const card = useMemo(() => bookCardOf(bookRowsOf(data, entries, ownRef), bookPicturesOf(data)), [data, entries, ownRef]);
   const tableEntry = useMemo(() => tableEntriesOf(entries, packId), [entries, packId]);
   const trapRows = useMemo(() => trapRowsOf(data), [data]);
   const { card: left, tiles: apart } = useMemo(() => (tiles ? bookTilesOf(card, (row) => row.id !== null && trapRows.has(row.id)) : { card, tiles: [] }), [tiles, card, trapRows]);

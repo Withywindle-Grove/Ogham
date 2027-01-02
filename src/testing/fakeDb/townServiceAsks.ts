@@ -33,8 +33,6 @@ export interface ServiceAskParts<Tag> extends Pick<SellParts<Tag>, 'me' | 'isGm'
   /** public.town_services_for_players, and private.town_service_rows (./townServices.ts). */
   servicesFor(campaign: unknown, who: unknown, key: string): { name: string; rows: Row[] } | null;
   servicesAt(town: Row, key: string): { rows: Row[] } | null;
-  /** The entry with its hidden half. */
-  whole(entry: Row): Row;
   /** private.leave_for_service (./townLeftItems.ts). */
   leaveFor: ReturnType<typeof townLeftItems<Tag>>['leaveFor'];
   write(table: 'requests', row: Row, patch: Row | null, tag: Tag, as: { type: string; reason: string }): void;
@@ -185,20 +183,13 @@ export function townServiceAsks<Tag>(tables: Tables, parts: ServiceAskParts<Tag>
       return [{ ...stateOf(ask), key: open?.entry_key ?? null, place: open?.name ?? null, ref: open ? at.ref : null, here: stands(ask) }];
     });
 
-  /** private.price_as_written, of a merchant's line: as the pack has it, where ./townServices.ts keeps its words alone. */
-  const writtenPrice = (town: Row, line: Row): unknown => {
-    const [, shop, id] = String(line.ref).split(':');
-    const seller = tables.library_entries!.find((e) => e.pack_id === town.pack_id && e.kind === 'shop' && e.pack_entry_id === shop && !e.removed);
-    const found = seller && ((parts.whole(seller).services as Row[] | undefined) ?? []).find((s) => s.id === id);
-    return isObject(found?.price) ? found.price : line.ask;
-  };
   const readForGm = (campaign: unknown): Row[] =>
     openAsks(campaign).filter((ask) => inPlay(ask.actor_id)).map((ask) => {
       const at = askedAt(ask);
       const town = tables.places!.find((p) => p.id === at.town_id)!;
       const key = parts.keyNow(town, String(at.entry_key));
       const line = at.ref === '' ? undefined : parts.servicesAt(town, key)?.rows.find((r) => r.ref === at.ref);
-      return { ...stateOf(ask), town_id: at.town_id, key, place: at.place_name, ref: at.ref, note: line?.note ?? '', per: line?.per ?? '', ask: line && !line.price ? (writtenPrice(town, line) ?? null) : null };
+      return { ...stateOf(ask), town_id: at.town_id, key, place: at.place_name, ref: at.ref, note: line?.note ?? '', per: line?.per ?? '', ask: line?.ask ?? null };
     });
 
   const rpcs: Record<string, (args: Row, tag: Tag) => Result> = {

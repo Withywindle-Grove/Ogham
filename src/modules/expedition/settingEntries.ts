@@ -42,6 +42,9 @@ export function settingRefOf(line: unknown, kind: SettingKind): SettingRef | nul
   return id ? { kind, id, pack: null } : null;
 }
 
+/** The ref with its own pack's prefix left off: `own` is the id other packs name the line's pack by. So written, it is that pack's plain id (#2052). */
+export const withoutOwnPack = <R extends SettingRef | null>(ref: R, own: string | null | undefined): R => (ref && own && ref.pack === own ? { ...ref, pack: null } : ref);
+
 /** An attached pack: its id in the campaign and the `meta.id` a ref names it by. */
 export interface SettingPack {
   packId: string;

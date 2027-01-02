@@ -10,7 +10,7 @@ import { createAppRegistry } from '../src/app/commandRegistry.ts';
 import { createCampaign, createInvite, redeemInvite, revokeInvite, updateCampaign } from '../src/core/campaignCommands.ts';
 import { DEFAULT_TIME, startingSettings } from '../src/core/campaignSettings.ts';
 import { loadMethodOf } from '../src/app/loadMethod.ts';
-import { campaignPresets } from '../src/modules/library/options.ts';
+import { campaignPresets } from '../src/modules/library/rulesInForce.ts';
 import { runCommand } from '../src/core/commands.ts';
 import { loadCurrentUser } from '../src/core/currentUser.ts';
 import { forgetCampaignSetting, loadCampaignSetting } from '../src/app/campaignSetting.ts';

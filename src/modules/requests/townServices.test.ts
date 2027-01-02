@@ -18,12 +18,12 @@ describe('what the services send', () => {
     expect(readOpenServices({ name: 'The Quill House', rows: [{}, 'words'] })).toEqual({ name: 'The Quill House', rows: [empty], asks: [] });
     expect(readGmServices({ rows: [{}] })).toEqual({ own: false, rows: [{ ...empty, special: false, shown: false, eye: false, face: null }] });
   });
-  // Purpose: an Ask says what the book says; a price says no Ask.
+  // Purpose (#571): an Ask keeps the book's price as the pack wrote it, for the screen to word; a price says no Ask.
   it.each([
-    [{ ask: 'Ask the scribe' }, 'Ask the scribe'], [{ ask: { from: { heron: 2 }, to: { heron: 9 } } }, '2 heron to 9 heron'], [{ ask: { from: 'a song' } }, 'from a song'],
-    [{ ask: { shell: 3 } }, '3 shell'], [{ ask: null }, ''], [{ price: { heron: 0 }, ask: 'words' }, ''],
-  ])('%j asks with "%s"', (sent, words) => {
-    expect(readOpenServices({ rows: [sent] })!.rows[0]!.ask).toBe(words);
+    [{ ask: 'Ask the scribe' }, 'Ask the scribe'], [{ ask: { from: { heron: 2 }, to: { heron: 9 } } }, { from: { heron: 2 }, to: { heron: 9 } }],
+    [{ ask: { shell: 3 } }, { shell: 3 }], [{ ask: null }, ''], [{ price: { heron: 0 }, ask: 'words' }, ''],
+  ])('%j asks with %j', (sent, kept) => {
+    expect(readOpenServices({ rows: [sent] })!.rows[0]!.ask).toEqual(kept);
   });
   // Purpose: the GM has an eye on a hidden line that names an item, and on no other.
   it('gives an eye to a hidden line with an item alone', () => {

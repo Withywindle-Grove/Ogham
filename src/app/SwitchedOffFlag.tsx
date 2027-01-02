@@ -12,7 +12,7 @@ import type { Db } from '../core/supabase.ts';
 import { withMoved, withPartAllowed, withPicks, withRequiredGroups } from '../modules/library/campaignAllowed.ts';
 import { setPackOptions } from '../modules/library/campaignPacks.ts';
 import type { Choices } from '../modules/library/optionGate.ts';
-import { partToastWords } from '../modules/library/partRows.ts';
+import { allowedWords } from '../modules/library/partRows.ts';
 import { loadUsesWorld, type UsesWorld } from '../modules/library/pieceUsers.ts';
 import { flagLineWords, flagWords, flagsOf, offPiecesInUse, type FlagLink, type OffPiece } from '../modules/library/switchedOffFlags.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
@@ -150,7 +150,7 @@ export function SwitchedOffLines({
     );
     if (!saved) return;
     setOpen(null);
-    toast({ text: partToastWords(piece.name, true), onUndo: () => void saveLink(piece.linkId, (choices) => withMoved(choices, saved.after, saved.before)) });
+    toast({ text: allowedWords(piece.name), onUndo: () => void saveLink(piece.linkId, (choices) => withMoved(choices, saved.after, saved.before)) });
   }
 
   const words = shown ? flagWords(shown, characterId, flags.links.find((l) => l.id === shown.linkId) ?? {}, flags.entries.filter((e) => e.packId === shown.packId), flags.events) : null;

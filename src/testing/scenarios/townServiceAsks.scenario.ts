@@ -27,7 +27,7 @@ export const scenarios: Scenario[] = [
       const id = await askLine(ctx, m, MAP);
       const asked = { id, actorId: m.h.wren.id, name: 'A map copied', words: null, state: 'waiting', price: null, thing: false, onItem: false, at: { key: QUILL.key, place: QUILL.name, ref: MAP } };
       expect([await asksHere(ctx, m), await sceneAsks(ctx, m)], ctx.side).toEqual([[{ ...asked, version: 1, here: true }], [{ ...asked, version: 1, here: true }]]);
-      expect(await gmAsks(ctx, m), ctx.side).toEqual([{ ...asked, version: 1, townId: m.market.id, note: '', per: '', bookPrice: '2 heron to 9 heron', startsAt: { heron: 2 } }]);
+      expect(await gmAsks(ctx, m), ctx.side).toEqual([{ ...asked, version: 1, townId: m.market.id, note: '', per: '', bookPrice: { from: { heron: 2 }, to: { heron: 9 } }, startsAt: { heron: 2 } }]);
       expect(await gmNotices(ctx, m), ctx.side).toEqual([{ id, actorId: m.h.wren.id, name: 'A map copied', words: null }]);
       expect(await notPaid(payAsk(ctx, 'playerA', m, id, { heron: 2 })), ctx.side).toBe(GM_NAMES);
       await answer(ctx, m, id, { heron: 9 });

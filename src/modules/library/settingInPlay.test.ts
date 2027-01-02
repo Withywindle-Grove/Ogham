@@ -365,6 +365,27 @@ describe('the setting in play: the rules sets (#936)', () => {
     expect(setting('off', [lower({ option: 'moss-steps=on' }), upper]).rulesSets).toEqual([]);
   });
 
+  // Purpose (#2052): a kindred's copy that loses the stack is read in its own pack's list as the campaign plays it: its
+  // optional abilities are in it while their option is on, and an ability whose option is off is not.
+  it('gives a race copy that lost the stack its optional abilities', () => {
+    const lower = entry('fen-rules', 'race', 'ash-kin', 'Ash-kin', {
+      abilities: [{ name: 'Ember sight' }, { name: 'Mire step', option: 'moss-steps=off' }],
+      optionalAbilities: { whenOption: 'moss-steps=on', abilities: [{ name: 'Smoke walk' }] },
+    });
+    const abilities = (choice: string) => {
+      const setting = settingInPlay(
+        [link('fen-rules', 'Fen Rules', 1, { kind: 'setting' }), link('moss-notes', 'Moss Notes', 1, { optionChoices: { 'moss-steps': choice } })],
+        [lower, entry('moss-notes', 'race', 'ash-kin', 'Ash-kin of the moss'), entry('moss-notes', 'option', 'moss-steps', 'Moss steps', onOff('off'))],
+        null,
+      );
+      expect(setting.all.find((e) => e.kind === 'race')?.packId).toBe('row-moss-notes');
+      const own = ownEntriesOf(setting, 'row-fen-rules').find((e) => e.kind === 'race')!;
+      return (own.data.abilities as { name: string }[]).map((a) => a.name);
+    };
+    expect(abilities('on')).toEqual(['Ember sight', 'Smoke walk']);
+    expect(abilities('off')).toEqual(['Ember sight', 'Mire step']);
+  });
+
   // Purpose: a screen that reads the raw entries leaves out the same rules sets as the setting in play does (#2048): one an
   // option switches off, one a patch removes and one its pack no longer has; every other entry stays as it was read, in
   // its order.

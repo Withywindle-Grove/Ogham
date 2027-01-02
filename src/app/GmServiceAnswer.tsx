@@ -16,7 +16,7 @@ import type { Leaver } from './GmLeftItem.tsx';
 import { Asker } from './GmShopAnswer.tsx';
 import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
 import { registry } from './services.ts';
-import { SERVICE_WORDS, unbroken } from './serviceWords.ts';
+import { askShown, SERVICE_WORDS } from './serviceWords.ts';
 import { PriceFields, useTypedPrice } from './ShopAnswerForm.tsx';
 import { useServiceActs } from './useServiceActs.tsx';
 import './ShopAsk.css';
@@ -33,6 +33,7 @@ export function GmServiceAnswer({ db, user, campaignId, ask, who, coins, onClose
     if ('problem' in read) return explain(read.problem, '', tappedButton());
     answer('offer', read.price, ANSWER_WORDS.offered(ask.name || SERVICE_WORDS.one, 1));
   };
+  const bookPrice = askShown(coins, ask.bookPrice);
   const asks = ANSWER_WORDS.asks(who.name, ask.at.place);
   const asker = (
     <Asker db={db} campaignId={campaignId} who={who}>
@@ -49,7 +50,7 @@ export function GmServiceAnswer({ db, user, campaignId, ask, who, coins, onClose
             <LinkedNote text={ask.note} home={null} links={links} />
           </p>
         )}
-        {ask.bookPrice && <p className="shop-ask__purse">{SERVICE_WORDS.bookPrice(unbroken(ask.bookPrice))}</p>}
+        {bookPrice && <p className="shop-ask__purse">{SERVICE_WORDS.bookPrice(bookPrice)}</p>}
         <PriceFields coins={coins} price={typed} />
       </div>
       <div className="dialog__actions">

@@ -11,6 +11,7 @@ import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { PriceButton } from '../ui/PriceButton.tsx';
 import { CounterTable, CounterWords, type CounterRow } from '../ui/TownCounter.tsx';
 import { ASK_WORDS, askName, paysNow, readyLine } from './askWords.ts';
+import { unbroken } from './serviceWords.ts';
 import { SHOP_WORDS, type ShopRow } from './shopRows.ts';
 import type { ShopAskActs } from './useShopAsks.tsx';
 
@@ -19,7 +20,7 @@ export const MOST_AT_ONCE = 99;
 /** In stock, or not, and the price that no button shows. */
 export function StockWords({ row, coins }: { row: ShopRow; coins: readonly Denomination[] }) {
   const price = row.price ? (row.inStock ? '' : priceWords(coins, row.price)) : row.bookPrice;
-  return <CounterWords words={row.inStock ? SHOP_WORDS.inStock : SHOP_WORDS.notInStock} price={price} />;
+  return <CounterWords words={row.inStock ? SHOP_WORDS.inStock : SHOP_WORDS.notInStock} price={unbroken(price)} />;
 }
 
 /** How many to buy, 1 to 99. */

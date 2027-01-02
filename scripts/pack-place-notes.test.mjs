@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { arrivalPlaceNotes, beingTwiceNotes, placeActionNotes } from './pack-place-notes.mjs';
 import { beingTwiceStackNotes } from './pack-place-notes.mjs';
+import { CREATURE, OWN_PACK, OWN_PACK_REF_CASES } from '../src/testing/ownPackRefCases.ts';
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -165,6 +166,14 @@ describe('one being written twice', () => {
     expect(at({ statBlockRef: 'mill-rules:reed-cutter' }, { statBlockRef: 'mill-rules:reed-cutter' })).toEqual([expect.stringContaining('as contents[0] ("mill-rules:reed-cutter")')]);
     expect(at({ statBlockId }, { statBlockRef: 'sunken-mill:reed-cutter' })).toHaveLength(1);
     expect(at({ statBlockRef: 'sunken-mill:reed-cutter' }, { statBlockId })).toHaveLength(1);
+  });
+
+  // Purpose (#2052): the checker and the app read a line's creature by one rule, held to one table of cases: a ref with the
+  // pack's own prefix is the pack's own creature, as its plain id is.
+  it.each(OWN_PACK_REF_CASES)('reads $says as the app does', ({ line, own }) => {
+    const mill = pack([{ ...HALL, contents: [{ appearance: 'A hunched figure in a reed cloak', ...line }] }], { npcs: [OSWY] });
+    expect([mill.meta.id, OSWY.statBlockId]).toEqual([OWN_PACK, CREATURE]);
+    expect(beingTwiceNotes(mill)).toHaveLength(own ? 1 : 0);
   });
 
   // Purpose: one id in two packs is two stat blocks: of three entries with the person's look, only the one of the
