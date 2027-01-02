@@ -34,6 +34,7 @@ import { useWhoItGoesOn } from './WhoItGoesOn.tsx';
 import { WhoItGoesOnContext } from './whoItGoesOnContext.ts';
 import { PartyGroups } from './PartyGroups.tsx';
 import { loadCarriedLines, type HeldItem } from '../modules/characters/restLoad.ts';
+import { watchedGroupOf } from '../modules/expedition/sceneForPlayers.ts';
 import { carriesUnreadWords } from '../modules/expedition/personHolds.ts';
 import { possessive } from '../modules/inventory/packView.ts';
 import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
@@ -525,7 +526,7 @@ export function PlayerScreen({
 
   // No light (DG7): read here on every tab for the player's "!" (notices-for-the-gm, the player's "!"; it left the
   // Player tab's notices); the Scene keeps its own, in the prompt slot.
-  const noLight = useNoLight({ db, campaignId: character.campaignId, characterId: character.id, setting, light: lightView, refresh: onStore ? 0 : logVersion, stored: storedDark });
+  const groupDark = useNoLight({ db, campaignId: character.campaignId, characterId: character.id, setting, light: lightView, refresh: onStore ? 0 : logVersion, stored: storedDark });
   // The player's "!" (92-11, 92-P4): their light going out this turn or next, No light, the roll the GM asks for now
   // (the weather due), read on every tab. The typed roll is held here, so closing the pop-up keeps it.
   const [urgentRoll, setUrgentRoll] = useState<HeldRoll | null>(null);
@@ -545,7 +546,8 @@ export function PlayerScreen({
   const onPage = tab === 'player' || tab === 'pack';
   const noticing = onScene || (onPage && (view ? view.player !== null : !isGm(user, campaign.id)));
   // The vote (#1686): a player's own on every tab, for the "!"; in the GM's view of a player, on the Scene.
-  const party = useMemo(() => (storeTime ? { members: storeTime.members, marchers: storeTime.marchers } : null), [storeTime]);
+  const watches = watchedGroupOf(storeTime?.marchers, shared?.host, user.id);
+  const party = useMemo(() => (storeTime && watches !== undefined ? { members: storeTime.members, marchers: storeTime.marchers, watches } : null), [storeTime, watches]);
   const playersVote = usePlayersVote({
     db,
     user,
@@ -557,6 +559,9 @@ export function PlayerScreen({
     beat: onStore ? storeTime : logVersion,
   });
   const openVote = playersVote.vote;
+  // One who watches lights nothing for the group, and answers no vote (ssc-5; #2685): neither waits for them at the "!".
+  const { watching } = playersVote;
+  const noLight = watching ? null : groupDark;
   // The GM's timer (#1687), the same for every group. In the GM's view "Time is up!" closes for the GM.
   const table = useTableTimer(db, campaign.id, onStore || onScene).value;
   const closedHere = useClosedHere(user.id, campaign.id);
@@ -573,11 +578,11 @@ export function PlayerScreen({
   // Not for the GM's own character: the GM answers from their own Scene.
   const restAsk = isGm(user, campaign.id) ? null : restAskOf(user.id, storeTime, setting, lightView.units, lightView.settings);
   const urgentItems = playerUrgentItems({
-    view: lightView,
+    view: watching ? { ...lightView, light: null } : lightView,
     noLight,
     roll: weatherAsk?.act ? weatherAsk : null,
     asks,
-    vote: !view && openVote && openVote.choice === null ? { title: PLAYERS_VOTE_WORDS.calls(openVote.caller), goTo: goToScene } : null,
+    vote: !view && !watching && openVote && openVote.choice === null ? { title: PLAYERS_VOTE_WORDS.calls(openVote.caller), goTo: goToScene } : null,
     rest: restAsk && { ask: restAsk, goTo: goToScene },
     step: stepOf(storeTime?.scene ?? null, setting, lightView.units),
   });
@@ -1134,7 +1139,7 @@ export function PlayerScreen({
                           prompts: [
                             <PlayerRequests key="requests" db={db} user={user} campaign={campaign} setting={setting} player={scenePlayer} />,
                             <MessageCard key="message" />,
-                            <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
+                            !watching && <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
                           ],
                           light: lightView,
                           body: (dark) => <PartyGroups db={db} user={user} campaign={campaign} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneHeader.slots.menu} light={lightView} />,

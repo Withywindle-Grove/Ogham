@@ -108,8 +108,8 @@ const ARMOUR_NOT_NUMBERS = ['type', 'baseArmour', 'tier', 'vs', 'for'];
 /** Old keys on an armour block that `type` replaced (ruled 2026-10-29). */
 const ARMOUR_OLD_TYPE_KEYS = ['class', 'bulk'];
 
-/** An armour block's `type`. */
-export const ARMOUR_TYPES = ['light', 'medium', 'heavy'];
+/** An armour block's `type`: what the suit carries as; `none`, as no armour (#2448). */
+export const ARMOUR_TYPES = ['light', 'medium', 'heavy', 'none'];
 
 /** A one-line summary should be short: 8 to 12 words is the aim; past this, the checker says so. */
 export const BLURB_MAX_WORDS = 14;

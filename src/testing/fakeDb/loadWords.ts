@@ -3,7 +3,7 @@
 // reading (`readCarried`), where the database keeps it at each change; so the stand-in writes no "is now" line. In a
 // campaign whose setting has neither rule nothing is worked out: a test gives the rows it needs, as before. Held to the
 // database by src/testing/scenarios/coinInSlots.scenario.ts. The copies, checked by the function-lineage check (#1546):
-// mirrors: private.load_tier_words from 20261230000030_pack_1872_coin_in_slots.sql
+// mirrors: private.load_tier_words from 20270102002320_fix_2448_suits_carry_as.sql
 // mirrors: private.score_limit_add from 20261230000030_pack_1872_coin_in_slots.sql
 // mirrors: private.stored_score from 20261230000030_pack_1872_coin_in_slots.sql
 import { tierWords } from '../../app/packHelpers.ts';

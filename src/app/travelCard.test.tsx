@@ -396,6 +396,24 @@ describe('The travel card (M5b step 1)', () => {
     expect(rowOf()).toMatchObject({ total: 13, forced: 1 });
   });
 
+  // Purpose (#2685): a player whose only character died reads on with the group's day, in their own app, and has no Force
+  // march, which the database would refuse.
+  it('a player whose only character died reads the day, with no Force march', async () => {
+    const { gm, sam, campaign, wren, ash } = table();
+    withRules(campaign, gm);
+    carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
+    await openScene(gm, true);
+    await startTrip(userEvent.setup());
+    world.tables.actors.find((a) => a.id === wren)!.status = 'dead';
+    cleanup();
+
+    await openScene(sam, false, /^Trekking/);
+    const travel = await card();
+    expect(await travel.findByRole('button', { name: /strides left/ })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Move on' })).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Force march' })).toBeNull();
+  });
+
   // Purpose (fm-1): the player who forced the march reads it as their own line (the group's line: its players and the
   // GM), and the toast's Undo takes it back at once, with no confirm.
   it('the player who forced the march reads it in their log and takes it back from the toast', async () => {

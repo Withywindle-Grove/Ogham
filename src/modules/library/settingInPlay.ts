@@ -10,7 +10,7 @@
 // campaign's options make them, and a mark (`optionOff`) on those an option switches off, which every list leaves out.
 import { ruleGroupPicksOf } from '../../core/campaignSettings.ts';
 import { readChargeRules, type ChargeRules } from '../inventory/charges.ts';
-import { combineEncumbrance, type EncumbranceRules } from '../inventory/encumbrance.ts';
+import { combineEncumbrance, suitsOf, type EncumbranceRules } from '../inventory/encumbrance.ts';
 import { nameLevels } from '../inventory/burdenWords.ts';
 import { attachedPacksOf, ruleSourcesOf, type AttachedPacks } from './attachedPacks.ts';
 import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
@@ -50,7 +50,8 @@ export interface CampaignSetting {
    * Every attached pack's own copy of every entry, before stacking, in each pack's order (#560): what a pack's own
    * lists are built from (its pick lists, parts and chapters; `ownEntriesOf`), so a copy that loses the stack to another
    * pack's copy of the same id stays in its own pack's list. The stack's winner as in `all`; a losing copy as the
-   * campaign plays it (its byOption, the patches, its gate's mark, titled). Absent in fixtures built by hand: read as `all`.
+   * campaign plays it (its byOption, the patches, its gate's mark, a race's optional abilities, no ability whose option is
+   * off, titled). Absent in fixtures built by hand: read as `all`.
    */
   ownEntries?: ResolvedEntry[];
   /**
@@ -240,9 +241,10 @@ export function settingInPlay(packs: CampaignPack[], sent: CampaignEntry[], sett
   };
   const inFull = withClassReach(withRaceOptions(gated, choices, withOptionalAbilities));
   const resolved = withAbilitiesInPlay(inFull, choices).map(titled);
-  // Each pack's own copy (#560): the stack's winner where it is this pack's, else this pack's copy read on its own.
+  // Each pack's own copy (#560): the stack's winner where it is this pack's, else this pack's copy read on its own, by the
+  // same rules: a player reads a whole race or class from it (the reference book), so its abilities are those in force.
   const won = new Map(resolved.map((e) => [ownKey(e), e]));
-  const ownEntries = entries.map((e) => won.get(ownKey(e)) ?? titled(inPlayOf({ ...e, alsoIn: [], preferred: false })));
+  const ownEntries = entries.map((e) => won.get(ownKey(e)) ?? titled(withAbilitiesInPlay(withRaceOptions([inPlayOf<ResolvedEntry>({ ...e, alsoIn: [], preferred: false })], choices, withOptionalAbilities), choices)[0]!));
   // The rule sources from the one builder: each pack's optional rules as written (its own copies, a losing one
   // included), its supplement's lists from its own entries as the campaign plays them (#560).
   const rawOf = (packId: string) => entries.filter((e) => e.packId === packId);
@@ -309,10 +311,13 @@ export function settingInPlay(packs: CampaignPack[], sent: CampaignEntry[], sett
     rulesSetsByPack: sets.map((s) => ({ packId: s.pack.packId, ...(s.optionOff ? { optionOff: s.optionOff } : {}), rules: s.rules })),
     items: resolved.filter((e) => e.kind === 'item').sort((a, b) => a.name.localeCompare(b.name)),
     // The heading and each level's word from the stack (fx2-15, fx2-17): burdenWords.ts.
-    encumbrance: nameLevels(
-      combineEncumbrance(giving.map((s) => s.section)),
-      giving.map((s) => ({ pack: s.pack.name, section: s.section })),
-    ),
+    encumbrance: {
+      ...nameLevels(
+        combineEncumbrance(giving.map((s) => s.section)),
+        giving.map((s) => ({ pack: s.pack.name, section: s.section })),
+      ),
+      ...suitsOf(resolved.filter((e) => e.kind === 'item')),
+    },
     encumbranceFrom: [...new Set(giving.map((s) => s.pack.name))].reverse(),
     charges: readChargeRules(inForce),
     itemCategories: new Map(

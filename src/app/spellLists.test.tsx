@@ -83,7 +83,7 @@ function open({ all, book = ['glimmer', 'mend-wounds'], klass = MAGE as Record<s
         user={USER}
         character={{ id: 'wenna', campaignId: 'camp', name: 'Wenna Rook', level: 5, classRef: 'fen-mage', creation: {}, spellBook: book } as unknown as MyCharacter}
         setting={setting(all)}
-        figures={{ klass }}
+        figures={{ klass, race: null }}
         play={PLAY}
         chapter={chapter}
         ready={ready}

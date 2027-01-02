@@ -6,7 +6,7 @@ import { hideBookRow, showBookRow } from '../../modules/expedition/bookRowShows.
 import { shareMap } from '../../modules/expedition/placeMap.ts';
 import { editPlace, toPlace } from '../../modules/expedition/placePlay.ts';
 import { playersTownOf } from '../../modules/expedition/townForPlayers.ts';
-import { arrive } from './heron.ts';
+import { arrive, moveOn } from './heron.ts';
 import { endTrip, everyTownRead, go, leaveWithout } from './inTown.ts';
 import type { CharacterHandle, PlaceHandle, Row } from './sceneBuilder.ts';
 import { leaksIn, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
@@ -120,7 +120,7 @@ export const scenarios: Scenario[] = [
       expect(await maps(ctx, 'playerA', m), `nothing of the town is shown (${ctx.side})`).toEqual([]);
       await ctx.as('gm', showBookRow, lamps(m));
       const sent = await maps(ctx, 'playerA', m);
-      expect(sent, `the map (${ctx.side})`).toEqual([{ group_number: 1, asset_id: assetId, title: 'The stilts, drawn' }]);
+      expect(sent, `the map (${ctx.side})`).toEqual([{ group_number: 1, asset_id: assetId, title: 'The stilts, drawn', town: null }]);
       expect((await partsOf(ctx, 'playerA', m, 'scene_now_for_players')).map_for_players, `in the small read (${ctx.side})`).toEqual(sent);
       expect(await maps(ctx, 'gm', m, 'playerA'), `the GM as that player (${ctx.side})`).toEqual(sent);
       expect(await maps(ctx, 'outsider', m), `an outsider (${ctx.side})`).toEqual([]);
@@ -142,7 +142,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "a map ends with an expedition that ended in no town, a town's map goes when the next expedition starts, and one who stays behind reads no map of the party's",
+    says: "a map ends with an expedition that ended in no town; when the next expedition starts the town's map goes from those who left and stays with the one who stays behind, who reads no map of the party's",
     mirrors: mirrors('public.map_for_players'),
     async run(ctx) {
       const { m } = await mapped(ctx, 'all');
@@ -159,13 +159,45 @@ export const scenarios: Scenario[] = [
       expect(await maps(ctx, 'playerA', m), `nothing of the hut is shown (${ctx.side})`).toEqual([]);
       await ctx.as('gm', showBookRow, { ...lamps(m), placeId: m.hut.id, rowId: 'nets' });
       expect((await maps(ctx, 'playerA', m)).map((r) => r.title), `on the road, the place they are at (${ctx.side})`).toEqual(['The hut, drawn']);
-      expect(await maps(ctx, 'playerB', m), `the one who stays (${ctx.side})`).toEqual([]);
+      expect((await maps(ctx, 'playerB', m)).map((r) => [r.title, r.town]), `the one who stays (${ctx.side})`).toEqual([['The stilts, drawn', m.market.id]]);
 
       const wild = await mapped(ctx, 'all');
       await ctx.as('gm', showBookRow, lamps(wild.m));
       await arrive(ctx, wild.m.hut);
       await endTrip(ctx, wild.m);
       expect(await maps(ctx, 'playerA', wild.m), `ended at a hut (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    // Purpose: the leak, in both directions, and the end of it: what the party's trip shows gives the one who stays no map,
+    // the town's map tells those on the road nothing, and the row goes once the trip ends in the town.
+    says: "one who stays reads the town's map only once the town is shown, to the group before it left or to everyone in the town since; nothing of a place the party came to is in it, and after the trip ends there they read the group's map again",
+    mirrors: { rule: 'public.map_for_players, private.place_shown_before in the migration of #2751 (…_town_2751_stayers_map_and_eyes.sql)', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const { m, assetId } = await mapped(ctx, 'all');
+      const ROAD = 'The hut, drawn';
+      const hutMap = (await ctx.build.file(m.h.campaign, { visibility: 'gm', kind: 'map', name: ROAD })).id;
+      await ctx.read('gm', async (db) => {
+        const { error } = await db.from('places').update({ map_asset_id: hutMap }).eq('id', m.hut.id).select('id');
+        if (error) throw new Error(error.message);
+      });
+      await endTrip(ctx, m);
+      await backAndForth(ctx, m, m.h.ash);
+      await leaveWithout(ctx, m, m.h.ash, m.hut);
+      await ctx.as('gm', showBookRow, { ...lamps(m), placeId: m.hut.id, rowId: 'nets' });
+      expect(await maps(ctx, 'playerB', m), `nothing of the town is shown (${ctx.side})`).toEqual([]);
+
+      await ctx.as('gm', showBookRow, lamps(m));
+      const own = [{ group_number: 1, asset_id: assetId, title: 'The stilts, drawn', town: m.market.id }];
+      expect(await maps(ctx, 'playerB', m), `shown to everyone in the town (${ctx.side})`).toEqual(own);
+      expect(await maps(ctx, 'gm', m, 'playerB'), `the GM as them (${ctx.side})`).toEqual(own);
+      expect(await maps(ctx, 'playerA', m), `those on the road (${ctx.side})`).toEqual([]);
+      expect(await maps(ctx, 'playerA', m, 'playerB'), `one of them as the one who stays (${ctx.side})`).toEqual([]);
+      expect(leaksIn(await everyTownRead(ctx, 'playerB', m), [ROAD, hutMap]), `nothing of the road (${ctx.side})`).toEqual([]);
+
+      await moveOn(ctx, m.h, m.market, 1);
+      await endTrip(ctx, m);
+      expect((await maps(ctx, 'playerB', m)).map((r) => [r.title, r.town]), `together again (${ctx.side})`).toEqual([['The stilts, drawn', null]]);
     },
   },
 ];

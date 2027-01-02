@@ -35,6 +35,7 @@ import type { Db } from '../core/supabase.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
+import { madeAhead } from './placeAhead.ts';
 import { couldNotRead, isSettlement, loadPackPlaces, loadPlaceLines, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
 import { chainInSettlement } from '../modules/expedition/areas.ts';
 import type { ChainEntry } from '../modules/expedition/placeRules.ts';
@@ -584,7 +585,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       packId={packId}
       entryId={packEntryId}
       read={cardLines?.read ?? null}
-      eyes={coming && !reading ? { coming: stillSaving, group } : reading && !refusedAt(standing, 'line') ? { ahead: notHere, group } : eyeBlocked || !place ? { blocked: eyeBlocked ?? notHere, group } : { placeId: place.id, group }}
+      eyes={coming && !reading ? { coming: stillSaving, group } : reading && !refusedAt(standing, 'line') ? { ahead: notHere, group, first: madeAhead({ db, user, campaignId: campaign.id, regionalTables }, packPlaces, reading) } : eyeBlocked || !place ? { blocked: eyeBlocked ?? notHere, group } : { placeId: place.id, group }}
       explain={blocked.explain}
       onTap={taps.tapBox}
       onCreature={(id, button, box) => taps.openEntry('statBlock', id, button, box)}

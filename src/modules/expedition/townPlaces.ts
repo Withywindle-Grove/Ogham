@@ -5,11 +5,12 @@
 // (town.showPlace) and Open / Closed (town.openPlace) are each one Verbose log line with Undo (the old value back).
 // Where the party is for the screen: each group's current place in the newest expedition, under way or ended (after
 // End expedition the party stays where it is, dt-2), so the screen works in town and in Downtime too.
-import { defineCommand, fromError, fromWrite, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, fromWrite, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { loadGroupPlaces, PLACE_COLUMNS as WHOLE_PLACE, readsAs, toPlace, type GroupPlace, type Place } from './placePlay.ts';
+import { readPackLocations } from './renamedPlaces.ts';
 import { withEntry, type TownPlaceRef, type TownState } from './town.ts';
 import { townPlaceSentence } from './placeLog.ts';
 
@@ -35,18 +36,21 @@ const townListRow = (input: Change): ChangeTarget => ({ table: 'places', id: inp
 
 /**
  * The key of the id a renamed place in town was made with in the campaign (#533); null when it has had no other id, or was
- * never made in this town. Its own id first, as public.make_place_from_pack finds it; its parent as private.town_parts_for
- * reads it.
+ * never made in this town. Its own id first, as public.make_place_from_pack finds it; its town by any id the town had, as
+ * private.town_part_of reads it (#569, point 5).
  */
 async function madeKeyOf(db: Db, { campaignId, place, entry }: Change): Promise<CommandResult<string | null>> {
   if (!place.pack || !entry.oldKeys?.length) return ok(null);
   const keys = [entry.key, ...entry.oldKeys];
+  const locations = await readPackLocations(db, place.pack.packId, new Map());
+  if (!locations) return failed("Couldn't read the town's places. Check your connection and try again.");
+  const townNow = locations.now.get(place.pack.entryId) ?? place.pack.entryId;
   const { data, error } = await db
     .from('places')
     .select('pack_entry_id')
     .eq('campaign_id', campaignId)
     .eq('pack_id', place.pack.packId)
-    .eq('pack_parent_id', place.pack.entryId)
+    .in('pack_parent_id', [place.pack.entryId, townNow, ...(locations.byEntry.get(`location/${townNow}`) ?? [])])
     .eq('undone', false)
     .in('pack_entry_id', keys.map((key) => key.slice('place:'.length)))
     .order('created_at');

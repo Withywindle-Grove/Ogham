@@ -38,6 +38,8 @@ export interface PlayersVote {
   mine: boolean;
   /** Their own ballot as this device shows it; null before it is given, and in the GM's view, who may not know it. */
   choice: SceneVoteChoice | null;
+  /** This Scene's player only watches (ssc-2; #2685): they have no ballot, so nothing of it waits for them. */
+  watching: boolean;
 }
 
 export interface PlayersVoteView {
@@ -63,11 +65,12 @@ export function heldVote(vote: SceneVoteNow, at: number, last: HeldVote | undefi
  * The vote this player sees, open or ended. They read only the votes they have a ballot in, so an open one is theirs
  * wherever their group is now, and so is its result: `followed` is the open one this device last had. With two open (a
  * player with characters in two groups), the one of the group of the character they play. A Scene opened
- * after the end shows their group's newest. The GM reads every group's (`all`), so in the GM's view it is the player's
+ * after the end shows their group's newest. One with no character in play reads the votes of the group they watch
+ * (`watches`; #2685). The GM reads every group's (`all`), so in the GM's view it is the player's
  * group's.
  */
-export function voteFor(votes: readonly HeldVote[], members: GroupOf | null, characterId: string, all: boolean, followed: string | null = null): HeldVote | null {
-  const here = (v: HeldVote) => members !== null && v.group === groupOf(members, characterId);
+export function voteFor(votes: readonly HeldVote[], members: GroupOf | null, characterId: string, all: boolean, followed: string | null = null, watches: number | null = null): HeldVote | null {
+  const here = (v: HeldVote) => (watches !== null ? v.group === watches : members !== null && v.group === groupOf(members, characterId));
   const open = votes.filter((v) => v.result === null);
   const theirs = all ? undefined : (open.find(here) ?? open[0] ?? votes.find((v) => v.id === followed));
   if (theirs) return theirs;

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { GroupOf } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
-import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
+import { loadGroupMembers, loadWatchedGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { castSceneBallot, endSceneVote, loadSceneVotes, SCENE_VOTE_RESULT, type SceneVote, type SceneVoteChoice } from '../modules/expedition/sceneVotes.ts';
 import { useVotesVersion } from './campaignLog.tsx';
@@ -16,6 +16,8 @@ import { registry } from './services.ts';
 interface Party {
   members: GroupOf | null;
   marchers: readonly Marcher[];
+  /** The group this player watches, with no character in play (#2685); none or null while they play one. */
+  watches?: number | null;
 }
 
 interface Answer extends Partial<Party> {
@@ -27,11 +29,11 @@ interface Answer extends Partial<Party> {
 
 /**
  * The player's vote while `active`. `playerId`: the player whose screen it is, or whose the GM looks at. `party`: the
- * store's, null until its first answer; undefined in the GM's view. `beat` changes with each answer of the Scene's own
+ * store's, null until it says who plays and who only watches, and no vote shows before that; undefined in the GM's view. `beat` changes with each answer of the Scene's own
  * reads: a vote that is open is read again with it, so that a pause by the GM shows (it writes no line for a player);
  * with no vote open, only a line about a vote reads.
  */
-export function usePlayersVote({ db, user, campaignId, playerId, characterId, active, party, beat }: { db: Db; user: CurrentUser; campaignId: string; playerId: string; characterId: string; active: boolean; party: Party | null | undefined; beat: unknown }): PlayersVoteView & { result: VoteTold | null } {
+export function usePlayersVote({ db, user, campaignId, playerId, characterId, active, party, beat }: { db: Db; user: CurrentUser; campaignId: string; playerId: string; characterId: string; active: boolean; party: Party | null | undefined; beat: unknown }): PlayersVoteView & { result: VoteTold | null; /** They have no character in play, and watch a group (#2685). */ watching: boolean } {
   const version = useVotesVersion();
   const inView = playerId !== user.id;
   const readsParty = party === undefined;
@@ -58,7 +60,7 @@ export function usePlayersVote({ db, user, campaignId, playerId, characterId, ac
     const mine = (ask.read += 1);
     const begun = taps.current.begun;
     const settled = taps.current.waiting === 0;
-    void Promise.all([loadSceneVotes(db, campaignId), readsParty ? loadGroupMembers(db, campaignId) : null, readsParty ? loadMarchers(db, campaignId) : null]).then(([votes, members, marchers]) => {
+    void Promise.all([loadSceneVotes(db, campaignId), readsParty ? loadGroupMembers(db, campaignId) : null, readsParty ? loadMarchers(db, campaignId) : null, inView ? loadWatchedGroup(db, campaignId, playerId) : null]).then(([votes, members, marchers, watches]) => {
       if (mine !== ask.read) return;
       if (votes === null) return readLater();
       const at = Date.now();
@@ -71,12 +73,12 @@ export function usePlayersVote({ db, user, campaignId, playerId, characterId, ac
           whose,
           followed: running ?? same?.followed ?? null,
           votes: votes.map((v) => heldVote(v, at, same?.votes.find((was) => was.id === v.id))),
-          ...(readsParty ? { members: members ?? same?.members ?? null, marchers: marchers ?? same?.marchers ?? [] } : {}),
+          ...(readsParty ? { members: members ?? same?.members ?? null, marchers: marchers ?? same?.marchers ?? [], watches } : {}),
         };
       });
       if (settled && begun === taps.current.begun) setTapped(null);
     });
-  }, [db, campaignId, whose, readsParty, readLater]);
+  }, [db, campaignId, playerId, inView, whose, readsParty, readLater]);
 
   useEffect(() => {
     if (!active) return;
@@ -90,11 +92,14 @@ export function usePlayersVote({ db, user, campaignId, playerId, characterId, ac
   }, [active, read, version, retry]);
 
   const { vote, group } = useMemo(() => {
+    // One who only watches must not see its buttons for a moment.
+    if (party === null) return { vote: null, group: null };
     const own = active && answer?.whose === whose ? answer : null;
-    const from: Party | null = party ?? (own?.marchers ? { members: own.members ?? null, marchers: own.marchers } : null);
-    return { vote: own ? voteFor(own.votes, from?.members ?? null, characterId, inView, own.followed) : null, group: from };
+    const from: Party | null = party ?? (own?.marchers ? { members: own.members ?? null, marchers: own.marchers, watches: own.watches } : null);
+    return { vote: own ? voteFor(own.votes, from?.members ?? null, characterId, inView, own.followed, from?.watches ?? null) : null, group: from };
   }, [active, answer, whose, party, characterId, inView]);
   const open = vote && vote.result === null ? vote : null;
+  const watching = typeof group?.watches === 'number';
 
   const isOpen = useRef(false);
   useEffect(() => {
@@ -110,6 +115,7 @@ export function usePlayersVote({ db, user, campaignId, playerId, characterId, ac
   }, []);
 
   // 0:00, or opened later with its time over: this device asks the database to end it. Any number may; the result is one.
+  // One who watches ends nothing: their device reads again until another's has.
   useEffect(() => {
     if (!open || open.clock.overAt === null) return;
     const ask = asked.current;
@@ -118,6 +124,7 @@ export function usePlayersVote({ db, user, campaignId, playerId, characterId, ac
     if (wait > 0) ask.failed = 0;
     let current = true;
     const timer = setTimeout(() => {
+      if (watching) return readLater();
       void runCommand(registry, db, user, endSceneVote, { vote: { id, campaignId } }).then((ended) => {
         if (!current) return;
         if (ended.ok && ended.value.result) return take(ended.value);
@@ -129,7 +136,7 @@ export function usePlayersVote({ db, user, campaignId, playerId, characterId, ac
       current = false;
       clearTimeout(timer);
     };
-  }, [db, user, campaignId, open, take, readLater]);
+  }, [db, user, campaignId, open, watching, take, readLater]);
 
   const result = useMemo(() => (vote?.result ? { about: vote.id, title: SCENE_VOTE_RESULT[vote.result] } : null), [vote]);
   const shown = open && tapped?.vote === open.id ? tapped.choice : (open?.myChoice ?? null);
@@ -162,8 +169,10 @@ export function usePlayersVote({ db, user, campaignId, playerId, characterId, ac
       mine: called,
       // The Yay of the one who called is no secret: it is given with the call.
       choice: called ? 'yay' : shown,
+      watching,
     },
     result,
+    watching,
     cast,
     refresh: read,
   };

@@ -26,12 +26,14 @@
 //   &read=wait        the campaign's settings never come (loading);
 //   &read=again       a read while a pop-up is open has no names of the town yet, nor who is where (#2843);
 //   &trip=1           still on the expedition, the town opened to the group; with ?as=gm&viewScene=1 (the GM's view as the
-//                     player), &read=fail: the place can't be read.
+//                     player), &read=fail: the place can't be read;
+//   &trip=stays       the other players' characters left on a new expedition, and Wren's player stays (#2751).
 // The big map's own settings: layoutTownMap.ts (#2250). Those of the shops and services: layoutTownTrade.ts (#2256).
 // What stands over the card, `&rest=` and `&asks=`: layoutTownNotices.ts.
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { startExpedition } from '../modules/expedition/play.ts';
 import { setPlace, toPlace } from '../modules/expedition/placePlay.ts';
 import { setRegionSwitch } from '../modules/expedition/placeRules.ts';
 import { showTownPlace } from '../modules/expedition/townPlaces.ts';
@@ -310,6 +312,12 @@ async function playersTown(world: FakeWorld, { campaign, signed, registry, place
         return known && document.querySelector('[role="dialog"]') ? { ...answer, data: { ...answer.data, parts: { ...answer.data!.parts, town_known: { ...known, where: null, names: null } } } } : answer;
       },
     });
+  }
+  if (query.get('trip') === 'stays') {
+    // Wren's player stays with all of theirs; the others leave for a place of their own.
+    const cast = world.tables.actors.filter((a) => a.campaign_id === campaign && (a.kind ?? 'pc') === 'pc' && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active');
+    const player = cast.find((a) => String(a.name).startsWith('Wren of the Lantern'))!.owner_user_id;
+    await run(startExpedition, { campaignId: campaign, mode: 'wilderness', place: 'The Salt Road', who: cast.filter((a) => a.owner_user_id !== player).map((a) => String(a.id)) });
   }
   if (query.get('read') === 'wait') {
     // The campaign's settings, which the page reads beside the Scene's own answer.

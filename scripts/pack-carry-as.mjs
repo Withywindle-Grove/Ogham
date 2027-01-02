@@ -18,8 +18,10 @@ const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const entriesOf = (file, part) => (isObject(file) && Array.isArray(file[part]) ? file[part].filter(isObject) : []);
 const label = (entry) => (isText(entry.id) ? entry.id : isText(entry.name) ? entry.name : '(no id)');
 
-/** The categories an armour may carry as (07, the armour block's `type`). */
+/** The categories a suit may be worn as; it may carry as one of them, or as `none` (07, the armour block's `type`). */
 const CATEGORIES = ['light', 'medium', 'heavy'];
+
+const asWords = (carries) => (carries === 'none' ? 'no armour ("none")' : carries);
 
 /** Every rules set's `encumbrance.armour.armourTypes` across the files, merged (the first file's mapping wins). */
 function armourTypeRows(files) {
@@ -44,12 +46,12 @@ export function carriesAsList(files) {
     const worn = item.armourType.trim();
     const name = isText(item.name) ? ` (${item.name.trim()})` : '';
     if (worn === 'chosen') {
-      lines.push(`"${label(item)}"${name}: the base is chosen when found, but it carries as ${carries} whatever base is picked`);
+      lines.push(`"${label(item)}"${name}: the base is chosen when found, but it carries as ${asWords(carries)} whatever base is picked`);
       continue;
     }
     const wornAs = CATEGORIES.includes(worn) ? worn : rows.get(worn);
     if (wornAs === undefined || wornAs === carries) continue;
-    lines.push(`"${label(item)}"${name}: worn as ${worn}${wornAs === worn ? '' : ` (${wornAs})`}, carries as ${carries}`);
+    lines.push(`"${label(item)}"${name}: worn as ${worn}${wornAs === worn ? '' : ` (${wornAs})`}, carries as ${asWords(carries)}`);
   }
   return lines;
 }

@@ -11,33 +11,28 @@
 //     where the stored choices and the campaign's mode differ (#2100).
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { combineEncumbrance, modesOffered } from '../modules/inventory/encumbrance.ts';
-import { campaignPresets, resolveRules, rulesSetsInForce, type Choices } from '../modules/library/options.ts';
+import { resolveRules, type Choices } from '../modules/library/options.ts';
 import type { PackEntry } from '../modules/library/packFile.ts';
 import { choicesReadThrough } from '../modules/library/renamedChoices.ts';
 import { choiceOf, ruleGroupsOf, type RuleGroupPicks, type RuleSource } from '../modules/library/ruleGroups.ts';
-
-/** One pack's entries and its choices, lowest in the stack first (the later sits on top). */
-export interface PackChoices {
-  entries: readonly PackEntry[];
-  choices: Choices;
-}
+import { campaignPresets, rulesSetsInForce, type ChosenPack } from '../modules/library/rulesInForce.ts';
 
 /** The load methods the packs give data for, under these choices ("none" always). */
-export function modesOfferedBy(packs: readonly PackChoices[]): EncumbranceMode[] {
+export function modesOfferedBy(packs: readonly ChosenPack[]): EncumbranceMode[] {
   return modesOffered(combineEncumbrance(rulesSetsInForce(readThrough(packs)).map(({ pack, entry }) => resolveRules(entry.data, pack.choices).encumbrance)));
 }
 
 /** Each pack's choices read through a renamed option (renamedChoices.ts, ticket #315): for reading only, never saved. */
-const readThrough = (packs: readonly PackChoices[]) => packs.map((p) => ({ entries: [...p.entries], choices: choicesReadThrough(p.choices, p.entries) }));
+const readThrough = (packs: readonly ChosenPack[]): ChosenPack[] => packs.map((p) => ({ entries: p.entries, choices: choicesReadThrough(p.choices, p.entries), ...(p.link ? { link: p.link } : {}) }));
 
 /** The load method the packs set under these choices, when they give its data; else "none". */
-export function loadMethodOf(packs: readonly PackChoices[]): EncumbranceMode {
+export function loadMethodOf(packs: readonly ChosenPack[]): EncumbranceMode {
   const mode = campaignPresets(readThrough(packs)).encumbranceMode;
   return mode && modesOfferedBy(packs).includes(mode) ? mode : 'none';
 }
 
 /** One pack's entries, its choices and the optional rules it shows (an option another pack extends with its choices, of-1). */
-export interface PackRules extends PackChoices {
+export interface PackRules extends ChosenPack {
   rules: readonly { id: string; choices: readonly { id: string }[] }[];
 }
 
@@ -55,7 +50,7 @@ export function loadSwitchesOf(packs: readonly PackRules[]): string[] {
     for (const rule of pack.rules) {
       const moves = rule.choices.some((choice) => {
         if (pack.choices[rule.id] === choice.id) return false;
-        const tried = packs.map((p, i) => (i === at ? { entries: p.entries, choices: { ...p.choices, [rule.id]: choice.id } } : p));
+        const tried = packs.map((p, i) => (i === at ? { ...p, choices: { ...p.choices, [rule.id]: choice.id } } : p));
         return loadMethodOf(tried) !== now;
       });
       if (moves && !switches.includes(rule.id)) switches.push(rule.id);
@@ -131,11 +126,17 @@ export interface LoadInUse<S> {
 
 /**
  * The sources (top first, as `ruleSourcesOf` gives them) as the load method reads them: lowest first, the GM's pick
- * last, each rule at the choice its row shows (a rule with none stored, new in an update, at its default).
+ * last, each rule at the choice its row shows (a rule with none stored, new in an update, at its default). An option
+ * that declares no default has no choice until one is stored, as the setting in play reads it (#2048).
  */
 export const loadStackOf = <S extends RuleSource>(sources: readonly S[], entriesOf: (packId: string) => readonly PackEntry[], picks: RuleGroupPicks) =>
   loadOrder(
-    [...sources].reverse().map((s) => ({ ...s, choices: { ...Object.fromEntries(s.rules.map((r) => [r.id, choiceOf(r, s.choices)])), ...s.choices }, entries: entriesOf(s.packId) })),
+    [...sources].reverse().map((s) => {
+      const entries = entriesOf(s.packId);
+      const noDefault = new Set(entries.flatMap((e) => (e.kind === 'option' && typeof e.data.default !== 'string' ? [e.packEntryId] : [])));
+      const shown = s.rules.flatMap((r) => (noDefault.has(r.id) ? [] : [[r.id, choiceOf(r, s.choices)] as const]));
+      return { ...s, choices: { ...Object.fromEntries(shown), ...s.choices }, entries };
+    }),
     picks,
   );
 

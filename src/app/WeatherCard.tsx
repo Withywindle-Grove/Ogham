@@ -46,6 +46,7 @@ import { ROLL_FOR_WEATHER } from '../modules/expedition/sceneTop.ts';
 import { withStop } from '../modules/expedition/weatherSheet.ts';
 import { diceAverage, diceRange } from '../modules/characters/creationRules.ts';
 import { firstWay, loadGroupSkies, type GroupWays } from '../modules/expedition/exploration.ts';
+import { watchedGroupOf } from '../modules/expedition/sceneForPlayers.ts';
 import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { DieGlyph, dieOf } from '../ui/dice.tsx';
 import { Icon, WeatherSymbol } from '../ui/icons.tsx';
@@ -73,7 +74,7 @@ export type WeatherView =
       campaignId: string;
       /** Null: in a town, with no expedition's weather due. */
       expeditionId: string | null;
-      /** The database takes this person's roll: false for a player whose own character is in no town (`reads`). */
+      /** This person may roll: false for a player whose own character is in no town (`reads`), and for one who only watches (#2685). */
       enters: boolean;
       /** A roll that is due is asked for now. In a town only while a session runs (#2416): its Weather says none till then. */
       asks: boolean;
@@ -137,6 +138,9 @@ export interface WeatherStored {
   people?: ReadonlyMap<string, { name: string; gm: boolean }>;
   /** Each group's way as the weather goes by it (`skyWay`); absent, the expedition's method says it. */
   skies?: GroupWays;
+  /** A player's Scene: who is in play, and the group this player only watches (`watchedGroupOf`, #2685). */
+  marchers?: readonly { ownerUserId: string | null }[];
+  watches?: number | null;
 }
 
 /** Whether the page is a town's, and for a player, whether they enter its weather or only read it. */
@@ -183,7 +187,9 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     const rolledBy = weatherRolledByOf(settings);
     const weather = stored ? weatherOfStep(stored.weather, now) : await loadWeather(db, campaignId, now);
     if (weather === undefined) return { kind: 'error' };
-    const base = { campaignId, expeditionId: trips && expedition ? expedition.id : null, enters: !!trips || inTown !== 'reads', asks: !!trips || (inTown !== 'reads' && scene.session !== null), now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null, ...(gm && seasons.length > 0 ? { special: { seasons, on } } : {}) };
+    // One who only watches the group acts for nobody (#2685): they read the weather, and are not asked for its roll.
+    const watching = !gm && !!stored?.marchers && watchedGroupOf(stored.marchers, stored, user.id) !== null;
+    const base = { campaignId, expeditionId: trips && expedition ? expedition.id : null, enters: !watching && (!!trips || inTown !== 'reads'), asks: !watching && (!!trips || (inTown !== 'reads' && scene.session !== null)), now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null, ...(gm && seasons.length > 0 ? { special: { seasons, on } } : {}) };
     if (weather) {
       const people = stored?.people ?? (await once(kept, `who:${weather.id}:${weather.version}`, () => loadWeatherPeople(db, campaignId), (found) => found.size > 0));
       return {

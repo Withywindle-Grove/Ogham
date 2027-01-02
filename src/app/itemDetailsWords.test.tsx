@@ -87,6 +87,21 @@ describe('the Rules browser', () => {
     render(<RulesBrowser gm stack={[zine, fen]} entries={[fenRules, zineRules, cutter, bell]} />);
     expect(browserRows(await open('Glass bell'))[0]).toEqual(['Category', 'Wondrous item']);
   });
+
+  // Purpose (#2048): a rules set an optional rule switches off gives no category its word, though the GM's list holds
+  // every entry of the packs: the next rules set's word stands.
+  it('in a campaign: no word from a rules set that an optional rule switches off', async () => {
+    const blades = entry('zine', 'option', 'blades', 'Blades', { default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] });
+    const gated = { ...zineRules, data: { ...zineRules.data, option: 'blades' } };
+    const word = async (choice: string) => {
+      render(<RulesBrowser gm stack={[{ ...zine, optionChoices: { blades: choice } }, fen]} entries={[fenRules, gated, blades, cutter]} />);
+      const row = browserRows(await open('Reed cutter'))[0];
+      cleanup();
+      return row;
+    };
+    expect(await word('off')).toEqual(['Category', 'Weapon']);
+    expect(await word('on')).toEqual(['Category', 'Blade']);
+  });
 });
 
 describe("the item's sheet in the Pack", () => {

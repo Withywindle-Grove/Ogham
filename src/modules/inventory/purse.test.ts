@@ -26,7 +26,7 @@ import { describeEntry, groupEntries, loadLog, loadLogNames } from '../../core/e
 import { taggedDb } from '../../core/eventTags.ts';
 import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
-import { addCoin, AMOUNT, coinAmountIn, giveCoin, isAmount, removeCoin, shortWords, spendCoin, takeCoin, tooMuchWords, type PurseRef } from './purse.ts';
+import { addCoin, AMOUNT, coinAmountIn, coinNamesOf, giveCoin, heldNow, isAmount, removeCoin,shortWords, spendCoin, takeCoin, tooMuchWords, type PurseRef } from './purse.ts';
 
 type Row = Record<string, unknown>;
 
@@ -230,6 +230,18 @@ describe('an archived character', () => {
 });
 
 describe('the refusal words', () => {
+  // Purpose (#571): a refusal writes 1,000 or more with a comma, and the sheet that reads the amount back from it keeps it.
+  it('writes thousands with a comma', () => {
+    expect(shortWords('Wren', 1210, 'heron', names)).toBe('Wren has 1,210 herons.');
+    expect(heldNow('Wren has 1,210 herons.', 'Wren')).toBe('1,210 herons');
+    expect(coinAmountIn([])('zz', 1210)).toBe('1,210 zz');
+  });
+
+  // Purpose: a coin is named by its name for more than one, else by its label, under its key.
+  it('names each of the setting’s coins once, by its key', () => {
+    expect(coinNamesOf([{ key: 'he', label: 'heron coin', unitName: 'heron', pluralName: 'herons' }, { key: 'bi', label: 'bits' }])).toEqual({ he: 'herons', bi: 'bits' });
+  });
+
   it('reads "<Name> has <n> <coin>." (the stash: "The stash"), and the cap and bad amounts in the lead\'s words', async () => {
     expect(shortWords('Wren', 30, 'heron', names)).toBe('Wren has 30 herons.');
     expect(tooMuchWords('Wren', 'heron', names)).toBe("Wren can't hold more than 999,999,999 herons.");

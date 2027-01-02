@@ -125,11 +125,11 @@ const statNamesIn = <E extends Entry>(block: RuleBlock, entries: readonly E[]): 
 /** Whether a treasure line of the place names this hoard (a hoard is the lines sharing its name, 07 §2). */
 const hasHoard = (place: Record<string, unknown>, name: string): boolean => list(place.treasure).some((t) => isObject(t) && isWords(t.hoard) && t.hoard.trim() === name);
 
-function resolveTap<E extends Entry>(read: TapRead, place: Record<string, unknown>, entries: readonly E[]): BookTap<E> | null {
+function resolveTap<E extends Entry>(read: TapRead, place: Record<string, unknown>, entries: readonly E[], own: string | null): BookTap<E> | null {
   if (!read.ok) return null;
   switch (read.kind) {
     case 'fight': {
-      const foes = creaturesNamed(place.contents, fightIds(read.value)).map((met) => ({ ...met, entry: named(entries, 'statBlock', met.statBlockId) }));
+      const foes = creaturesNamed(place.contents, fightIds(read.value), own).map((met) => ({ ...met, entry: named(entries, 'statBlock', met.statBlockId) }));
       return foes.length > 0 ? { kind: 'fight', foes } : null;
     }
     case 'npc':
@@ -169,9 +169,10 @@ export function bookPicturesOf(place: Record<string, unknown>): BookRowPicture[]
  * read gives nothing: an id on a source, a stat line or a danger box (a `tap` with the key `fight`, as written), an id that is not lower case or that an earlier
  * block has, `aloud` off a `p` or a `box`, a `tap` its block does not take (`tapsOn`). Marks are read on the text's own blocks, never
  * inside a box. A plain-string `gm.text` is one paragraph with no row. When the text has no `source` block and
- * the place has a `source`, its source line comes last (srp-11). No book text: no rows.
+ * the place has a `source`, its source line comes last (srp-11). No book text: no rows. `own`: the id other packs name the
+ * place's pack by, for a fight's count (`creaturesOf`).
  */
-export function bookRowsOf<E extends Entry>(place: Record<string, unknown>, entries: readonly E[]): BookRow<E>[] {
+export function bookRowsOf<E extends Entry>(place: Record<string, unknown>, entries: readonly E[], own: string | null = null): BookRow<E>[] {
   const gm = isObject(place.gm) ? place.gm : {};
   const text = gm.text;
   const rows: BookRow<E>[] = [];
@@ -181,7 +182,7 @@ export function bookRowsOf<E extends Entry>(place: Record<string, unknown>, entr
     for (const raw of text.blocks) {
       const block = blockOf(raw);
       if (!block || !isObject(raw)) continue;
-      const tap = raw.tap !== undefined ? resolveTap(readTap(raw.tap, tapsOn(block.kind)), place, entries) : null;
+      const tap = raw.tap !== undefined ? resolveTap(readTap(raw.tap, tapsOn(block.kind)), place, entries, own) : null;
       const rawId = isWords(raw.id) ? raw.id.trim() : null;
       const id = rawId !== null && ROW_ID.test(rawId) && !seen.has(rawId) && !NO_ROW.includes(block.kind) && !isDangerTap(raw.tap) ? rawId : null;
       if (rawId !== null) seen.add(rawId);

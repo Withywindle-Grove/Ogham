@@ -13,12 +13,11 @@
 // Not in a town (twn-2, twn-5, twn-8): Caller, marching order, light, Rules, Next turn, Move on. On an expedition the way
 // on is the caller's ask, or a place outside the town read ahead and Relocate. What a tap opens is drawn as on the Scene.
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
-import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
-import { readableEntryAtHand, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
+import { type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
 import { isComing } from '../modules/expedition/placeTaps.ts';
 import { ancestorsOf, keyedName, placesInside, type PackPlace } from '../modules/expedition/placeTree.ts';
 import type { TownRules } from '../modules/expedition/town.ts';
@@ -55,7 +54,7 @@ import { NIGHT_WORDS } from './restWords.ts';
 import { START_EXPEDITION } from './StartExpedition.tsx';
 import { useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import { useHoldAccent, useStripIsPaused } from './sceneWaiting.tsx';
-import { registry } from './services.ts';
+import { madeAhead, makePackPlace } from './placeAhead.ts';
 import { commonOf } from './townOffers.ts';
 import { GreyTiles, TOWN_UNREAD, TownUnread, useWatchTile } from './TownTiles.tsx';
 import { GmTownTrade } from './TownTrade.tsx';
@@ -267,9 +266,9 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const more = useWatchTile(db, cardEntry && shown?.settlement ? cardEntry.data : null, pack?.packId ?? '', cardLines, reads);
   const [tilesSlot, setTilesSlot] = useState<HTMLElement | null>(null);
   const makePlace = async () => {
-    const entry = pack && (await readableEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, pack.packId, pack.entryId));
-    if (!entry) return { ok: false as const, reason: 'failed' as const, message: `Couldn't read ${shown?.name ?? 'this place'} from its pack. Check your connection and try again.` };
-    return runCommand(registry, db, user, placeFromPack, { campaignId: campaign.id, entry, regionalTables });
+    const name = shown?.name ?? 'this place';
+    if (!pack) return { ok: false as const, reason: 'failed' as const, message: `Couldn't read ${name} from its pack. Check your connection and try again.` };
+    return makePackPlace({ db, user, campaignId: campaign.id, regionalTables }, { ...pack, name });
   };
   const placeName = shown ? keyedName(shown.key, shown.name) : (place?.name ?? '');
   const bookKey = pack ? `${pack.packId}/${pack.entryId}` : '';
@@ -290,7 +289,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
       packId={pack.packId}
       entryId={cardEntry.packEntryId}
       read={cardLines?.read ?? null}
-      eyes={coming ? { coming: explainStill, group } : away ? { ahead: () => blocked.explain(NOT_HERE.title, NOT_HERE.why), group } : eyeRefused ? { blocked: () => blocked.explain(eyeRefused.title, eyeRefused.why), group } : { placeId: own?.place?.id ?? null, group, make: { key: bookKey, place: makePlace } }}
+      eyes={coming ? { coming: explainStill, group } : away ? { ahead: () => blocked.explain(NOT_HERE.title, NOT_HERE.why), group, first: reading ? madeAhead({ db, user, campaignId: campaign.id, regionalTables }, packPlaces, reading) : undefined } : eyeRefused ? { blocked: () => blocked.explain(eyeRefused.title, eyeRefused.why), group } : { placeId: own?.place?.id ?? null, group, make: { key: bookKey, place: makePlace } }}
       explain={blocked.explain}
       onTap={taps.tapBox}
       onCreature={(id, button, box) => taps.openEntry('statBlock', id, button, box)}

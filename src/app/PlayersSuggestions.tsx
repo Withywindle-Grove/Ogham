@@ -11,7 +11,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import type { CharacterRef } from '../modules/characters/commands.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
-import type { Daylight } from '../modules/expedition/daylight.ts';
+import type { DawnAndDusk } from '../modules/expedition/dawns.ts';
 import { loadMapWays } from '../modules/expedition/placeMap.ts';
 import { passOnSceneSuggestion, putAwaySceneSuggestion, sendSceneSuggestion, type Suggested } from '../modules/expedition/sceneSuggestions.ts';
 import { kindOf, suggestionQuote, suggestWayRows, waitRows, type SuggestKind } from '../modules/expedition/suggestionRows.ts';
@@ -60,7 +60,8 @@ export interface PlayersSuggestionsProps {
   mode: WayMode;
   units: TimeUnits;
   now: number;
-  sun: Daylight | null;
+  /** The campaign's dawn and dusk; null while the setting is not read. */
+  hours: DawnAndDusk | null;
   /** How long the group may rest, worked out as the sheet opens. */
   rests: () => readonly RestSheetChoice[];
   /** The dungeon levels whose map this person can open, by their grids: a line on one opens it (SB23; #1794). */
@@ -70,7 +71,7 @@ export interface PlayersSuggestionsProps {
   children: ReactNode;
 }
 
-export function PlayersSuggestions({ db, user, campaignId, group, people, caller, suggestsAs, viewed, read, placeKey = '', placeRead, mode, units, now, sun, rests, mapGrids = [], lineAbove = false, children }: PlayersSuggestionsProps) {
+export function PlayersSuggestions({ db, user, campaignId, group, people, caller, suggestsAs, viewed, read, placeKey = '', placeRead, mode, units, now, hours, rests, mapGrids = [], lineAbove = false, children }: PlayersSuggestionsProps) {
   const show = useToast();
   const playerOnly = usePlayerOnly();
   const blocked = useBlockedSheet();
@@ -233,7 +234,7 @@ export function PlayersSuggestions({ db, user, campaignId, group, people, caller
           kind={open.kind}
           to={to}
           rests={open.kind === 'rest' ? rests() : []}
-          waits={waitRows(units, now, sun)}
+          waits={waitRows(units, now, hours)}
           ways={wayRows}
           waysFailed={failed ? <RefreshFailedRow words={read.ways ? SUGGEST_WORDS.stale : SUGGEST_WORDS.unread} onRetry={read.retry} /> : null}
           asked={from ? { by: from.by, circle: from.circle, rest: from.suggestion.rest, wait: from.suggestion.wait, way: from.suggestion.way } : null}

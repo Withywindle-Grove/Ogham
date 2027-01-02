@@ -22,7 +22,8 @@ const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'sup
 /** Each shape a pack writes: it adds up, with and without a most; it does not; it has levels; its name is the GM's. */
 const WEARY = { id: 'weary-7q', name: 'Weary', notes: 'Slow and sore.', stacks: true, untilGoodRest: true };
 const SPENT = { id: 'spent-7q', name: 'Spent', stacks: true, maxStacks: 3, untilGoodRest: true };
-const FOOTSORE = { id: 'footsore-7q', name: 'Footsore', untilGoodRest: true };
+/** Its notes say the end (#2813): it ends all the same. */
+const FOOTSORE = { id: 'footsore-7q', name: 'Footsore', notes: 'Slow. Sleep ends it.', untilGoodRest: true, notesSayEnd: true };
 const CHILLED = { id: 'chilled-7q', name: 'Chilled', levels: [{ id: 'cool', name: 'Cool' }, { id: 'cold', name: 'Cold' }, { id: 'frozen', name: 'Frozen' }], untilGoodRest: true };
 const DREAMS = { id: 'heron-dreams-7q', name: 'Heron dreams', appearsAs: 'Pale', gmOnly: ['name'], untilGoodRest: true };
 /** The pack does not say when it ends. */

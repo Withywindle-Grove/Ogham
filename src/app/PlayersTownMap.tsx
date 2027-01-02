@@ -26,6 +26,8 @@ export interface PlayersTownMapProps {
   /** Whose page this is: the player's id, also in the GM's view as the player. */
   reader: string;
   asPlayer?: string | undefined;
+  /** The town whose map this is for one who stays there while the party is away (#2751); null: the group's map. */
+  stays: string | null;
   explain: ReturnType<typeof useBlockedSheet>['explain'];
   /** The map as its card gives it; null: the list Places. */
   given: TownMapGiven | null;
@@ -34,7 +36,7 @@ export interface PlayersTownMapProps {
   onClose: () => void;
 }
 
-export function PlayersTownMap({ db, user, campaignId, group, townId, names, people, reader, asPlayer, explain, given, onSuggest = null, onClose }: PlayersTownMapProps) {
+export function PlayersTownMap({ db, user, campaignId, group, townId, names, people, reader, asPlayer, stays, explain, given, onSuggest = null, onClose }: PlayersTownMapProps) {
   const picks = useTownPicks(reader, campaignId, townId ?? '');
   const isOwn = (person: TownPerson) => person.ownerUserId === reader;
   const own = people.filter(isOwn);
@@ -42,7 +44,7 @@ export function PlayersTownMap({ db, user, campaignId, group, townId, names, peo
   const [picked, setPicked] = useState<string | null>(null);
   const lines = linesFor(names ?? []);
   const mover = useTownMover({ db, user, campaignId, picks, explain, onMoved: onClose });
-  const { spots, unread } = useTownSpots(db, campaignId, group, given !== null, asPlayer);
+  const { spots, unread } = useTownSpots(db, campaignId, group, given !== null, asPlayer, stays);
   // A place shut since it was picked is picked no more.
   const target = lines.places.find((line) => line.key === picked) ?? null;
 

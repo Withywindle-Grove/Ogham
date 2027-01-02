@@ -23,7 +23,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { amountWords, coinLine, type Denomination } from '../modules/inventory/coinWords.ts';
 import type { NamedCarrier } from '../modules/inventory/inventory.ts';
-import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, purseKey, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
+import { addCoin, AMOUNT, coinKey, coinNamesOf, giveCoin, heldNow, purseKey, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
 import { TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -63,7 +63,7 @@ export const rowLabel = (coin: Denomination) => {
 };
 
 /** The setting's coin names for a refusal from the database ("30 herons"), by key. */
-export const namesOf = (rows: readonly PurseRow[]): CoinNames => Object.fromEntries(rows.map((r) => [r.coin.key, r.coin.pluralName ?? r.coin.label]));
+export const namesOf = (rows: readonly PurseRow[]): CoinNames => coinNamesOf(rows.map((r) => r.coin));
 
 /** Thousands with a comma, as the Pack prints them. */
 const count = (n: number) => n.toLocaleString('en');

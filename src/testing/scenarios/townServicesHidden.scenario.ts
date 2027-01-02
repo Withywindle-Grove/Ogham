@@ -5,7 +5,7 @@ import { expect } from 'vitest';
 import { buyerOf, sentences, undoBuy, type Buying } from './buying.ts';
 import { everything } from './heron.ts';
 import { everyTownRead, go } from './inTown.ts';
-import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { leaksIn, logRead, newestLine, readText, tableRows, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { askFor, atTheScribe, boughtThing, buyThing, DEN, DEN_WORDS, FORGED, gmServices, HALL, HIDDEN_LINES, INN, NETS, openLine, pay, QUILL, servicesFor, TELLER, update, WHISPER } from './services.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2264 (…_town_2264_services.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2264-services.test.ts' });
@@ -22,7 +22,7 @@ const allOf = async (ctx: ScenarioContext, who: Who, m: Buying): Promise<string[
   readText((await logRead(ctx, who, m.h.campaign.id)).events),
   await ctx.read(who, async (db) => {
     const campaign = m.h.campaign.id;
-    const tables = await Promise.all((['events', 'purses', 'messages', 'requests', 'place_row_shows', 'campaign_clocks', 'town_shop_marks'] as const).map(async (table) => (await db.from(table as 'events').select('*').eq('campaign_id', campaign)).data));
+    const tables = await Promise.all((['events', 'purses', 'messages', 'requests', 'place_row_shows', 'campaign_clocks', 'town_shop_marks'] as const).map(async (table) => tableRows((await db.from(table as 'events').select('*').eq('campaign_id', campaign)).data)));
     const reads: unknown[] = [];
     for (const { key } of PLACES) {
       for (const c of [m.h.wren, m.h.ash]) {

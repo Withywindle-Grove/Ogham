@@ -5,7 +5,7 @@ import { loadMoneyChangerForGm } from '../../modules/requests/moneyChanger.ts';
 import { sentences } from './buying.ts';
 import { asked, change, changed, CHANGER, changing, fee, readChanger, undoChange, type Changing } from './changing.ts';
 import { everything } from './heron.ts';
-import { logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { logRead, newestLine, newParts, readText, tableRows, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { everyRead } from './stiltMarket.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2266 (…_town_2266_money_changer.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2266-change-coins.test.ts' });
@@ -19,7 +19,7 @@ const allOf = async (ctx: ScenarioContext, who: Who, m: Changing): Promise<strin
   readText(await logRead(ctx, who, m.h.campaign.id)),
   await ctx.read(who, async (db) => {
     const campaignId = m.h.campaign.id;
-    const tables = await Promise.all((['events', 'purses', 'requests', 'messages', 'town_shop_marks', 'character_settlements'] as const).map(async (table) => (await db.from(table as 'events').select('*').eq('campaign_id', campaignId)).data));
+    const tables = await Promise.all((['events', 'purses', 'requests', 'messages', 'town_shop_marks', 'character_settlements'] as const).map(async (table) => tableRows((await db.from(table as 'events').select('*').eq('campaign_id', campaignId)).data)));
     return readText([tables, (await db.rpc('town_whereabouts', { campaign: campaignId })).data]);
   }),
 ];
@@ -32,7 +32,7 @@ export const scenarios: Scenario[] = [
       const m = await changing(ctx);
       const before = await allOf(ctx, 'playerB', m);
       const same = async (when: string) => {
-        for (const [at, text] of (await allOf(ctx, 'playerB', m)).entries()) expect(text.split(/(?=[{[])/).filter((part) => !before[at]!.includes(part)), `read ${at}, ${when} (${ctx.side})`).toEqual([]);
+        for (const [at, text] of (await allOf(ctx, 'playerB', m)).entries()) expect(newParts(before[at]!, text),`read ${at}, ${when} (${ctx.side})`).toEqual([]);
       };
       const input = await asked(ctx, m, 1000, 'bit', 'crown');
       await changed(ctx, 'playerA', input);
@@ -65,7 +65,7 @@ export const scenarios: Scenario[] = [
       const before = { playerA: await allOf(ctx, 'playerA', m), playerB: await allOf(ctx, 'playerB', m) };
       const same = async (when: string) => {
         for (const who of ['playerA', 'playerB'] as const)
-          for (const [at, text] of (await allOf(ctx, who, m)).entries()) expect(text.split(/(?=[{[])/).filter((part) => !before[who][at]!.includes(part)), `${who}, read ${at}, ${when} (${ctx.side})`).toEqual([]);
+          for (const [at, text] of (await allOf(ctx, who, m)).entries()) expect(newParts(before[who][at]!, text),`${who}, read ${at}, ${when} (${ctx.side})`).toEqual([]);
       };
       const id = await fee(ctx, m, 7);
       await same('set');

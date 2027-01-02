@@ -102,7 +102,7 @@ for (const size of [
         await expect(row).toHaveCount(0);
       });
 
-      // Purpose (97-P15): Wait's rows, dusk and dawn in turns by the setting's sun, and one tap sends: the sheet closes,
+      // Purpose (97-P15): Wait's rows, dusk and dawn in turns by the campaign's own hours (#2431), and one tap sends: the sheet closes,
       // and the toast says who has it, with Undo.
       test('Wait, and one tap sends it', async ({ page }) => {
         await openScene(page, '&caller=other&ways=1&daylight=1');

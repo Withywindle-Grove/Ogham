@@ -40,7 +40,7 @@ import { readPartyLights, toCharacterLight, type CharacterLight, type PartyLight
 import { asShown, readShownMagicRows } from './magicItemRows.ts';
 import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
-import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
+import { readPlayersMaps, readStayersMaps, type PlayersMap } from './placeMap.ts';
 import { readLastShownPlaces, readMeeting, readsAs, readScenePlaces, type ScenePlace } from './placePlay.ts';
 import { readShownBookRows, type ShownBookPlace, type ShownBookRowSent } from './bookRowShows.ts';
 import { readGroupSkies, readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
@@ -85,6 +85,8 @@ export interface PlayersScene {
   knowledge: SharedKnowledge[];
   /** map_for_players: the shared map's copy and title, by group (its file and link are read outside). */
   maps: Map<number, PlayersMap>;
+  /** map_for_players too: the maps of the towns where the reader's characters stay while the party is away, by town (#2751). */
+  stayersMaps: Map<string, PlayersMap>;
   /** campaign_ways_on; null: not read yet at the place that shows now (#2318). */
   ways: WayOn[] | null;
   /** The time part's player path (perf P3a); null when the answer has none (someone named: the GM's view as a player). */
@@ -128,6 +130,8 @@ export interface PlayersHost {
   characters: Record<string, unknown>[];
   /** loadMyCharacters' member row: the reader's active character, or null. */
   activeId: string | null;
+  /** The group the reader watches since their only character died (ssc-1; #2685), from the same row; null for nobody's. */
+  watches: number | null;
   /** loadMyCharacters' alignments: those of the reader's own characters they may see, by character. */
   alignments: Map<string, string>;
   /** loadFieldDefinitions. */
@@ -152,6 +156,8 @@ export interface PlayersTime {
   members: GroupOf;
   /** loadMarchers. */
   marchers: Marcher[];
+  /** The group the reader only watches, as the host has it (#2685); absent while the answer has not said, and on the GM's Scene. */
+  watches?: number | null;
   /** loadRests. */
   rests: CharacterRest[];
   /** The expedition's camps, each with its entries (`openCamps` and `campsOn` pick from them). */
@@ -191,6 +197,12 @@ const rowsOf = (parts: Record<string, unknown>, name: string): Rows => (Array.is
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const byGroup = <T>(rows: Rows, read: (row: Record<string, unknown>) => T) => new Map(rows.map((row) => [Number(row.group_number ?? 1), read(row)]));
 
+/** The group the reader only watches, from their member row (#2685); null for who watches none. */
+function watchesOf(parts: Record<string, unknown>): number | null {
+  const watches = rowsOf(parts, 'my_member')[0]?.watches;
+  return typeof watches === 'number' ? watches : null;
+}
+
 /** The time part's player path from the answer's parts, or null when it has none (perf P3a). Pure. */
 export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<string, unknown>): PlayersTime | null {
   const time = parts.scene_time;
@@ -207,6 +219,7 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
     lightRows,
     members: new Map(rows('party_group_members').map((m) => [String(m.actor_id), Number(m.group_number)])),
     marchers: readMarchers(rows('marchers')),
+    ...(Array.isArray(parts.my_member) ? { watches: watchesOf(parts) } : {}),
     rests: rows('character_rests').map(toCharacterRest),
     camps: readCamps(rows('camps'), rows('camp_entries')),
     travel: byGroup(rows('travel_groups'), (row) => toTravelGroup(row)),
@@ -250,11 +263,21 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string, sen
     host: {
       characters: rows('my_characters'),
       activeId: typeof rows('my_member')[0]?.active_actor_id === 'string' ? String(rows('my_member')[0]!.active_actor_id) : null,
+      watches: watchesOf(parts),
       alignments: new Map(rows('my_alignments').map((row) => [String(row.actor_id), String(row.alignment)])),
       fields: fieldDefinitionsOf(rows('field_definitions') as unknown as Parameters<typeof fieldDefinitionsOf>[0]),
       companies: rows('companies') as { id: string; name: string }[],
     },
   };
+}
+
+/**
+ * The group a player watches (ssc-1; #2685): null while a character of theirs is in play, undefined while the store has
+ * not said. A character in play is in the small first read too, so only who has none waits for the whole one. Pure.
+ */
+export function watchedGroupOf(marchers: readonly { ownerUserId: string | null }[] | undefined, host: { watches?: number | null } | undefined, userId: string): number | null | undefined {
+  if (marchers?.some((m) => m.ownerUserId === userId)) return null;
+  return host?.watches;
 }
 
 /** The answer of public.scene_for_players turned into the Scene's parts; `sent`: when it was asked for (`READ_SENT`). Pure. */
@@ -280,7 +303,8 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
     rules: readPlayersRules(rows('place_rules_for_players')),
     cards: readPlaceCards(rows('place_card_for_players')),
     knowledge: readSharedKnowledge(rows('knowledge_for_players')),
-    maps: readPlayersMaps(rows('map_for_players') as { group_number: unknown; asset_id: unknown; title?: unknown }[]),
+    maps: readPlayersMaps(rows('map_for_players') as unknown as Parameters<typeof readPlayersMaps>[0]),
+    stayersMaps: readStayersMaps(rows('map_for_players') as unknown as Parameters<typeof readStayersMaps>[0]),
     ways: parts.campaign_ways_on === null ? null : readWaysOn(rows('campaign_ways_on') as unknown as Parameters<typeof readWaysOn>[0]),
   };
 }
