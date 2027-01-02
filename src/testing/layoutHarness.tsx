@@ -3878,7 +3878,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       abilityModifiers: { CHARM: [{ range: '3-8', parley: -1 }, { range: '9-12', parley: 0 }, { range: '13-18', parley: 1 }] },
       exploration: { modes: [{ id: 'dungeon', name: 'Dungeon', step: { value: 1, unit: 'turn' }, distanceRoll: '1d6 * 10', distanceRollSurprised: '1d4 * 10' }] },
       encounterSequence: [
-        { id: 'surprise', kind: 'surprise', name: 'Surprise', source: 'Fen Rules, p. 41', text: { blocks: [{ p: 'Roll 1d10 for each side.' }, { p: 'On 1 to 3 that side is surprised, and may not act for one round.' }] } }, // words: names
+        { id: 'surprise', kind: 'surprise', name: 'Surprise', source: 'p. 41', text: { blocks: [{ p: 'Roll 1d10 for each side.' }, { p: 'On 1 to 3 that side is surprised, and may not act for one round.' }] } }, // words: names
         { id: 'distance', kind: 'distance', name: 'Encounter distance', source: 'Fen Rules, p. 41', text: 'In a dungeon 1d6 × 10 feet, outdoors 4d6 × 10 yards.' }, // words: names
         { id: 'initiative', kind: 'initiative', name: 'Initiative', source: 'Fen Rules, p. 42', text: { blocks: [{ p: 'Roll 1d8 for each side.' }, { lead: 'Higher.', text: 'That side acts first.' }, { lead: 'Tie.', text: 'Both sides act at once.' }] } }, // words: names
         { id: 'reaction', kind: 'actions', name: 'Reaction', source: 'Fen Rules, p. 42', tableId: 'fen-reaction', modifier: { column: 'parley' }, text: { blocks: [{ p: 'Roll 2d8 for how they take to you.' }, { p: 'The one with the most Charm speaks for the party. Add their modifier to the roll.' }, { lead: 'Other.', text: 'A gift offered: +1. Weapons drawn: −1.' }] } }, // words: names

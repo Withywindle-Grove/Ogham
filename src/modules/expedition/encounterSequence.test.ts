@@ -29,7 +29,7 @@ const creeping = readMode({ id: 'creep', name: 'Creeping', step: { value: 1, uni
 const roaming = readMode({ id: 'roam', name: 'Roaming', step: { value: 1, unit: 'day' } })!;
 
 const read = (over: { rulesSets?: Record<string, unknown>[]; mode?: Mode; tables?: EncounterTable[] } = {}): EncounterStep[] =>
-  encounterSequence({ rulesSets: over.rulesSets ?? [fenRules], mode: over.mode ?? creeping, tables: over.tables ?? [moods] });
+  encounterSequence({ rulesSets: (over.rulesSets ?? [fenRules]).map((rules) => ({ shortName: '', rules })), mode: over.mode ?? creeping, tables: over.tables ?? [moods] });
 
 const kinds = (steps: EncounterStep[]) => steps.map((s) => s.kind);
 
@@ -160,6 +160,26 @@ describe('the encounter sequence a campaign shows', () => {
   it("appends a supplement's new step", () => {
     const supplement = { encounterSequence: [{ id: 'zine-parley', kind: 'parley', name: 'A word first', text: 'Someone may call out.' }] };
     expect(kinds(read({ rulesSets: [fenRules, supplement] }))).toEqual(['surprise', 'distance', 'initiative', 'actions', 'other']);
+  });
+
+  // Purpose (#935; cef-6): each step's source names the book of the pack the step came from: a bare page after the
+  // pack's short name, a code by the pack's sources map, a list of pages as one line; a pack that writes its own name
+  // there says it once; a step a supplement changes names the supplement; a step with no source has none.
+  it("names each step's own book in its source", () => {
+    const step = (id: string, source?: unknown) => ({ id, kind: id, text: 'Words.', source });
+    const sets = [
+      { shortName: 'Fen Almanac', rules: { encounterSequence: [step('surprise', 'p. 41'), step('distance', 'p. 42'), step('initiative', 'Fen Almanac, p. 43'), step('omens', ['p. 44', 'p. 46']), step('parley')] } },
+      { shortName: 'Reed Zine', titles: { z2: 'The Second Reed Zine' }, rules: { encounterSequence: [step('distance', 'p. 7'), step('dusk', 'z2 p. 9')] } },
+    ];
+    const steps = encounterSequence({ rulesSets: sets, mode: creeping, tables: [] });
+    expect(steps.map((s) => [s.id, s.source])).toEqual([
+      ['surprise', 'Fen Almanac, p. 41'],
+      ['distance', 'Reed Zine, p. 7'],
+      ['initiative', 'Fen Almanac, p. 43'],
+      ['omens', 'Fen Almanac, p. 44, p. 46'],
+      ['parley', null],
+      ['dusk', 'The Second Reed Zine, p. 9'],
+    ]);
   });
 
   // Purpose: rule words written as blocks (pf-18) are returned as blocks, as rule text is everywhere.

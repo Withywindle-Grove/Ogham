@@ -1,0 +1,2 @@
+- 2027-01-02 — [expedition] An encounter step's source that already starts with its pack's short name is shown as written, not with the name before it again (#935, technical, Claude's) — packs wrote "Fen Rules, p. 41" in full because the sheet did not name the book until now.
+- 2027-01-02 — [expedition] On the GM's Scene the status book waits for the truths only when a new status may come from a secret condition; every other change draws at once (#1276, technical, Claude's) — a wait on each change would slow every tap by one request.

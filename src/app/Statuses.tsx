@@ -212,6 +212,9 @@ export function readOnceForValue<T>(value: object, key: string, load: () => Prom
   return read;
 }
 
+/** A row that may hold cover words: put on by the rules, with no condition named. One put on by a rest with no tone says no more than that (`fromSecretCondition`). */
+const mayBeSecret = (status: CharacterStatus): boolean => status.conditionId === null && status.source !== 'typed';
+
 /** A player's reads hold no truths (KG-5). */
 const NO_TRUTHS: { truths: Map<string, StatusTruth> | null } = { truths: new Map() };
 
@@ -270,16 +273,20 @@ export function useStatusBook(
   // books on his Scene's slice (ST3c, #1203), and both take the one read of that value (readOnceForValue), also when one
   // comes on screen later; read in the book's own effect, which runs again when this read lands, each book's went out on
   // its own. A reload of one book (`refresh`, `version`) reads afresh.
-  const [gmTruths, setGmTruths] = useState<{ truths: Map<string, StatusTruth> | null } | null>(null);
+  const [gmTruths, setGmTruths] = useState<{ truths: Map<string, StatusTruth> | null; of: readonly CharacterStatus[] } | null>(null);
   useEffect(() => {
     if (!gmOnStore || storeUnread || !storedStatuses) return;
     let current = true;
-    void readOnceForValue(storedStatuses, `truths:${campaignId}:${refresh}:${version}:${storedNow}`, () => loadStatusTruths(db, campaignId)).then((truths) => current && setGmTruths({ truths }));
+    void readOnceForValue(storedStatuses, `truths:${campaignId}:${refresh}:${version}:${storedNow}`, () => loadStatusTruths(db, campaignId)).then((truths) => current && setGmTruths({ truths, of: storedStatuses }));
     return () => {
       current = false;
     };
   }, [db, campaignId, gmOnStore, refresh, version, storeUnread, storedStatuses, storedNow]);
-  const storeTruths = gm ? gmTruths : NO_TRUTHS;
+  // A status just put on that may be from a secret condition shows the GM nothing until its truth is read (#1276): the
+  // book waits for the truths of this value, so he never reads the players' cover words. Any other change draws at once.
+  const truthOwed =
+    gmOnStore && !!gmTruths && !!storedStatuses && gmTruths.of !== storedStatuses && storedStatuses.some((s) => mayBeSecret(s) && !gmTruths.of.some((was) => was.id === s.id));
+  const storeTruths = gm ? (truthOwed ? null : gmTruths) : NO_TRUTHS;
   const aside = useMemo(() => (rules && storeTruths ? { ...rules, ...storeTruths } : null), [rules, storeTruths]);
   useEffect(() => {
     if (storeUnread || (onStore && !aside)) return;

@@ -149,9 +149,9 @@ export function bookReader(read: AtHandRead, first: string | null) {
       return { ref, kind, name, detail: { name, figures, rule, shown: layOutStatBlock(found.data, null, nameOf, [], { kind: 'item', categoryWord: categoryOf }), source: sourceOf(found) } };
     }
     // A named character: who they are, then the block they use (07 §5, `statBlockId`, or the setting's by `statBlockRef`,
-    // EB5). A block of a pack not attached: none.
+    // EB5), from that pack's own copy, also where another pack's copy wins the stack (#2165). A block of a pack not attached: none.
     const blockRef = settingRefOf(found.data, 'statBlock');
-    const block = blockRef && isAttached(blockRef, read.packs) ? (blockRef.pack === null ? entryOf('statBlock', blockRef.id) : settingEntryOf(blockRef, read.packs, read.entries, found.packId)) : null;
+    const block = blockRef && isAttached(blockRef, read.packs) ? (blockRef.pack === null ? entryOf('statBlock', blockRef.id) : settingEntryOf(blockRef, read.packs, read.ownEntries ?? read.entries, found.packId)) : null;
     const gm = isObject(found.data.gm) ? found.data.gm : {};
     const view = isObject(found.data.playerView) ? found.data.playerView : {};
     const words = {

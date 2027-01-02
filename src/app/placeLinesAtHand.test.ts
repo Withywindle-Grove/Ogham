@@ -325,6 +325,21 @@ describe('9. an entry of the setting named from a place (EB5)', () => {
     return detail?.shown.line.find((f) => f.label === 'Hit points')?.value ?? null;
   };
 
+  // Purpose (#2165): on the Scene's card `entries` holds only the copy the stack puts first, so beside the GM's homebrew
+  // copy of a creature the person who uses it still shows the named pack's own block; one of a pack not attached, none.
+  it("gives a person's block from the named pack beside a homebrew copy of it", () => {
+    const HOME = 'pack-home';
+    const copy = at(HOME, 'statBlock', 'bog-lurker', 'Bog lurker of our own', { fields: { Level: '5' } });
+    const read: AtHandRead = {
+      packs: [{ packId: HOME, shortName: 'Homebrew', refId: null, statBlockLayout: null }, ...millRead.packs],
+      entries: [copy, flask, sedge, stranger, ferry],
+      ownEntries: [copy, lurker, flask, sedge, stranger, ferry],
+    };
+    const usesOf = (id: string) => (bookReader(read, null).lineOf(`npc/${id}`)?.detail as { uses?: { name: string } | null } | undefined)?.uses;
+    expect(usesOf('mother-sedge')?.name).toBe('Bog lurker');
+    expect(usesOf('the-stranger')).toBeNull();
+  });
+
   // Purpose: the setting's creature gives its Detail row by its ref, with the line's own hit points in the block's place.
   it("gives a setting creature's row, with the line's own hit points", () => {
     expect(lineOf('statBlock/saltwick:bog-lurker')?.name).toBe('Bog lurker');

@@ -8,6 +8,8 @@
 // `wildEncounters` is untouched. And one function for the other side's name. Nothing is written and nothing is
 // rolled. Pure.
 import { readRuleText, type RuleText } from '../library/ruleText.ts';
+import type { EncounterRulesSet } from '../library/encounterRules.ts';
+import { packAndPage, sourceWords, titledSource } from '../library/sourceTitles.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { methodOfArea, type AreaFields } from './areas.ts';
 import { isPartOfDay } from './clock.ts';
@@ -72,6 +74,7 @@ interface StepBase {
   heading: string;
   /** The book's words (plain words or pf-18's blocks); null with none. */
   text: RuleText | null;
+  /** The book and page ("Fen Rules, p. 41"), as the source line names them (cef-6; #935); null with none. */
   source: string | null;
 }
 
@@ -92,22 +95,30 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
 const isKnown = (kind: string | null): kind is EncounterKind => kind !== null && (ENCOUNTER_KINDS as readonly string[]).includes(kind);
 
+/** A step as written, and the rules set it came from (null: the app's own plain step). */
+interface SaidStep {
+  step: Record<string, unknown>;
+  from: EncounterRulesSet | null;
+}
+
 /**
  * The merged `encounterSequence` of the rules sets (lowest first, in the campaign's pack order): by `id`, a higher
- * set's step replacing a lower one's in its place, a new id appended (ov-1). Null when no set carries a step.
+ * set's step replacing a lower one's in its place, a new id appended (ov-1); each with the set it came from, whose book
+ * its source names (#935). Null when no set carries a step.
  */
-function mergedSteps(rulesSets: readonly Record<string, unknown>[]): Record<string, unknown>[] | null {
-  const merged: Record<string, unknown>[] = [];
+function mergedSteps(rulesSets: readonly EncounterRulesSet[]): SaidStep[] | null {
+  const merged: SaidStep[] = [];
   const at = new Map<string, number>();
-  for (const rules of rulesSets) {
+  for (const from of rulesSets) {
+    const { rules } = from;
     if (!Array.isArray(rules.encounterSequence)) continue;
     for (const step of rules.encounterSequence.filter(isRecord)) {
       const id = text(step.id);
       const known = id === null ? undefined : at.get(id);
-      if (known !== undefined) merged[known] = step;
+      if (known !== undefined) merged[known] = { step, from };
       else {
         if (id !== null) at.set(id, merged.length);
-        merged.push(step);
+        merged.push({ step, from });
       }
     }
   }
@@ -226,11 +237,23 @@ export function exploredAs(mode: Mode, way: WayOfExploring, area: Pick<AreaField
   return { ...mode, rest: suited.rest, camp: camp && { ...camp, sameAs: null } };
 }
 
+/**
+ * A step's source as the source line names it (cef-6; #935): its code turned into the book's title, and a bare page after
+ * the pack's short name, as the rules pop-up reads it (`encounterRules`). A pack that writes its own name there says it once.
+ */
+function sourceOf(source: unknown, from: EncounterRulesSet | null): string | null {
+  const page = sourceWords(source);
+  if (!page) return null;
+  const titles = from?.titles ?? {};
+  const name = from?.shortName.trim() ?? '';
+  return name && page.startsWith(name) ? page : packAndPage(name, titledSource(page, titles), titles);
+}
+
 /** One step as the sheets read it; null when it has nothing to show. */
-function readStep(raw: Record<string, unknown>, i: number, mode: Mode, way: WayOfExploring | undefined, tables: readonly EncounterTable[]): EncounterStep | null {
+function readStep({ step: raw, from }: SaidStep, i: number, mode: Mode, way: WayOfExploring | undefined, tables: readonly EncounterTable[]): EncounterStep | null {
   const kind = text(raw.kind);
   const words = readRuleText(raw.text).value;
-  const base = { id: text(raw.id) ?? `step-${i + 1}`, text: words, source: text(raw.source) };
+  const base = { id: text(raw.id) ?? `step-${i + 1}`, text: words, source: sourceOf(raw.source, from) };
   if (!isKnown(kind)) {
     const heading = text(raw.name);
     return heading || words ? { ...base, heading: heading ?? '', kind: 'other' } : null;
@@ -249,12 +272,12 @@ function readStep(raw: Record<string, unknown>, i: number, mode: Mode, way: WayO
 
 /**
  * The steps of an encounter to show, in order (enc-13): the merged `encounterSequence` of the campaign's rules sets
- * (lowest first, as `setting.rulesSets`), each step read; with none in the stack, the four plain steps with no rule
+ * (lowest first, as `setting.rulesSets`, each with its pack's short name and sources map), each step read; with none in the stack, the four plain steps with no rule
  * words. A step the list leaves out is not shown. `tables` are the campaign's tables in play, top pack first; `way` is
  * how the group explores its place (absent: only the method is known).
  */
-export function encounterSequence(input: { rulesSets: readonly Record<string, unknown>[]; mode: Mode; way?: WayOfExploring; tables: readonly EncounterTable[] }): EncounterStep[] {
-  const said = mergedSteps(input.rulesSets) ?? ENCOUNTER_KINDS.map((kind) => ({ id: kind, kind }));
+export function encounterSequence(input: { rulesSets: readonly EncounterRulesSet[]; mode: Mode; way?: WayOfExploring; tables: readonly EncounterTable[] }): EncounterStep[] {
+  const said = mergedSteps(input.rulesSets) ?? ENCOUNTER_KINDS.map((kind): SaidStep => ({ step: { id: kind, kind }, from: null }));
   return said.flatMap((raw, i) => readStep(raw, i, input.mode, input.way, input.tables) ?? []);
 }
 
