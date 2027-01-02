@@ -1,0 +1,1 @@
+- 2027-01-02 — [packs] A cast and a copied spell follow a patch that names an entry's old id, by the database's one rule for old ids (`private.claimant_of`) (#2877) — the app showed the change and the database refused the cast. An entry that keeps its `replaces` for the GM is not reached by it: the answer would tell a player of the rename. Claude, technical.

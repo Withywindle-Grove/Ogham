@@ -17,7 +17,7 @@ import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext, type
 import type { CharacterHandle, Row } from './sceneBuilder.ts';
 
 const mirrors = {
-  rule: 'public.cast_spell (newest: supabase/migrations/20270102000130_magic_2386_log_cast_way.sql), private.power_of and private.status_rules (supabase/migrations/20261228000020_mgt3_1002_cast_statuses.sql), and private.cast_statuses and private.entry_forms (20270102002340_fix_2668_cast_reads_patches_as_app.sql)',
+  rule: 'public.cast_spell (newest: supabase/migrations/20270102000130_magic_2386_log_cast_way.sql), private.power_of and private.status_rules (supabase/migrations/20261228000020_mgt3_1002_cast_statuses.sql), private.cast_statuses (20270102002340_fix_2668_cast_reads_patches_as_app.sql) and private.entry_forms (20270102002350_fix_2877_patch_by_old_id.sql)',
   test: 'supabase/tests/mgt3-1002-cast-statuses.test.ts',
 };
 

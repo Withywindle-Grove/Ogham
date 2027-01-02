@@ -3,7 +3,7 @@
 // same rule (patches, the table's rows, the cap and the chance), that reader is used here, so the shared scenarios
 // (src/testing/scenarios/copySpell.scenario.ts) hold the database's own reading against the app's. The copies, checked by
 // the function-lineage check (#1546):
-// mirrors: private.entry_now from 20270102002340_fix_2668_cast_reads_patches_as_app.sql
+// mirrors: private.entry_now from 20270102002350_fix_2877_patch_by_old_id.sql
 // mirrors: private.choice_key_on from 20261230000140_mgt_copy_with_supplement.sql
 // mirrors: private.spell_level_of from 20261228000030_mgt2_2140_copy_spell.sql
 // mirrors: private.copy_rules from 20261230000140_mgt_copy_with_supplement.sql
@@ -20,9 +20,9 @@ import { extendsOption, madeChoice } from '../../modules/library/renamedChoices.
 import type { RuleGroup } from '../../modules/library/ruleGroups.ts';
 import { isRumoursTable } from '../../modules/library/rumours.ts';
 import { ofKindByRef } from '../../modules/library/stack.ts';
-import { settledKeyOn } from './entriesInPlay.ts';
+import { entryByOldId, settledKeyOn } from './entriesInPlay.ts';
 import { optionOn } from './inventory.ts';
-import { playerFacingIn } from './library.ts';
+import { oldIdsIn, playerFacingIn } from './library.ts';
 
 type Row = Record<string, unknown>;
 type Tag = { type: string; level: string; requestId: string } | null;
@@ -70,7 +70,8 @@ export function copySpellIn(host: CopyHost) {
   };
 
   const entryNow = (campaign: unknown, kind: string, ref: unknown, fields: string[], base?: Row): { data: Row | null; sure: boolean } => {
-    let data = base ?? host.entryInPlay(campaign, kind, ref);
+    const own = host.entryInPlay(campaign, kind, ref);
+    let data = base ?? own;
     if (!data) return { data: null, sure: false };
     let sure = true;
     for (const [key, over] of Object.entries(isObject(data.byOption) ? data.byOption : {})) {
@@ -82,8 +83,11 @@ export function copySpellIn(host: CopyHost) {
     const packs = stack(campaign).map((cp) => ({ packId: String(cp.pack_id), name: '' }));
     const entry = { kind, packEntryId: String(ref), data };
     const patches = readPatches(entriesOf(campaign, 'patch').filter((p) => patchHeads(p.data.change).some((h) => fields.includes(h)) && playerFacingIn(tables, { kind: 'patch', pack_id: p.packId, data: p.data }, (c) => c === campaign)), packs).filter((p) => p.match.kind === kind);
+    // An old id that is this entry's now names it, as the entry's own id does.
+    const oldIds = oldIdsIn(own);
+    const idNow = (id: string) => (oldIds.includes(id) && entryByOldId(tables, campaign, kind, id) === ref ? String(ref) : id);
     // Only the changes to the fields asked for: another one neither shows nor makes them less sure.
-    const read = patches.map((p) => ({ patch: { ...p, changes: p.changes.filter((c) => patchHeads({ [c.path]: null }).some((h) => fields.includes(h))) }, on: keyOn(campaign, p.byOption) }));
+    const read = patches.map((p) => ({ patch: { ...p, match: { ...p.match, ids: p.match.ids?.map(idNow) ?? null }, changes: p.changes.filter((c) => patchHeads({ [c.path]: null }).some((h) => fields.includes(h))) }, on: keyOn(campaign, p.byOption) }));
     if (read.some(({ patch, on }) => on !== false && (on === null || patch.changes.some((c) => c.change.kind !== 'set')) && patchMatches(patch, entry))) sure = false;
     const made = read.filter(({ on }) => on === true).map(({ patch }) => ({ ...patch, changes: patch.changes.filter((c) => c.change.kind === 'set') }));
     return { data: applyPatches(entry, made).data, sure };

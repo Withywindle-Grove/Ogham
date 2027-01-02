@@ -14,7 +14,7 @@ import { leaksIn, logRead, type Scenario, type ScenarioContext, type Who } from 
 import type { Row } from './sceneBuilder.ts';
 
 const mirrors = {
-  rule: 'public.copy_spell, private.copy_rules and private.entry_now (supabase/migrations/20261228000030_mgt2_2140_copy_spell.sql; entry_now is now in 20270102002340_fix_2668_cast_reads_patches_as_app.sql, copy_rules in 20261230000140_mgt_copy_with_supplement.sql)',
+  rule: 'public.copy_spell, private.copy_rules and private.entry_now (supabase/migrations/20261228000030_mgt2_2140_copy_spell.sql; entry_now is now in 20270102002350_fix_2877_patch_by_old_id.sql, copy_rules in 20261230000140_mgt_copy_with_supplement.sql)',
   test: 'supabase/tests/mgt2-2140-copy-spell.test.ts',
 };
 

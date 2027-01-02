@@ -17,7 +17,8 @@ const SPELLS = [
   { id: 'spark', name: 'Spark', level: 0 },
 ];
 
-const scribe = (id: string, scrollCopy: object, more: object = {}) => ({
+/** A class that copies spells from a scroll into its book. */
+export const scribe = (id: string, scrollCopy: object, more: object = {}) => ({
   id,
   name: `Scribe ${id}`,
   spellcasting: { type: 'book', listId: 'scribe-list', scrollCopy },

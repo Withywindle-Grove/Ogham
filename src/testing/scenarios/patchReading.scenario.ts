@@ -1,15 +1,17 @@
 // Which entries a rule change (a patch) is on, for a cast and for a copied spell (#2668): the database matches a patch by
 // its ids and its category as the app does (src/modules/library/patches.ts, readPatches and patchMatches). An id that is no
 // words names nothing; with no id of words left, the patch is on every entry of its kind; blanks around a category, the
-// patch's or the entry's, don't count, and a category of blanks is none.
+// patch's or the entry's, don't count, and a category of blanks is none. An old id (`replaces`) that no entry has now names
+// the one entry that claims it (#2877).
 import { expect } from 'vitest';
 import { charm } from './castPack.ts';
 import { cast, names, on, party, ready, REFUSED, whyNot } from './castStatuses.scenario.ts';
+import { scribe } from './copyPack.ts';
 import { answersOf, FULL, inkDesk, NOTHING } from './copySpell.scenario.ts';
 import type { Scenario } from './scenario.ts';
 
 const mirrors = {
-  rule: 'private.entry_forms, private.entry_now and private.cast_statuses (supabase/migrations/20270102002340_fix_2668_cast_reads_patches_as_app.sql)',
+  rule: 'private.entry_forms and private.entry_now (supabase/migrations/20270102002350_fix_2877_patch_by_old_id.sql), and private.cast_statuses (20270102002340_fix_2668_cast_reads_patches_as_app.sql)',
   test: 'supabase/tests/mgt3-1002-cast-statuses.test.ts',
 };
 
@@ -78,6 +80,47 @@ export const scenarios: Scenario[] = [
         const long = await d.give('long-scroll');
         const got = await answersOf([() => d.copy(long, 'mud-wink'), () => d.copy(long, 'moth-word')]);
         expect(got, `category "${category}" (${ctx.side})`).toEqual([{ usedUp: false }, full ? FULL : { usedUp: false }]);
+      }
+    },
+  },
+  {
+    says: 'a cast: a patch that names an old id is on the one spell that claims it now, never on one whose old id another spell has, two claim or the GM alone reads',
+    mirrors,
+    async run(ctx) {
+      const { wren, ash } = await party(ctx, {
+        spells: [
+          charm('new-song', 'New song', { replaces: [' old-song '] }),
+          charm('kept-song', 'Kept song', {}),
+          charm('later-song', 'Later song', { replaces: ['kept-song'] }),
+          charm('reed-half', 'Reed half', { replaces: ['whole-song'] }),
+          charm('mud-half', 'Mud half', { replaces: ['whole-song'] }),
+          charm('veiled-song', 'Veiled song', { replaces: ['rook-song'], gmOnly: ['replaces'] }),
+        ],
+        patches: ['old-song', 'kept-song', 'whole-song', 'rook-song'].map((id) => ({ id: `${id}-patch`, name: `Bold ${id}`, byOption: 'bold-rule=on', match: { kind: 'spell', ids: [id] }, change: { conditionId: 'fen-bold' } })),
+      });
+      const others = ['later-song', 'reed-half', 'mud-half', 'veiled-song'];
+      await ready(ctx, wren, ['new-song', 'kept-song', ...others]);
+      await cast(ctx, wren, 'new-song', on([ash.id], 'fen-bold'));
+      await cast(ctx, wren, 'kept-song', on([wren.id], 'fen-bold'));
+      expect([await names(ctx, ash), await names(ctx, wren)], ctx.side).toEqual([['Fen-bold'], ['Fen-bold']]);
+      for (const spell of others) expect(await whyNot(ctx, wren, spell, on([ash.id], 'fen-bold')), `${spell} (${ctx.side})`).toBe(REFUSED);
+    },
+  },
+  {
+    says: 'a copy: a patch that names an old id is on the one class that claims it now, never on one whose old id another class has or two claim',
+    mirrors,
+    async run(ctx) {
+      const classes = [
+        scribe('new-scribe', {}, { replaces: ['old-scribe'] }),
+        scribe('kept-scribe', {}),
+        scribe('later-scribe', {}, { replaces: ['kept-scribe'] }),
+        scribe('reed-scribe', {}, { replaces: ['whole-scribe'] }),
+        scribe('mud-scribe', {}, { replaces: ['whole-scribe'] }),
+      ];
+      const patches = ['old-scribe', 'kept-scribe', 'whole-scribe'].map((id) => ({ id: `${id}-patch`, name: `Kind ${id}`, byOption: 'kind-ink=on', match: { kind: 'class', ids: [id] }, change: { 'spellcasting.scrollCopy.consumesScroll': false } }));
+      for (const [classRef, usedUp] of [['new-scribe', false], ['kept-scribe', false], ['later-scribe', true], ['reed-scribe', true]] as const) {
+        const d = await inkDesk(ctx, classRef, 'standard', 10, { classes, patches });
+        expect(await d.copy(await d.give('reed-scroll'), 'reed-hum'), `${classRef} (${ctx.side})`).toEqual({ usedUp });
       }
     },
   },
