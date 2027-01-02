@@ -32,7 +32,7 @@ export interface AtHandRead {
   ownEntries?: AtHandRead['entries'];
   /** What a link to a rule is found in and drawn from (`rulePanelsInPlay`), one an option switches off marked: asked for at the first such link. Without it, `ownEntries` or `entries`. */
   rulePanels?: () => AtHandRead['entries'];
-  /** The reader is the campaign's GM; left out, a rule the pack keeps for the GM is not there (`ruleDetail`, hard rule 5). */
+  /** The reader is the campaign's GM; left out, a rule the pack keeps for the GM is not there (`ruleDetail`, hard rule 5), nor the bonus of an item that starts unidentified. */
   gm?: boolean;
 }
 
@@ -145,8 +145,11 @@ export function bookReader(read: AtHandRead, first: string | null) {
       return { ref, kind, name, detail: { name, shown: blockOf({ ...found, data: withOwnHp(found.data, said) }), source: sourceOf(found) } };
     }
     if (kind === 'item') {
-      const { figures, rule } = itemRowParts(found.data, nameOf, startsUnidentified(found.data, rulesSets));
-      return { ref, kind, name, detail: { name, figures, rule, shown: layOutStatBlock(found.data, null, nameOf, [], { kind: 'item', categoryWord: categoryOf }), source: sourceOf(found) } };
+      const untold = startsUnidentified(found.data, rulesSets);
+      const { figures, rule } = itemRowParts(found.data, nameOf, untold);
+      // The pop-up tells the GM every bonus, as it did; a player's read holds such an item as its face, which opens nothing.
+      const shown = layOutStatBlock(found.data, null, nameOf, [], { name, rulesSets, categoryWord: categoryOf, bonusHidden: untold && !read.gm });
+      return { ref, kind, name, detail: { name, figures, rule, shown, source: sourceOf(found) } };
     }
     // A named character: who they are, then the block they use (07 §5, `statBlockId`, or the setting's by `statBlockRef`,
     // EB5). A block of a pack not attached: none.

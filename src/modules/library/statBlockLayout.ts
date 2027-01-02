@@ -4,6 +4,7 @@
 // points. The app invents no grouping: a pack that declares none gets one compact group in its own order. Labels are the
 // pack's own words, never renamed. Pure: the reader, and the block in the parts the stat block part draws.
 import { BOOKKEEPING_KEYS, STAT_BLOCK_BEHAVIOUR_KEYS, describeEntry, type Line } from './describe.ts';
+import { itemFields, magicBonus } from './itemFields.ts';
 import { plainLinks } from './linkMarks.ts';
 import { situationalWords } from './situational.ts';
 
@@ -130,18 +131,59 @@ function abilitiesOf(value: unknown): Ability[] {
 const DRAWN = new Set(['id', 'name', 'description', 'notes', 'source', 'hp', 'hpAverage', 'fields', 'saves', 'abilities', 'groupAbilities']);
 const BOOKKEEPING = new Set([...STAT_BLOCK_BEHAVIOUR_KEYS, 'gmOnly', ...BOOKKEEPING_KEYS]);
 
+/** How an item's words are read (fxl-5, #1019), in place of a stat block's. */
+export interface ItemReader {
+  name: string;
+  /** The campaign's rules sets, lowest in the stack first. */
+  rulesSets: readonly Record<string, unknown>[];
+  /** The campaign's word for a category (`categoryWord.ts`). */
+  categoryWord: (category: string) => string | undefined;
+  /** The reader may not be told of a bonus: the item starts unidentified or is cursed, and the reader is not the GM (hard rule 5). */
+  bonusHidden: boolean;
+}
+
+const without = (data: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(Object.entries(data).filter(([key]) => !keys.includes(key)));
+
+/**
+ * What an item's `weapon` and `armour` blocks say, a line each, in the words of the item's own sheet (`itemFields`;
+ * #1019): Weapon, Damage and Bonus, or Armour and Armour bonus; then what the sheet's reader leaves out (a range, both
+ * armour classes). `data` is the item without what the lines say. Ammunition and treasure have the bonus alone as a line.
+ */
+function itemBlockLines(data: Record<string, unknown>, { name, rulesSets, bonusHidden }: ItemReader, describe: (data: Record<string, unknown>) => Line[]): { lines: Line[]; data: Record<string, unknown> } {
+  const shown = { told: bonusHidden ? [] : ['bonus'], unidentified: bonusHidden };
+  const { kind, lines: all } = itemFields({ name, data: without(data, ['fields', 'properties']) }, { rulesSets, ...shown });
+  const main = (kind === 'weapon' || kind === 'armour') && isRecord(data[kind]) ? kind : null;
+  // The armour class stays in the pack's own figures: which way the campaign counts it is not known here.
+  const lines = all.filter((line) => (main ? line.label !== 'Armour class' : /bonus$/i.test(line.label)));
+  const rest = without(data, ['bonus']);
+  for (const key of ['weapon', 'armour'] as const) {
+    const block = data[key];
+    if (!isRecord(block)) continue;
+    const said = key === main ? ['damage', 'type'].filter((part) => typeof block[part] === 'string') : [];
+    const left = without(block, ['magicBonus', ...(bonusHidden ? ['bonusVs'] : []), ...said]);
+    if (key === main) {
+      delete rest[key];
+      lines.push(...describe(left));
+    } else {
+      rest[key] = left;
+      const value = magicBonus(data, block, shown);
+      if (value) lines.push({ label: 'Bonus', value });
+    }
+  }
+  return { lines, data: rest };
+}
+
 /**
  * The block laid out by its pack's layout (or, with none, one compact group in its own order). `alsoHide` adds labels
- * and keys left out for this reader (an entry's `gmOnly` fields, for anyone but the GM). `reader`: an item's words are
- * read by the item reader (`kind: 'item'`, fxl-5), its Slot and Category as words and its category by `categoryWord`
- * (the campaign's, `categoryWord.ts`); with none, the rest reads as a stat block's.
+ * and keys left out for this reader (an entry's `gmOnly` fields, for anyone but the GM). `item`: the words are an item's,
+ * with its Slot and Category as words (fxl-5) and its weapon's and armour's lines as its sheet has them (#1019).
  */
 export function layOutStatBlock(
   data: Record<string, unknown>,
   layout: StatBlockLayout | null,
   nameOf: (id: string) => string | undefined = () => undefined,
   alsoHide: readonly string[] = [],
-  reader: { kind?: 'statBlock' | 'item'; categoryWord?: (category: string) => string | undefined } = {},
+  item?: ItemReader,
 ): StatBlockShown {
   const hidden = (label: string) => [...(layout?.hide ?? []), ...alsoHide].some((h) => same(h, label));
   const figures = figuresOf(data).filter((f) => !hidden(f.key) && !hidden(f.label));
@@ -184,7 +226,9 @@ export function layOutStatBlock(
   const restData = Object.fromEntries(Object.entries(data).filter(([key]) => !DRAWN.has(key) && !BOOKKEEPING.has(key) && !hidden(key) && !(kindsBeside && key === 'kinds')));
   // Notes kept by class ({ "lantern-warden": "…" }) can't be a paragraph: they show with the rest.
   if (isRecord(data.notes)) restData.notes = data.notes;
-  const rest = describeEntry({ kind: reader.kind ?? 'statBlock', packEntryId: '', name: '', data: restData }, nameOf, { gm: true, categoryWord: reader.categoryWord }).lines;
+  const describe = (of: Record<string, unknown>) => describeEntry({ kind: item ? 'item' : 'statBlock', packEntryId: '', name: '', data: of }, nameOf, { gm: true, categoryWord: item?.categoryWord }).lines;
+  const blocks = item ? itemBlockLines(restData, item, describe) : { lines: [], data: restData };
+  const rest = [...blocks.lines, ...describe(blocks.data)];
 
   return { notes, descriptor, groups, abilities: [...abilitiesOf(data.abilities), ...abilitiesOf(data.groupAbilities)], rest, line };
 }
