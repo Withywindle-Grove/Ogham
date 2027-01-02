@@ -31,6 +31,7 @@ import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '..
 import { GM_ONLY_RULE_WHY } from '../modules/expedition/placeRules.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
+import { pickInTree } from '../testing/pickPlace.ts';
 import { readStyles } from '../testing/readStyles.ts';
 import { openRegion, regionTile } from '../testing/regionTile.ts';
 import { TEST_UNITS, travelRow } from '../testing/travel.ts';
@@ -1444,12 +1445,11 @@ describe('the trail and reading ahead (SB5)', () => {
     render(<LivePage trip={trip} first={row} />);
     expect(await screen.findByRole('heading', { name: 'The Tallow Tower', level: 2 })).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Move on' }));
-    await user.click(await screen.findByRole('button', { name: 'Somewhere else – no time passes' }));
-    const picker = await screen.findByRole('dialog', { name: 'Where now?' });
     expect(screen.queryByRole('navigation', { name: 'Where it sits' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Somewhere else – no time passes' }));
+    await screen.findByRole('dialog', { name: 'Where now?' });
     expect(screen.queryByRole('dialog', { name: 'Move on' })).toBeNull();
-    await user.type(within(picker).getByRole('textbox'), 'breakwater');
-    await user.click(await within(picker).findByRole('button', { name: /^3\. The Breakwater|^The Breakwater/ }));
+    await pickInTree(user, 'Saltwick Island', 'The Drowned Cove', 'The Breakwater');
     expect(await screen.findByRole('heading', { name: '3. The Breakwater', level: 2 })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Where now?' })).toBeNull();
     expect(world.tables.group_places).toHaveLength(visits + 1);

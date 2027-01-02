@@ -118,7 +118,7 @@ for (const width of [375, 680, 834, 1024] as const) {
       test('the place picker from Start expedition', async ({ page }) => {
         await openQuay(page, 'town');
         await (await openDepart(page)).getByRole('button', { name: /^Where: / }).click();
-        await expect(page.getByRole('button', { name: /^Other: / })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'New place' })).toBeVisible();
         await expect(page.locator('.dialog--sheet')).toHaveCount(1);
         await page.screenshot({ path: `test-results/layout-screens/town-depart-picker-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

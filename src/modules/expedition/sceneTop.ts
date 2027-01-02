@@ -2,15 +2,13 @@
 // mockups, approved 2026-11-14, st-1 to st-8). Pure: the band's session line, heading and date line (S1), the session's
 // three states (S9: none, paused, running; st-2), and the four facts with their due states (S4: Weather, Light, Rest,
 // Encounter check; st-1, st-5, mc-39b). A fact the setting has no rule for is absent (null). Also the town's top (S5:
-// `showsTownTop`, the part of the day; its mode, `departModeOf`), and Start expedition's Locations grouped under their
-// Area (p2p-5: `departLocationGroups`). Nothing here is the GM's
-// alone: what goes in is what the screen already holds, so the players' top (S15) can use the same words.
+// `showsTownTop`, the part of the day; its mode, `departModeOf`), and an Area's name and arrival place for
+// Start expedition (`departAreaName`, `arrivalOf`). Nothing here is the GM's alone: what goes in is what the screen already holds, so the players' top (S15) can use the same words.
 import type { SetIconName } from '../../ui/iconSet.ts';
 import type { Amount } from './clock.ts';
 import type { Chance, WeatherIcon } from './modes.ts';
-import type { Place } from './placePlay.ts';
 import { checkChanceWords, checkWhenWords, type ChainEntry } from './placeRules.ts';
-import { ancestorsOf, childrenOf, inPlaceOrder, isArea, isLocation, packsWithPlaces, placeOf, rootsOf, searchPlaces, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, isArea, isLocation, type PackPlace } from './placeTree.ts';
 
 /** The session's state (S9): never played, played before with none running (paused), or running. */
 export type SessionState = 'none' | 'paused' | 'running';
@@ -439,36 +437,6 @@ export function arrivalOf(places: readonly PackPlace[], area: PackPlace): PackPl
   return at && isLocation(at) ? at : null;
 }
 
-/** An Area found by a search of Where?, with the arrival place its row picks (EB2; 69-3 B: "Arrive at 0. Arrival"). */
-export interface ArrivalFound {
-  area: PackPlace;
-  arrival: PackPlace;
-}
-
-/**
- * The Areas a search of Where? finds by their own name (EB2, elb-1; 69-3 B), each with its arrival place: only an
- * Area that names one (`arrivalOf`). In the search's own order (`searchPlaces`: a name that starts with the words first).
- */
-export function arrivalAreasFound(places: readonly PackPlace[], query: string): ArrivalFound[] {
-  const arrivals = new Map<PackPlace, PackPlace>();
-  for (const area of places) {
-    const arrival = arrivalOf(places, area);
-    if (arrival) arrivals.set(area, arrival);
-  }
-  return searchPlaces([...arrivals.keys()], query, Infinity).map((area) => ({ area, arrival: arrivals.get(area)! }));
-}
-
-/** One group of Start expedition's Where (page 44, DP3): its Area's name over its Locations. */
-export interface LocationGroup {
-  /** "<packId>:<entryId>" of the Area, or "pack:<packId>" where a Location has no place above it. */
-  key: string;
-  /** The Area's name (the heading), else the nearest place above, else the pack's name. */
-  name: string;
-  /** The Area that heads the group (its Arrive, EB2); null where the nearest place above is no Area, or none is. */
-  area: PackPlace | null;
-  locations: PackPlace[];
-}
-
 /** The heading a Location is grouped under: its Area (the nearest Area above it), else the nearest place above it. */
 function areaOf(places: readonly PackPlace[], place: PackPlace): PackPlace | null {
   const above = ancestorsOf(places, place);
@@ -478,67 +446,4 @@ function areaOf(places: readonly PackPlace[], place: PackPlace): PackPlace | nul
 /** The Area's name under a picked Location's name in Start expedition's Where (97-G55: "The Anchorage", then "The Drowned Harbour"). */
 export function departAreaName(places: readonly PackPlace[], place: PackPlace): string | null {
   return isLocation(place) ? (areaOf(places, place)?.name ?? null) : null;
-}
-
-/**
- * The Locations Start expedition's Where lists (p2p-2, p2p-5; page 44, DP3): only Locations, each group headed by its
- * Area's name, never an Area or a Region as a row. Groups follow each pack's own tree, depth first, in the packs'
- * order, so a Location under another Location stays in its Area's group; a group's rows are in the order of places the
- * party can go to (`inPlaceOrder`, #821: by number, then by name, no number last). Empty where no attached pack gives a
- * Location (the sheet then offers today's picker, the plan's ⚑ 6).
- */
-export function departLocationGroups(places: readonly PackPlace[]): LocationGroup[] {
-  const groups = new Map<string, LocationGroup>();
-  const seen = new Set<PackPlace>();
-  const walk = (list: readonly PackPlace[]) => {
-    for (const place of list) {
-      // A loop in a pack's tree ends the walk there.
-      if (seen.has(place)) continue;
-      seen.add(place);
-      if (isLocation(place)) {
-        const area = areaOf(places, place);
-        const key = groupKeyOf(place, area);
-        const group = groups.get(key) ?? { key, name: area?.name ?? place.packName, area: area && isArea(area) ? area : null, locations: [] };
-        group.locations.push(place);
-        groups.set(key, group);
-      }
-      walk(childrenOf(places, place));
-    }
-  };
-  for (const pack of packsWithPlaces(places)) walk(rootsOf(places, pack.packId));
-  // Within a group, the Locations' own order (Q1): a Location under another one joins its Area's group in that order too.
-  return [...groups.values()].map((group) => ({ ...group, locations: inPlaceOrder(group.locations) }));
-}
-
-/** A group's key (`LocationGroup.key`): its Area's, else the pack's. */
-function groupKeyOf(place: PackPlace, area: PackPlace | null): string {
-  return area ? `${area.packId}:${area.entryId}` : `pack:${place.packId}`;
-}
-
-/**
- * The words at a row's right in the Depart list (sf-2; page 44, DP3 B): the place's Area (the nearest Area above
- * it), else the nearest place above it, else its pack's name.
- */
-export function departAreaOf(places: readonly PackPlace[], place: PackPlace): string {
-  return areaOf(places, place)?.name ?? place.packName;
-}
-
-/**
- * The group of the Depart list that starts open (sf-2, ⚑ 10 ruled 2026-11-26: "The Area last played"): the Area of
- * the place already ticked (`picked`), where a group lists it (the review of #124: reopened, the tick shows); else the
- * Area of the newest of the campaign's places (`recent`, newest first) that a pack's Location or Area gives, where it
- * heads a group; else the first group; null with no group. The others start folded.
- */
-export function departOpenGroup(groups: readonly LocationGroup[], places: readonly PackPlace[], recent: readonly Pick<Place, 'pack'>[], picked: PackPlace | null = null): string | null {
-  const keys = new Set(groups.map((g) => g.key));
-  // A Location opens its Area's group; an Area stood at before (from before p2p-2) opens its own.
-  const keyOf = (at: PackPlace) => (isLocation(at) ? groupKeyOf(at, areaOf(places, at)) : `${at.packId}:${at.entryId}`);
-  if (picked && isLocation(picked) && keys.has(keyOf(picked))) return keyOf(picked);
-  for (const visit of recent) {
-    const at = visit.pack ? placeOf(places, visit.pack.packId, visit.pack.entryId) : undefined;
-    if (!at) continue;
-    const key = keyOf(at);
-    if (keys.has(key)) return key;
-  }
-  return groups[0]?.key ?? null;
 }

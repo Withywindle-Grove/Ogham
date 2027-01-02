@@ -1,11 +1,11 @@
 // The packs' places as the picker reads them (M8b slice 0, pull request 2; ⚑ 10 names). Invented places only.
 // What it checks: the words for a place (type in words, "Hex" with its map number, the parent when name and type
 // both match, the map number only when the parent matches too); the tree (roots, children with hexes by map number,
-// parents, ancestors); search by name or map number with starts-with first and a cap; Near here (own places, then
+// parents, ancestors); the type word of a row and a tile's line (#2503); Near here (own places, then
 // neighbours); the packs' counts; and which places are never a row to pick (p2p-2: an Area or a Region that holds
 // Locations), with every other place left as it was.
 import { describe, expect, it } from 'vitest';
-import { ancestorsOf, childrenOf, countUnder, holdersOfLocations, inPlaceOrder, isArea, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, PLACE_TYPES, placeOf, placesInside, placeTypeOf, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, childrenOf, countUnder, holdersOfLocations, inPlaceOrder, isArea, isLocation, keyedName, kindWord, nearHere, packsWithPlaces, PLACE_TYPES, placeLine, placeOf, placesInside, placeTypeOf, rootsOf, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
 import { PLACE_TYPE_CASES } from '../../testing/placeTypeCases.ts';
 
 const fen = (entryId: string, name: string, type: string, parentId: string | null, extra: Partial<PackPlace> = {}): PackPlace => ({
@@ -151,11 +151,10 @@ describe('the tree', () => {
       expect(rootsOf(roots, 'pack-fen').map((p) => p.entryId)).toEqual(['c', 'b', 'a']);
     });
 
-    // Purpose: rooms are by their numbers too; search keeps best match first.
-    it('orders rooms by number, and leaves search as it was', () => {
+    // Purpose: rooms are by their numbers too.
+    it('orders rooms by number', () => {
       const rooms = [fen('vault', 'Vault', 'area', null), fen('r3', 'R three', 'room', 'vault', { key: '3' }), fen('r1', 'R one', 'room', 'vault', { key: '1' })];
       expect(childrenOf(rooms, rooms[0]!).map((p) => p.entryId)).toEqual(['r1', 'r3']);
-      expect(searchPlaces(HARBOUR, 'the').map((p) => p.entryId).slice(0, 3)).toEqual(['harbour', 'shed', 'wreck']);
     });
   });
 
@@ -178,21 +177,26 @@ describe('the tree', () => {
   });
 });
 
-describe('search', () => {
-  it('finds by name or map number, case-insensitive, names that start with the words first, capped', () => {
-    expect(searchPlaces(PLACES, 'fish').map((p) => p.entryId)).toEqual(['fish-salt', 'fish-ford', 'fish-ford-2', 'stair']);
-    expect(searchPlaces(PLACES, '0412').map((p) => p.entryId)).toEqual(['hex-0412']);
-    expect(searchPlaces(PLACES, 'ISLE').map((p) => p.entryId)).toEqual(['hex-0412', 'heron-site']);
-    expect(searchPlaces(PLACES, 'fish', 2)).toHaveLength(2);
-    expect(searchPlaces(PLACES, '  ')).toEqual([]);
-    expect(searchPlaces(PLACES, 'xyzzy')).toEqual([]);
+describe('what a place is, in words (#2503; Francis, 2027-01-02, A)', () => {
+  const hex = fen('h', 'Eelport', 'location', 'region', { hex: '0501', key: '0501' });
+  const town = fen('t', 'Eelport', 'area', 'h', { settlement: true, size: 'Small town' });
+  const quay = fen('q', 'The Quay', 'location', 't');
+  const tree = [fen('region', 'The Long Fen', 'region', null), hex, town, quay];
+
+  // Purpose: a hex and the town in it that has its name are told apart by the word; a settlement whose pack gives no size
+  // still says what it is, a size in small letters gets its capital, and a hex marked as a settlement stays a hex.
+  it('is Hex, the settlement’s size, or the place’s type', () => {
+    expect(tree.map(kindWord)).toEqual(['Region', 'Hex', 'Small town', 'Location']);
+    expect(kindWord({ type: 'area', hex: null, settlement: true })).toBe('Settlement');
+    expect(kindWord({ type: 'area', hex: null, settlement: true, size: 'hamlet' })).toBe('Hamlet');
+    expect(kindWord({ type: 'location', hex: '0501', settlement: true, size: 'Village' })).toBe('Hex');
   });
 
-  it('900 places search in well under a second', () => {
-    const many: PackPlace[] = Array.from({ length: 900 }, (_, i) => fen(`hex-${i}`, `Place ${i} of the fen`, 'location', 'region', { key: String(1000 + i), hex: String(1000 + i) }));
-    const started = performance.now();
-    for (let i = 0; i < 50; i += 1) searchPlaces(many, 'of the fen');
-    expect(performance.now() - started).toBeLessThan(1000);
+  // Purpose: a tile's line says what the place is and where: a hex or a settlement by its Region, any other by the place
+  // over it; the hex's number is there only where the tile's name has none.
+  it('makes a tile’s line with what holds the place', () => {
+    expect(tree.map((p) => placeLine(tree, p, true))).toEqual(['Region', 'Hex 0501, The Long Fen', 'Small town, The Long Fen', 'Location, Eelport']);
+    expect(placeLine(tree, hex)).toBe('Hex, The Long Fen');
   });
 });
 
@@ -231,27 +235,10 @@ describe('placing the party offers Locations only (p2p-2)', () => {
     expect(idsOf(holdersOfLocations(HARBOUR)).sort()).toEqual(['harbour', 'island']);
   });
 
-  // Purpose: what is left to pick is every Location, and every place the ruling leaves as it was: a room inside a
-  // Location, an Area with no Location under it, and a dungeon's Area with its floor and room.
-  it('leaves the Locations to pick, and every place with no Locations of its own as it was', () => {
-    expect(idsOf(pickablePlaces(HARBOUR))).toEqual(['anchorage', 'jetty', 'wreck', 'hold', 'village', 'cellars', 'cellar-floor', 'cellar-room']);
-  });
-
-  // Purpose: the search, read over what can be picked, never finds the Area or the Region, by name or by map number,
-  // and still finds a Location by either.
-  it('the search over what can be picked finds a Location and never its Area or Region', () => {
-    const pickable = pickablePlaces(HARBOUR);
-    expect(searchPlaces(pickable, 'drowned harbour')).toEqual([]);
-    expect(searchPlaces(pickable, 'saltwick').map((p) => p.entryId)).toEqual(['village']);
-    expect(searchPlaces(pickable, 'the jetty').map((p) => p.entryId)).toEqual(['jetty']);
-    expect(searchPlaces(pickable, '2').map((p) => p.entryId)).toEqual(['wreck']);
-  });
-
-  // Purpose: a pack that gives no Locations (a wilderness Region of hexes with Areas in them, a place of rooms) is
-  // untouched: every Region and Area in it is still a place to pick, and the list comes back as it was given.
+  // Purpose: a pack that gives no Locations (a wilderness Region of hexes with Areas in them, a place of rooms) has no
+  // place that only holds others: every Region and Area in it is still a place to pick.
   it('a pack with no Locations keeps every Region and Area to pick, as before', () => {
     expect(holdersOfLocations(PLACES).size).toBe(0);
-    expect(pickablePlaces(PLACES)).toBe(PLACES);
   });
 
   // Purpose: the rule is each pack's own: a pack of Locations beside a pack without changes nothing in the other, even
@@ -261,7 +248,7 @@ describe('placing the party offers Locations only (p2p-2)', () => {
     const both = [...PLACES, twin, ...HARBOUR];
     expect(idsOf(holdersOfLocations(both)).sort()).toEqual(['harbour', 'island']);
     expect([...holdersOfLocations(both)].every((p) => p.packId === 'pack-reed')).toBe(true);
-    expect(pickablePlaces(both)).toContain(twin);
+    expect(holdersOfLocations(both).has(twin)).toBe(false);
   });
 
   // Purpose: a pack whose places name each other as parents in a circle never hangs the app.

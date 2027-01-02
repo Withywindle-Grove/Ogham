@@ -163,8 +163,16 @@ for (const size of SIZES) {
         await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
         await shoot(page, `2177-A-${size.name}-${scheme}`);
         await elsewhere.click();
-        await expect(page.getByRole('dialog', { name: 'Where now?' })).toBeVisible();
+        const picker = page.getByRole('dialog', { name: 'Where now?' });
+        await expect(picker).toBeVisible();
         await expect(sheet).toHaveCount(0);
+        // The picker as it opens (#2503): the path of the party's place, and Near here under it; then World over Near here.
+        await expect(picker.getByRole('region', { name: 'Near here' })).toBeVisible();
+        await expect(picker.getByRole('region', { name: 'World' })).toHaveCount(0);
+        await shoot(page, `where-now-opens-${size.name}-${scheme}`);
+        await picker.getByRole('button', { name: 'World', exact: true }).click();
+        await expect(picker.getByRole('region', { name: 'World' })).toContainText('Party here');
+        await shoot(page, `where-now-world-${size.name}-${scheme}`);
       });
 
       // The players' suggestions can't be read (SB16): a toast says so, the ways stand, and none glows.

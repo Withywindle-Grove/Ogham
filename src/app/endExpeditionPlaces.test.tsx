@@ -126,14 +126,14 @@ describe('the path and its levels', () => {
     const path = within(await screen.findByRole('navigation', { name: 'Where it sits' }));
     expect(path.getAllByRole('button').map((el) => el.textContent)).toEqual(['World', 'Saltmere Fen', 'The Sallow Banks']);
     await user.click(path.getByRole('button', { name: 'The Sallow Banks' }));
-    expect(part('The Sallow Banks').getAllByRole('button').map((el) => el.textContent?.trim())).toEqual(['1 Mossford', '2 Thornwick Ferry Inn', '4 The Drowned Chapel Party here']);
+    expect(part('The Sallow Banks').getAllByRole('button').map((el) => el.textContent?.trim())).toEqual(['1 Mossford Small town', '2 Thornwick Ferry Inn Inn', '4 The Drowned Chapel Location Party here']);
     await user.click(path.getByRole('button', { name: 'World' }));
     await user.click(part('World').getByRole('button', { name: /Saltmere Fen/ }));
     expect(part('Saltmere Fen').getByRole('button', { name: /The Sallow Banks/ }).textContent).toContain('Party here');
     // An Area that only holds places goes in, and is no pick itself.
     await user.click(part('Saltmere Fen').getByRole('button', { name: /The Marsh/ }));
     expect(button('End at Mossford')).toBeTruthy();
-    expect(part('The Marsh').getAllByRole('button').map((el) => el.textContent?.trim())).toEqual(['The Hut']);
+    expect(part('The Marsh').getAllByRole('button').map((el) => el.textContent?.trim())).toEqual(['The Hut Location']);
     await user.click(part('The Marsh').getByRole('button', { name: /The Hut/ }));
     await user.click(button('End at The Hut'));
     expect(ended(onEnd)).toEqual(['hut', 0]);
@@ -145,8 +145,8 @@ describe('the path and its levels', () => {
     const { onEnd, user } = open(t.campaign, t.placeRow('The Drowned Chapel', 'chapel'));
     await user.click(await screen.findByRole('button', { name: 'Saltmere Fen' }));
     await user.click(part('Saltmere Fen').getByRole('button', { name: /Eelport/ }));
-    expect(part('Eelport').getAllByRole('button').map((el) => el.textContent?.trim())).toEqual(['Eelport', '1 The Eel Quay']);
-    await user.click(part('Eelport').getByRole('button', { name: 'Eelport' }));
+    expect(part('Eelport').getAllByRole('button').map((el) => el.textContent?.trim())).toEqual(['Eelport Town', '1 The Eel Quay Building']);
+    await user.click(part('Eelport').getByRole('button', { name: 'Eelport Town' }));
     await user.click(button('End at Eelport'));
     expect(ended(onEnd)).toEqual(['port', 0]);
   });
@@ -157,9 +157,9 @@ describe('the path and its levels', () => {
     const t = table();
     const { user } = open(t.campaign, t.placeRow('The Drowned Chapel', 'chapel'));
     await user.click(await screen.findByRole('button', { name: 'The Sallow Banks' }));
-    expect(pressed()).toEqual(['1 Mossford', 'Mossford Small town, Saltmere Fen']);
+    expect(pressed()).toEqual(['1 Mossford Small town','Mossford Small town, Saltmere Fen']);
     await user.click(part('Near here').getByRole('button', { name: /^Thornwick/ }));
-    expect(pressed()).toEqual(['2 Thornwick Ferry Inn', 'Thornwick Ferry Inn Inn, Saltmere Fen']);
+    expect(pressed()).toEqual(['2 Thornwick Ferry Inn Inn', 'Thornwick Ferry Inn Inn, Saltmere Fen']);
   });
 
   // Purpose: a place typed by name is in no Region, so it stands under World, every one of them.
@@ -168,8 +168,8 @@ describe('the path and its levels', () => {
     for (const name of ['Reed Cross', 'Camp by the Weir', 'Ash Ford']) t.placeRow(name);
     const { onEnd, user } = open(t.campaign, t.placeRow('The Drowned Chapel', 'chapel'));
     await user.click(await screen.findByRole('button', { name: 'World' }));
-    expect(part('World').getAllByRole('button').map((el) => el.textContent?.trim())).toEqual(['Saltmere Fen Party here', 'Ash Ford', 'Camp by the Weir', 'Reed Cross']);
-    await user.click(part('World').getByRole('button', { name: 'Ash Ford' }));
+    expect(part('World').getAllByRole('button').map((el) => el.textContent?.trim())).toEqual(['Saltmere Fen Region Party here', 'Ash Ford Added by you', 'Camp by the Weir Added by you', 'Reed Cross Added by you']);
+    await user.click(part('World').getByRole('button', { name: /^Ash Ford/ }));
     await user.click(button('End at Ash Ford'));
     expect(ended(onEnd)).toEqual(['place-3', 0]);
   });
