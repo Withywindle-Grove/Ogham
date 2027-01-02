@@ -49,6 +49,7 @@
     "db:dry-run": "node scripts/db-dry-run.mjs",
     "db:local": "node scripts/db-local.mjs",
     "pack:check": "node scripts/check-pack.mjs",
+    "pack:walk": "node scripts/pack-walk.mjs",
     "pack:diff": "node scripts/diff-pack.mjs",
     "names:check": "node scripts/check-names.mjs --all",
     "links:raw": "vitest run --config vitest.links.config.ts",
