@@ -4,7 +4,7 @@
 // on the card after it, and its one Undo. Part 1, sceneAdvanceMap.test.tsx, says how the map is made and where its other
 // parts are. Invented names only (hard rule 2). In plain words:
 //   1. Move on makes a far end the campaign hasn't made yet, then moves; the move's check is on the card and its toast
-//      says the place, the way and what follows; the time shows at the tap (#2302); one Undo puts back the place and the clock.
+//      says the place with its map number (#921; the move's record holds no number), the way and what follows; the time shows at the tap (#2302); one Undo puts back the place and the clock.
 //   2. A Move on into another way of exploring says the new way in its toast, and its time waits for the answer (the band
 //      would count it in the old way's steps); one Undo puts it back.
 //   3. A Move on through a locked door says the door is open; one Undo locks it again.
@@ -76,7 +76,7 @@ describe('the map of a step: Move on', () => {
       'saved place.fromPack',
       ...MOVED,
       'waiting Notices, 1 waiting',
-      'toast Moved to The Reed Gallery. / Walk, 1 turn. Then Lurkers, 1 in 6. [Undo]',
+      'toast Moved to 2. The Reed Gallery. / Walk, 1 turn. Then Lurkers, 1 in 6. [Undo]',
     ]);
     expect(s.record.readsAfter('saved place.moveOn')).toContain('scene_for_gm');
     const gallery = world.tables.places.find((p) => p.pack_entry_id === 'gallery')!;
@@ -97,10 +97,12 @@ describe('the map of a step: Move on', () => {
     expect(s.record.shown()).toEqual([
       ...MOVED,
       'waiting Notices, 2 waiting',
-      'toast Moved to The Landing. Now exploring by Shore walk. / Walk, 2 turns. Then Lurkers, 1 in 6. [Undo]',
+      'toast Moved to 5. The Landing. Now exploring by Shore walk. / Walk, 2 turns. Then Lurkers, 1 in 6. [Undo]',
       'band Shore walk, hour 1',
     ]);
     expect(state(t)).toEqual({ ...BEFORE, clock: 2 * TURN, here: 'place-landing', mode: 'shore' });
+    // Players read no number (sfm-3): it is in the GM's toast alone, never in what the move saved.
+    expect(JSON.stringify([world.tables.place_moves, world.tables.events.filter((e) => e.type === 'place.moveOn')])).not.toContain('5. The Landing');
     // Two lines of one check: the one that fell due in the old way's turns, and the move's own.
     expect(await cardLines(s.user)).toEqual(['Lurkers', 'Lurkers, now']);
   });
@@ -128,7 +130,7 @@ describe('the map of a step: Move on', () => {
       'band Creeping, turn 2',
       ...MOVED,
       'waiting Notices, 1 waiting',
-      'toast Moved to The Vault. The vault door is open. / Walk, 1 turn. Then Lurkers, 1 in 6. [Undo]',
+      'toast Moved to 4. The Vault. The vault door is open. / Walk, 1 turn. Then Lurkers, 1 in 6. [Undo]',
     ]);
     expect(state(t)).toEqual({ ...BEFORE, clock: TURN, here: 'place-vault', open: ['hall-vault'] });
     await undoStep(s);
@@ -150,7 +152,7 @@ describe('the map of a step: arriving at a settlement', () => {
       'band Creeping, turn 2',
       ...MOVED,
       'waiting Notices, 1 waiting',
-      'toast Moved to The Eel Market. / Walk, 1 turn. Then Lurkers, 1 in 6. [Undo]',
+      'toast Moved to 3. The Eel Market. / Walk, 1 turn. Then Lurkers, 1 in 6. [Undo]',
     ]);
     counted();
     await s.record.quiet();

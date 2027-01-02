@@ -129,7 +129,7 @@ for (const size of SIZES) {
         await expect(page.getByRole('region', { name: 'Where the party is' }).getByRole('heading', { name: '3. The breakwater' })).toBeVisible();
         await expect(relocate).toHaveCount(0);
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        await expect(page.locator('.toast').getByText('Moved to The breakwater')).toBeVisible();
+        await expect(page.locator('.toast').getByText('Moved to 3. The breakwater')).toBeVisible();
       });
 
       // Purpose (#2387; mbm-3): − at 0 says why from its button; 0 turns put the party there at once, the clock's words as

@@ -146,7 +146,7 @@ describe('The method at a crossing (EB7)', () => {
     const moves = world.tables.events.filter((e) => e.type === 'place.moveOn');
     expect(new Set(moves.map((e) => e.request_id)).size).toBe(1);
     expect(moves.some((e) => e.target_table === 'expeditions')).toBe(true);
-    expect(await screen.findByText(/Moved to Arrival.*Now exploring by Trekking\./)).toBeTruthy();
+    expect(await screen.findByText(/Moved to 0\. Arrival.*Now exploring by Trekking\./)).toBeTruthy();
     // The band reads the new method from its first step.
     await waitFor(() => expect(document.body.textContent).toMatch(/Trekking.{0,3}hour 1/));
   }, 30000);

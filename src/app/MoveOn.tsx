@@ -48,7 +48,7 @@ export function moveRequestOf(read: MoveOnRead, destinationId: string, key: stri
   const lockName = link.locked ? lockNameOf(read, link.barrier) : null;
   return {
     // A place not made yet goes with its pack entry as Move on read it, so the strip makes it without a read (FB-3).
-    to: { placeId: far.placeId, packId: read.here.packId, entryId: far.entryId, name: far.name, ...(far.placeId ? {} : { entry: farEntryOf(read, destinationId) }) },
+    to: { placeId: far.placeId, packId: read.here.packId, entryId: far.entryId, name: far.name, number: far.number, ...(far.placeId ? {} : { entry: farEntryOf(read, destinationId) }) },
     // No time given (SB10): an obstacle's turns alone, or none.
     time: way.value === 0 ? { value: 0, unit: 'turn' } : { value: way.value, unit: way.unit },
     extraTurns: link.barrier?.extraTurns ?? 0,

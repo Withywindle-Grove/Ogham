@@ -92,7 +92,7 @@ export function useRelocate({ db, reading, words, split, refused, mode, units, p
     const through = throughOf(ways, suggest(ways, at, units).through);
     await strip.move(
       {
-        to: { placeId: ways.farEnds.get(at.entryId)?.placeId ?? null, packId: at.packId, entryId: at.entryId, name: at.name },
+        to: { placeId: ways.farEnds.get(at.entryId)?.placeId ?? null, packId: at.packId, entryId: at.entryId, name: at.name, number: at.key },
         time: { value: turns, unit: 'turn' },
         extraTurns: 0,
         way: null,

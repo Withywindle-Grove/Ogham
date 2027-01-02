@@ -111,7 +111,7 @@ export interface StepAdvance {
   /** The Scene's state at the tap, as the step plan reads it. */
   scene: Omit<StepScene, 'nightResults'>;
   step: StepAsked;
-  /** The step's name, as its toast and the card say it ("Next day", "Moved to The jetty"). */
+  /** The step's name, as its toast and the card say it ("Next day", "Moved to 1. The jetty"). */
   title: string;
   /** What the procedure gives for the step; null: the mode's step can't be read. */
   summary: ProcedureSummary | null;
@@ -159,7 +159,7 @@ export type StepAdvanced =
       undo: StepUndoChain;
     };
 
-/** One step of the expedition's clock. A read that throws after the command was sent throws here too. */
+/** One step of the expedition's clock. A new day's words that can't be read after the command are said so (#1706): the step has moved. */
 export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
   const { db, campaignId, clock, expedition, summary, scene, handedIn } = a;
   if (!clock || !summary || !expedition) return { result: 'refused', words: handedIn.stepUnread };
@@ -204,13 +204,14 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
   if (parts?.ok) arriveByPlan(a, parts.value);
   const morning = (await morningRead) ?? null;
   const days = (await daysRead) ?? [];
-  const dayWords = morning && days.length > 0 && !quiet ? await wordsOfDays(a, expedition, morning, days) : [];
+  const dayWords = morning && days.length > 0 && !quiet ? await wordsOfDays(a, expedition, morning, days).catch(() => null) : [];
   // dec-4 piece d: after a move, its encounter check goes on the card as Encounter check (⋯) puts it there, at the time
   // the move lands. The town switches turned off with the move have their line too (sw-3, CS2).
   const brought = [...plan.lines.due, ...plan.lines.rest, ...plan.lines.camps, ...(plan.town ? [plan.town] : []), ...(moving ? moveChecks(a, moving, plan.to, expedition) : [])];
   const lines = moving?.hexTables ? markHexEntered(brought) : brought;
   const toasts = stepToasts({
     title: a.title,
+    from: clock.seconds,
     at: plan.to,
     fresh: lines,
     card: a.card,

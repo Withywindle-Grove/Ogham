@@ -86,7 +86,7 @@ describe('the send and the reads after it', () => {
   });
 
   // Purpose 3 (the pair): Next day has no toast to word (pts-14), so it never reads the days as they started; Advance by
-  // words its toast from that read, and fails with it.
+  // words its toast from that read, and says that it couldn't be read; the step has moved all the same (#1706).
   it('Next day never waits on the words of the day; Advance by, which says them, does', async () => {
     const { t, s, advance } = await trek();
     const words = () => {
@@ -99,7 +99,9 @@ describe('the send and the reads after it', () => {
     await s.undo(got.undo);
     expect([t.clock(), t.travelDays()]).toEqual([0, ['1: 0']]);
     const { advance: by } = await s.asking({ step: 'advanceBy', by: { value: 1, unit: 'day' }, title: '1 day' });
-    await expect(advanceStep({ ...by, handedIn: { ...by.handedIn, travelMorning } })).rejects.toThrow('Failed to fetch');
+    const said = await advanceStep({ ...by, handedIn: { ...by.handedIn, travelMorning } });
+    expect(said).toMatchObject({ result: 'moved', at: DAY, toasts: [{ text: "1 day passed. The day's travel couldn't be read.", undo: true }] });
+    expect([t.clock(), t.travelDays()]).toEqual([DAY, ['1: 1']]);
   });
 });
 

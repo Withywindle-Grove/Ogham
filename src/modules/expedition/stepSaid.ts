@@ -9,6 +9,7 @@ import type { Mode } from './modes.ts';
 import { expeditionLine, stepOfLine, type Expedition } from './play.ts';
 import { stepSeconds } from './procedure.ts';
 import { stepsLeft } from './sceneReading.ts';
+import { lengthWords } from './travelRows.ts';
 
 /** One toast of the step. `undo`: it carries the step's one Undo. */
 export interface StepToast {
@@ -20,6 +21,8 @@ export interface StepToast {
 }
 
 export const TRAVEL_UNREAD = "The day's travel didn't start: the travel couldn't be read.";
+/** After how much time passed (#1706; Francis, 2027-01-02). */
+const DAY_UNREAD = "The day's travel couldn't be read.";
 
 /**
  * When "Which season?" has just set the calendar's start for this step, its toast ("Today is …") would be replaced at
@@ -40,6 +43,8 @@ export function nothingDue(on: { popUps: boolean; fresh: readonly CardLine[]; ca
 
 export interface StepSaid {
   title: string;
+  /** The time at the tap. */
+  from: number;
   /** The time reached. */
   at: number;
   /** The card's lines the step brought. */
@@ -52,8 +57,8 @@ export interface StepSaid {
   popUps: boolean;
   season: string | null;
   travelUnread: boolean;
-  /** What the morning brought each group, one toast each. */
-  dayWords: readonly string[];
+  /** What the morning brought each group, one toast each; null: it couldn't be read once the clock had moved (#1706). */
+  dayWords: readonly string[] | null;
   /** Move on's own words: the way and its time under the toast, the door it opened, the new way of exploring. */
   moving: { line: string; opens: string | null; method: string | null } | null;
   mode: Mode | null;
@@ -75,13 +80,15 @@ export function stepToasts(s: StepSaid): StepToast[] {
     const due = s.fresh.filter((l) => l.decision !== 'info').length;
     return [{ text: said(`${s.title}, ${due === 0 ? 'nothing due' : due === 1 ? '1 thing on the card' : `${due} things on the card`}`), undo: true }];
   }
+  const { dayWords } = s;
+  if (dayWords === null) return [{ text: said(`${lengthWords(s.at - s.from, s.units)} passed. ${DAY_UNREAD}`), undo: true }];
   // sf-3, ⚑ 4 (page 44, PS2 C): no "<title>, nothing due" line stands on the Scene during an expedition, so the step's
   // toast says it.
   const none = nothingDue({ ...s, perStep: s.mode ? stepSeconds(s.mode, s.units) : null });
   const quiet = (text: string) => (none ? `${text.replace(/\.$/, '')}, nothing due.` : text);
   // One toast a group, as when each group's travel card started its own day. Next turn's Undo is in the toast (mc-57):
-  // on the last day's, else on the one that names the step reached or where the party moved ("Moved to The jetty.").
-  if (s.dayWords.length > 0) return s.dayWords.map((text, i) => (i === s.dayWords.length - 1 ? { text: said(quiet(text)), undo: true } : { text, undo: false }));
+  // on the last day's, else on the one that names the step reached or where the party moved ("Moved to 1. The jetty.").
+  if (dayWords.length > 0) return dayWords.map((text, i) => (i === dayWords.length - 1 ? { text: said(quiet(text)), undo: true } : { text, undo: false }));
   if (s.moving) {
     // A crossing (EB7; 69-17, 69-18 B): "Moved to 0. Arrival. Now exploring by Wilderness."
     // A lock's Yes (EB8; 69-11 D): "Moved to 7. The Strongroom. The strongroom door is open."

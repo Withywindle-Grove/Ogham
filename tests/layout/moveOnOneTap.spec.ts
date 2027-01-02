@@ -68,7 +68,7 @@ for (const size of SIZES) {
         const list = page.getByRole('dialog', { name: 'Move on', exact: true });
         await list.getByRole('button', { name: WRECK }).click();
         await expect(list).toHaveCount(0);
-        const toast = page.locator('.toast').filter({ hasText: /^Moved to The wreck/ });
+        const toast = page.locator('.toast').filter({ hasText: /^Moved to 2\. The wreck/ });
         await expect(toast).toBeVisible();
         await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
         expect((await box(toast.getByRole('button', { name: 'Undo' }))).height).toBeGreaterThanOrEqual(44);

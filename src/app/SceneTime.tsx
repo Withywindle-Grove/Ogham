@@ -215,6 +215,7 @@ import { metCardParts } from './placeMeet.ts';
 import { exploredAs, shortNameOf } from '../modules/expedition/encounterSequence.ts';
 import { firstWay, loadTravelWay, wayOfGroup } from '../modules/expedition/exploration.ts';
 import { skyOf, wayInTheOpen, wayOfExploring, wayOfMethod } from '../modules/expedition/wayOfExploring.ts';
+import { keyedName } from '../modules/expedition/placeTree.ts';
 import { weatherIconOf } from '../modules/expedition/weatherPlay.ts';
 import { EncounterWaitingSource } from './EncounterWaiting.tsx';
 import { isShownRevealId } from './predictions/encounters.ts';
@@ -2093,7 +2094,7 @@ function SceneTimeNow({
       // The checks of a move into another hex use the entered hex's tables and chance (#2805), one that falls due on the way too.
       const hexTables = request.hex ? hexTablesOf(request.hex, regionalTablesOfRulesSets(setting)) : null;
       const moveOn = { placeId, makes, place, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, hexTables, method: request.method ?? null, opens: request.opens ?? null, ask: request.ask ?? null, line: moveToastLine(request) };
-      return withSeason((engine) => advanceBy(enteringHex(engine, hexTables), { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn }, shown, request.after);
+      return withSeason((engine) => advanceBy(enteringHex(engine, hexTables), { value: time.turns, unit: 'turn' }), `Moved to ${keyedName(request.to.number, request.to.name)}`, { moveOn }, shown, request.after);
     },
     // Move on's "End expedition" at a Location the pack marks a way out (B10, p2p-22): it ends the expedition as the
     // menu's End expedition does (`endExpeditionTap`), with no escape rolls: the pack says the party is at a way out. While the last change is still saving, it says so

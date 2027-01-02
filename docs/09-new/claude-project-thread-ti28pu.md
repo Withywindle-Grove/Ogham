@@ -1,0 +1,2 @@
+- 2027-01-02 — [scene] The GM's move message names the place with its map number, "Moved to 5. The Landing." (#921; Francis, card, 19:14 UTC) — The approved frame 69-11 has it. It is in the GM's own toast alone: no command and no players' read takes it (sfm-3).
+- 2027-01-02 — [scene] When a day has passed and the read of its travel then fails, the message is "1 day passed. The day's travel couldn't be read.", with Undo, and the day's checks come as usual (#1706; Francis, card, 19:14 UTC) — Before, the GM got no message, no Undo and no checks.

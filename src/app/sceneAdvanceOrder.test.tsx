@@ -12,11 +12,13 @@
 //      line and its own Undo there.
 //   5. A refusal: the time goes back, its reason shows from the button, and nothing goes on the card; a step the
 //      setting rules don't say is refused before anything is sent.
+//   6. A day whose travel can't be read once the clock has moved still says that it passed, with Undo, and puts its
+//      checks on the card (#1706).
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { nextStep } from '../testing/nextStep.ts';
-import { advanceADay, openScene, tapStep, undoInLog, undoStep } from '../testing/stepScene.tsx';
+import { advanceADay, cardLines, openScene, tapStep, undoInLog, undoStep } from '../testing/stepScene.tsx';
 import { DAY, fenRules, fenTrekRules, firstDay, stepTable, TURN, underWay } from '../testing/stepWorlds.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -71,6 +73,32 @@ describe('the order of a step: the command and the travel morning', () => {
     await record.quiet();
     expect(t.clock()).toBe(DAY);
     expect(record.shown().filter((l) => l.startsWith('toast '))).toEqual(["toast The day's travel didn't start: the travel couldn't be read."]);
+  });
+
+  // Purpose 6: the read of the travel days as they started is the one after the answer, so it breaks only then.
+  async function unreadDay() {
+    const { t, ...s } = await trek();
+    const answer = s.record.hold('time.advanceBy');
+    await advanceADay(s);
+    s.record.breakNext('travel_groups');
+    answer();
+    await s.record.quiet();
+    return { t, s };
+  }
+
+  // Purpose 6.
+  it('says that the day passed when its travel can’t be read after the answer, and one Undo takes back the day', async () => {
+    const { t, s } = await unreadDay();
+    expect([t.clock(), t.travelDays()]).toEqual([DAY, ['1: 1']]);
+    expect(s.record.shown()).toContain("toast 1 day passed. The day's travel couldn't be read. [Undo]");
+    await undoStep(s);
+    expect([t.clock(), t.travelDays()]).toEqual([0, ['1: 0']]);
+  });
+
+  // Purpose 6 (the checks).
+  it('puts the day’s checks on the card when its travel can’t be read after the answer', async () => {
+    const { s } = await unreadDay();
+    expect(await cardLines(s.user)).toEqual(['Weather: to roll', 'Going astray', 'Prowlers']);
   });
 });
 

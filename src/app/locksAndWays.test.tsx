@@ -193,7 +193,7 @@ describe('A locked way (EB8, elb-6 A)', () => {
     expect(new Set(moves.map((e) => e.request_id)).size).toBe(1);
     expect(moves.some((e) => e.target_table === 'way_states')).toBe(true);
     // Finding 3: open, never "unlocked".
-    expect(await screen.findByText(/^Moved to The Strongroom.*The strongroom door is open\.$/)).toBeTruthy();
+    expect(await screen.findByText(/^Moved to 7\. The Strongroom.*The strongroom door is open\.$/)).toBeTruthy();
     // The way back to the Counting Room is the same route: open now, no lock line and no question.
     await user.click(screen.getByRole('button', { name: 'Open Move on' }));
     expect(await wordsOf('6. The Counting Room')).not.toContain('locked');

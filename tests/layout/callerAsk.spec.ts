@@ -93,7 +93,7 @@ for (const size of SIZES) {
         const card = await openScene(page, 'ways=1&callerAsk=1');
         await card.getByRole('button', { name: 'Move', exact: true }).click();
         await expect(page.getByRole('dialog').filter({ hasNot: page.locator('.waiting-pop') })).toHaveCount(0);
-        const toast = page.locator('.toast').filter({ hasText: /^Moved to The wreck/ });
+        const toast = page.locator('.toast').filter({ hasText: /^Moved to 2\. The wreck/ });
         await expect(toast).toBeVisible();
         await expect(card).toHaveCount(0);
         await toast.getByRole('button', { name: 'Undo' }).click();

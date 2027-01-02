@@ -28,6 +28,8 @@ export interface MoveRequest {
     packId: string;
     entryId: string;
     name: string;
+    /** Its number on the map's key, for the GM's own toast alone (#921): players read no number (sfm-3), so no command takes it. */
+    number: string | null;
     /** The pack's entry to make it from, as Move on read it (`farEntryOf`, FB-3); absent: the strip reads it. */
     entry?: PackPlaceEntry | null;
   };

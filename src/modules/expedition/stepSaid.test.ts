@@ -7,6 +7,7 @@
 //   4. The compact strip counts what waits for an answer, not its information lines.
 //   5. The compact strip comes before the days: a step on it that starts travel days says one toast, the strip's.
 //   6. The Scene's own Next turn says nothing (pts-14), whatever it brought; only a travel day that didn't start is said.
+//   7. A day whose words can't be read after the clock moved: the time that passed, and that, in one toast (#1706).
 import { describe, expect, it } from 'vitest';
 import type { CardLine } from './card.ts';
 import { timeUnits } from './clock.ts';
@@ -24,6 +25,7 @@ const torch = (turns: number): PartyLight => ({ id: 'torch', name: "Wren's reed 
 
 const said = (over: Partial<StepSaid> = {}): StepSaid => ({
   title: 'Next turn',
+  from: 0,
   at: TURN,
   fresh: [],
   card: [],
@@ -90,6 +92,15 @@ describe('the toasts of a step', () => {
       { text: 'Day 2, Leagues 12', undo: false },
       { text: "Today is 1 Highsun. Day 2, Leagues 8 The day's travel didn't start: the travel couldn't be read.", undo: true },
     ]);
+  });
+
+  // Purpose 7.
+  it('the day’s words can’t be read: how much time passed, and that the travel couldn’t be read, with Undo', () => {
+    const unread: Partial<StepSaid> = { from: 0, at: 86400, dayWords: null };
+    expect(stepToasts(said(unread))).toEqual([{ text: "1 day passed. The day's travel couldn't be read.", undo: true }]);
+    expect(texts({ ...unread, at: 129600, season: 'Today is 1 Highsun' })).toEqual(["Today is 1 Highsun. 1 day 12 hours passed. The day's travel couldn't be read."]);
+    // The Scene's Next day and the compact strip never say the day's words, so they miss nothing.
+    expect([texts({ ...unread, quiet: true }), texts({ ...unread, compact: true, popUps: false, title: 'Next day' })]).toEqual([[], ['Next day, nothing due']]);
   });
 
   // Purpose 3.

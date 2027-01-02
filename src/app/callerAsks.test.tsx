@@ -170,7 +170,7 @@ describe('the caller’s ask on the GM’s Scene', () => {
     expect(hereNow(t)).toBe('place-islet');
     expect(status('ask-1')).toBe('answered');
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Wren, the caller: move on' })).toBeNull());
-    await waitFor(() => expect(toastWords()).toContain('Moved to The Islet.'));
+    await waitFor(() => expect(toastWords()).toContain('Moved to 2. The Islet.'));
     // SL2b (#1055; 81-4 T): the same second line as Move on's tap, the way and its time.
     expect(document.querySelector('.toast .toast__detail')?.textContent).toMatch(/^Rowing, 1 turn/);
     await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);

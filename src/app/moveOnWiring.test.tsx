@@ -161,7 +161,7 @@ describe('Move on, wired to the time strip', () => {
     await user.click(within(await sheet()).getByRole('button', { name: ISLET }));
     await waitFor(() => expect(document.querySelector('.toast__detail')?.textContent).toBe('Rowing, 1 turn. Then Lurkers, 1 in 6.'));
     const toast = document.querySelector('.toast')!;
-    expect(toast.textContent).toContain('Moved to The Islet');
+    expect(toast.textContent).toContain('Moved to 2. The Islet');
     expect(within(toast as HTMLElement).getByRole('button', { name: 'Undo' })).toBeTruthy();
   }, 30000);
 
@@ -208,7 +208,7 @@ describe('Move on, wired to the time strip', () => {
     await waitFor(() => expect(moves(t)).toHaveLength(1));
     const due = within(await screen.findByRole('region', { name: /^Due/ }));
     expect(await due.findByRole('button', { name: 'Miss, Lurkers, now' })).toBeTruthy();
-    // The strip's own Undo is gone (st-1): a Move on's Undo is in its toast ("Moved to The Islet.": the toast names the place, not its key; mc-57).
+    // The strip's own Undo is gone (st-1): a Move on's Undo is in its toast ("Moved to 2. The Islet.", #921; mc-57).
     await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
     await waitFor(() => expect(moves(t)).toHaveLength(0));
     expect(clock(t)).toBe(before);
@@ -280,7 +280,7 @@ describe('Move on, wired to the time strip', () => {
     await userEvent.setup().click(islet);
     await waitFor(() => expect(screen.queryByRole('button', { name: ISLET })).toBeNull());
     expect(clock(t)).toBe(before);
-    expect(screen.queryByText('Moved to The Islet.')).toBeNull();
+    expect(screen.queryByText(/^Moved to/)).toBeNull();
     answer();
     await waitFor(() => expect(clock(t)).toBe(before + TURN));
   }, 30000);
