@@ -16,6 +16,7 @@ import { clearPendingInvite, pendingInvite } from './pendingInvite.ts';
 import { keptPlace, notePlace, placeRestored } from './placeOnReload.ts';
 import { rememberRoles } from './rolesKept.ts';
 import { registry } from './services.ts';
+import { CampaignGuard } from './CampaignGuard.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { Messaging } from './Messages.tsx';
 import { StillIn } from './StillIn.tsx';
@@ -245,6 +246,7 @@ function Home({
       );
     case 'create':
       return (
+        <CampaignGuard key={`create ${view.campaign.id}`} userId={user.id} campaign={view.campaign} onBack={toPicker}>
         <CampaignLog db={db} user={user} campaignId={view.campaign.id}>
           <StillIn db={db} user={user} campaignId={view.campaign.id} onGo={toPicker}>
           <TopRow campaign={{ db, campaign: view.campaign }} onBack={toPicker} />
@@ -265,10 +267,12 @@ function Home({
           </CampaignMenuProvider>
           </StillIn>
         </CampaignLog>
+        </CampaignGuard>
       );
     case 'campaign':
       return (
-        <CampaignLog key={view.campaign.id} db={db} user={user} campaignId={view.campaign.id}>
+        <CampaignGuard key={`campaign ${view.campaign.id}`} userId={user.id} campaign={view.campaign} onBack={toPicker}>
+        <CampaignLog db={db} user={user} campaignId={view.campaign.id}>
           <Messaging db={db} user={user} campaign={view.campaign}>
           {view.campaign.role === 'gm' ? (
         <GmCampaign
@@ -291,6 +295,7 @@ function Home({
           )}
           </Messaging>
         </CampaignLog>
+        </CampaignGuard>
       );
     case 'library':
       return <LibraryScreen db={db} user={user} onBack={toPicker} />;

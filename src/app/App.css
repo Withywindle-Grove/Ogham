@@ -105,6 +105,17 @@
   padding-top: var(--pad);
 }
 
+/* The app's own fault (AppGuard.tsx; 143-3): the band in the column of Your campaigns. */
+.app-fault {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+/* A campaign's fault (CampaignGuard.tsx; 143-1, 143-2): the band clear of the top row. */
+.campaign-fault {
+  margin-top: var(--space-4);
+}
+
 /* Small-caps section label */
 /* Pinned (perf fix 1, 2026-11-07): this rule used to come after the screens' styles and win; now they load later. */
 .label,
