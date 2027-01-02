@@ -284,22 +284,26 @@ world.tables.campaign_packs.push({ id: 'campaign-pack-fen', campaign_id: campaig
 // Places the campaign made from River Rules, for the Update preview's places (ticket #384; frame 58-5), only with
 // ?refresh=1: the mill the GM edited (a note of his own), the long-named customs shed whose two pieces players saw,
 // and the lock untouched; and Reed Hollow, using River Rules but run by Ada, where Priya plays.
-if (new URLSearchParams(window.location.search).get('refresh') === '1') {
+// With ?refresh=notes (134-5 and 134-6, #2472) the mill and the lock hold the notes an old import wrote, and the mill's
+// own word is the name its players use, so both have those notes emptied.
+const refresh = new URLSearchParams(window.location.search).get('refresh');
+if (refresh === '1' || refresh === 'notes') {
+  const oldNotes = refresh === 'notes';
   const SHED = 'The Customs Shed on the Long Quay below the Seventeen Lanterns of Reedmouth';
   const spots = [
     { id: 'sunken-mill', name: 'The Sunken Mill', text: 'A tall mill, its wheel still.', exit: 'A plank bridge (east)', notes: 'Old Tam keeps it.' },
     { id: 'customs-shed', name: SHED, text: 'A tarred shed on the quay.', exit: 'A side door to the river', notes: 'The clerk takes bribes.' },
-    { id: 'fen-lock', name: 'The Fen Lock', text: 'A stone lock.', exit: 'The towpath (north)', notes: '' },
+    { id: 'fen-lock', name: 'The Fen Lock', text: 'A stone lock.', exit: 'The towpath (north)', notes: oldNotes ? 'The keeper sleeps until noon.' : '' },
   ];
   for (const spot of spots) {
     const data = { id: spot.id, name: spot.name, playerView: { text: spot.text, exits: [{ text: spot.exit }] }, gm: { notes: spot.notes } };
     world.tables.library_entries.push({ id: `entry-${spot.id}`, pack_id: 'pack-river', kind: 'location', pack_entry_id: spot.id, name: spot.name, data });
     const placeId = `place-river-${spot.id}`;
-    world.tables.places.push({ id: placeId, campaign_id: campaign, name: spot.name, players_name: '', description: '', pack_id: 'pack-river', pack_entry_id: spot.id, undone: false, version: 1, updated_at: '2026-11-20T10:00:00Z' });
+    world.tables.places.push({ id: placeId, campaign_id: campaign, name: spot.name, players_name: oldNotes && spot.id === 'sunken-mill' ? 'The Leaning Mill' : '', description: '', pack_id: 'pack-river', pack_entry_id: spot.id, undone: false, version: 1, updated_at: '2026-11-20T10:00:00Z' });
     // As composePackPlace makes them: the GM's notes in the first note column, the description then the exit. A GM's edit
     // moves the notes' version, as the database's trigger does; at version 1 they are an import's (#2423).
-    const edited = spot.id === 'sunken-mill' ? '\nOwes the party a favour since the flood.' : '';
-    world.tables.place_notes.push({ id: placeId, campaign_id: campaign, traps: `${spot.notes}${edited}`.trim(), puzzles: '', encounters: '', treasure: '', doors: '', undone: false, version: edited ? 2 : 1 });
+    const edited = spot.id === 'sunken-mill' && !oldNotes ? '\nOwes the party a favour since the flood.' : '';
+    world.tables.place_notes.push({ id: placeId, campaign_id: campaign, traps: spot.id === 'customs-shed' ? '' : `${spot.notes}${edited}`.trim(), puzzles: '', encounters: '', treasure: '', doors: '', undone: false, version: edited ? 2 : 1 });
     [
       ['description', spot.text],
       ['exit', spot.exit],
@@ -526,9 +530,22 @@ if (madeUpFlag === '1' || madeUpFlag === '999' || madeUpFlag === 'messy')
     created_at: new Date().toISOString(),
     version: 1,
   });
-// A setting in the book's chapters (#378; mockup december/57), only with ?setting=1, off, setup, none or joined (layoutSetting.ts).
+// A setting in the book's chapters (#378; mockup december/57), only with ?setting=1, off, setup, none, gone or joined (layoutSetting.ts).
 const setting = new URLSearchParams(window.location.search).get('setting');
 if (setting) addSetting(world, { gm, campaign, carrier: wren, state: setting });
+// Rules whose stored choice their pack no longer has (#2634), with ?gone=1 beside ?clash=1&supplement=1: the topic that two
+// packs share, two rules of the supplement and one of its adventure. ?gone=few: the supplement has two topics, so their
+// names are plain headings.
+const goneState = new URLSearchParams(window.location.search).get('gone');
+if (goneState === '1' || goneState === 'few') {
+  if (goneState === 'few') world.tables.library_entries = world.tables.library_entries.filter((e) => e.id !== 'entry-zine-sharp-reeds');
+  const lost: Record<string, Record<string, string>> = {
+    'pack-fen': { 'fen-ties': 'by-the-bell' },
+    'pack-river': { 'river-ties': 'by-the-bell' },
+    'pack-reed-zine': { 'second-wind': 'once-a-day', 'sharp-reeds': 'in-winter', '$part:abbey': 'on', 'rising-water': 'in-spring' },
+  };
+  for (const link of world.tables.campaign_packs) Object.assign(link.option_choices as Record<string, string>, lost[String(link.pack_id)]);
+}
 // The Rules library by kind (M5b step 0d.2), only with ?library=1: messy data (a homebrew overlay with a long name
 // and description that needs River Rules, 0 and 999 counts) and an adventure, so the groups and chips show.
 if (new URLSearchParams(window.location.search).get('library') === '1') {

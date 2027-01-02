@@ -231,8 +231,8 @@ describe('a choice that the pack no longer has (#2634)', () => {
     attach('moss', 'Moss Rules', 'setting', {}, [option('moss-ties', 'Ties', { ...ways, ruleKey: 'ties' })], { 'moss-ties': 'bulk' });
     attach('silt', 'Silt Rules', 'setting', {}, [option('silt-ties', 'Ties', { ...ways, ruleKey: 'ties' })], { 'silt-ties': 'bulk' });
     const { user, rules } = await openRules();
-    const head = await rules.findByRole('button', { name: /^Ties, nothing picked yet/ });
-    expect(within(head).getByText(gone('Light'))).toBeTruthy();
+    await rules.findByRole('button', { name: 'Ties, nothing picked yet' });
+    expect(rules.getByText(gone('Light'))).toBeTruthy();
     expect(rules.getAllByText('1 to pick again')).toHaveLength(1);
     const card = within(rules.getByRole('group', { name: 'Choice for ties' }));
     expect(card.getAllByRole('button', { pressed: false })).toHaveLength(4);

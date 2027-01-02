@@ -2,11 +2,14 @@
 // december/58, approved 2026-12-02, #384): the characters it changes, What changed by kind, the places in the GM's
 // campaigns with Compare, and why it changed. Its own file, beside `PackPreview` (cs-10).
 import { useId, useMemo, useState } from 'react';
-import type { KeptPlaceLine, UpdatePlaces } from '../modules/expedition/updatePlaces.ts';
+import type { KeptPlaceLine, NamedPlace, UpdatePlaces } from '../modules/expedition/updatePlaces.ts';
 import { changesByKind, nameOrder, type KindChanges } from '../modules/library/changesByKind.ts';
 import type { ChangelogEntry } from '../modules/library/keptParts.ts';
 import {
   changelogDateWords,
+  EMPTIED_TITLE,
+  EMPTIED_WHY,
+  emptiedCountWords,
   findKindWords,
   keptCountWords,
   keptLineWords,
@@ -171,18 +174,33 @@ function ComparePlace({ place }: { place: KeptPlaceLine }) {
   );
 }
 
-/** The places in the campaigns (58-5): how many take the book's new words, each kept place with Compare, other GMs'. */
+/** Places by name, each over its campaign: the pop-up of a counted row (58-5; 134-6). */
+function PlaceNames({ places }: { places: readonly NamedPlace[] }) {
+  return (
+    <ul className="library__count-list library__kind-list">
+      {places.map((place) => (
+        <li key={place.placeId}>
+          <strong>{place.name}</strong>
+          <span className="library__kind-was">{place.campaignName}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The places in the campaigns (58-5): how many take the book's new words, in how many old notes are emptied (#2472; 134-5), each kept place with Compare, other GMs'. */
 function UpdatePlacesPart({ places }: { places: UpdatePlaces }) {
-  const [open, setOpen] = useState<'refreshed' | KeptPlaceLine | null>(null);
+  const [open, setOpen] = useState<'refreshed' | 'emptied' | KeptPlaceLine | null>(null);
   // Drawn only when the reader's own campaigns have places to refresh or keep; another GM's alone draws nothing
   // (sitting C of #476, ruled A; p58 Empty row).
-  if (places.refreshed.length === 0 && places.kept.length === 0) return null;
+  if (places.refreshed.length === 0 && places.emptied.length === 0 && places.kept.length === 0) return null;
   return (
     <section className="library__update-part" aria-label="Places in your campaigns">
       <SectionHeading level={3}>Places in your campaigns</SectionHeading>
-      {places.refreshed.length > 0 && (
+      {(places.refreshed.length > 0 || places.emptied.length > 0) && (
         <RowList dotted>
-          <ListRow title={refreshedCountWords(places.refreshed.length)} sub={refreshedWhereWords(places.refreshedIn)} onOpen={() => setOpen('refreshed')} />
+          {places.refreshed.length > 0 && <ListRow title={refreshedCountWords(places.refreshed.length)} sub={refreshedWhereWords(places.refreshedIn)} onOpen={() => setOpen('refreshed')} />}
+          {places.emptied.length > 0 && <ListRow title={emptiedCountWords(places.emptied.length)} sub={refreshedWhereWords(places.emptiedIn)} onOpen={() => setOpen('emptied')} />}
         </RowList>
       )}
       {places.kept.length > 0 && (
@@ -190,7 +208,7 @@ function UpdatePlacesPart({ places }: { places: UpdatePlaces }) {
           <p className="library__sub-head">{keptCountWords(places.kept.length)}</p>
           <RowList dotted>
             {places.kept.map((place) => (
-              <ListRow key={place.placeId} title={place.name} sub={keptLineWords(place.campaignName, place.shownKept)} value="Compare" openLabel={`Compare ${place.name}, ${place.campaignName}`} onOpen={() => setOpen(place)} />
+              <ListRow key={place.placeId} title={place.name} sub={keptLineWords(place.campaignName, place.shownKept, place.notesEmptied)} value="Compare" openLabel={`Compare ${place.name}, ${place.campaignName}`} onOpen={() => setOpen(place)} />
             ))}
           </RowList>
         </>
@@ -202,17 +220,15 @@ function UpdatePlacesPart({ places }: { places: UpdatePlaces }) {
       ))}
       {open === 'refreshed' && (
         <Dialog label={refreshedCountWords(places.refreshed.length)} onClose={() => setOpen(null)}>
-          <ul className="library__count-list library__kind-list">
-            {places.refreshed.map((place) => (
-              <li key={place.placeId}>
-                <strong>{place.name}</strong>
-                <span className="library__kind-was">{place.campaignName}</span>
-              </li>
-            ))}
-          </ul>
+          <PlaceNames places={places.refreshed} />
         </Dialog>
       )}
-      {open && open !== 'refreshed' && (
+      {open === 'emptied' && (
+        <Dialog label={EMPTIED_TITLE} titleInfo={<InfoWords title={EMPTIED_TITLE} words={EMPTIED_WHY} />} onClose={() => setOpen(null)}>
+          <PlaceNames places={places.emptied} />
+        </Dialog>
+      )}
+      {open && open !== 'refreshed' && open !== 'emptied' && (
         <Dialog wide label={open.name} onClose={() => setOpen(null)}>
           <ComparePlace place={open} />
         </Dialog>

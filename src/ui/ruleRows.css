@@ -655,3 +655,10 @@
 .rule-card__head > .info-button {
   flex: none;
 }
+
+/* A lost choice on a shared topic (#2634): under the name's words, clear of the arrow. */
+.rule-card__gone {
+  padding-inline-start: var(--space-5);
+  padding-block-end: var(--space-2);
+  overflow-wrap: anywhere;
+}

@@ -5,6 +5,7 @@
 //     someone else is named and left;
 //   * a campaign the reader only plays in is named with its GM's name (the places are read by `loadMadePlaces`,
 //     tested in refreshPlaces.test.ts);
+//   * the places whose notes an old import wrote are named on their own, apart from those that take new words (#2472);
 //   * a read that fails gives null, so the preview says it couldn't load rather than leave the places out;
 //   * Compare's parts are worked out when Compare opens, not for every kept place while the preview loads (#568).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -80,7 +81,30 @@ describe('updatePlaces: the preview’s places', () => {
   });
 
   it('gives empty lists when the campaigns made no place from the pack', () => {
-    expect(updatePlaces([], OLD.map(asEntry), NEW.map(asEntry), [])).toEqual({ refreshed: [], refreshedIn: [], kept: [], others: [] });
+    expect(updatePlaces([], OLD.map(asEntry), NEW.map(asEntry), [])).toEqual({ refreshed: [], refreshedIn: [], emptied: [], emptiedIn: [], kept: [], others: [] });
+  });
+
+  // Purpose (#2472): a place whose only change is an old import's notes, emptied, is named there and not as one that takes
+  // the book's new words; one with both is named in both; a kept one says so on its line; a GM's own note is no such note.
+  it('names the places whose old notes are emptied, apart from those that take new words', () => {
+    const withOldNotes = (entry: PackPlaceEntry, id: string, campaignName: string): CampaignPackPlace => {
+      const composed = composePackPlace(entry, undefined, { packNotes: true });
+      if (!composed.ok) throw new Error(composed.message);
+      return { ...madeFrom(entry, id, campaignName), notes: { ...composed.parts.notes } };
+    };
+    const same = mill('A reed hut.', 'reed-hut', 'The Reed Hut');
+    const own = madeFrom(same, 'place-own', 'The Marsh Road');
+    const places = [
+      withOldNotes(same, 'place-hut', 'Winter at Reedholm'),
+      { ...own, notes: { ...own.notes, traps: 'A word of mine.' } },
+      withOldNotes(OLD[0]!, 'place-mill', 'The Marsh Road'),
+      { ...withOldNotes(OLD[1]!, 'place-lock', 'The Marsh Road'), name: 'Tam’s lock' },
+    ];
+    const result = updatePlaces(places, [...OLD, same].map(asEntry), [...NEW, same].map(asEntry), []);
+    expect(result.refreshed.map((p) => p.placeId)).toEqual(['place-mill']);
+    expect(result.emptied.map((p) => p.placeId)).toEqual(['place-lock', 'place-hut', 'place-mill']);
+    expect(result.emptiedIn).toEqual(['The Marsh Road', 'Winter at Reedholm']);
+    expect(result.kept.map((k) => [k.placeId, k.notesEmptied])).toEqual([['place-lock', true]]);
   });
 });
 

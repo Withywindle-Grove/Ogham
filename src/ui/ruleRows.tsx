@@ -536,7 +536,7 @@ export function GroupToggle({
    * drawn beside the button, which still says it.
    */
   info?: ReactNode;
-  /** "2 to pick again" (`PickAgain`), under the name; the card of a shared topic says its winner's own line here. */
+  /** "2 to pick again" (`PickAgain`), under the name. */
   again?: string;
 }) {
   if (info)
@@ -1066,9 +1066,15 @@ export function RuleKeyCard({ topic, packs, startOpen = false, gone }: { topic: 
       {/* #1133 C, R4-30 (Francis, 2026-12-19: "take your advice"): "Two packs offer it; one choice counts." moved behind
           the ⓘ beside the rule's name. */}
       <div className="rule-card__head">
-        <GroupToggle name={capital(topic)} count={counting ? countingWords(counting.choice, counting.pack) : 'nothing picked yet'} open={open} onToggle={() => setOpen((o) => !o)} again={gone} />
+        <GroupToggle name={capital(topic)} count={counting ? countingWords(counting.choice, counting.pack) : 'nothing picked yet'} open={open} onToggle={() => setOpen((o) => !o)} />
         <InfoWords title={capital(topic)} words={`${many} packs offer it; one choice counts.`} />
       </div>
+      {/* Outside the head: a long line there pushes the ⓘ away from the name. */}
+      {gone && (
+        <div className="rule-card__gone">
+          <WarningLine>{gone}</WarningLine>
+        </div>
+      )}
       {open && (
         <div className="creation-callout rule-key" role="group" aria-label={`Choice for ${topic}`}>
           {packs.map((pack) => (
