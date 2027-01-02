@@ -177,6 +177,16 @@ export function dryRunCounts(text) {
 const CLI = resolve('node_modules/supabase/dist/supabase.js');
 
 /**
+ * What a failed CLI run said, less its warning lines (#927): with `--db-url` the CLI 3 writes a deprecation warning
+ * first, and a person took that for the fault. Only warnings: the text stays whole.
+ */
+export function failureText(said) {
+  const text = String(said);
+  const rest = text.split(/\r?\n/).filter((line) => !/^(Warning|WARN):/.test(line));
+  return (rest.join('\n').trim() || text).trim();
+}
+
+/**
  * Runs SQL through the Supabase CLI from a file (a copy block is longer than a Windows command line takes), against
  * `target` (`['--local']`, `['--db-url', url]` or `['--remote=<ref>']`). Returns what it prints; throws with what it
  * said when it fails.
@@ -190,7 +200,7 @@ export function runSqlFile(target, sql) {
       maxBuffer: 64 * 1024 * 1024,
     });
     if (done.status !== 0) {
-      throw new Error(done.stderr || done.stdout || done.error?.message || `the Supabase CLI ended with no message (status ${done.status})`);
+      throw new Error(failureText(done.stderr || done.stdout || done.error?.message || `the Supabase CLI ended with no message (status ${done.status})`));
     }
     return done.stdout;
   } finally {

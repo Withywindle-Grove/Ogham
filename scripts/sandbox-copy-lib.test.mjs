@@ -15,6 +15,7 @@ import {
   SKIP_TABLES,
   copySql,
   dryRunCounts,
+  failureText,
   lookProblem,
   lookSql,
   newPath,
@@ -208,6 +209,17 @@ describe('sandbox copy: what it builds', () => {
   it('reads a dry run report', () => {
     expect(dryRunCounts(`failed to execute query: error: ${DRY_RUN_MARK} {"actors": 5, "notes": {"x": 1}}\nTry again`)).toEqual({ actors: 5, notes: { x: 1 } });
     expect(dryRunCounts('failed to execute query: error: lock timeout')).toBeNull();
+  });
+
+  // Purpose: when a run fails, the message names the fault and does not start with the CLI's deprecation warnings (#927).
+  it('leaves the CLI warning lines out of a failure', () => {
+    const stderr = 'Warning: --db-url is deprecated and will be removed in v4. Use --remote=<db-url> instead\r\nWARN: auth.sms.enable_signup is deprecated\nfailed to execute query: lock timeout\n';
+    expect(failureText(stderr)).toBe('failed to execute query: lock timeout');
+  });
+
+  // Purpose: when the CLI said nothing but warnings, the person still sees what it said (#927).
+  it('keeps the warnings when there is nothing else', () => {
+    expect(failureText('Warning: --db-url is deprecated\n')).toBe('Warning: --db-url is deprecated');
   });
 
   // Purpose: the copy does not start without a source, a GM and a sandbox player who is not that GM.
