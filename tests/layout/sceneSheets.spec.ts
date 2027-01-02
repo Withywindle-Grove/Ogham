@@ -17,7 +17,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
-import { openDepart } from './depart.ts';
+import { intoPlace, openDepart } from './depart.ts';
 
 /** The visible accent buttons inside the open sheet (sa-1: one a surface you can act on). */
 const sheetAccents = (page: Page) => page.getByRole('dialog').last().locator('.button-primary:visible');
@@ -28,8 +28,7 @@ for (const width of [375, 680, 834, 1024] as const) {
       test.use({ viewport: { width, height: 1200 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
       // Purpose (SB2, #1695; page 97, 97-G55; sf-2, page 44, DP3): Start expedition asks Where first, with only Locations
-      // under their Area in its list (the first Area open and the other folded, a long name wrapping, every row a 44 px
-      // tap, the search over them, Other… under them); a picked Location shows its Area under its name and the way it is
+      // in an Area's level of the tree (#2503; a long name wrapping, every row a 44 px tap, New place under them); a picked Location shows its Area under its name and the way it is
       // explored chosen; Start is the sheet's one accent.
       test('Start expedition, Where and its Locations', async ({ page }) => {
         test.setTimeout(90_000); // three pictures and three axe runs; a phone run under load outgrew 30 s
@@ -42,12 +41,10 @@ for (const width of [375, 680, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
         await sheet.getByRole('button', { name: 'Where: Pick a Location' }).click();
         const picker = page.getByRole('dialog', { name: /Where\?$/ });
-        await expect(picker.getByRole('region', { name: 'The Drowned Harbour' }).locator('.depart-pick__row')).toHaveCount(5);
-        await picker.getByRole('button', { name: 'Show The Shingle Beach' }).click();
-        await expect(picker.getByRole('region', { name: 'The Shingle Beach' }).locator('.depart-pick__row')).toHaveText(['1. The Sea Stack', 'The Landing']);
-        await expect(picker.getByRole('textbox', { name: 'Search places by name or map number' })).toBeVisible();
-        // Other… under the Locations, for everything else (⚑ 6).
-        await expect(picker.getByRole('button', { name: 'Other: a place that isn’t listed' })).toBeVisible();
+        await intoPlace(picker, 'Saltwick Island', 'The Drowned Harbour');
+        await expect(picker.getByRole('region', { name: 'The Drowned Harbour' }).getByRole('button')).toHaveCount(5);
+        // New place under the Locations, for everything else (⚑ 6).
+        await expect(picker.getByRole('button', { name: 'New place' })).toBeVisible();
         for (const row of await allOf(picker.getByRole('button', { name: /^(The|\d)/ }), { atLeast: 1 })) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/scene-sheets-depart-where-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

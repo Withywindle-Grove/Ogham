@@ -89,17 +89,17 @@ const screens: Screen[] = [
   },
   {
     picture: 'place-picker',
-    title: 'the place picker: the places folded under the place that holds them',
+    title: 'the place picker: the places in the level of the place that holds them',
     // From the travel card's Move: Move on at a pack's place lists its ways and no longer opens the picker (#1681).
     url: '/layout.html?as=gm&placePage=spot&session=running&daylight=1&outdoors=1&travel=1&hidden=location:key,location:parentId',
     open: async (page) => {
       await page.getByRole('region', { name: "The party's travel" }).getByRole('button', { name: 'Move', exact: true }).click();
       await page.getByRole('button', { name: 'Place (optional)' }).click();
-      await page.getByRole('button', { name: 'Show The Reed Marches' }).click();
     },
     part: '[role="dialog"]',
-    fact: (page) => page.getByRole('dialog').getByRole('button', { name: /^Show the places? in / }),
-    ready: (page) => page.getByRole('dialog').getByText('From your packs'),
+    // A row with an arrow goes into the place; with no parents known every place is under World, and none goes in.
+    fact: (page) => page.getByRole('dialog').getByRole('region', { name: 'World' }).locator('.place-row .icon'),
+    ready: (page) => page.getByRole('dialog').getByRole('region', { name: 'World' }),
   },
   {
     picture: 'place-map',

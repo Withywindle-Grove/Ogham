@@ -134,7 +134,7 @@ for (const size of SIZES) {
     // C-20: the picker's typed place: Set place with the pin, Back to the list with the back arrow.
     test('a place that is not listed: Set place and Back with their icons', async ({ page }) => {
       const picker = await openDepartWhere(page, 'isle');
-      await picker.getByRole('button', { name: /^Other: a place/ }).click();
+      await picker.getByRole('button', { name: 'New place' }).click();
       await picker.getByRole('textbox', { name: "A place that isn't listed" }).fill('The old sluice');
       await iconFirst(picker.getByRole('button', { name: 'Set place' }));
       await iconFirst(picker.getByRole('button', { name: 'Back to the list' }));
@@ -348,7 +348,7 @@ for (const size of SIZES) {
     test('the place picker with no places: the fact and its ⓘ', async ({ page }) => {
       const picker = await openDepartWhere(page, 'none');
       await expect(picker.getByText("None of this campaign's packs lists places.")).toBeVisible();
-      await expect(picker.locator('.place-pick__count').getByRole('button')).toBeVisible();
+      await expect(picker.locator('.place-list__none').getByRole('button')).toBeVisible();
       await settled(page, 'no places');
       await page.screenshot({ path: shot('picker-no-places', size.width) });
       expect(await layoutProblems(page)).toEqual([]);

@@ -13,7 +13,7 @@
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { departStart, openDepart, startSheet } from './depart.ts';
+import { departStart, intoPlace, openDepart, startSheet } from './depart.ts';
 import { endExpeditionAway } from './endExpedition.ts';
 
 const SIZES = [
@@ -71,7 +71,9 @@ test('on a slow machine, Start expedition stays open while the groups and the ru
   await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
   const sheet = await openDepart(page);
   await sheet.getByRole('button', { name: 'Where: Pick a Location' }).click();
-  await page.getByRole('dialog', { name: /Where\?$/ }).getByRole('button', { name: '2. The Wreck', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: /Where\?$/ });
+  await picker.locator('.place-tree').waitFor();
+  await intoPlace(picker, 'Saltwick Island', 'The Drowned Harbour', 'The Wreck');
   await expect(sheet.getByRole('group', { name: 'Way of exploring' }).getByRole('button', { name: 'Wilderness' })).toHaveAttribute('aria-pressed', 'true');
   await expect(startSheet(page)).toBeVisible();
 });
