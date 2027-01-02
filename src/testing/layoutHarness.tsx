@@ -94,7 +94,7 @@ import { addPatronPick } from './layoutPatronPick.ts';
 import { addSetting } from './layoutSetting.ts';
 import { addWhoItGoesOn } from './layoutWhoItGoesOn.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
-import { addPage124, twiceOn } from './layoutPage124.ts';
+import { addPage124, creationStates, givenState, growthState, levelStates, rollHigh, sentBackState, twiceOn, waitingStates } from './layoutPage124.ts';
 import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.json?raw';
 import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { keepAppUpdated } from '../app/appUpdates.ts';
@@ -2015,6 +2015,7 @@ if (new URLSearchParams(window.location.search).get('full') === '1') {
   world.addMember(ledger, sam, 'player', tamsin);
   // &page124=kindred (#2635): Tamsin stands at the highest level for her kindred (layoutPage124.ts).
   addPage124(world, ledger, [tamsin]);
+  rollHigh(world);
   world.tables.character_play.push({ actor_id: tamsin, campaign_id: ledger, prepared: [{ spell: 'glimmer', level: 1 }, { spell: 'mire-grip', level: 1 }], uses_spent: { 'Steady flame': 1 }, ac_override: null, form_id: null, version: 1 });
   // &cards=many|none and &ownParty=one|ten|asks|others (#2518; layoutPartyPage.ts): Your characters and the Party page.
   const [cards, ownParty] = ['cards', 'ownParty'].map((name) => new URLSearchParams(window.location.search).get(name));
@@ -2361,6 +2362,8 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   if (page122.includes('two')) more(stone, { twoClasses: true });
   // With &page124=twice (#2636): the bog folk roll each hit die twice (layoutPage124.ts).
   twiceOn(entryOf('race', 'bog-folk'));
+  creationStates(world);
+  sentBackState(world, census, jo);
   if (page122.includes('several') && fullPack) {
     const rule = { id: 'fen-two-trades', name: 'Two trades', default: 'off', severalClasses: true, choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] };
     world.tables.library_entries.push({ id: 'entry-full-option-fen-two-trades', pack_id: 'pack-fen-full', kind: 'option', pack_entry_id: rule.id, name: rule.name, data: rule });
@@ -2409,6 +2412,7 @@ if (new URLSearchParams(window.location.search).get('gmWaiting') === '1') {
       scoresAverage: ['MUS', 'NIM', 'GRT', 'WIT', 'LORE', 'CHARM'],
     },
   });
+  waitingStates(world, fenPack);
 }
 
 // The approval card's spell list line (cl-18, a5-6), only with ?gmWaiting=1&spelllist=1: in The Fen Reckoning the Reed
@@ -3040,6 +3044,8 @@ if (p1Page && p1Head) {
   }
   // &page124=kindred|last|twice (#2635, #2636): the character is one of the bog folk (layoutPage124.ts).
   addPage124(world, String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), [p1Id]);
+  growthState(world, p1Id);
+  rollHigh(world);
   // &levelUp=preview|previewset|previewmessy (LU11, #833; page 75, 75-E1 to E3, P2): ready for level 4 with no gate, and
   // the Warden's level 4 brings something to show: a row with new hit dice, attack and saves, Beacon call (New), Hark's
   // chance (Changed) and a Fen knack pick (`atLevels`). `previewset`: level 4 gains a set 2 hit points, no roll, and
@@ -3153,6 +3159,8 @@ if (p1Page && p1Head) {
     const listsFlag = new URLSearchParams(window.location.search).get('lists');
     if (listsFlag) addLevelLists(world, listsFlag);
     if (twice) (await import('./layoutLevelRolls.ts')).takeKnacks(world, p1Id);
+    // &page124=levels|few|more|prays|challenge (layoutPage124.ts).
+    levelStates(world);
   }
   // &rolls=both|growth|none|messy (#2569, part 2): the growth of Wren's kindred, and the rolls from earlier levels
   // (layoutLevelRolls.ts), alone or with &levelUp=previewsigns.
@@ -4879,6 +4887,7 @@ if (giveXpFlag === '1' || giveXpFlag === 'messy') {
   Object.assign(world.tables.actors.find((a) => a.id === pip)!, { kind: 'hireling', classes: [{ classRef: null, level: 1, xp: 0 }] });
   // &page124=kindred|last (#2635): Odo stands at the highest level; with &two=1 Wren too (layoutPage124.ts).
   addPage124(world, campaign, new URLSearchParams(window.location.search).get('two') === '1' ? [odo, wren] : [odo]);
+  givenState(world, campaign, odo);
 }
 // &hireling=1 (SB25; #1797): Wren is a hireling, who has no Player tab: the GM's tap on her circle keeps the details,
 // with + Status.

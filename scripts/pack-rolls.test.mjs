@@ -41,7 +41,15 @@ describe('pack:check on rolls (pf-20)', () => {
   // Purpose: a pass that is neither value is refused, naming the rules set and the roll type.
   it('refuses an unknown pass, naming where', () => {
     expect(rollsCheck(pack({ rolls: { abilityCheck: { die: 'd20', pass: 'under' } }, saveCategories: undefined })).errors).toEqual([
-      'rulesSets: "reed-rules": rolls.abilityCheck: pass "under" should be "atOrOver" or "atOrUnder".',
+      'rulesSets: "reed-rules": rolls.abilityCheck: pass "under" should be "atOrOver" or "atOrUnder", or "addModifier".',
+    ]);
+  });
+
+  // Purpose (#2657; clw-11): the option to roll high is a way to check a score alone; a save can't take it.
+  it('takes "addModifier" on abilityCheck, and refuses it on a save', () => {
+    expect(rollsCheck(pack({ rolls: { abilityCheck: { die: 'd20', pass: 'addModifier' } }, saveCategories: undefined })).errors).toEqual([]);
+    expect(rollsCheck(pack({ rolls: { save: { die: 'd20', pass: 'addModifier' } } })).errors).toEqual([
+      'rulesSets: "reed-rules": rolls.save: pass "addModifier" should be "atOrOver" or "atOrUnder".',
     ]);
   });
 

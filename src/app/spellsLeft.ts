@@ -27,7 +27,7 @@ export interface SpellsLeft {
 export const classByBookRule = <T extends { data: Record<string, unknown> }>(setting: CampaignSetting, klass: T, scores: Readonly<Record<string, number>>): T => ({ ...klass, data: withFirstSpells(spellBookRuleOf(setting), klass.data, scores) });
 
 /** The step as creation gives it to this character; null for no step. */
-function stepPlan(setting: CampaignSetting, of: Omit<SpellsLeft, 'spellBook'>): FirstSpellsPlan | null {
+export function stepPlan(setting: CampaignSetting, of: Omit<SpellsLeft, 'spellBook'>): FirstSpellsPlan | null {
   const klass = entryByRef(setting.all, 'class', of.classRef) ?? null;
   const inPlay = entriesInPlay(setting.all);
   return firstSpellsPlan(
@@ -66,8 +66,11 @@ export function cantripsOwedPlan(setting: CampaignSetting, of: SpellsLeft): (Fir
   return count > 0 ? { ...plan, ...alone, cantrips: { count, options } } : null;
 }
 
+/** What the setting calls the step, else the app's "First spells". */
+export const spellsStepName = (setting: CampaignSetting): string => stepTitle(setting.rulesSets, 'spells', toFinishName('spells'));
+
 /** The name of this character's creation step: its line on To finish and its pop-up have the one name (Francis, 2026-12-30). */
-export const spellsLeftName = (setting: CampaignSetting, of: Omit<SpellsLeft, 'spellBook'>): string => spellsStepTitle(stepPlan(setting, of), stepTitle(setting.rulesSets, 'spells', toFinishName('spells')));
+export const spellsLeftName = (setting: CampaignSetting, of: Omit<SpellsLeft, 'spellBook'>): string => spellsStepTitle(stepPlan(setting, of), spellsStepName(setting));
 
 /** Whether the book holds all that the step asks for, `rolled` (what a level's roll gave) not counted: it then leaves To finish. */
 export function spellsDone(setting: CampaignSetting, of: SpellsLeft, rolled: readonly string[]): boolean {

@@ -146,6 +146,11 @@
   color: var(--warning);
 }
 
+.creation-review__lead--quiet {
+  color: var(--muted);
+  font-weight: inherit;
+}
+
 .creation-review__row:last-child {
   padding-block-end: 0;
   border-block-end: 0;

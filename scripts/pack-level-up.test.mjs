@@ -129,6 +129,16 @@ describe('the level-up notes', () => {
     expect(levelUpNotes({ classes: [klass(['new-sign'])], tables })).toEqual(['classes: "k": spellcasting.runeRoll should be one table id; no roll is offered at a level.']);
   });
 
+  // Purpose (#2641): a challenge or new words that the level-up page can't show are named; right ones say nothing.
+  it('checks a level’s challenge, and the new words of an ability or a power', () => {
+    const pack = (challenge, note) => ({ classes: [{ id: 'k', progression: [{ level: 9, challenge }] }], spells: [{ id: 'reed-hands', byLevel: [{ level: 3, note }] }] });
+    expect(levelUpNotes(pack('Win the great lantern.', 'They hold a rope.'))).toEqual([]);
+    expect(levelUpNotes(pack(true, 3))).toEqual([
+      'spells: "reed-hands": byLevel, level 3: note should be the new words of that level; it isn\'t shown.',
+      'classes: "k": level 9 challenge should be the book\'s words on what must be won for that level; none is shown.',
+    ]);
+  });
+
   // Purpose (#2569): a language level the app can't read is offered to nobody, so the checker says so.
   it('checks a class’s languages at set levels', () => {
     const pack = (languagesAtLevels, list = [{ id: 'eelish', name: 'Eelish' }]) => ({ rulesSets: [{ id: 'fen', languages: { list } }], classes: [{ id: 'k', languagesAtLevels }] });

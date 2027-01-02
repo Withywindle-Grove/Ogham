@@ -48,7 +48,9 @@ export interface ReviewSection {
   id: string;
   title: string;
   /** `exception`: the value, then the warning sign inline (its reason is in the GM's exceptions block above). */
-  lines: { text: string; mark?: 'override' | 'broken' | 'exception'; why?: string }[];
+  lines: { text: string; /** Quiet words before the value ("Picked"). */ lead?: string; mark?: 'override' | 'broken' | 'exception'; why?: string }[];
+  /** Nothing in it is changed from the review: no Change, and the GM does not tick it. */
+  readOnly?: boolean;
   /** The GM ticked it when sending back: the only sections that stand out. */
   flagged?: boolean;
 }
@@ -113,12 +115,13 @@ export function ReviewScreen({
       {note}
       {sections.map((s) => {
         // Sent back (clo-2, 22-G5): each card keeps its Change, the one tap that opens its step; the card is read.
-        const change = !!onBack && onOpenStep;
-        const Box = onOpenStep && !change ? 'button' : 'div';
+        const change = !!onBack && !s.readOnly && onOpenStep;
+        const opens = onOpenStep && !change && !s.readOnly ? () => onOpenStep(s.id) : null;
+        const Box = opens ? 'button' : 'div';
         return (
         <Box
           key={s.id}
-          {...(onOpenStep && !change ? { type: 'button' as const, onClick: () => onOpenStep(s.id) } : {})}
+          {...(opens ? { type: 'button' as const, onClick: opens } : {})}
           className={`review__section${change ? ' review__section--change' : ''}${s.flagged ? ' review__section--flagged' : ''}`}
         >
           {change ? (
@@ -137,7 +140,7 @@ export function ReviewScreen({
             </span>
           )}
           {s.lines.map((l) => (
-            <span key={l.text} className="review__line">
+            <span key={`${l.lead ?? ''}${l.text}`} className="review__line">
               {/* Inside a flagged box only the title line carries the warning sign. */}
               {l.mark === 'broken' && (
                 <span className="review__mark review__mark--broken">
@@ -145,6 +148,7 @@ export function ReviewScreen({
                 </span>
               )}
               {l.mark === 'override' && <span className="review__mark">Changed: </span>}
+              {l.lead && <span className="review__why">{l.lead}: </span>}
               {l.text}
               {l.mark === 'exception' && (
                 <span className="review__mark review__mark--broken">

@@ -74,8 +74,15 @@ describe('the step’s words', () => {
     expect(pointsLine(0, 0)).toBe('No points');
     expect(pointsLine(2, 1)).toBe('2 points, 1 new');
     expect(pointsLine(1, 1)).toBe('1 point');
-    expect(expertiseHeading(4, 1, 2, true)).toBe('1 new point, for level 2');
-    expect(expertiseHeading(3, 3, 1, false)).toBe('Spend 3 points');
+    expect(expertiseHeading(4, 1, 2, true, 1)).toBe('1 new point, for level 2');
+    expect(expertiseHeading(3, 3, 1, false, 3)).toBe('Spend 3 points');
+  });
+
+  // Purpose (#2657; 124-7): with every point spent, the heading asks for nothing more.
+  it('the heading stops asking once every point is spent', () => {
+    expect(expertiseHeading(1, 1, 1, false, 1)).toBe('Spend 1 point');
+    expect(expertiseHeading(1, 1, 1, false, 0)).toBe('1 point');
+    expect(expertiseHeading(3, 2, 1, true, 0)).toBe('2 points');
   });
 });
 
@@ -283,7 +290,7 @@ describe('after approval (ex-2, ex-5; X5)', () => {
   // Purpose: approved at level 1 with points put off, the heading names the points still to spend, as the count does
   // ("Spend 2 points", "0 of 2 spent"), not the class's 3.
   it('after approval at level 1, the heading and the count agree', () => {
-    expect(expertiseHeading(3, 2, 1, true)).toBe('Spend 2 points');
+    expect(expertiseHeading(3, 2, 1, true, 2)).toBe('Spend 2 points');
     step({ level: 1, saved: { SS: 1 }, chosen: { SS: 1 }, who: { gm: false, approved: true } });
     expect(screen.getByRole('heading', { name: /Spend 2 points/ }).textContent).toMatch(/0 of 2 spent/);
   });
