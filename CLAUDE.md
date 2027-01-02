@@ -24,7 +24,7 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 | write or change a test, run a check, a hook or CI | `docs/testing.md` ▲ (Rules, for a test) |
 | look for anything else | `docs/00-start-here.md`, the map of all folders, live and history |
 
-Specs: `01` product brief · `02` architecture, the five foundations, allowed dependencies · `03` who can do what · `04` data model ▲ · `07` pack format and IP rules ▲ · `08` roadmap, scope-check format · `09` decisions log ▲ ("Standing rulings" at the top are in force; search by tag there, in `docs/09-new/` and in the archives `09a` ▲, `09b` ▲) · `10` open questions (⚑) · `11` modelling gaps ▲ · `12` the judgement rules that a reviewer checks code against.
+Specs: `01` product brief · `02` architecture, the five foundations, allowed dependencies · `03` who can do what · `04` data model ▲ · `07` pack format and IP rules ▲ · `08` roadmap, scope-check format · `09` decisions log ▲ ("Standing rulings" at the top are in force; search by tag there, in `docs/09-new/` and in the archives `09a` to `09d` ▲) · `10` open questions (⚑) · `11` modelling gaps ▲ · `12` the judgement rules that a reviewer checks code against.
 
 ## Who you're working with
 
@@ -37,7 +37,7 @@ Francis is a **novice coder**: sharp, experienced with SaaS products, new to wri
 
 ## How we work
 
-Why, and since when: `docs/09-decisions-log.md` (search `[process]`).
+Why, and since when: `docs/09-decisions-log.md` and its archives (search `[process]`).
 
 - **Debate pattern** for substantive work (planning, design, multi-step changes), in one reply: **A — Builder** (first pass, with reasoning), **B — Critic** (assumptions, edge cases, better approaches), **Synthesis** (the improved plan). `[solo]` = just answer; `[debate]` = use it even for something small. Skip it for quick questions and trivial fixes.
 - **The build loop** is not optional: an intent → a design sitting → a spec → tickets → one pull request per spec, reviewed → a retro. Francis sits three times: after design (A), after the tickets (B), after the review (C). The steps: `.claude/README.md`, The build loop, and the table in Skills. **No milestone gates**; M1 to M10 are only names for groups of features. Nothing outside the current loops without asking.

@@ -1,3 +1,0 @@
-- 2026-12-30 — [ui] A player whose only character died reads on as a watcher: the vote with its time and no buttons, no Move on (ssc-1 to ssc-5, #2685; page 108) — the player stays at the table's story and acts for nobody.
-- 2026-12-30 — [ui] Offline, the Party Stash says "As last seen" left of the ✕, for the player and the GM, until the stash is read again (ssc-6, ssc-7, #2687; 108-2) — old content must not read as new, and in that empty row nothing moves.
-- 2026-12-30 — [ui] Two groups of one creature get a note after the name in Location, "Eel ×2 – at night", for the GM alone; built only when a real pack has the words (ssc-8, ssc-9, #2693; 108-3) — after the name keeps the list short, and "Old Harl – a ferryman" has that look already.

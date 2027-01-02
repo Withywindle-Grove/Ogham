@@ -23,9 +23,9 @@ A name with no folder in front is in `docs/`. Live: what is true now, kept curre
 | Folder or file | Holds | Live or history |
 |---|---|---|
 | `01` to `08`, `10`, `11`, `12` | The specs (the index is in the root `CLAUDE.md`) | Live |
-| `09-decisions-log.md` | Standing rulings, and the log from 2026-11-27, newest first | Live |
+| `09-decisions-log.md` | Standing rulings, and the log from 2026-12-28, newest first | Live |
 | `09-new/` | New `09` lines that wait for the fold | Live |
-| `09a-decisions-archive.md`, `09b-decisions-archive.md` | The log before 2026-10-22, and from 2026-10-22 to 2026-11-26 | History |
+| `09a-decisions-archive.md`, `09b-…`, `09c-…`, `09d-…` | The log before 2026-10-22; from then to 2026-11-26; to 2026-12-12; to 2026-12-27 | History |
 | `testing.md`, `pack-checker.md` | Testing rules; the pack checker's checks | Live |
 | `agents/` | Where tickets and the domain live | Live |
 | `generated/` | Command and visibility references, made by `npm run docs:gen`, never edited by hand | Live |
@@ -44,7 +44,7 @@ A name with no folder in front is in `docs/`. Live: what is true now, kept curre
 | `archive/` | Old pieces, among them the closed gate checklists (its `README.md`); cited only as history | History |
 | `REVIEW.md` (the root) | What a review checks, and what counts as Important | Live |
 | `CHANGELOG.md` (the root) | What changed, in words a player can read | Live |
-| `.claude/README.md`, `.claude/agents/`, `.claude/skills/README.md` (the root) | The build loop, roles, models, seats and budget; one file per agent; the skills and who starts each | Live |
+| `.claude/README.md`, `.claude/agents/`, `.claude/driver/`, `.claude/skills/README.md` (the root) | The build loop, roles, models, seats and budget; one file per agent; one file per stage of a loop; the skills and who starts each | Live |
 | `.claude/skills/pack-creation/` (the root) | How a pack is made from a book (private packs stay in `packs/`, never committed) | Live |
 
 ## How the docs stay healthy

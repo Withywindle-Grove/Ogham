@@ -1,1 +1,0 @@
-- 2026-12-31 — [ui] The GM's flag on a switched-off piece keeps its last good read when a later read fails (`useSwitchedOffFlags`, #2740): the line, its pop-up and the reason a save failed stay, so a failed "Turn … back on" never looks like one that worked — technical (Claude): a fault repaired, no approved behaviour changed.

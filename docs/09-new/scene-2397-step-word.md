@@ -1,2 +1,0 @@
-- 2026-12-29 — [words] In creation, "Pick a … first." says the step's own title in lower case, with "a" or "an" ("Pick a kindred first."); so do "Kindred changed: …" after a change from the review, the languages line and the sent-back sheet (crs-13; #2397) — a pack that calls the step "Kindred" read "race" there.
-- 2026-12-29 — [ui] On the Kindred and Class steps the foot's warning sign comes only with a tap on Next, and goes when the player leaves the step (crs-13, frame 106-S2; #2397) — nobody is warned before they did anything.

@@ -1,1 +1,0 @@
-- 2027-01-02 — [testing] One reader of `-- <marker> <reason>` comments (`markerLines`, `markedProblems` in `scripts/migration-btrim.mjs`) serves the three text checks of a new migration: one-argument btrim, `private.place_chain` and lists with no fixed order; a marker inside quoted text allows nothing (#2235, #2868) — two pull requests had each written a reader of their own

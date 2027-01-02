@@ -4,4 +4,4 @@ A pull request writes its new `09` lines here, in its own file named after its b
 
 A docs-sync pull request runs `npm run docs:fold`: it puts every waiting line into `docs/09-decisions-log.md` under its date's heading (the log reads newest first; a new date's heading is made at the top) and deletes the files here (this note stays). When: `.claude/README.md`, Saving CI minutes.
 
-To find a decision, search `docs/09-decisions-log.md` and this folder.
+To find a decision, search this folder, `docs/09-decisions-log.md` and its archives (`docs/09a` to `docs/09d`).

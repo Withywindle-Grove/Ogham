@@ -1,3 +1,0 @@
-- 2026-12-29 — [words] A sign-in code from the link that fails shows one sentence, "That code didn't work. It may be mistyped or more than 15 minutes old. Check it, or send a new one." (Francis, "Yes"; #2524) — the added sentence said the same again, and said "below" for a box above it.
-- 2026-12-29 — [ui] "Invite not found" has one way back, "‹ Your campaigns" at the top (Francis, "Yes"; #2524) — two links did the same.
-- 2026-12-29 — [ui] "You're already in this campaign" and "Couldn't check the invite code" lose the lower link too (Francis, "Keep one way back", 2 Jan 2027; #2524) — the same fault.

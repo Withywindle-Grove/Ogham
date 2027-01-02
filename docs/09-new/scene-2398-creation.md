@@ -1,4 +1,0 @@
-- 2026-12-29 — [ui] Scores and Adjust scores in creation stand three in a row on a tablet, as raised tiles (106-2a, 106-2b, Francis, 2026-12-28; #2398) — it replaces four across past 1000 px; the prime keeps only the word "Prime", and a phone keeps one score in a row, as the frames draw it.
-- 2026-12-29 — [ui] No "Average" stands under an untouched score in creation; its number looks as a typed one, and a screen reader hears "Starts at the average." until it is touched (std-25; Francis, 2026-12-29: "remove average under the number? yes"; #2398) — the foot already counts the scores rolled.
-- 2026-12-29 — [ui] Creation's open Help me choose is a raised tile, not a grey box with an edge (#2398, Claude's) — frame 106-2b takes the box from the experience table in it, and every step has the one look.
-- 2026-12-29 — [ui] The two buttons under a weak roll have one size, side by side (#2398, Claude's) — two buttons side by side have one height and equal widths.

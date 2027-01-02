@@ -1,1 +1,0 @@
-- 2026-12-31 — [testing] The migration stamp order check lets through 20270102001570 to 20270102001573 (PR 2748) by name, once: they are applied to the test and the main project, and 20270102001580 (level up) reached main first — Francis, card 21:14 UTC.

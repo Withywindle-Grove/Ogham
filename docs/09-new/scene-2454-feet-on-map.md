@@ -1,4 +1,0 @@
-- 2026-12-30 — [testing] The layout page draws the GM's dungeon map in the book's faces, as the GM's place page opens it (#2454) — technical (Claude): without them its pictures showed other typefaces than the app, and than the approved drawing.
-- 2026-12-30 — [ui] Familiar ground on the GM's map has no glow after a tap: an exception to 92-6 (#2454) — the pictures Francis approved on 29 December show none, and the feet left change at once; the coordinator settled it from those pictures.
-- 2026-12-30 — [ui] `look.md` names the title "Move on" of the GM's list of ways as the exception to std-34 (tsr-55, #2454) — Francis kept the title; the page of the look did not say so.
-- 2026-12-30 — [ui] On a phone the Door pop-up's buttons have 4 px at their sides and between icon and word, so that three stand in one row as 97-H24 draws them (#2703) — technical (Claude): in the app's typeface "Unlock" needed 6 px more than its third, and the group turned into a list.

@@ -1,1 +1,0 @@
-- 2026-12-28 — [ui] A campaign just made opens on Players with "Invite a player" open, not on the Scene; every later opening stays on the Scene (Francis, "it should take me to invite players"; #2374) — An empty campaign's Scene has nothing to play and led nowhere to the invites. The page and the form are the built ones, so no drawing was needed.
