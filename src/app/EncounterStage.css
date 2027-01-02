@@ -108,7 +108,7 @@
   outline-offset: calc(-1 * var(--line-strong));
 }
 
-/* A phone, upright or on its side: the bars stand over the bottom tabs (the room GmCampaign.css leaves for them). */
+/* A phone, upright or on its side: the bars stand over the bottom tabs (SectionNav.css). */
 @media (max-width: 599px), (min-width: 600px) and (max-width: 1023px) and (max-height: 500px) {
   .encounter-stage__bars--held {
     inset-block-end: calc(var(--tap) + var(--space-5) + var(--space-2) + env(safe-area-inset-bottom));

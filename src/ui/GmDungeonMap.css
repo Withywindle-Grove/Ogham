@@ -358,7 +358,7 @@
 
   .dialog--picture:not(.dialog--preview):has(> .gm-map) {
     height: 90dvh;
-    padding-top: var(--pad);
+    --dialog-pad-top: var(--pad);
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }
 

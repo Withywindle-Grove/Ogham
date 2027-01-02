@@ -8,8 +8,8 @@
 
 html {
   -webkit-text-size-adjust: 100%;
-  /* Whatever the page scrolls to lands below the sticky top row, not under it. */
-  scroll-padding-top: var(--top-row-h, 0px);
+  /* Whatever the page scrolls to lands below the sticky top row, not under it; with no top row, below the clear top. */
+  scroll-padding-top: max(var(--top-row-h, 0px), var(--top-clear));
 }
 
 body {

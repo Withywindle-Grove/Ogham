@@ -3,7 +3,7 @@
    below). The screen's title below it scrolls away; the page under it never jumps (the GM's folded Scene
    header is lower than the whole one on a phone: topRowHeight.ts keeps the difference as a margin).
    Its background reaches the page's side margins so nothing shows beside it, and it
-   clears the iPhone's notch and status bar. topRowHeight.ts keeps --top-row-h at its height for whatever sticks below
+   keeps the top of the window free for the clock and the notch (`--top-clear`). topRowHeight.ts keeps --top-row-h at its height for whatever sticks below
    it. Nothing here may clip: the ⋯ menu and the log open from inside the row. */
 
 .top-row {
@@ -11,7 +11,7 @@
   position: sticky;
   top: 0;
   z-index: 8;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--top-clear);
   background: var(--page);
   /* Back link left (it shrinks, ending in …), Log and ⋯ right; what sits below spans both. */
   display: grid;
@@ -23,15 +23,16 @@
 
 /* The row slides away on a scroll down and comes back on a scroll up (#1461, topRowAway.ts), on every screen but the
    GM's Scene (FB-6, below), with what hangs below its bar (the GM's Compact time strip, DG2, by Francis's card, 20 Dec,
-   "Strip goes away too"; the View band, page 32, read as part of the "whole header" that card names). Only the cover over the status bar (the safe area) stays
+   "Strip goes away too"; the View band, page 32, read as part of the "whole header" that card names). Only the cover over the status bar (`--top-clear`) stays
    (--top-row-away-by, set by TopRow.tsx), and --top-row-h then counts only it, so what sticks below moves up. Its
-   parts fade as they go and take no taps (where a safe area leaves them under its cover); they stay in the Tab order,
+   parts fade as they go and take no taps (some stand under that cover); they stay in the Tab order,
    and the focus moving in brings the row back. Reduced motion: no slide. */
 .top-row {
   transition: transform var(--press-flash) ease-out;
 }
 
-.top-row > * {
+.top-row > *,
+.top-row > * > :is(.top-row__words, .top-row__group) {
   transition: opacity var(--press-flash) ease-out;
 }
 
@@ -39,14 +40,17 @@
   transform: translateY(calc(-1 * var(--top-row-away-by, 0px)));
 }
 
-.top-row--away > * {
+.top-row--away > *,
+/* On a phone the Scene's two sides are `contents` (below), which takes no opacity: their own parts fade. */
+.top-row--away > * > :is(.top-row__words, .top-row__group) {
   opacity: 0;
   pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .top-row,
-  .top-row > * {
+  .top-row > *,
+  .top-row > * > :is(.top-row__words, .top-row__group) {
     transition: none;
   }
 }

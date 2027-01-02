@@ -14,6 +14,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { topIsEmpty } from './emptyTop.ts';
 
 const HARBOUR = /The Drowned Marches of the Lantern Coast/;
 
@@ -32,8 +33,8 @@ async function scrollTo(page: Page, y: number) {
   }, y);
 }
 
-/** The row's bottom edge on screen, what hangs below its bar included: at or under 0 (plus the safe area, none here) it
- * has slid away. */
+/** The row's bottom edge on screen, what hangs below its bar included: at or above the 24 px that stay empty at the
+ * window's top (#2161), it has slid away. */
 const rowBottom = (page: Page) => row(page).evaluate((el) => el.getBoundingClientRect().bottom);
 
 async function openPlayerScene(page: Page) {
@@ -41,8 +42,9 @@ async function openPlayerScene(page: Page) {
   await page.getByRole('button', { name: HARBOUR }).click();
   await openTab(page, 'Scene');
   await expect(page.getByRole('group', { name: 'Scene facts' })).toBeVisible();
-  // The harbour's Scene is short since its log lines went (#2312): room below it, as a longer place has, to scroll in.
-  await page.addStyleTag({ content: 'main { padding-bottom: 600px !important; }' });
+  // The harbour's Scene is short since its log lines went (#2312): room below it, as a longer place has, to scroll in. It
+  // is in the part that holds the row, which sticks no further than that part goes.
+  await page.addStyleTag({ content: ':has(> .top-row)::after { content: ""; display: block; block-size: 600px; }' });
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -56,7 +58,7 @@ async function scrollDown(page: Page) {
       return page.locator('.top-row--away').count();
     })
     .toBe(1);
-  await expect.poll(() => rowBottom(page)).toBeLessThanOrEqual(1);
+  await expect.poll(() => rowBottom(page)).toBeLessThanOrEqual(25);
   return max;
 }
 
@@ -116,11 +118,12 @@ for (const scheme of ['light', 'dark'] as const) {
       await scrollTo(page, 0);
       await openTab(page, 'Players');
       // The Compact time strip is there during the adventure, and it has slid away with the bar (scrollDown waits for
-      // the row's bottom at the screen's top edge).
+      // the row's bottom at the 24 px that stay empty): what is left of it there is not seen.
       const compact = row(page).locator('.time-strip--compact');
       await expect(compact).toHaveCount(1);
       const end = await scrollDown(page);
-      await expect(compact).not.toBeInViewport();
+      await expect.poll(() => compact.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(25);
+      await expect.poll(() => topIsEmpty(page)).toBe(true);
       await page.screenshot({ path: `test-results/layout-screens/tra-5-gm-players-away-1180-${scheme}.png` });
       // A scroll up of about 150 px brings the bar and the strip back, Next turn in view.
       expect(end).toBeGreaterThanOrEqual(400);

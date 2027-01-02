@@ -37,9 +37,9 @@ export const olderFamilies = (panel: Locator) =>
     return [...found].filter((f) => f !== 'Bitter' && f !== 'Alegreya Sans SC');
   });
 
-/** The space over and under the panel's first row, to its page's first tile, in px. */
+/** The space over the panel's first row, from under the window's empty top (#2161), and under it, to its page's first tile, in px. */
 export const rowSpace = (panel: Locator) =>
   panel.evaluate((el) => {
     const button = el.querySelector('.log-panel__first > button')!.getBoundingClientRect();
-    return { over: button.top - el.getBoundingClientRect().top, under: el.querySelector('.tile-surface')!.getBoundingClientRect().top - button.bottom };
+    return { over: button.top - el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).paddingTop), under: el.querySelector('.tile-surface')!.getBoundingClientRect().top - button.bottom };
   });

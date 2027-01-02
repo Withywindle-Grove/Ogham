@@ -15,7 +15,7 @@
   background: var(--page);
   color: var(--ink);
   outline: none;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--top-clear);
   padding-bottom: env(safe-area-inset-bottom);
   transition: transform 0.2s ease;
 }
