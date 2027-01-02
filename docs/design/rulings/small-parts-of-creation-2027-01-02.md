@@ -11,16 +11,16 @@ Page 140, `docs/design/mockups/december/140-small-parts-of-creation.html`, draws
 
 | Id | Ruling | Frame |
 |---|---|---|
-| spc-1 | Above level 1, the setting's own words for when hit points may be rolled again stand under the typed roll. At level 1 nothing changes. | 140-1 |
-| spc-2 | First spells at a high level: one fold for each spell level, with its count and the names picked. One fold is open at a time. Level 0 stays as it is. | 140-2 |
-| spc-3 | In a class's or a kindred's entry, a table stands under the point that names it, in line with its words (the frame that sdq-2 waited for). | 140-3 |
-| spc-4 | The review shows "Starting coin", with where it comes from, in a setting with no Gear step. | 140-4 |
-| spc-5 | Details has a page "Trinket" with the trinket's own words. | 140-5 |
+| scp-1 | Above level 1, the setting's own words for when hit points may be rolled again stand under the typed roll. At level 1 nothing changes. | 140-1 |
+| scp-2 | First spells at a high level: one fold for each spell level, with its count and the names picked. One fold is open at a time. Level 0 stays as it is. | 140-2 |
+| scp-3 | In a class's or a kindred's entry, a table stands under the point that names it, in line with its words (the frame that sdq-2 waited for). | 140-3 |
+| scp-4 | The review shows "Starting coin", with where it comes from, in a setting with no Gear step. | 140-4 |
+| scp-5 | Details has a page "Trinket" with the trinket's own words. | 140-5 |
 
 Claude's readings, for the build. No picture shows them:
 
 | Id | Reading |
 |---|---|
-| spc-6 | The first level that still has a spell to pick opens by itself. When its last spell is picked, it closes and the next one opens. A player can open any level by hand. A character with one spell level has no folds. |
-| spc-7 | With no Gear step nothing can be spent, so the coin line does not say what is left. With no coin, no such tile. |
-| spc-8 | With no trinket, Details has no such page. |
+| scp-6 | The first level that still has a spell to pick opens by itself. When its last spell is picked, it closes and the next one opens. A player can open any level by hand. A character with one spell level has no folds. |
+| scp-7 | With no Gear step nothing can be spent, so the coin line does not say what is left. With no coin, no such tile. |
+| scp-8 | With no trinket, Details has no such page. |
