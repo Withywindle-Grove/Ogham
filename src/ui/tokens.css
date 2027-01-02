@@ -169,6 +169,7 @@
   /* the Magic tab (MGT4, #2131; page 104, approved 2026-12-24): the red of disfavour and of a lost book, an icon or an
      edge and never words; the pale band behind an open book's headings */
   --disfavour: #a81c1c;
+  --favoured: #8a5a0c; /* the gold of favour (#2688): a patron's icon and its chip's edge, never words; darker than a light's glow */
   --open-book-band: #d9e8d3;
   /* the icon on a washed Memorise or Pray tile (#2141; page 104): the wash takes 3:1 from the plain tones */
   --washed-arcane: #1f4f86;
@@ -567,6 +568,7 @@
     --neutral-7: #f1eadc;
     /* the Magic tab (MGT4; page 104): the red of disfavour, and the open book's band */
     --disfavour: #ea5a4c;
+    --favoured: #e6ba66;
     --open-book-band: #2c3a2a;
     /* embers (RC-5; 84-M1d): the cores lighter in dark, the glows the same */
     --ember-arcane: #6fa6e4;
@@ -717,6 +719,7 @@
   --neutral-7: #f1eadc;
   /* the Magic tab (MGT4; page 104): the red of disfavour, and the open book's band */
   --disfavour: #ea5a4c;
+  --favoured: #e6ba66;
   --open-book-band: #2c3a2a;
   /* embers (RC-5; 84-M1d): the cores lighter in dark, the glows the same */
   --ember-arcane: #6fa6e4;

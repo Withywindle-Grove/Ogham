@@ -239,10 +239,14 @@ const listed = (parts: readonly string[]) => (parts.length < 2 ? (parts[0] ?? ''
 /** Words that go on after a comma; an abbreviation at their head ("HP halved") keeps its capitals. */
 const goesOn = (words: string) => words.replace(/^[A-Z](?=[a-z ])/, (first) => first.toLowerCase());
 
-/** "Weary, slow and sore, until a good night’s rest": the end only where the pack says it (#2425). */
+/**
+ * "Weary, slow and sore, until a good night’s rest": the end only where the pack says it (#2425), and not a second time
+ * where the pack marks that its words say it already (#2813).
+ */
 const conditionWords = (c: Condition) => {
   const does = goesOn(plainTrimmed(c.note));
-  return [c.name, c.untilGoodRest ? does.replace(/\.$/, '') : does, c.untilGoodRest ? 'until a good night’s rest' : ''].filter(Boolean).join(', ');
+  const addsEnd = c.untilGoodRest && !(c.notesSayEnd && does);
+  return [c.name, addsEnd ? does.replace(/\.$/, '') : does, addsEnd ? 'until a good night’s rest' : ''].filter(Boolean).join(', ');
 };
 
 /** What a good and a bad night do to this group, in one line each (97-G97, 97-G99). */

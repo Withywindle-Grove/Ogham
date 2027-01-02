@@ -290,6 +290,15 @@ describe('the two result lines (97-G97, 97-G99)', () => {
     expect(badly({ ...lasting, note: null }, { ...weary, name: 'Soaked', note: 'Cold hands.' })).toBe('Weary, until a good night’s rest. Soaked, cold hands.');
   });
 
+  // Purpose (#2813): where the pack marks that its words say the end, they stand whole and the app adds none; with no
+  // words there is nothing that says it, so the app does.
+  it('does not say the end again where the pack marks that its words say it', () => {
+    const marked = { ...weary, untilGoodRest: true as const, notesSayEnd: true as const };
+    const badly = (note: string | null) => nightLines([ash], rule({ conditions: [{ ...marked, note }] })).badly;
+    expect(badly('Slow and sore. It ends after a good night of sleep.')).toBe('Weary, slow and sore. It ends after a good night of sleep.');
+    expect(badly(null)).toBe('Weary, until a good night’s rest.');
+  });
+
   // Purpose (nrs-3): the check is the place's own, said for the whole night; one with no odds to roll has no line.
   it("says the place's check once for the night", () => {
     expect(nightCheckWords({ die: 'd6', on: [1] })).toBe('Roll 1d6 once for the night. On a 1, something comes.');

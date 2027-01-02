@@ -548,15 +548,22 @@ function itemNotes(file) {
   return notes;
 }
 
-/** `conditions[].appliesTo` (G-52): a damaged-item state; `untilGoodRest` (#2425): true or false. */
+/** `conditions[].appliesTo` (G-52): a damaged-item state; `untilGoodRest` (#2425) and `notesSayEnd` (#2813): true or false. */
 function conditionNotes(file) {
   const ends = entriesOf(file, 'conditions')
     .filter((c) => c.untilGoodRest !== undefined && typeof c.untilGoodRest !== 'boolean')
     .map((c) => `conditions: "${label(c)}": untilGoodRest is true or false; it is read as false (no good night ends it).`);
+  const said = entriesOf(file, 'conditions').flatMap((c) => {
+    if (c.notesSayEnd === undefined || c.notesSayEnd === false) return [];
+    const where = `conditions: "${label(c)}": notesSayEnd`;
+    if (c.notesSayEnd !== true) return [`${where} is true or false; it is read as false (the app says the end after the notes).`];
+    if (c.untilGoodRest !== true) return [`${where} does nothing without untilGoodRest: true; no good night ends this condition.`];
+    return isText(c.notes) || isText(c.note) ? [] : [`${where} does nothing without notes: the app says the end itself.`];
+  });
   const applies = entriesOf(file, 'conditions')
     .filter((c) => c.appliesTo !== undefined && !CONDITION_APPLIES_TO.includes(c.appliesTo))
     .map((c) => `conditions: "${label(c)}": appliesTo "${c.appliesTo}" isn't one of ${list(CONDITION_APPLIES_TO)}.`);
-  return [...applies, ...ends];
+  return [...applies, ...ends, ...said];
 }
 
 /** `statBlocks[].variants` and `parts` (G-60, G-59); the old "Sizes" and "Head hp" fields. */

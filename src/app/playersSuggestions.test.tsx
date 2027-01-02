@@ -23,12 +23,14 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import type { CharacterRef } from '../modules/characters/commands.ts';
+import { nextDawnOrDusk } from '../modules/expedition/dawns.ts';
 import { loadGroupPlaces, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
 import { advanceTimeBy, endExpedition, loadScene } from '../modules/expedition/play.ts';
 import { passOnSceneSuggestion, sendSceneSuggestion, type Suggested } from '../modules/expedition/sceneSuggestions.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
+import { loadCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmNoticesProvider, GmNoticeTiles } from './gmNotices.tsx';
 import { GmSuggestions } from './GmSuggestions.tsx';
@@ -37,6 +39,7 @@ import { PlayerViewContext } from './playerView.ts';
 import { ringsOf } from './PlayersMapRings.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
+import { townTime } from './townRestRead.ts';
 import { usePlayersWaysOn, type WaysRead } from './usePlayersWaysOn.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -369,13 +372,30 @@ describe('sending one', () => {
     await waitFor(() => expect(standing()).toMatchObject([{ kind: 'rest', rest_length: 'morning', to_gm: false }]));
   });
 
+  // Purpose (#2431): the Scene counts to the same dawn and dusk as the town, the GM's own hours, also in a setting whose
+  // sun rises and sets at other times.
+  it('counts to the dawn and the dusk that the town has', async () => {
+    const t = await harbour();
+    const campaign = world.tables.campaigns.find((c) => c.id === t.campaign)!;
+    campaign.settings = { ...(campaign.settings as object), dawnAndDusk: { dawn: 7 * 3600, dusk: 21 * 3600 } };
+    Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-tides')!.data as object, { daylight: { sunrise: '05:00', sunset: '16:00' } });
+    const setting = (await loadCampaignSetting(world.db, t.ids.gm, t.campaign))!;
+    const { hours, units } = townTime(setting, campaign.settings as Record<string, unknown>);
+    const now = (await loadScene(world.db, t.campaign))!.clock!.seconds;
+    const turnsTo = (what: 'dawn' | 'dusk') => (nextDawnOrDusk(now, what, hours, units) - now) / units.turn!;
+    open(t, 'kit');
+    expect(rowsOf(await sheet('Wait')).slice(2)).toEqual([`Until dusk – about ${turnsTo('dusk')} turns`, `Until dawn – about ${turnsTo('dawn')} turns`]);
+    expect([hours.dawn, hours.dusk]).toEqual([7 * 3600, 21 * 3600]);
+  });
+
   // Purpose (97-P15): a wait's row sends its length.
   it('sends a wait', async () => {
     const t = await harbour();
     open(t, 'kit');
     const where = await sheet('Wait');
-    expect(rowsOf(where)).toEqual(['A turn', 'An hour – 6 turns', 'Until dusk', 'Until dawn']);
-    fireEvent.click(within(where).getByRole('button', { name: 'Until dusk' }));
+    // The clock is at midnight, and nobody set dawn or dusk: 06:00 and 18:00.
+    expect(rowsOf(where)).toEqual(['A turn', 'An hour – 6 turns', 'Until dusk – about 108 turns', 'Until dawn – about 36 turns']);
+    fireEvent.click(within(where).getByRole('button', { name: /^Until dusk/ }));
     await waitFor(() => expect(standing()).toMatchObject([{ kind: 'wait', wait_for: 'dusk' }]));
   });
 
@@ -712,7 +732,7 @@ describe("Travel's read of the ways (PL9)", () => {
     const nobody = { id: 'user-sam', roles: { 'campaign-1': 'player' } } as unknown as CurrentUser;
     render(
       <ToastHost>
-        <PlayersSuggestions db={{} as Db} user={nobody} campaignId="campaign-1" group={1} people={[]} caller={null} suggestsAs={null} read={read} mode="dungeon" units={{ turn: 600, hour: 3600, day: 86400 }} now={0} sun={null} rests={() => []}>
+        <PlayersSuggestions db={{} as Db} user={nobody} campaignId="campaign-1" group={1} people={[]} caller={null} suggestsAs={null} read={read} mode="dungeon" units={{ turn: 600, hour: 3600, day: 86400 }} now={0} hours={null} rests={() => []}>
           <PlayersSuggestionsContext.Consumer>{(view) => <button type="button" onClick={() => view!.open('travel')}>Open Travel</button>}</PlayersSuggestionsContext.Consumer>
         </PlayersSuggestions>
       </ToastHost>,
