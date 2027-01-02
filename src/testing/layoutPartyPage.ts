@@ -1,5 +1,6 @@
 // Your characters and the Party page on the layout page (#2518), with `?as=player&full=1`, on Tamsin of The Fen Ledger:
 //   &cards=many      more cards: one waiting for the GM, one sent back, one not sent, one archived, one of a very long name;
+//   &cards=figures   a save and the title on her card, as creation saved them at level 1 (#2801);
 //   &cards=none      she is archived, so the list has no character in play;
 //   (any of these)   `__partiesUnread()`: from now on they can't be read; `__charactersUnread()`: nor the characters;
 //   &ownParty=one       Tamsin's own party, of one; &ownParty=ten: of ten, long names among them;
@@ -21,6 +22,13 @@ export function addPartyPage(world: FakeWorld, { campaign, gm, player, character
     add(WORD, 'rejected');
     add('Rush', 'draft');
     add('Old Harrow', 'approved', { status: 'archived', backstory: 'Kept the sluice for twenty winters.' });
+  }
+  if (cards === 'figures') {
+    const figures: Record<string, unknown> = { 'saves.mire': 12, title: 'Lamplighter' };
+    for (const field of world.tables.field_definitions.filter((f) => f.campaign_id === campaign && String(f.fill) in figures)) {
+      field.show_on_card = true;
+      actor(character).fields = { ...(actor(character).fields as Record<string, unknown>), [String(field.key)]: figures[String(field.fill)] };
+    }
   }
   if (cards === 'none') {
     actor(character).status = 'archived';

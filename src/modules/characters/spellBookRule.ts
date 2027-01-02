@@ -11,6 +11,7 @@ import { readTable, type ReadTable } from '../expedition/tables.ts';
 import type { RuleGroup } from '../library/ruleGroups.ts';
 import { groupChoice } from '../library/settingChoices.ts';
 import { ofKindByRef } from '../library/stack.ts';
+import { rollTableIds } from './firstSpells.ts';
 
 export const SPELL_BOOKS_RULE_KEY = 'spell-books';
 
@@ -108,24 +109,31 @@ export function bookCapAt(rule: SpellBookRule, level: number, caster: { readonly
 }
 
 /**
- * A class's data with the number of first spells that the advanced table gives for these scores (#2632): the class's own
- * pick at creation (`firstSpells.choose`), or, for a class that begins to cast later (`fromLevel`), what it learns at that
- * level (its `learnByLevel` row). Only a caster from a spell book, and only where the table says a number: any other class,
- * rule or score leaves the data as it is.
+ * A class's data with the number of first spells that the advanced table gives for these scores (#2632): on the class's
+ * own pick at creation (`firstSpells.choose`), or, for a class that begins to cast later (`fromLevel`), on what it learns
+ * at that level (its `learnByLevel` row). A class with neither has its first spells on the first row that it learns by
+ * (#2811): the option for level-0 spells may let it cast from level 1 and leave its book to a later level. Level-0 spells
+ * are not in the count. Only a caster from a spell book, and only where the table says a number: any other class, one
+ * that rolls its first spells, or another rule or score leaves the data as it is.
  */
 export function withFirstSpells(rule: SpellBookRule, klass: Record<string, unknown>, scores: Readonly<Record<string, number>>): Record<string, unknown> {
   const casting = isRecord(klass.spellcasting) ? klass.spellcasting : null;
   const count = casting?.type === 'book' ? (rowFor(rule, scores)?.first ?? null) : null;
   if (!casting || count === null) return klass;
-  const from = casting.fromLevel;
-  if (typeof from === 'number' && from > 1) {
-    const rows = casting.learnByLevel ?? casting.knownByLevel;
-    const others = (Array.isArray(rows) ? rows : []).filter((r) => !isRecord(r) || r.level !== from);
-    return { ...klass, spellcasting: { ...casting, learnByLevel: [{ level: from, count }, ...others] } };
-  }
   const first = isRecord(casting.firstSpells) ? casting.firstSpells : null;
-  if (!first || typeof first.choose !== 'number' || first.choose <= 0) return klass;
-  return { ...klass, spellcasting: { ...casting, firstSpells: { ...first, choose: count } } };
+  const late = typeof casting.fromLevel === 'number' && casting.fromLevel > 1 ? casting.fromLevel : null;
+  if (late === null && first && typeof first.choose === 'number' && first.choose > 0) return { ...klass, spellcasting: { ...casting, firstSpells: { ...first, choose: count } } };
+  const raw = casting.learnByLevel ?? casting.knownByLevel;
+  const rows: unknown[] = Array.isArray(raw) ? raw : [];
+  const at = late ?? (rollTableIds(first?.rollTable).length > 0 ? null : firstLearnedAt(rows));
+  if (at === null) return klass;
+  return { ...klass, spellcasting: { ...casting, learnByLevel: [{ level: at, count }, ...rows.filter((r) => !isRecord(r) || r.level !== at)] } };
+}
+
+/** The lowest level at which the rows give a spell, from level 2, as the step reads them (`learnRows`, firstSpells.ts); null for none. */
+function firstLearnedAt(rows: readonly unknown[]): number | null {
+  const levels = rows.flatMap((r) => (isRecord(r) && Number.isInteger(r.level) && (r.level as number) >= 2 && Number.isInteger(r.count) && (r.count as number) > 0 ? [r.level as number] : []));
+  return levels.length > 0 ? Math.min(...levels) : null;
 }
 
 /** The table's rows with a range, each read in the named columns (a cell's column found by its label, case aside). */
