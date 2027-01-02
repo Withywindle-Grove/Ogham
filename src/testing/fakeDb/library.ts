@@ -4,12 +4,13 @@
 // src/testing/scenarios/secretPatch.scenario.ts: the stand-in let every player read a patch that named a secret
 // condition, by its id or an old id, and changed no hidden part of it (a symbol), where the real read keeps it the GM's
 // whatever it changes (review of #1062, Important 3). The copies, checked by the function-lineage check (#1546):
-// mirrors: private.patch_hides_target_field from 20261226021528_rules_read_lists_once.sql
+// mirrors: private.patch_hides_target_field from 20270102002130_patches_1788_left_over.sql
 // mirrors: private.replaces_of from 20261213030000_kpg_old_id_blanks.sql
 // mirrors: private.patch_ids from 20261213030000_kpg_old_id_blanks.sql
-// mirrors: private.patch_open_to_me from 20261222121000_fix_1584_log_follows_mask.sql
-// mirrors: private.patch_open_in from 20261226021528_rules_read_lists_once.sql
-// mirrors: private.patch_names_unknown_target from 20261222121000_fix_1584_log_follows_mask.sql
+// mirrors: private.patch_open_to_me from 20270102002130_patches_1788_left_over.sql
+// mirrors: private.patch_open_in from 20270102002130_patches_1788_left_over.sql
+// mirrors: private.patch_names_unknown_target from 20270102002130_patches_1788_left_over.sql
+import { ID } from '../../modules/library/entryId.ts';
 import { patchIds, playerFacingEntry, type PatchTargets } from '../../modules/library/packFile.ts';
 
 type Row = Record<string, unknown>;
@@ -64,6 +65,12 @@ export function replacesOf(tables: Pick<LibraryTables, 'library_entry_secrets'>,
   return Array.isArray(was) ? was.filter((r): r is string => typeof r === 'string').map(trimBlanks).filter((r) => r !== '') : [];
 }
 
+/** An entry's old ids that count as a claim, as private.old_ids_of: strings only, trimmed, and only what is an id. `data`: the part to read. */
+export function oldIdsIn(data: unknown): string[] {
+  const was = data && typeof data === 'object' ? (data as Row).replaces : undefined;
+  return Array.isArray(was) ? was.filter((r): r is string => typeof r === 'string').map(trimBlanks).filter((r) => ID.test(r)) : [];
+}
+
 /**
  * The labels an entry hides one by one (`"fields.<label>"` in gmOnly, G-70; private.one_hidden_labels): only labels its
  * `fields` holds, and none when the whole block is hidden. `hiddenKeys` defaults to the gmOnly list.
@@ -80,8 +87,9 @@ export function oneHiddenLabels(data: Row, hiddenKeys?: string[]): string[] {
  * targets say about who reads it. Items: the fake database lets a member read every item of a pack their campaign
  * uses, so an item counts as readable when a pack attached in a campaign that attaches the patch's pack (one of
  * `counts`) has it. Hidden fields: the keys kept apart (library_entry_secrets) of every entry the patch may match, in
- * the patch's pack and every pack attached alongside it in any campaign. A patch naming, by id, an entry none of those
- * packs has (its id or an old one) is the GM's: nothing is left to say what was secret (review of PR 1629, E1).
+ * the patch's pack and every pack attached alongside it in any campaign. A patch that has nothing left to change in one
+ * of the campaigns that count (#1788: each asked by its own packs) is the GM's: an id that no entry there has, now or as
+ * an old one, or, with no ids, no entry there of its kind and category (#1777).
  */
 function patchTargetsIn(tables: LibraryTables, packId: unknown, counts: (campaignId: unknown) => boolean): StandInPatchTargets {
   const campaigns = tables.campaign_packs.filter((cp) => cp.pack_id === packId).map((cp) => cp.campaign_id);
@@ -111,7 +119,9 @@ function patchTargetsIn(tables: LibraryTables, packId: unknown, counts: (campaig
         if (!match.category) return true;
         const whole = { ...((e.data ?? {}) as Row), ...hiddenOf(e) };
         const byOption = (whole.byOption ?? {}) as Record<string, unknown>;
-        return whole.category === match.category || Object.values(byOption).some((o) => (o as Row | null)?.category === match.category);
+        // Trimmed as the app reads an entry's category (…_fix_1267_patch_trim.sql).
+        const isIt = (category: unknown) => typeof category === 'string' && trimBlanks(category) === match.category;
+        return isIt(whole.category) || Object.values(byOption).some((o) => isIt((o as Row | null)?.category));
       });
   return {
     itemReadable: (id) => counted.length > 0 && counted.every((campaignId) => hasItem(campaignId, id)),
@@ -122,8 +132,12 @@ function patchTargetsIn(tables: LibraryTables, packId: unknown, counts: (campaig
           const labels = oneHiddenLabels(hiddenOf(e));
           return labels.length > 0 ? [...Object.keys(hiddenOf(e)).filter((k) => k !== 'fields'), ...labels.map((l) => `fields.${l}`)] : Object.keys(hiddenOf(e));
         }),
-    namesUnknownTarget: ({ kind, ids }) =>
-      ids.some((id) => !tables.library_entries.some((e) => e.kind === kind && alongside.has(e.pack_id) && (e.pack_entry_id === id || replacesOf(tables, e).includes(id)))),
+    namesUnknownTarget: ({ kind, category, ids }) =>
+      (counted.length > 0 ? counted : [null]).some((campaignId) => {
+        const here = new Set([packId, ...tables.campaign_packs.filter((cp) => cp.campaign_id === campaignId).map((cp) => cp.pack_id)]);
+        const has = (id: string) => tables.library_entries.some((e) => e.kind === kind && here.has(e.pack_id) && (e.pack_entry_id === id || replacesOf(tables, e).includes(id)));
+        return ids.length > 0 ? ids.some((id) => !has(id)) : !matched({ kind, category, ids }).some((e) => here.has(e.pack_id));
+      }),
     // Like private.patch_hides_target_field since …_kpg_review_secret_fixes.sql (review of PR 1062, Important 3; newest in
     // …_kpg_old_id_whole_entry.sql): a patch whose ids reach a secret condition (one whose whole gmOnly list is not
     // empty), by its id or an old id, carries that condition's id, so it is the GM's whatever it changes.

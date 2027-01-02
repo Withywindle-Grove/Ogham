@@ -8,6 +8,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { expectTab, openTab } from './playerTabs.ts';
 import { departStart, openDepart } from './depart.ts';
+import { endSheet } from './endExpedition.ts';
 import { stepTile } from './gmTiles.ts';
 
 interface Budget {
@@ -114,8 +115,8 @@ for (const size of [
       journey.expectWithin({ taps: 1, screens: 0 });
     });
 
-    test('2. Turn, nothing due (GM): 2 taps the first time, then 1, 0 screen changes', async ({ page }) => {
-      // Move on, Next turn (97-G25, #1669); the small tiles stay open, so each turn after it is one tap. (The fallback
+    test('2. Turn, nothing due (GM): 1 tap each time, 0 screen changes', async ({ page }) => {
+      // Next turn is a tile of the bottom row (#2357), so the first turn is one tap as each after it. (The fallback
       // Dungeon mode has no checks, so nothing falls due.)
       await gmScene(page, true);
       await openDepart(page);
@@ -123,10 +124,9 @@ for (const size of [
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
-      await journey.tap(page.getByRole('button', { name: 'Move on' }));
       await journey.tap(page.getByRole('button', { name: 'Next turn' }));
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
-      journey.expectWithin({ taps: 2, screens: 0 });
+      journey.expectWithin({ taps: 1, screens: 0 });
       const next = new Journey(page);
       await next.start();
       await next.tap(page.getByRole('button', { name: 'Next turn' }));
@@ -229,23 +229,26 @@ for (const size of [
       // M8b, with Handouts (D26): Send → Send.
     });
 
-    test('10. End the expedition with a full rest (GM): 3 taps, 0 screen changes', async ({ page }) => {
-      // ⋯ → End expedition (summary with Undo, no confirm) → Full rest (ruled 2026-10-29, D22). No dungeon-exit
-      // rule here, so no escape rolls (they arrive in M5 step 12).
-      await gmScene(page, true);
-      await openDepart(page);
-      await departStart(page);
-      await (await stepTile(page)).click();
-      await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
+    test('10. End the expedition with a full rest, away from a town (GM): 5 taps, 0 screen changes', async ({ page }) => {
+      // ⋯ → End expedition → its pop-up opens with the nearest settlement outside the dungeon picked (#2496; the drawing
+      // `near-and-tree`): End at Mossford (summary with Undo, no confirm), 3 taps for the end → Notices, where the card
+      // waits at a place (#1334) → Full rest (ruled 2026-10-29, D22). In a town: ⋯, End expedition, Notices, Full rest.
+      // The invented world has a dungeon and a settlement in one Area. No dungeon-exit rule here, so no escape rolls
+      // (they arrive in M5 step 12).
+      await page.goto('/layout.html?as=gm&town=town&places=end');
+      await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
+      await expect(page.getByRole('heading', { name: 'The Drowned Chapel' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: 'Time options' }));
       await journey.tap(page.getByRole('button', { name: 'End expedition' }));
+      await journey.tap(endSheet(page).getByRole('button', { name: 'End at Mossford' }));
+      await journey.tap(page.getByRole('button', { name: /^Notices, \d+ waiting$/ }));
       // The card's line, not the toast's "Expedition ended. Took 10 minutes." (S19).
       await expect(page.getByText('Took 10 minutes.', { exact: true })).toBeVisible();
       await journey.tap(page.getByRole('button', { name: 'Full rest' }));
       await expect(page.getByText('Rest and day abilities are back.')).toBeVisible();
-      journey.expectWithin({ taps: 3, screens: 0 });
+      journey.expectWithin({ taps: 5, screens: 0 });
     });
 
     // M5 step 11, places per group (plain tests, not numbered journeys). The GM and the player can't share one page's
@@ -253,11 +256,11 @@ for (const size of [
     // with no "+ Piece" to add one), and the player's side on a seeded expedition whose place is already shown.
     test('Places: the GM starts at a typed place, with no + Piece (375 px phone, tablet)', async ({ page }) => {
       await gmScene(page, true);
-      // Through the picker (pull request 2): Where opens it; Other… takes a typed name.
+      // Through the picker (pull request 2): Where opens it; New place takes a typed name.
       await openDepart(page);
       // The sheet's own Where: a new campaign's first card (#2381) has one too, behind it.
       await page.getByRole('dialog').getByRole('button', { name: /^Where: / }).click();
-      await page.getByRole('button', { name: /^Other: / }).click();
+      await page.getByRole('button', { name: 'New place' }).click();
       await page.getByRole('textbox', { name: "A place that isn't listed" }).fill('The Moth Gallery');
       await page.getByRole('button', { name: 'Set place' }).click();
       await departStart(page);

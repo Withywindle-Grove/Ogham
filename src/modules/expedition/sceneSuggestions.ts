@@ -1,6 +1,6 @@
 // A player's suggestion of a Rest, a Wait or a way on (M8 part 2 of the Scene build, #1661; docs/specs/scene-build.md,
 // SB16). Data and logic only: the tiles and the GM's line come with their own ticket. It goes to the caller, or straight
-// to the GM when the caller sends it or the group has none; the caller may pass one on. It never changes the game, and
+// to the GM when the caller sends it or the group has none (in a town there is none, #2255); the caller may pass one on. It never changes the game, and
 // nobody accepts one. The database decides who it goes to, who reads it (its writer, the caller and the GM) and when it
 // ends, and works out a path's feet; it never says why in words that would tell of a wall, a door or a way kept hidden.
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
@@ -11,7 +11,7 @@ import type { CharacterRef } from '../characters/commands.ts';
 import { pathAskOf, readPathAsk, type PathAsk } from '../requests/moveOnAsk.ts';
 import { isPlayerOf, playersOwnLine } from './playerMarks.ts';
 
-/** The rest that is due (one turn), or until morning. */
+/** The rest that is due (one turn), or a sleep. */
 export type RestLength = 'due' | 'morning';
 export type WaitFor = 'turn' | 'hour' | 'dusk' | 'dawn';
 
@@ -21,12 +21,14 @@ export interface SuggestedWay {
   by: string;
 }
 
-/** What a player suggests. To travel: a way, a path walked on a level's map, or a path to a way (a stair is a way). */
+/** What a player suggests. To travel: a way, a path walked on a level's map, a path to a way (a stair is a way), or a place (#2255). */
 export type Suggested =
   | { kind: 'rest'; rest: RestLength }
   | { kind: 'wait'; wait: WaitFor }
   | { kind: 'travel'; way: SuggestedWay; path?: PathAsk }
-  | { kind: 'travel'; way?: undefined; path: PathAsk };
+  | { kind: 'travel'; way?: undefined; path: PathAsk }
+  /** A place their group knows, by its row's id (`loadPlacesToSuggest`, exploration.ts). It never holds a way of exploring. */
+  | { kind: 'travel'; place: string; way?: undefined; path?: undefined };
 
 /** One suggestion that stands, as its reader has it. */
 export interface SceneSuggestion {
@@ -49,17 +51,19 @@ export interface SceneSuggestion {
   way: SuggestedWay | null;
   /** With the feet the database worked out. */
   path: (PathAsk & { feet: number }) | null;
+  /** The place to go to, by the name its reader knows it by (#2255); left out for every other suggestion. */
+  place?: { id: string; name: string };
 }
 
 export type SceneSuggestionRef = Pick<SceneSuggestion, 'id' | 'campaignId' | 'mine'>;
 
-const REST_WORDS: Record<RestLength, string> = { due: 'a rest', morning: 'resting until morning' };
+const REST_WORDS: Record<RestLength, string> = { due: 'a rest', morning: 'sleeping' };
 const WAIT_WORDS: Record<WaitFor, string> = { turn: 'waiting a turn', hour: 'waiting an hour', dusk: 'waiting until dusk', dawn: 'waiting until dawn' };
 
 /** The send's line. A new suggestion ends the player's last in the same request, so the one made is looked for. */
 const sentLine: LogSentence = (entry, words) => {
   const made = entry.events.find((e) => e.targetTable === 'scene_suggestions' && e.before === null)?.after;
-  const what = REST_WORDS[made?.rest_length as RestLength] ?? WAIT_WORDS[made?.wait_for as WaitFor] ?? 'a way on';
+  const what = REST_WORDS[made?.rest_length as RestLength] ?? WAIT_WORDS[made?.wait_for as WaitFor] ?? (made?.place_id ? 'where to go next' : 'a way on');
   return playersOwnLine(() => `suggested ${what}`)(entry, words);
 };
 /** An Undo's line, of any of the three; null for every other, as each command's is asked about them all. */
@@ -80,6 +84,7 @@ export const playsAs = (user: CurrentUser, campaignId: string, as: CharacterRef 
 /** What the database reads of a suggestion: its fields and nothing else. */
 const sentOf = (what: Suggested): Json => {
   if (what.kind !== 'travel') return what.kind === 'rest' ? { kind: 'rest', rest: what.rest } : { kind: 'wait', wait: what.wait };
+  if ('place' in what) return { kind: 'travel', place: what.place };
   return { kind: 'travel', ...(what.way ? { way: what.way.routeId, by: what.way.by } : {}), ...(what.path ? pathAskOf(what.path) : {}) };
 };
 
@@ -157,5 +162,6 @@ export async function loadSceneSuggestions(db: Db, campaignId: string): Promise<
     wait: row.wait_for as WaitFor | null,
     way: (row.route_id as string | null) ? { routeId: row.route_id, by: row.way_by } : null,
     path: readPathAsk({ grid: row.grid_id, path: row.path, doors: row.doors, feet: row.feet }),
+    ...((row.place_id as string | null) ? { place: { id: row.place_id, name: row.place_name } } : {}),
   }));
 }

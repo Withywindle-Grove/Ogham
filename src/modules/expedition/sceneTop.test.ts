@@ -9,19 +9,14 @@ import {
   noneCheckFact,
   dateWords,
   departAreaName,
-  departAreaOf,
-  departLocationGroups,
-  departOpenGroup,
   departModeOf,
   partOfDayFact,
   partOfDayWords,
+  playersTopFacts,
   showsDowntimeTop,
   showsTownTop,
   TOWN_STEP_LABEL,
   lightFact,
-  lightTileOf,
-  unlitWhy,
-  NO_LIGHT_WORDS,
   lightLeftWords,
   lightRuleLines,
   lightSheetLines,
@@ -111,11 +106,26 @@ describe('the date line (S1, frame TB)', () => {
 describe('the facts (S4)', () => {
   // Purpose: the weather fact is due while today's weather is to roll, says it when it is in, and is absent without a weather rule.
   it('follows the weather', () => {
-    expect(weatherFact({ kind: 'due', table: 'Marsh weather, spring' })).toMatchObject({ value: 'To roll', sub: 'Marsh weather, spring.', state: 'due' });
+    expect(weatherFact({ kind: 'due', table: 'Marsh weather, spring', die: '2d6' })).toMatchObject({ value: 'Roll for weather', sub: 'Marsh weather, spring.', state: 'due', die: '2d6' });
     expect(weatherFact({ kind: 'in', result: 'Drizzle', line: 'Wet.' })).toMatchObject({ value: 'Drizzle', sub: 'Wet.', state: 'quiet' });
     expect(weatherFact({ kind: 'none' })).toBeNull();
-    // A session's roll due over the day's weather (SB6; #1677) reads as due.
-    expect(weatherFact({ kind: 'in', again: true, result: 'Drizzle', line: 'Wet.' })).toMatchObject({ value: 'To roll', state: 'due' });
+  });
+
+  // Purpose (#2357; Francis, 28 Dec 2026): a player's top row: outside the weather, with the light beside it while one is
+  // lit; in a dungeon the light alone; outside with no weather to say, a plain Weather stands in its place. With no weather
+  // rules there is no Weather, and with nothing lit nothing stands.
+  it('gives a player the weather outside, and the light in a dungeon or while one is lit', () => {
+    const drizzle = weatherFact({ kind: 'in', result: 'Drizzle' })!;
+    const torch = lightFact({ stepWord: 'turn', groups: [{ group: 1, name: 'Group 1', dark: false, lights: [{ name: 'Ash’s torch', stepsLeft: 4 }] }] })!;
+    const words = (facts: Parameters<typeof playersTopFacts>[0], dungeon: boolean, weatherRules = true) => playersTopFacts(facts, { dungeon, weatherRules }).map((f) => f.value);
+    expect(words([torch, drizzle], false)).toEqual(['Drizzle', 'Ash’s torch']);
+    expect(words([drizzle], false)).toEqual(['Drizzle']);
+    expect(words([drizzle, torch], true)).toEqual(['Ash’s torch']);
+    expect(words([torch], false)).toEqual(['Weather', 'Ash’s torch']);
+    expect(words([], false)).toEqual(['Weather']);
+    expect(words([], true)).toEqual([]);
+    expect(words([torch], false, false)).toEqual(['Ash’s torch']);
+    expect(words([], false, false)).toEqual([]);
   });
 
   // Purpose: the light fact names the light that runs out first and its time; a group in the dark is "No light", dark and with the warning sign.
@@ -239,85 +249,14 @@ describe('the Depart sheet of p2p-5 (plan scene-point-to-point B7; page 24, DP1)
   });
   const isle = place('isle', 'Saltwick Island', 'region', null);
   const harbour = place('harbour', 'The Drowned Harbour', 'area', 'isle');
-  const anchorage = place('anchorage', 'The Anchorage', 'location', 'harbour');
   const jetty = place('jetty', 'The Jetty', 'location', 'harbour', { key: '1' });
   const steps = place('steps', 'The Jetty Steps', 'location', 'jetty');
-  const beach = place('beach', 'The Shingle Beach', 'area', 'isle');
-  const landing = place('landing', 'The Landing', 'location', 'beach');
-  const hex = place('hex-0412', 'Oath Isle', 'location', 'isle', { hex: '0412', key: '0412' });
   const room = place('vault', 'The Vault', 'room', 'harbour');
-  const lone = place('rock', 'The Lone Rock', 'location', null);
 
-  // Purpose: Where? lists only Locations, each under its Area's name, the groups in the tree's order; a Location
-  // inside a Location stays in its Area's group (in the order of places, #821: by number, then by name); an Area, a
-  // Region, a hex or a room is never a row.
-  it('groups Locations under their Area, in the pack tree order', () => {
-    const groups = departLocationGroups([isle, harbour, anchorage, jetty, steps, room, beach, landing, hex]);
-    expect(groups.map((g) => [g.name, g.locations.map((p) => p.name)])).toEqual([
-      ['The Drowned Harbour', ['The Jetty', 'The Anchorage', 'The Jetty Steps']],
-      ['The Shingle Beach', ['The Landing']],
-    ]);
+  // Purpose: a Location inside a Location still names its Area; a room has none to name.
+  it("names a Location's Area, also through a Location that holds it", () => {
     expect(departAreaName([isle, harbour, jetty, steps], steps)).toBe('The Drowned Harbour');
     expect(departAreaName([isle, harbour, room], room)).toBeNull();
-  });
-
-  // Purpose (#821; Francis, 2026-12-22): a group's Locations are by number as numbers (0 before 1, 2 before 10), then the
-  // ones with no map number, by name; a Location inside a numbered Location takes its own number's place.
-  it("orders each group's Locations by map number, those with none last, by name", () => {
-    const shed = place('shed', 'The Shed', 'location', 'harbour', { key: '10' });
-    const wreck = place('wreck', 'The Wreck', 'location', 'harbour', { key: '2' });
-    const zero = place('zero', 'The Breakwater', 'location', 'harbour', { key: '0' });
-    const inner = place('inner', 'The Inner Steps', 'location', 'jetty', { key: '3' });
-    const groups = departLocationGroups([isle, harbour, shed, jetty, inner, wreck, anchorage, steps, zero]);
-    expect(groups.map((g) => g.locations.map((p) => p.name))).toEqual([['The Breakwater', 'The Jetty', 'The Wreck', 'The Inner Steps', 'The Shed', 'The Anchorage', 'The Jetty Steps']]);
-  });
-
-  // Purpose: a Location with no Area above it heads its group with the nearest place above it, else the pack's name;
-  // packs with no Locations give no groups (the sheet then keeps today's picker); a loop in a pack ends the walk.
-  it('falls back to the place above, then the pack, and gives nothing without Locations', () => {
-    const cove = place('cove', 'Smugglers’ Cove', 'location', 'isle');
-    expect(departLocationGroups([isle, cove, lone]).map((g) => [g.name, g.locations.map((p) => p.name)])).toEqual([
-      ['Saltwick Island', ['Smugglers’ Cove']],
-      ['Saltwick Isle', ['The Lone Rock']],
-    ]);
-    expect(departLocationGroups([isle, harbour, room, hex])).toEqual([]);
-    expect(departLocationGroups([])).toEqual([]);
-    const a = place('a', 'Loop A', 'location', 'b');
-    const b = place('b', 'Loop B', 'area', 'a');
-    // The loop's places are no pack's roots, so the walk never reaches them; the rest still lists, and nothing hangs.
-    expect(departLocationGroups([a, b, anchorage]).flatMap((g) => g.locations.map((p) => p.name))).toEqual(['The Anchorage']);
-  });
-
-  // Purpose (sf-2, ⚑ 10): the group that starts open is the Area of the newest place played that a group lists (a
-  // Location's Area, or an Area stood at before p2p-2), skipping a typed place or one no group lists; else the first.
-  it('opens the Area last played, else the first', () => {
-    const all = [isle, harbour, anchorage, jetty, beach, landing, room, lone];
-    const groups = departLocationGroups(all);
-    const visit = (p: PackPlace | null) => ({ pack: p ? { packId: p.packId, entryId: p.entryId, type: p.type, parentId: p.parentId ?? '', key: p.key ?? '' } : null });
-    expect(departOpenGroup(groups, all, [visit(null), visit(room), visit(landing), visit(jetty)])).toBe('pack-isle:beach');
-    expect(departOpenGroup(groups, all, [visit(harbour)])).toBe('pack-isle:harbour');
-    expect(departOpenGroup(groups, all, [visit(lone)])).toBe('pack:pack-isle');
-    expect(departOpenGroup(groups, all, [])).toBe('pack-isle:harbour');
-    expect(departOpenGroup([], all, [visit(jetty)])).toBeNull();
-  });
-
-  // Purpose (the review of #124): reopened with a Location ticked, its Area opens, not the Area last played; a
-  // ticked place no group lists leaves the Area last played open.
-  it("opens the ticked Location's Area first", () => {
-    const all = [isle, harbour, anchorage, jetty, beach, landing, room, lone];
-    const groups = departLocationGroups(all);
-    const visit = (p: PackPlace) => ({ pack: { packId: p.packId, entryId: p.entryId, type: p.type, parentId: p.parentId ?? '', key: p.key ?? '' } });
-    expect(departOpenGroup(groups, all, [visit(jetty)], landing)).toBe('pack-isle:beach');
-    expect(departOpenGroup(groups, all, [visit(landing)], room)).toBe('pack-isle:beach');
-    expect(departOpenGroup(groups, all, [visit(landing)], null)).toBe('pack-isle:beach');
-  });
-
-  // Purpose (sf-2; DP3 B): a row's Area at its right is its Area, else the place above it, else the pack's name.
-  it("names a row's Area, else the place above, else the pack", () => {
-    const all = [isle, harbour, jetty, steps, hex, lone];
-    expect(departAreaOf(all, steps)).toBe('The Drowned Harbour');
-    expect(departAreaOf(all, hex)).toBe('Saltwick Island');
-    expect(departAreaOf(all, lone)).toBe('Saltwick Isle');
   });
 });
 
@@ -381,136 +320,5 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
   it('says when the next rest falls', () => {
     const rule = 'One turn in six.';
     expect(restSheetLines(restFact({ groups: [{ group: 1, name: 'Group 1', open: false, stepsLeft: 4 }], ruleWords: rule, stepWord: 'turn', day: false })!, rule)).toEqual([{ label: 'Next.', words: 'In 4 turns.' }]);
-  });
-});
-
-describe("the GM's Light tile (GP5 #1389; pp93-1, frames 93-21; seam 4)", () => {
-  // Invented lights and lengths (hard rule 2): a reed lamp of 30 turns, a rushlight of 5.
-  const lantern = { name: 'Wren’s reed lamp', light: 'Reed lamp', carrier: 'Wren', stepsLeft: 22, fraction: 22 / 30, typeId: 'reed-lamp' };
-  const torch = { name: 'Ash’s rushlight', light: 'Rushlight', carrier: 'Ash', stepsLeft: 4, fraction: 4 / 5, typeId: 'rushlight' };
-  const lastTorch = { name: 'Moss’s rushlight', light: 'Rushlight', carrier: 'Moss', stepsLeft: 1, fraction: 1 / 5, typeId: 'rushlight' };
-
-  // Purpose: while anyone in the group carries a lit light the tile is lit, its spoken name counts the lights, and the
-  // pop-up lists each light with its carrier, the share of its burn left and its turns left.
-  it('is lit while a light burns, and lists each light', () => {
-    const tile = lightTileOf({ group: 1, name: 'Group 1', dark: false, lights: [lantern, torch] }, 'turn');
-    expect(tile.state).toBe('lit');
-    expect(tile.label).toBe('Light: the party has 2 lit lights. Show them');
-    expect(tile.title).toBe('Lights in the party');
-    expect(tile.rows).toEqual([
-      { name: 'Reed lamp', carrier: 'Wren', fraction: 22 / 30, endless: false, words: '22 turns left', last: false, lit: true },
-      { name: 'Rushlight', carrier: 'Ash', fraction: 4 / 5, endless: false, words: '4 turns left', last: false, lit: true },
-    ]);
-    expect(lightTileOf({ group: 1, name: 'Group 1', dark: false, lights: [torch] }, 'turn').label).toBe('Light: the party has 1 lit light. Show them');
-  });
-
-  // Purpose: a light on its last turn says "Last turn", marked so the GM can warn its carrier; a light that never runs out "burns on".
-  it('marks the last turn, and a light that burns on', () => {
-    const tile = lightTileOf({ group: 1, name: 'Group 1', dark: false, lights: [lastTorch, { ...lantern, stepsLeft: null, fraction: null }] }, 'turn');
-    expect(tile.rows[0]).toMatchObject({ name: 'Rushlight', carrier: 'Moss', words: 'Last turn', last: true });
-    expect(tile.rows[1]).toMatchObject({ name: 'Reed lamp', words: 'burns on', endless: true, last: false });
-  });
-
-  // Purpose: with no light in the group the tile is dark, says so in its spoken name and title, says what it means,
-  // and lists each light that is out or burnt out (an empty ring) so the GM knows why.
-  it('is dark with no light, and says why', () => {
-    const tile = lightTileOf(
-      {
-        group: 1,
-        name: 'Group 1',
-        dark: true,
-        lights: [],
-        unlit: [
-          { light: 'Reed lamp', carrier: 'Wren', why: 'out' },
-          { light: 'Rushlight', carrier: 'Ash', why: 'burnt' },
-          { light: 'Spark of the Fen', carrier: 'Moss', why: 'ended' },
-        ],
-      },
-      'turn',
-    );
-    expect(tile.state).toBe('dark');
-    expect(tile.label).toBe('Light: no light in the party. Show why');
-    expect(tile.title).toBe('No light in the party');
-    expect(tile.rows.map((r) => [r.name, r.carrier, r.words, r.fraction, r.lit])).toEqual([
-      ['Reed lamp', 'Wren', 'out', 0, false],
-      ['Rushlight', 'Ash', 'burnt out', 0, false],
-      ['Spark of the Fen', 'Moss', 'ended', 0, false],
-    ]);
-    expect(tile.dark).toBe(NO_LIGHT_WORDS);
-  });
-
-  // Purpose: a light put out and a burnt-out one after the lit ones, in a group that is still lit; no darkness words while lit.
-  it('lists the lights that are out after the lit ones', () => {
-    const tile = lightTileOf({ group: 1, name: 'Group 1', dark: false, lights: [torch], unlit: [{ light: 'Reed lamp', carrier: 'Wren', why: 'out' }] }, 'turn');
-    expect(tile.state).toBe('lit');
-    expect(tile.rows.map((r) => r.words)).toEqual(['4 turns left', 'out']);
-    expect(tile.dark).toBeNull();
-  });
-
-  // Purpose: the tile reads one group only (a split party: the page's group), so another group's light never lights it.
-  it('reads only the page’s group of a split party', () => {
-    const groups = [
-      { group: 1, name: 'Group 1', dark: false, lights: [torch] },
-      { group: 2, name: 'Group 2', dark: true, lights: [], unlit: [{ light: 'Reed lamp', carrier: 'Wren', why: 'burnt' as const }] },
-    ];
-    const second = lightTileOf(groups.find((g) => g.group === 2)!, 'turn');
-    expect(second.state).toBe('dark');
-    expect(second.rows.map((r) => r.carrier)).toEqual(['Wren']);
-    expect(lightTileOf(groups[0]!, 'turn').rows.map((r) => r.carrier)).toEqual(['Ash']);
-  });
-
-  // Purpose (gpp-18): nothing lit and nobody in the dark (a day mode in daylight) reads as no light in the quiet look,
-  // not the dark one, with no darkness words; the same group in the dark takes the dark look.
-  it('reads no light in daylight in the quiet look, without the darkness words', () => {
-    const tile = lightTileOf({ group: 1, name: 'Group 1', dark: false, lights: [] }, 'day');
-    expect(tile.state).toBe('quiet');
-    expect(tile.label).toBe('Light: no light in the party. Show why');
-    expect(tile.rows).toEqual([]);
-    expect(tile.dark).toBeNull();
-    expect(lightTileOf({ group: 1, name: 'Group 1', dark: true, lights: [] }, 'day').state).toBe('dark');
-  });
-
-  // Purpose: the turns left count in the mode’s own step word ("3 days left", "Last day").
-  it('counts in the mode’s step', () => {
-    const tile = lightTileOf({ group: 1, name: 'Group 1', dark: false, lights: [{ ...torch, stepsLeft: 3 }, { ...lastTorch }] }, 'day');
-    expect(tile.rows.map((r) => r.words)).toEqual(['3 days left', 'Last day']);
-  });
-});
-
-describe('why a light not lit now is listed on the Light tile of the GM (unlitWhy; review of PR 1405, finding 6)', () => {
-  const item = { outAt: null, litAt: null, leftSeconds: null, lineId: 'line-rush', spellId: null };
-
-  // Purpose: a light the database marked burnt out (outAt set) reads "burnt", whatever it kept.
-  it('burnt out when the database marked it', () => {
-    expect(unlitWhy({ ...item, outAt: 3000 })).toBe('burnt');
-  });
-
-  // Purpose: a light whose time ran out before the clock's move reached the database (litAt still set, no outAt) reads "burnt".
-  it('burnt out when it is still marked lit but no longer burns', () => {
-    expect(unlitWhy({ ...item, litAt: 0 })).toBe('burnt');
-  });
-
-  // Purpose: a spell's light (no item line, a spell id) that ran out reads "ended", not burnt out.
-  it('ended for the light of a spell', () => {
-    expect(unlitWhy({ ...item, lineId: null, spellId: 'spell-glimmer', outAt: 3000 })).toBe('ended');
-    expect(unlitWhy({ ...item, lineId: null, spellId: 'spell-glimmer', litAt: 0 })).toBe('ended');
-  });
-
-  // Purpose: a light put out keeps its time left and reads "out".
-  it('out when put out with time kept', () => {
-    expect(unlitWhy({ ...item, leftSeconds: 1800 })).toBe('out');
-  });
-
-  // Purpose: a row never lit (no time kept, never out) is no light to list.
-  it('null for a row never lit', () => {
-    expect(unlitWhy(item)).toBeNull();
-  });
-
-  // Purpose: the order of the rules: burnt out is tried before put out, so a row that says both (burnt marks and time
-  // kept) reads "burnt" where the "out" rule alone would read "out"; likewise a spell's light reads "ended".
-  it('burnt out wins over put out when the row says both', () => {
-    expect(unlitWhy({ ...item, outAt: 3000, leftSeconds: 1800 })).toBe('burnt');
-    expect(unlitWhy({ ...item, litAt: 0, leftSeconds: 1800 })).toBe('burnt');
-    expect(unlitWhy({ ...item, lineId: null, spellId: 'spell-glimmer', outAt: 3000, leftSeconds: 1800 })).toBe('ended');
   });
 });

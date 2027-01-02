@@ -11,9 +11,9 @@ import type { Db } from '../../core/supabase.ts';
 import { undoLatest } from '../../core/undo.ts';
 import { coinsOf } from '../../modules/characters/startingGear.ts';
 import { chargesOf } from '../../modules/inventory/charges.ts';
-import { coinParts, denominationsOf, NO_COIN } from '../../modules/inventory/coinWords.ts';
+import { coinParts, denominationsOf, metalHeld, NO_COIN } from '../../modules/inventory/coinWords.ts';
 import type { CarriedLoad, EncumbranceRules } from '../../modules/inventory/encumbrance.ts';
-import { living, mayChangeCarrier, removeItem, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
+import { living, mayChangeCarrier, takeBackItem, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { countWords } from '../../modules/inventory/packView.ts';
 import { coinKey } from '../../modules/inventory/purse.ts';
 import { nextTreasureSwitch, setCarryingTreasure } from '../../modules/inventory/treasureSwitch.ts';
@@ -152,6 +152,7 @@ export function PackTopRow({
   // The largest coin first (the spec); a coin that the setting does not list comes last.
   const largest = coinsOf(setting.rulesSets).map((c) => c.key);
   const [most, ...rest] = coinParts([...denominations].sort((a, b) => largest.indexOf(a.key) - largest.indexOf(b.key)), coins);
+  const metal = metalHeld(denominations, coins);
   const purse = (own || gmsPurse) && coins !== null && (denominations.length > 0 || most !== undefined);
   const stash = pack.carriers.find((c) => c.locationId !== null);
   const close = () => setSheet(null);
@@ -182,7 +183,7 @@ export function PackTopRow({
 
   /** A new thing's way back (#2229): an add that made a line has no Undo in the log, so the line is taken away again. */
   const takeBack = async (added: InventoryLine) => {
-    const gone = await runCommand(registry, db, user, removeItem, { line: { id: added.id, carrier: mine, version: added.version }, qty: added.qty, of: added.qty });
+    const gone = await runCommand(registry, db, user, takeBackItem, { line: { id: added.id, carrier: mine, version: added.version }, qty: added.qty, of: added.qty });
     left.readAgain();
     onChanged?.();
     if (!gone.ok) show({ text: gone.message, error: true });
@@ -203,7 +204,7 @@ export function PackTopRow({
         <RaisedTiles columns={count}>
           {purse && (
             <RaisedTile
-              tone="group-gold"
+              tone={metal ? `coin-${metal}` : 'muted'}
               icon={<Icon name="two-coins" />}
               word={<ValueReturn at={coinTap.returnedAt}>{most ?? NO_COIN}</ValueReturn>}
               line={
@@ -219,14 +220,14 @@ export function PackTopRow({
               onClick={() => setSheet('purse')}
             />
           )}
-          {stash && <RaisedTile tone="group-red" icon={<Icon name="open-chest" />} word="Stash" name="Party Stash" onClick={onStash} />}
-          <RaisedTile tone="group-blue" icon={<Icon name="open-book-full" />} word="Equipment" open={equipment} onClick={() => setEquipment(!equipment)} />
+          {stash && <RaisedTile tone="goods" icon={<Icon name="open-chest" />} word="Stash" name="Party Stash" onClick={onStash} />}
+          <RaisedTile tone="rules" icon={<Icon name="open-book-full" />} word="Equipment" open={equipment} onClick={() => setEquipment(!equipment)} />
           {!phone && addTile}
         </RaisedTiles>
         {equipment && (
           <OpenTiles label="Equipment" columns={2}>
-            <RaisedTile icon={<Icon name="scroll-unfurled" />} word="Rules" onClick={() => setSheet('rules')} />
-            <RaisedTile icon={<Icon name="spell-book" />} word="Lists" onClick={() => setSheet('lists')} />
+            <RaisedTile icon={<Icon name="scroll-unfurled" />} tone="rules" word="Rules" onClick={() => setSheet('rules')} />
+            <RaisedTile icon={<Icon name="spell-book" />} tone="rules" word="Lists" onClick={() => setSheet('lists')} />
           </OpenTiles>
         )}
         {phone && addTile}

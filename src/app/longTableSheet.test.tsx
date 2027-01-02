@@ -84,7 +84,7 @@ describe('the typed roll', () => {
     expect(typedRow(fours, '37').row).toBe(9);
     render(<OneTableSheet table={fours} picked={undefined} onPick={onPick} onClose={() => {}} />);
     await show(user, '37');
-    expect(picks().map((p) => p.textContent)).toEqual(['37 to 40 Omen 10']);
+    expect(picks().map((p) => p.textContent)).toEqual(['37–40 Omen 10']);
     await user.click(picks()[0]!);
     // The tap marks it; Take it takes it (cs-15).
     expect(onPick).not.toHaveBeenCalled();
@@ -113,7 +113,7 @@ describe('the typed roll', () => {
     render(<OneTableSheet table={trinkets} picked={undefined} onPick={() => {}} onClose={() => {}} />);
     expect(bar()).toBeNull();
     await show(user, '7');
-    expect(picks().map((p) => p.textContent)).toEqual(['7 to 8 Reed 4']);
+    expect(picks().map((p) => p.textContent)).toEqual(['7–8 Reed 4']);
   });
 
   it('a table with no die has no box', () => {
@@ -323,7 +323,7 @@ describe('a short trinket table and a roll at a level (cts-8, "Yes, same format"
     expect(screen.queryByRole('textbox', { name: 'Or type your own' })).toBeNull();
     expect(screen.getByText('Roll d12, then mark your row.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Take it' }));
-    // Said from Take it (92-8); its pop-up takes the next tap, so it is closed first.
+    // Said from Take it (92-8); Escape closes its pop-up.
     expect(await tipSays('Mark a row first.')).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
     await closeTip(user);

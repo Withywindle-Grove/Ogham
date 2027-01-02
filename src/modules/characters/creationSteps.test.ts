@@ -14,6 +14,7 @@ import {
   bankOf,
   canLower,
   canRaise,
+  keptByClass,
   keptLine,
   classFit,
   classHeadings,
@@ -23,6 +24,7 @@ import {
   raceHeadings,
   requirementFit,
   scoresProblem,
+  secondClassLine,
   specialApprovalOf,
   tileChange,
   tradedScores,
@@ -208,6 +210,41 @@ describe('fit lines (cr-10), continued', () => {
     expect(specialApprovalOf('class', witch, fit)).toEqual({ step: 'class', entryId: 'reed-witch', name: 'Reed Witch', requirement: "Reed Witch as bog folk needs the GM's leave" });
   });
 
+  // Purpose (#2678, lrs-4, lrs-5): the book's word stands first, on a line of its own; the class is picked with no
+  // approval, the cap stays, and both entries say the word beside the cap.
+  it('a rare pair shows the book’s word first and asks no approval', () => {
+    const rare = { ...bogFolk, data: { ...bogFolk.data, classMaxLevels: { 'reed-witch': { maxLevel: 5, word: 'Rare' } } } };
+    const fit = classFit(witch, rare, null, { LORE: 12 }, rules, label);
+    expect(fit.parts[0]).toEqual({ text: 'Rare', word: true });
+    expect(fit.parts.filter((p) => p.word)).toHaveLength(1);
+    expect(fit.parts.some((p) => p.warn)).toBe(false);
+    expect(fit.problem).toBeNull();
+    expect(fit.parts.map((p) => p.text).join('')).toContain('to level 5 as Bog folk');
+    const chips = raceHeadings(rare, { LORE: 12 }, label, (id) => (id === 'reed-witch' ? 'Reed Witch' : undefined)).find((h) => h.label === 'Open classes');
+    expect(chips?.chips?.map((c) => c.name)).toEqual(['Reed Witch (to 5, rare)']);
+    expect(JSON.stringify(classHeadings(witch, rare, { LORE: 12 }, rules, label, [rare], 'Kindred'))).toContain('bog folk 5 (rare)');
+  });
+
+  // Purpose (#2664): an unmet requirement and its warning are two sentences in the entry; a met one reads as before.
+  it('an entry’s requirement ends before the warning starts', () => {
+    const said = (scores: Record<string, number>) => classHeadings(stalker, bogFolk, scores, rules, label, [bogFolk], 'Kindred').find((h) => h.label === 'Requirement')?.text;
+    expect(said({ NIM: 8 })).toMatch(/you have 8\. Needs the GM's special approval$/);
+    expect(said({ NIM: 12 })).not.toMatch(/\. /);
+    const kin = { ...stoneKin, data: { ...stoneKin.data, requirements: { GRT: 9 } } };
+    expect(raceHeadings(kin, { GRT: 5 }, label, () => undefined).find((h) => h.label === 'Requirement')?.text).toMatch(/you have 5\. Needs the GM's special approval$/);
+  });
+
+  // Purpose (#2679, lrs-7): a kindred of two classes says so in the pack's own word; else the optional rule says it to
+  // everybody; with neither there is no line.
+  it('says that a second class is kept by hand, only where the pack has one', () => {
+    const two = { ...bogFolk, data: { ...bogFolk.data, twoClasses: true } };
+    expect(secondClassLine(two, 'Kindred', true)).toBe('This kindred has two classes. Pick one here. Keep the second by hand, in Notes.');
+    expect(secondClassLine(two, 'Race', false)).toMatch(/^This race has two classes\./);
+    expect(secondClassLine(bogFolk, 'Kindred', true)).toBe('You may have more than one class. Pick one here. Keep the others by hand, in Notes.');
+    expect(secondClassLine(bogFolk, 'Kindred', false)).toBeNull();
+    expect(secondClassLine(null, 'Kindred', false)).toBeNull();
+  });
+
   it('a class the method leaves out is still picked with the GM’s special approval (ruled 2026-11-02)', () => {
     const method = methodsToPick(creationMethods(pack.options.map((o) => ({ data: o, packEntryId: o.id })), () => undefined)).find((m) => m.id === 'calling-only')!;
     expect(whyNotOpen(witch, method, null)).toBe('Not with Calling as kindred');
@@ -221,6 +258,13 @@ describe('fit lines (cr-10), continued', () => {
     const method = methodsToPick(creationMethods(pack.options.map((o) => ({ data: o, packEntryId: o.id })), () => undefined)).find((m) => m.id === 'calling-only')!;
     const parts = classFit(witch, null, method, { LORE: 12 }, rules, label).parts;
     expect(parts.at(-2)?.text).not.toBe(', ');
+  });
+
+  // Purpose (#2396): the line after the warning starts with its own words ("MUS 8"), not with a comma.
+  it('no comma starts the line after the special-approval warning', () => {
+    const short = entry({ id: 'fen-cook', name: 'Fen cook', primeRequisites: ['MUS'], requirements: { MUS: 9 } });
+    const parts = classFit(short, null, null, { MUS: 8 }, rules, label).parts;
+    expect(parts.map((p) => p.text).slice(2, 4)).toEqual(["Needs the GM's special approval", 'MUS 8']);
   });
 
   // Purpose (F49, dec-1c): a class only the method closes says the method's reason on the review and the GM's card,
@@ -245,9 +289,12 @@ describe('fit lines (cr-10), continued', () => {
     expect(fit.parts.some((p) => p.strong && p.text === '8')).toBe(true);
   });
 
-  it('Next on a pick step: nothing picked (with or without Decide later); an unmet pick goes on, flagged (ruled 2026-11-02)', () => {
-    expect(pickProblem('race', null, true)).toBe('Pick a race, or Decide later');
-    expect(pickProblem('class', null, false)).toBe('Pick a class first.');
+  // Purpose (crs-13): the line names the step by its own title, the pack's word, with the right article.
+  it('Next on a pick step: nothing picked (with or without Decide later), in the step’s own word; an unmet pick goes on, flagged (ruled 2026-11-02)', () => {
+    expect(pickProblem('Race', null, true)).toBe('Pick a race, or Decide later');
+    expect(pickProblem('Class', null, false)).toBe('Pick a class first.');
+    expect(pickProblem('Kindred', null, false)).toBe('Pick a kindred first.');
+    expect(pickProblem('Ancestry', null, false)).toBe('Pick an ancestry first.');
     expect(pickProblem('race', { fit: requirementFit(stoneKin, { GRT: 8 }, label) }, false)).toBeNull();
     expect(specialApprovalOf('race', stoneKin, requirementFit(stoneKin, { GRT: 8 }, label))).toEqual({ step: 'race', entryId: 'stone-kin', name: 'Stone kin', requirement: 'Stone kin needs GRT 9, you have 8' });
     expect(specialApprovalOf('race', bogFolk, requirementFit(bogFolk, { NIM: 9 }, label))).toBeNull();
@@ -339,9 +386,21 @@ describe('the ability adjustment (cr-11)', () => {
     const named = { ...rule, lowerable: ['WIT', 'LORE'] };
     const t = tradeableScores(named, keys, warden, label);
     expect(t.kept).toEqual(['NIM', 'GRT', 'CHARM']);
-    expect(keptLine(t.kept, label)).toBe('NIM, GRT and CHARM stay as rolled in these rules');
-    expect(keptLine(['GRT'], label)).toBe('GRT stays as rolled in these rules');
+    expect(keptLine(t.kept, label)).toBe('NIM, GRT and CHARM stay as rolled in these rules, so they aren’t shown here');
+    expect(keptLine(['GRT'], label)).toBe('GRT stays as rolled in these rules, so it isn’t shown here');
     expect(keptLine([], label)).toBe('');
+  });
+
+  // Purpose (#2500): of the kept scores, the ones this class alone may not lower are told apart from the ones the
+  // setting's list leaves out for everyone.
+  it("tells a class's own kept scores from the ones no class may lower", () => {
+    const keys = Object.keys(base);
+    const own = { ...rule, classExceptions: [{ classId: 'lantern-warden', cannotLower: ['GRT', 'NIM'] }] };
+    const kept = (r: typeof rule, klass: typeof warden) => keptByClass(r, tradeableScores(r, keys, klass, label).kept, klass);
+    expect(kept(own, warden)).toEqual(['NIM', 'GRT']);
+    expect(kept(own, witch)).toEqual([]);
+    expect(kept({ ...own, lowerable: ['WIT', 'LORE', 'GRT'] }, warden)).toEqual(['GRT']);
+    expect(kept({ ...own, lowerable: ['WIT', 'LORE'] }, warden)).toEqual([]);
   });
 
   it('the step exists only with the rule as data, a raisable prime and a lowerable score above the floor', () => {

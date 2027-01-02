@@ -9,7 +9,8 @@
 //   * one tap sets the way and closes the pop-up, with no toast; the page's own tiles follow it at once;
 //   * the pack's own way ends the GM's choice; the way it already is writes nothing; Undo in the log puts it back;
 //   * in a split party it is the place of the group shown;
-//   * with no expedition under way, no place yet, or the way not read, the tap says why.
+//   * with no expedition under way, no place yet, or the way not read, the tap says why;
+//   * the switch Outdoors (#2432) stands under the ways where the campaign has weather rules, and marks the place.
 // And the day's budget where the GM chose Dungeon: the weather does not count (`travelAsExplored`).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -58,8 +59,8 @@ const PLACES = {
   marsh: { id: 'reed-bank', name: 'Reed bank', type: 'location', exploration: 'waterborne' },
 };
 
-/** The table, its setting stepped by turns, and two places the pack marks: a Dungeon and a Waterborne one. */
-function table(split = false): StepTable {
+/** The table, its setting stepped by turns and with weather for travel by the day, and two places the pack marks: a Dungeon and a Waterborne one. */
+function table(split = false, weather = true): StepTable {
   const t = stepTable(world, { split });
   world.tables.packs.push({ id: 'pack-fen', owner_user_id: t.gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: t.campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
@@ -70,7 +71,7 @@ function table(split = false): StepTable {
     exploration: {
       modes: [
         { id: 'delve', name: 'Delving', forArea: 'dungeon', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], movement: { kind: 'perStep', formula: 'speed', unit: 'ft' } },
-        { id: 'trek', name: 'Trekking', step: { value: 1, unit: 'day' }, procedure: [], checks: [] },
+        { id: 'trek', name: 'Trekking', step: { value: 1, unit: 'day' }, procedure: weather ? [{ id: 'sky', name: 'Sky', kind: 'roll', icon: 'weather' }] : [], checks: [] },
       ],
     },
   });
@@ -121,17 +122,18 @@ async function waysAt(user: User, way: string, name?: string) {
   });
   return ways;
 }
-const turnTiles = () => screen.queryByRole('group', { name: 'The turn' });
+/** Whether the page's top tiles are a dungeon's: Encounter with no Weather beside it (SB6). */
+const dungeonTiles = () => screen.queryByRole('button', { name: 'Encounter' }) !== null && screen.queryByRole('button', { name: 'Weather' }) === null;
 
 describe('the Exploration row (#1680)', () => {
   // Purpose (scn-12; 97-G46, 97-G47): the row stands where the pack marks the way; its pop-up has the four choices, the
-  // pack's chosen; one tap on another sets it, closes the pop-up and says nothing else, and the dungeon's tiles leave the
-  // page. The pack's own way then ends the choice, and the tiles are back.
+  // pack's chosen; one tap on another sets it, closes the pop-up and says nothing else, and the page's tiles follow
+  // (Weather, which a dungeon has not). The pack's own way then ends the choice, and the dungeon's tiles are back.
   it('sets another way than the pack’s in one tap, and the pack’s own way ends it', async () => {
     const t = table();
     await setOut(t, { 1: 'hall' });
     const user = await openScene();
-    await waitFor(() => expect(turnTiles()).not.toBeNull());
+    await waitFor(() => expect(dungeonTiles()).toBe(true));
     // The way as it is stands beside the row, the menu's last.
     const last = await row(user);
     expect(last.textContent).toMatch(/^Exploration\s*Dungeon$/);
@@ -141,13 +143,13 @@ describe('the Exploration row (#1680)', () => {
     expect(within(ways.getByRole('group', { name: 'Way of exploring' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dungeon', 'Point to point', 'Wilderness', 'Waterborne']);
     await user.click(ways.getByRole('button', { name: 'Wilderness' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() => expect(turnTiles()).toBeNull());
+    await waitFor(() => expect(dungeonTiles()).toBe(false));
     expect(choices()).toEqual(['wilderness']);
     expect(document.querySelector('.toast')).toBeNull();
 
     ways = await waysAt(user, 'Wilderness');
     await user.click(ways.getByRole('button', { name: 'Dungeon' }));
-    await waitFor(() => expect(turnTiles()).not.toBeNull());
+    await waitFor(() => expect(dungeonTiles()).toBe(true));
     expect(choices()).toEqual([null]);
   });
 
@@ -242,13 +244,13 @@ describe('the Exploration row (#1680)', () => {
     await setOut(t, { 1: 'hall' });
     const user = await openScene();
     await user.click((await waysAt(user, 'Dungeon')).getByRole('button', { name: 'Waterborne' }));
-    await waitFor(() => expect(turnTiles()).toBeNull());
+    await waitFor(() => expect(dungeonTiles()).toBe(false));
     await user.click(screen.getByRole('button', { name: 'Menu' }));
     await user.click(await screen.findByRole('button', { name: 'Log' }));
     const log = within(await screen.findByRole('dialog', { name: 'Log' }));
     await user.click(await log.findByRole('button', { name: /^You set the way of exploring .*Waterborne/ }));
     await user.click(await log.findByRole('button', { name: /^Undo: You set the way of exploring/ }));
-    await waitFor(() => expect(turnTiles()).not.toBeNull());
+    await waitFor(() => expect(dungeonTiles()).toBe(true));
   });
 
   // Purpose (SB2, "A split party shows one group"): the way is the shown group's place's; the other group's stays. The
@@ -300,6 +302,107 @@ describe('the Exploration row (#1680)', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Open' }));
     expect(await screen.findByRole('dialog', { name: NO_WAY_YET.notRead.title })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Wilderness' })).toBeNull();
+  });
+});
+
+describe('the switch Outdoors in the Exploration pop-up (#2432)', () => {
+  /** The table whose rules have a weather table. */
+  function weatherTable(split = false): StepTable {
+    const t = table(split);
+    const rules = world.tables.library_entries.find((e) => e.pack_entry_id === 'fen-rules')!.data as Record<string, unknown>;
+    rules.weather = { tables: { any: 'fen-sky' } };
+    world.tables.library_entries.push({ id: 'entry-fen-sky', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'fen-sky', name: 'Fen sky', data: { id: 'fen-sky', name: 'Fen sky', die: 'd6', rows: [{ min: 1, max: 6, result: 'Drizzle' }] } });
+    return t;
+  }
+  const marks = () => world.tables.exploration_choices.map((c) => c.outdoors ?? null);
+  const sky = () => screen.getByRole('switch', { name: 'Outdoors' });
+  const isOn = () => sky().getAttribute('aria-checked') === 'true';
+  const weatherTile = () => within(screen.getByRole('group', { name: 'The party now' })).queryByRole('button', { name: /weather/i });
+
+  // Purpose (tsr-24; drawing B, Francis 2026-12-29): in a dungeon it is off; a tap turns it on at once, the pop-up stays,
+  // the page's Weather tile comes behind it and the place stays a Dungeon. A second tap ends the mark, so the pack decides
+  // again, and the tile goes. No toast.
+  it('marks a dungeon place outdoors and back, with the pop-up open and the Weather tile following', async () => {
+    const t = weatherTable();
+    await setOut(t, { 1: 'hall' });
+    const user = await openScene();
+    await waysAt(user, 'Dungeon');
+    expect([isOn(), weatherTile()]).toEqual([false, null]);
+    await user.click(sky());
+    expect(isOn()).toBe(true);
+    await waitFor(() => expect(weatherTile()).not.toBeNull());
+    expect([marks(), choices(), isOn()]).toEqual([[true], [null], true]);
+    expect(chosen(within(screen.getByRole('dialog', { name: 'Exploration' })))).toEqual(['Dungeon']);
+
+    await user.click(sky());
+    expect(isOn()).toBe(false);
+    await waitFor(() => expect(weatherTile()).toBeNull());
+    expect([marks(), isOn()]).toEqual([[null], false]);
+    expect(document.querySelector('.toast')).toBeNull();
+  });
+
+  // Purpose (#2432; Francis, 2026-12-28, "only for campaigns which have weather rules"): with no weather rules the pop-up
+  // has the ways alone.
+  it('is not there in a campaign with no weather rules', async () => {
+    const t = table(false, false);
+    await setOut(t, { 1: 'hall' });
+    const user = await openScene();
+    await waysAt(user, 'Dungeon');
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  // Purpose: it starts as the place is now, so a place on the water, and one the pack marks outdoors, starts on; off is a
+  // mark indoors, and the log's Undo puts it back.
+  it.each([['on the water', 'marsh', 'Waterborne'], ['marked outdoors by the pack', 'hall', 'Dungeon']] as const)('starts on at a place %s, and its mark is undone from the log', async (_where, place, way) => {
+    const t = weatherTable();
+    const hall = world.tables.library_entries.find((e) => e.pack_entry_id === PLACES.hall.id)!;
+    hall.data = { ...PLACES.hall, outdoors: true };
+    await setOut(t, { 1: place });
+    const user = await openScene();
+    await waysAt(user, way);
+    await waitFor(() => expect(isOn()).toBe(true));
+    await user.click(sky());
+    await waitFor(() => expect(weatherTile()).toBeNull());
+    expect([marks(), isOn()]).toEqual([[false], false]);
+    expect((await undoNewestFromLog(world, t.user, t.campaign, 'exploration.outdoors')).ok).toBe(true);
+    await waitFor(() => expect(isOn()).toBe(true));
+  });
+
+  // Purpose: a tap while the last one is still being saved says so and sends nothing; a refusal turns the switch back and
+  // says why, at the switch; the Exploration pop-up is still there.
+  it('says so while it saves, and turns back and says why when the mark is refused', async () => {
+    const t = weatherTable();
+    await setOut(t, { 1: 'hall' });
+    const user = await openScene();
+    await waysAt(user, 'Dungeon');
+    const real = world.db.rpc.bind(world.db);
+    let answer: (value: unknown) => void = () => undefined;
+    const sent = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    const rpc = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => (name === 'mark_outdoors' ? sent() : real(name as never, args))) as never);
+    await user.click(sky());
+    expect(isOn()).toBe(true);
+    await user.click(sky());
+    await screen.findByText('Still saving…');
+    expect([sent.mock.calls.length, isOn()]).toEqual([1, true]);
+    answer({ data: null, error: { message: 'The harbour gave no answer.', code: 'XX000' } });
+    await screen.findByText('The harbour gave no answer.');
+    expect([isOn(), marks()]).toEqual([false, []]);
+    expect(screen.getByRole('dialog', { name: 'Exploration' })).toBeTruthy();
+    rpc.mockRestore();
+  });
+
+  // Purpose: in a split party it is the place of the group shown; the other group's place stays as it was.
+  it('marks the shown group’s place alone in a split party', async () => {
+    const t = weatherTable(true);
+    await setOut(t, { 1: 'hall', 2: 'marsh' });
+    const user = await openScene();
+    await user.click(await screen.findByRole('button', { name: /^Group 2/ }));
+    await waysAt(user, 'Waterborne', 'Exploration, Group 2');
+    expect(isOn()).toBe(true);
+    await user.click(sky());
+    await waitFor(() => expect(marks()).toEqual([false]));
+    const marsh = world.tables.group_places.find((g) => g.group_number === 2 && !g.moved_on)!.place_id;
+    expect(world.tables.exploration_choices.map((c) => c.place_id)).toEqual([marsh]);
   });
 });
 

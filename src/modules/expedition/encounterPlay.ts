@@ -11,6 +11,7 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { CheckLine } from './card.ts';
 import { ENCOUNTER_STEP_COMMANDS } from './encounterSteps.ts';
+import { allRows } from '../library/allRows.ts';
 import { toCheckResult, type CheckResult } from './reminderPlay.ts';
 import { encounterKey, type EncounterChange } from './encounterTaps.ts';
 import { MOST_MET } from './placeCreatures.ts';
@@ -71,6 +72,8 @@ export interface WaitingEncounter {
   pieces?: MeetPiece[];
   /** The group that meets them in a split party, for a place's card; null otherwise. */
   groupNumber?: number | null;
+  /** The characters that the GM picked for it (#2278, a fight in a town): it waits until the GM ends it, whatever the expedition. Null or left out: its group is in it. */
+  who?: readonly string[] | null;
   watch: string | null;
   state: 'waiting' | 'started' | 'dismissed';
   createdAt: string;
@@ -105,6 +108,7 @@ export function toWaitingEncounter(row: Record<string, unknown>): WaitingEncount
     placeId: typeof row.place_id === 'string' ? row.place_id : null,
     pieces: Array.isArray(row.pieces) ? (row.pieces.filter(isRecord) as MeetPiece[]) : [],
     groupNumber: typeof row.group_number === 'number' ? row.group_number : null,
+    ...(Array.isArray(row.who) ? { who: row.who.map(String) } : {}),
     watch: typeof row.watch === 'string' && row.watch.trim() ? row.watch : null,
     state: row.state === 'started' ? 'started' : row.state === 'dismissed' ? 'dismissed' : 'waiting',
     createdAt: String(row.created_at ?? ''),
@@ -242,6 +246,9 @@ const cardChange = (kind: string, input: { campaignId: string; encounter: Waitin
   return { campaignId: input.campaignId, kind, values: [encounterKey(input.encounter.id)], payload };
 };
 
+/** The characters picked for an encounter (#2278); left out where nobody picks: then its group is in it. */
+const pickedFor = (who: readonly string[] | null | undefined) => (who ? { who: [...who] } : {});
+
 /** A hit of an encounter check queues its card (one per hit). Logged Verbose (the hit is the Simple line); Undo takes the card away. */
 export const queueEncounter = defineCommand({
   name: 'encounter.queue',
@@ -249,10 +256,34 @@ export const queueEncounter = defineCommand({
   // Undo marks the waiting encounter it made undone (M5b step 2); the database lists it in public.undoable_makings.
   undo: ['making'],
   log: 'verbose',
-  target: (input: { campaignId: string; result: CheckResult }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; result: CheckResult; who?: readonly string[] | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  run: (db, _user, input) => rpcRow(db.rpc('queue_encounter', { result: input.result.id })),
+  run: (db, _user, input) => rpcRow(db.rpc('queue_encounter', { result: input.result.id, ...pickedFor(input.who) })),
 });
+
+/** A table's row by what a check's result keeps of it: the table's id and the row's numbers. */
+export interface ResolvedRow {
+  tableId: string | null;
+  roll: string;
+}
+
+/** Reads the rows whose encounter is resolved, their tables by the pack's ids; null when they couldn't be read. */
+export type ResolvedLoad = () => Promise<readonly ResolvedRow[] | null>;
+
+/**
+ * The table rows whose encounter the GM ended with Resolve encounter, which that end stands for (#2368; F24): the hits,
+ * not undone, of the cards that `startEncounter` closed; its Undo opens the card again. A row read by hand made no
+ * encounter, so it is not among them. The GM's alone (row-level security); null when either read failed.
+ */
+export async function loadResolvedRows(db: Db, campaignId: string): Promise<ResolvedRow[] | null> {
+  const [cards, hits] = await Promise.all([
+    allRows((from, to) => db.from('waiting_encounters').select('id, check_result_id').eq('campaign_id', campaignId).eq('state', 'started').eq('undone', false).order('id').range(from, to)),
+    allRows((from, to) => db.from('check_results').select('id, table_id, roll').eq('campaign_id', campaignId).eq('outcome', 'hit').eq('undone', false).order('id').range(from, to)),
+  ]);
+  if (!cards || !hits) return null;
+  const ended = new Set(cards.map((card) => card.check_result_id));
+  return hits.flatMap((hit) => (hit.roll && ended.has(hit.id) ? [{ tableId: hit.table_id, roll: hit.roll }] : []));
+}
 
 /** Whether an encounter was ended (`startEncounter`) and that stands; null when it couldn't be read. */
 export async function encounterHasEnded(db: Db, id: string): Promise<boolean | null> {
@@ -294,8 +325,8 @@ export const setEncounterWatch = defineCommand({
 
 /**
  * A waiting encounter made at a place (EN2, enc-19): for the pieces picked there (one, or all of them), with no check
- * behind it. In a split party `group` is the group that meets them. Logged Verbose, the GM's line (SB-5); Undo takes
- * the card away.
+ * behind it. In a split party `group` is the group that meets them; `who`: those the GM picked in a town (#2278). Logged
+ * Verbose, the GM's line (SB-5); Undo takes the card away.
  */
 export const meetEncounter = defineCommand({
   name: 'encounter.meet',
@@ -303,9 +334,9 @@ export const meetEncounter = defineCommand({
   // Undo marks the card made at a place undone, never removed (EN2); the database lists it in public.undoable_makings.
   undo: ['making'],
   log: 'verbose',
-  target: (input: { campaignId: string; placeId: string; pieces: readonly MeetPiece[]; group?: number | null }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; placeId: string; pieces: readonly MeetPiece[]; group?: number | null; who?: readonly string[] | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  run: (db, _user, input) => rpcRow(db.rpc('meet_encounter', { place: input.placeId, pieces: input.pieces as unknown as Json, party_group: input.group ?? undefined })),
+  run: (db, _user, input) => rpcRow(db.rpc('meet_encounter', { place: input.placeId, pieces: input.pieces as unknown as Json, party_group: input.group ?? undefined, ...pickedFor(input.who) })),
 });
 
 export const ENCOUNTER_COMMANDS = [queueEncounter, startEncounter, dismissEncounter, setEncounterWatch, meetEncounter, ...ENCOUNTER_STEP_COMMANDS] as const;

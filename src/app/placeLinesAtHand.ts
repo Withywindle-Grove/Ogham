@@ -11,21 +11,35 @@ import { rangeOf, weaponModesOf, type WeaponRange } from '../modules/inventory/w
 import { categoryWord, rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
 import { isItemFace } from '../modules/library/itemFace.ts';
 import { magicBonus } from '../modules/library/itemFields.ts';
-import { entryByRef, ofKindByRef, withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
+import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
+import { panelNamed } from '../modules/library/gearRules.ts';
+import { entryByRef, ofKindByRef, rulePanelsInPlay, withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
 import { startsUnidentified } from '../modules/characters/play.ts';
-import type { SourceTitles } from '../modules/library/sourceTitles.ts';
+import { tablesOf } from '../modules/expedition/placeRules.ts';
+import { packAndPage, type SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { BookDetail } from './BookDetail.tsx';
 import { loadCampaignPacksAndEntries, useRulesEpoch } from './campaignSetting.ts';
-import { useLogUserId, useLogVersion } from './campaignLog.tsx';
+import { useLogUserId, useLogVersion, useReaderIsGm } from './campaignLog.tsx';
+import { sectionWords } from './sectionWords.ts';
 
 /** A pack entry and the pack's own ways of laying it out, as the campaign's setting rules hold them. */
 export interface AtHandRead {
   packs: readonly { packId: string; formatVersion?: number; shortName?: string; refId?: string | null; statBlockLayout?: StatBlockLayout | null; sourceTitles?: SourceTitles }[];
   /** From the setting in play (a rules set switched off is marked `optionOff`), else as `withRulesSetsInForce` leaves them. */
-  entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown>; optionOff?: string; face?: true }[];
+  entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown>; /** Its library entry, which a send names. */ entryId?: string; optionOff?: string; offLabel?: string; face?: true }[];
   /** Every pack's own copy, where `entries` holds only the stack's winners: a ref that names its pack is found here. */
   ownEntries?: AtHandRead['entries'];
+  /** What a link to a rule is found in and drawn from (`rulePanelsInPlay`), one an option switches off marked: asked for at the first such link. Without it, `ownEntries` or `entries`. */
+  rulePanels?: () => AtHandRead['entries'];
+  /** The reader is the campaign's GM; left out, a rule the pack keeps for the GM is not there (`ruleDetail`, hard rule 5). */
+  gm?: boolean;
+}
+
+/** A campaign's packs and entries as read from the device's kept copy, for the readers here; `gm`: the reader is its GM. */
+export function atHandOf({ packs, entries }: { packs: CampaignPack[]; entries: CampaignEntry[] }, gm: boolean): AtHandRead {
+  let panels: AtHandRead['entries'] | null = null;
+  return { packs, gm, entries: withRulesSetsInForce(packs, entries), rulePanels: () => (panels ??= rulePanelsInPlay(packs, entries)) };
 }
 /** The place's own pack entry: null for a place the GM made by hand. */
 export interface AtHandPlace {
@@ -158,19 +172,39 @@ export function bookReader(read: AtHandRead, first: string | null) {
 
 /**
  * The book entry a link mark names (pw-5, the Link in text), as the detail pop-up shows it: a creature, a named
- * character or a thing, found in the pack the link names (`home`, the text's own pack, for a link with no pack); null
- * for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a rule…). Null too for an item
+ * character, a thing or a rule (#2373), found in the pack the link names (`home`, the text's own pack, for a link with
+ * no pack); null for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a spell…). A
+ * rule is the reference panel of that id, on a rules set or of its own; a panel the pack keeps for the GM is
+ * null unless the reader is the GM (`read.gm`), so a player's link to it is words, and says nothing of what it names. Null too for an item
  * this person's read sends as its face (unidentified or cursed; hard rule 5): the link's words name what the face hides,
  * so opening it would tell them which thing they hold.
  */
-export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead): BookDetail | null {
-  const pack = link.packId || home;
+export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead, links: LinkDetails = (inner, from) => linkDetail(inner, from, read)): BookDetail | null {
+  // A link names a pack by the id its file gives it; a read's packs have their row's.
+  const named = link.packId && (read.packs.find((p) => p.packId === link.packId) ?? read.packs.find((p) => p.refId === link.packId))?.packId;
+  const pack = named || link.packId || home;
   if (!pack || !link.id) return null;
+  if (link.kind === 'rule') return ruleDetail(link.id, pack, read, links);
   const { byRef, lineOf } = bookReader(read, pack);
   const ref = `${link.kind}/${link.id}`;
   const found = byRef(ref);
   if (found?.packId !== pack || isItemFace(found)) return null;
   return lineOf(ref)?.detail ?? null;
+}
+
+/** A rule's page for the pop-up: its panel's words whole, as Reference reads them, and its book and page (#2373). */
+function ruleDetail(id: string, packId: string, read: AtHandRead, links: LinkDetails): BookDetail | null {
+  const entries = read.rulePanels?.() ?? read.ownEntries ?? read.entries;
+  const section = panelNamed(entries.filter((e) => e.packId === packId), id);
+  if (!section || (section.gmOnly && !read.gm)) return null;
+  const { blocks, source } = sectionWords(section);
+  const pack = read.packs.find((p) => p.packId === packId);
+  return {
+    name: section.title,
+    shown: layOutStatBlock({ name: section.title }, null, () => undefined),
+    source: source ? packAndPage(pack?.shortName ?? '', source, pack?.sourceTitles) : null,
+    page: { blocks, packId, off: section.off === true, tableOf: tablesOf(entries, packId), links },
+  };
 }
 
 /** The book entry a link names, found in the link's pack, else `home` (the text's own pack); null when there is none. */
@@ -182,42 +216,45 @@ export type LinkDetails = (link: LinkMark, home: string | null) => BookDetail | 
  */
 export function linkDetailsOf(read: AtHandRead): LinkDetails {
   const kept = new Map<string, BookDetail | null>();
-  return (link, home) => {
+  const details: LinkDetails = (link, home) => {
     const key = `${link.packId || home || ''}\u0000${link.kind}/${link.id}`;
-    if (!kept.has(key)) kept.set(key, linkDetail(link, home, read));
+    if (!kept.has(key)) kept.set(key, linkDetail(link, home, read, details));
     return kept.get(key) ?? null;
   };
+  return details;
 }
 
 /**
  * What a box of the book's words opens, read on this device from the campaign's entries (the kept copy, so offline too), with
  * the reader of a link's book entry (`linkDetail`). Read again only when the campaign's rules or packs change (the rules
  * epoch): a line of the log about anything else leaves the same object, so the book is not worked out again (#2299).
- * Null while the first read runs or when it fails: a tap then says so, and the next line of the log reads again.
+ * Null while the first read runs or when it fails: a tap then says so, and the next line of the log reads again, or
+ * a change of `again`.
  */
-export function useCardLines(db: Db, campaignId: string): { linkDetail: LinkDetails; read: AtHandRead } | null {
+export function useCardLines(db: Db, campaignId: string, again = false): { linkDetail: LinkDetails; read: AtHandRead } | null {
   const userId = useLogUserId();
   const version = useLogVersion();
   const epoch = useRulesEpoch(campaignId);
+  const gm = useReaderIsGm(campaignId);
   const [read, setRead] = useState<AtHandRead | null>(null);
   // What the list in hand was read for: only a read that worked is written here, so a failed one is tried again.
   const inHand = useRef<string | null>(null);
   useEffect(() => {
-    const readFor = JSON.stringify([userId, campaignId, epoch]);
+    const readFor = JSON.stringify([userId, campaignId, epoch, gm]);
     if (inHand.current === readFor) return;
     let live = true;
     void loadCampaignPacksAndEntries(db, userId, campaignId).then(
       (rows) => {
         if (!live || !rows) return;
         inHand.current = readFor;
-        setRead({ packs: rows.packs, entries: withRulesSetsInForce(rows.packs, rows.entries) });
+        setRead(atHandOf(rows, gm));
       },
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [db, userId, campaignId, version, epoch]);
+  }, [db, userId, campaignId, version, epoch, gm, again]);
   // The same read serves the Link in text's pop-ups (pw-5): no second load, and each entry built once per read.
   const details = useMemo(() => (read ? linkDetailsOf(read) : null), [read]);
   // `read` too: who the party can meet there is read from the same entries (EN5, placeMeet.ts).

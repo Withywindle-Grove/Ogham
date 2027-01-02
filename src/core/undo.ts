@@ -34,12 +34,12 @@ export const mayUndo = (type: string, events: readonly { before: unknown; after:
 export const undoOffered = (actorUserId: string | null, viewer: { gm: boolean; userId: string }) =>
   actorUserId !== null && (viewer.gm || actorUserId === viewer.userId);
 
-/** A join's change (Q2): an add's or a move's raise of a same-name stack's count. `kinds`: the undo lists (the split's). */
+/** A join's change (Q2): an add's, a purchase's (#2259) or a move's raise of a same-name stack's count. `kinds`: the undo lists (the split's). */
 export function isJoin(type: string, event: { before: unknown; after: unknown }, kinds: UndoKinds): boolean {
   const count = (row: unknown) => (row && typeof row === 'object' && typeof (row as { qty?: unknown }).qty === 'number' ? (row as { qty: number }).qty : null);
   const was = count(event.before);
   const now = count(event.after);
-  return (type === 'inventory.add' || type === kinds.split) && was !== null && now !== null && now > was;
+  return (type === 'inventory.add' || type === 'shop.buy' || type === kinds.split) && was !== null && now !== null && now > was;
 }
 
 /** The one row a change is on (commands.ts, where a command answers it). */

@@ -12,7 +12,7 @@
 //          day's leagues ("Entering <place> · N more tomorrow"); a player's Force march (its rest due in camp's Sleep
 //          step, SC-4-3 A); camp, then Next day's night check a hit → Which watch? → Encounter waiting (SC-5-1 B);
 //   day 3: the arrival paid first, the forced march's rest applied, the Lost card's Found the way, End expedition
-//          (the campaign stays in Adventure, dt-2), then Start downtime and End downtime (checks 45 and 51, M5b step 6a).
+//          (the campaign stays in Adventure, dt-2), and in a town no downtime is offered (checks 45 and 51; #2276).
 import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import { encounterSheet, nextStep } from '../testing/nextStep.ts';
@@ -27,6 +27,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { LogView } from './LogView.tsx';
 import { startExpedition, timeOption } from '../testing/depart.ts';
+import { endAtSettlement } from '../testing/endExpedition.ts';
 import { undoClockInLog } from '../testing/stepScene.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -121,12 +122,13 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(travelRow()).toMatchObject({ day: 0, total: 12, spent: 0, forced: 0, pace: 'foot' }));
-  expect(await (await travelCard()).findByRole('button', { name: /^Leagues 12 of 12/ })).toBeTruthy();
+  expect(await (await travelCard()).findByRole('button', { name: /^12 of 12 leagues left/ })).toBeTruthy();
 
   // 18. Sam sees the weather due and enters it; everyone sees the card.
   user = await open(sam, false);
   const due = within(await screen.findByRole('region', { name: /weather/i }));
-  await user.type(due.getByLabelText('Roll d6 for the weather'), '5');
+  await user.clear(due.getByLabelText('Roll 1d6 for the weather, starts at the average'));
+  await user.type(due.getByLabelText('Roll 1d6 for the weather'), '5');
   await user.click(due.getByRole('button', { name: 'Enter roll' }));
   await screen.findAllByText("Today's weather: Clear");
   expect(live(world.tables.weather_rolls)).toHaveLength(1);
@@ -162,7 +164,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await user.click(move.getByRole('button', { name: 'Move' }));
   await toast(/^Moved into Heron Rise, 1 / );
   await waitFor(() => expect(travelRow()).toMatchObject({ spent: 1, terrain_id: 'sedge', route_id: 'causeway' }));
-  expect(await (await travelCard()).findByRole('button', { name: /^Leagues 11 of 12/ })).toBeTruthy();
+  expect(await (await travelCard()).findByRole('button', { name: /^11 of 12 leagues left/ })).toBeTruthy();
   expect(actions('travel.move')).toBe(2);
   // The log: the day's start and the move. (Gate findings, not asserted: the undone move reads "undid a change to
   // something", and the count reads "1 points".)
@@ -190,9 +192,9 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   const bundles = world.tables.inventory_lines.find((l) => l.name === 'Reed bundle')!;
   expect(bundles).toMatchObject({ actor_id: reed });
   card = await travelCard();
-  expect(await card.findByRole('button', { name: /^Leagues 9 of 12/ })).toBeTruthy();
-  // What we know (gate run 22): the place the GM named isn't shown yet, so nothing is shared.
-  expect(await screen.findByRole('button', { name: 'What we know: Nothing shared yet' })).toBeTruthy();
+  expect(await card.findByRole('button', { name: /^9 of 12 leagues left/ })).toBeTruthy();
+  // The players' Scene has no What we know (#2452).
+  expect(screen.queryByRole('button', { name: /^What we know/ })).toBeNull();
 
   // 24. The GM makes camp from the time strip's ⋯; on the players' screens the Camp card takes the buttons' place.
   user = await open(gm, true);
@@ -452,19 +454,17 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
 
   // 40. End expedition: the summary; the waiting encounter no longer shows.
   await user.click((await timeMenu()).getByRole('button', { name: 'End expedition' }));
+  await endAtSettlement(user);
   expect(await screen.findByText('Expedition ended')).toBeTruthy();
   expect(world.tables.expeditions[0]!.ended_at).toBe(clock());
   expect(screen.queryByRole('region', { name: /^Encounter waiting/ })).toBeNull();
   // 45 (M5b step 6a, dt-2): the campaign stays in Adventure, no expedition running.
   expect(world.tables.campaigns[0]!.mode).toBe('adventure');
 
-  // 51. Start downtime: a full rest, then Downtime; End downtime: back to Adventure.
-  await user.click((await timeMenu()).getByRole('button', { name: /Start downtime/ }));
-  expect(await screen.findByText('Downtime began')).toBeTruthy();
-  await waitFor(() => expect(world.tables.campaigns[0]!.mode).toBe('downtime'));
-  await user.click((await timeMenu()).getByRole('button', { name: /End downtime/ }));
-  // No toast: the band is back to adventure time (92-7; #1342).
-  await waitFor(() => expect(world.tables.campaigns[0]!.mode).toBe('adventure'));
+  // 51: in a town the menu offers no downtime (#2276; r72). Start and End downtime: timeInTown.test.tsx.
+  const menu = await timeMenu();
+  expect(menu.getByRole('button', { name: 'End session' })).toBeTruthy();
+  expect(menu.queryByRole('button', { name: /downtime/ })).toBeNull();
 }, 120000);
 
 // Purpose (gate walk, the night encounter, 2026-11-10): while the party travels, an encounter check by terrain
@@ -721,5 +721,5 @@ it("after Next day tapped away from Scene, a player's travel card shows the new 
   // Sam's Scene: the record is on the clock's day, and the card says the new day's points.
   await open(sam, false);
   expect(row()).toMatchObject({ day: 1, total: 12, spent: 0 });
-  expect(await (await travelCard()).findByRole('button', { name: /^Leagues 12 of 12/ })).toBeTruthy();
+  expect(await (await travelCard()).findByRole('button', { name: /^12 of 12 leagues left/ })).toBeTruthy();
 }, 60000);

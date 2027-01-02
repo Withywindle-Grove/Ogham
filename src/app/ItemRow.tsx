@@ -19,11 +19,12 @@ import { checkEquip, type EquipCheck } from './EquipWarning.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { LightPopupRows, type AtHandFact, type LightRefill } from './AtHandSheets.tsx';
-import { atHandAction, countWords, isContainer, isWeapon, markerOf, shownName, stackable, typeHidden, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
+import { atHandAction, countWords, isContainer, isWeapon, isWeaponByKind, markerOf, shownName, stackable, typeHidden, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
 import { usedWords } from '../core/useWords.ts';
 import { undoLatest } from '../core/undo.ts';
 import { keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { useToast } from '../ui/ToastHost.tsx';
+import type { LightRule } from '../modules/library/lightRule.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -35,7 +36,7 @@ import { usePlayerView } from './playerView.ts';
 import type { ThingRules } from './thingRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useRevealGlow, withRevealGlow } from './revealGlow.ts';
-import { rollWords, WeaponTile } from './WeaponInHand.tsx';
+import { QuietLine, rollFace, WeaponTile } from './WeaponInHand.tsx';
 import { HandRow, type HandRowAct } from '../ui/HandRow.tsx';
 import { ThingRow } from '../ui/ThingRow.tsx';
 import { bagIcon, itemKindIcon } from './itemKindIcon.ts';
@@ -60,6 +61,8 @@ export interface PlaceRow {
   /** The setting's conditions for things, for its pop-up (#1877), with what holds their tables and links. */
   thingRules: ThingRules;
   setting: Pick<CampaignSetting, 'all'>;
+  /** This campaign can have a town (`mayHaveTowns`): its pop-up asks what a service answered on it. */
+  towns?: boolean;
   /** Keeps the pop-up on the line a command answered: a part marked off its stack, or the stack a mended thing joined. */
   follow: (lineId: string) => void;
   /**
@@ -97,6 +100,8 @@ export function ItemRow({
   gmFacts = [],
   categorySingular,
   rulesSets = [],
+  acStyle = null,
+  lightRule = null,
   packShortName,
   sourceTitles = {},
   problem,
@@ -195,6 +200,10 @@ export function ItemRow({
   categorySingular?: string;
   /** The setting's rules sets, lowest first: the item's pop-up reads its qualities' words from them (FX2-8). */
   rulesSets?: readonly Record<string, unknown>[];
+  /** The campaign's choice of armour class style (#2036). */
+  acStyle?: string | null;
+  /** The book's words on the light this thing is (#2463). */
+  lightRule?: LightRule | null;
   /** The short name of the setting rules it came from, for the page reference. */
   packShortName: string | null;
   /** That pack's book titles by code (07 meta.sourceTitles): the page reference names the book, never its code. */
@@ -301,7 +310,7 @@ export function ItemRow({
   async function wieldIt(close = false) {
     if (held) return;
     const button = tappedButton();
-    const cantWield = () => blocked.explain(`Can't wield ${withThe(line.name)}`, blockedEquip ?? offReason ?? '');
+    const cantWield = () => blocked.explain(`Can't ${isWeaponByKind(line) ? 'wield' : 'hold'} ${withThe(line.name)}`, blockedEquip ?? offReason ?? '');
     // An item that is off keeps its own pop-up and line.
     if (offReason) return cantWield();
     if (!carrier.actorId) return blockedEquip ? cantWield() : undefined;
@@ -379,8 +388,8 @@ export function ItemRow({
     if (verb) return act(verb, () => void spendOne(verb, line, line.qty - 1, close));
     // On the Pack tab the place In hand does this (100-P5).
     if (placeRow) return null;
-    // A torch that can't be lit now (another light burns) is still a weapon to take in hand (99-P2).
-    return wield || (kind === 'light' && !inHand && isWeapon(line)) ? act('Wield', () => void wieldIt(close)) : null;
+    // A torch that can't be lit now (another light burns) can still be taken in hand (99-P2); gear says Hold (#2579).
+    return wield || (kind === 'light' && !inHand && isWeapon(line)) ? act(isWeaponByKind(line) ? 'Wield' : 'Hold', () => void wieldIt(close)) : null;
   };
   /** The one pop-up of a thing (`ItemPopUp`), on the new Player tab: what this row knows of it. */
   const pagePart = (): ItemPopUpPart => {
@@ -398,11 +407,11 @@ export function ItemRow({
     // On the Pack tab a stack's count is its − and +, where the reader may change it (100-P8).
     const counts = placeRow && stackable(line) ? !may : verb || (charged && stackable(line));
     const said = [lightFacts[0]?.value, chargeText, counts ? `${line.qty} left` : '', drawn].filter(Boolean).join(', ');
-    const icon = placeRow && isContainer(line) ? bagIcon(line) : inHand ? 'broadsword' : kindIcon;
+    const icon = placeRow && isContainer(line) ? bagIcon(line) : inHand && isWeaponByKind(line) ? 'broadsword' : kindIcon;
     return {
       icon,
       inHand,
-      ...(placeRow ? { look: icon === 'crystal-wand' ? ('spell' as const) : asWeapon ? ('weapon' as const) : ('item' as const) } : {}),
+      ...(placeRow ? { look: icon === 'crystal-wand' ? ('spell' as const) : isWeaponByKind(line) ? ('weapon' as const) : ('item' as const) } : inHand && !isWeaponByKind(line) ? { look: 'item' as const } : {}),
       left: said && (
         <>
           {chargeMarks && <Embers left={chargeMarks.left} spent={chargeMarks.spent} kind="plain" />}
@@ -428,6 +437,7 @@ export function ItemRow({
           }
         : null,
       rows: first && <RowList label="Item actions">{first}</RowList>,
+      rule: lightRule,
     };
   };
   const itemSheet = open && (
@@ -453,6 +463,7 @@ export function ItemRow({
           gmFacts={gmFacts}
           categorySingular={categorySingular}
           rulesSets={rulesSets}
+          acStyle={acStyle}
           packShortName={packShortName}
           sourceTitles={sourceTitles}
           problem={problem}
@@ -509,13 +520,14 @@ export function ItemRow({
   );
   // What a choice or a rule changes on it, always said; then what it is for now.
   const changed = [off ?? '', ...(weaponRolls.length > 0 ? patchLines : []), modeWords, castingNote ?? '', ruleNote ?? '', ...weaponNotes, waiting ? 'Waiting for the GM' : ''];
-  const words = [inHand ? '' : rollWords(weaponRolls), verb || (charged && stackable(line)) ? `${line.qty} left` : '', chargeText, ...changed].filter(Boolean).join(', ');
+  const faces = inHand ? [] : weaponRolls.map(rollFace);
+  const words = [verb || (charged && stackable(line)) ? `${line.qty} left` : '', chargeText, ...changed].filter(Boolean);
   return (
     <li className={withRevealGlow('player-left__item', told)}>
       {inHand ? (
-        <WeaponTile name={face} rolls={weaponRolls} line={[problem ? 'Not allowed' : '', words].filter(Boolean).join(', ')} onOpen={onToggle} />
+        <WeaponTile name={face} icon={isWeaponByKind(line) ? 'broadsword' : kindIcon} rolls={weaponRolls} line={[problem ? 'Not allowed' : '', ...words].filter(Boolean).join(', ')} onOpen={onToggle} />
       ) : (
-        <HandRow icon={itemKindIcon(line, { rules, typeHidden: typeHidden(line, gmHere) })} name={face} warning={problem ? 'Not allowed' : null} line={words || wornText(line)} act={own} onOpen={onToggle} />
+        <HandRow icon={itemKindIcon(line, { rules, typeHidden: typeHidden(line, gmHere) })} name={face} warning={problem ? 'Not allowed' : null} line={faces.length > 0 || words.length > 0 ? <QuietLine faces={faces} words={words} /> : wornText(line)} act={own} onOpen={onToggle} />
       )}
       {blocked.sheet}
       {hands.question}

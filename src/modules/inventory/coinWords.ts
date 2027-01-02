@@ -95,6 +95,16 @@ export function coinLine(denominations: readonly Denomination[], purse: unknown)
   return coinParts(denominations, purse).join(', ') || NO_COIN;
 }
 
+/** The metal of the largest coin held, for the coin icon; none for no coin, and for a coin whose metal the setting does not name. */
+export function metalHeld(denominations: readonly Denomination[], purse: unknown): CoinMetal | undefined {
+  if (!isRecord(purse)) return undefined;
+  const held = denominations.filter((coin) => {
+    const amount = purse[coin.key];
+    return whole(amount) && amount > 0;
+  });
+  return held.sort((a, b) => (b.valueInBase ?? 0) - (a.valueInBase ?? 0))[0]?.metal;
+}
+
 /** The coin line's parts, one a coin held, in the order of `denominations`: none for a purse that holds nothing. */
 export function coinParts(denominations: readonly Denomination[], purse: unknown): string[] {
   if (!isRecord(purse)) return [];
@@ -121,6 +131,21 @@ export function priceWords(denominations: readonly Denomination[], value: unknow
   for (const [key, amount] of Object.entries(value)) if (whole(amount)) scaled[key] = amount * times;
   const line = coinLine(denominations, scaled);
   return line === NO_COIN ? '' : line;
+}
+
+/**
+ * A worth in the setting's base coin written in its coins, the dearest first, none dearer than `largest`: 35 bits as
+ * "1 heron, 15 bits" (#2360). Null where the coins can't write it with nothing left over.
+ */
+export function inCoins(denominations: readonly Denomination[], base: number, largest: number): Record<string, number> | null {
+  const out: Record<string, number> = {};
+  let left = base;
+  const listed = denominations.flatMap((d) => (d.valueInBase !== undefined && d.valueInBase <= largest ? [{ key: d.key, value: d.valueInBase }] : []));
+  for (const { key, value } of listed.sort((a, b) => b.value - a.value)) {
+    if (left >= value) out[key] = Math.floor(left / value);
+    left %= value;
+  }
+  return left === 0 ? out : null;
 }
 
 /**

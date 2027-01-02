@@ -3,10 +3,11 @@
 // night, at its edges and with no hours. In the book's faces, as the Scene is. Invented words only.
 import type { ReactElement, ReactNode } from 'react';
 import { timeUnits } from '../modules/expedition/clock.ts';
+import { WEATHER_ICONS } from '../modules/expedition/modes.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { DieGlyph } from '../ui/dice.tsx';
-import { RaisedTile, RaisedTilePlaceholder, RaisedTiles } from '../ui/RaisedTile.tsx';
+import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { StarLine } from '../ui/StarLine.tsx';
 import { TimeDiagram } from '../ui/TimeDiagram.tsx';
 
@@ -31,7 +32,7 @@ export function RaisedTileSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <div className="gallery__scene">
           <RaisedTiles>
             <RaisedTile icon={caller} word="No caller" name="Caller: No caller" open={false} onClick={nothing} />
-            <RaisedTile icon={rain} tone="info" word="Drizzle" name="Drizzle, the weather" onClick={nothing} />
+            <RaisedTile icon={rain} word="Drizzle" name="Drizzle, the weather" onClick={nothing} />
             <RaisedTile look="glowing" icon={encounter} word="Encounter" onClick={nothing} />
           </RaisedTiles>
         </div>
@@ -48,21 +49,12 @@ export function RaisedTileSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <div className="gallery__scene">
           <RaisedTiles>
             <RaisedTile icon={caller} word="No caller" name="Caller: No caller" open onClick={nothing} />
-            <RaisedTile icon={rain} tone="info" word="Drizzle" name="Drizzle, the weather" onClick={nothing} />
+            <RaisedTile icon={rain} word="Drizzle" name="Drizzle, the weather" onClick={nothing} />
             <RaisedTile icon={encounter} word="Encounter" onClick={nothing} />
           </RaisedTiles>
           <RaisedTiles columns={2} label="Caller">
             <RaisedTile icon={<Icon name="three-friends" size={56} />} word="Elect caller" onClick={nothing} />
             <RaisedTile icon={<Icon name="quill-ink" size={56} />} word="Notes" onClick={nothing} />
-          </RaisedTiles>
-        </div>
-      </Specimen>
-      <Specimen name="A place kept for later: its picture alone, no word and no button (the row Rules opens)">
-        <div className="gallery__scene">
-          <RaisedTiles label="Rules">
-            <RaisedTilePlaceholder icon={<Icon name="pointy-hat" size={56} />} />
-            <RaisedTile icon={<Icon name="treasure-map" size={56} />} word="Region" onClick={nothing} />
-            <RaisedTile icon={<Icon name="mountain-climbing" size={56} />} word="Adventure" onClick={nothing} />
           </RaisedTiles>
         </div>
       </Specimen>
@@ -79,8 +71,17 @@ export function RaisedTileSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <div className="gallery__scene">
           <RaisedTiles>
             <RaisedTile icon={caller} word={BARTHOLOMEW} name={`Caller: ${BARTHOLOMEW}`} open={false} onClick={nothing} />
-            <RaisedTile icon={<WeatherSymbol name="fog" size={56} />} tone="info" word="Freezing fog" name="Weather: Freezing fog" onClick={nothing} />
+            <RaisedTile icon={<WeatherSymbol name="fog" size={56} />} word="Freezing fog" name="Weather: Freezing fog" onClick={nothing} />
             <RaisedTile icon={encounter} word="Encounter" onClick={nothing} />
+          </RaisedTiles>
+        </div>
+      </Specimen>
+      <Specimen name="The weather's nine icons, each in the colour of its weather, and the cloud where none is named">
+        <div className="gallery__scene">
+          <RaisedTiles label="Weather icons">
+            {[...WEATHER_ICONS, null].map((icon) => (
+              <RaisedTile key={icon ?? 'none'} icon={<WeatherSymbol name={icon} size={56} />} word={icon ? `${icon.charAt(0).toUpperCase()}${icon.slice(1)}` : 'Murk'} onClick={nothing} />
+            ))}
           </RaisedTiles>
         </div>
       </Specimen>
@@ -88,9 +89,9 @@ export function RaisedTileSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <div className="gallery__scene">
           <StarLine label="Pinned" />
           <RaisedTiles>
-            <RaisedTile icon={<Icon name="queen-crown" size={56} />} tone="group-gold" word="Character" open={false} onClick={nothing} />
-            <RaisedTile icon={<Icon name="tower-flag" size={56} />} tone="group-red" word="Domain" open onClick={nothing} />
-            <RaisedTile icon={<DieGlyph die={20} size={56} />} tone="group-blue" word="Rules" open={false} onClick={nothing} />
+            <RaisedTile icon={<Icon name="queen-crown" size={56} />} tone="people" word="Character" open={false} onClick={nothing} />
+            <RaisedTile icon={<Icon name="tower-flag" size={56} />} tone="land" word="Domain" open onClick={nothing} />
+            <RaisedTile icon={<DieGlyph die={20} size={56} />} tone="rules" word="Rules" open={false} onClick={nothing} />
           </RaisedTiles>
           <RaisedTiles label="Domain">
             <RaisedTile icon={<Icon name="two-coins" size={56} />} word="Purse" onClick={nothing} />

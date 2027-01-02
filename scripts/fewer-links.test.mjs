@@ -50,11 +50,6 @@ function allowed(path, label, opening) {
   // "3 more rows. Show all 8" on a rumour table: ruled a link (rm-2, docs/design/rulings/dec-evening-2026-11-14.md;
   // page 19's TW9), a link inside a sentence.
   if (path.endsWith('CallsToAdventure.tsx') && label === '{`Show all ${table.rows.length}`}') return 'a link inside a sentence (rm-2)';
-  // "8 more places. Show all 13" under a town's places (loop 5b piece F; page 19 TW1b, approved ap-8, and TW12, ap-12):
-  // drawn as the rumour table's, a link inside a sentence.
-  if (path.endsWith('GmTownParts.tsx') && label === '{`Show all ${matches.length}`}') return 'a link inside a sentence (TW1b, TW12)';
-  // "4 more places. Show all 12" under a player's "Places you know" (town-rest piece K1; page 54-5 D, approved l5b-5).
-  if (path.endsWith('PlayersTown.tsx') && label === '{`Show all ${known.length}`}') return 'a link inside a sentence (54-5 D)';
   // "XP from the GM" in Share party XP (LU4, #827; page 75, frames 75-B2 and 75-M2, approved 2026-12-08; its "+" and "…"
   // gone in the 17 Dec redraw, #1330): drawn as a link that opens its pop-up, going somewhere.
   if (path.endsWith('SharePartyXp.tsx') && label === 'XP from the GM') return 'opens its pop-up (75-M2)';
@@ -73,9 +68,6 @@ function allowed(path, label, opening) {
   // An entry's name in the Player tab's Details (plf-10; page 53, frame 53-3 B, approved 2026-11-29): the quiet link
   // inside its sentence, opening its entry: going somewhere.
   if (path.endsWith('PlayerDetails.tsx') && label === '{entry.name}') return "an entry's name, opening its entry (plf-10)";
-  // A thing's name in the GM's stock table (loop 5b piece J; page 19 TW8 and TW8j, approved ap-13: "the thing's name a
-  // link to its entry"), opening its entry: going somewhere.
-  if (path.endsWith('StockTable.tsx') && label === '{row.name}') return "a thing's name, opening its entry (TW8)";
   return null;
 }
 
@@ -148,15 +140,18 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       // p45-16 (2026-11-26; page 45, FD3 and FD3b, approved 2026-11-26): the find card's "and N more" goes somewhere
       // (the Pack at the new rows), underlined as a link is, with the row's chevron (fl-1 allows text that goes somewhere).
       ['.find-card__more-words', "the find card's “and N more”, opening the Pack at the new rows (p45-16, FD3b)"],
-      // srp-1 (2026-12-21; page 97, 97-G1 and 97-H2, approved 2026-12-21; #1671): a name the pack marks in a place's book
-      // text is bold and underlined, as the book prints it. Not a control: a tap on it does nothing.
-      ['.book-rows__name', 'a name marked in the book text of a place, bold and underlined, never a tap (srp-1, 97-G1)'],
+      // #2366 (Francis, 28 Dec 2026: a text keeps the source's formatting): the words that the book underlines, in the ink
+      // and solid, where a link's line is dotted and in the accent. Not a control: a tap on it does nothing.
+      ['.book-mark-u', 'words that the book underlines, in a pack’s text, never a tap (#2366)'],
       // SB5 (2026-12-21; page 97, 97-G1 and 97-G35, approved 2026-12-21; #1676): each place up the trail over a place's
       // name is a link that opens the places inside it: going somewhere.
       ['.place-trail__link', "a place up the trail, opening the places inside it (SB5, 97-G1)"],
       // SB24 (trp-3, Francis, 2026-12-22; page 97, drawn in 97-G70; #1697): a trap's name in a place's book text keeps
       // the book's bold and underline, and a tap on it opens the trap's pop-up: going somewhere.
       ['.book-rows__trap', "a trap's name in the book text of a place, opening the trap's pop-up (trp-3, 97-G70)"],
+      // #2269 (M90 to M92, Francis, approved 2026-12-27 and 28): a name in an inn's list that has words to read is bold on a
+      // solid line, and a tap on it opens them: going somewhere.
+      ['.inn-list__open > span', "a room's or a dish's name in an inn's list, opening its words (M90, M91)"],
     ]);
     const underlined = css.flatMap(([path, text]) =>
       [...text.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)]

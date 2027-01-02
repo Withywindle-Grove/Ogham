@@ -470,13 +470,15 @@ describe('6. her coin and priced lumps as rows of her sheet (EB4, #801; sdq-1, s
   });
 
   // Purpose: `valueOf` says whether the worth is each one's or the lot's (the lot when left out): "each" is worth its
-  // value times how many she still has; a lot its value while she has all of it, and no worth once part of it went.
+  // value times how many she still has; a lot its value while she has all of it, its share once part of it went, and no
+  // worth where the price does not divide (#2360).
   it('reads the worth as each one’s or the lot’s, for what she still has', () => {
     const stones = { text: 'Moon stone', qty: 20, value: { heron: 50 } };
     expect(heldWorthWords(lineOf({ ...stones, valueOf: 'each' }), HERONS)).toBe('Worth about 1,000 herons');
     expect(heldWorthWords(lineOf({ ...stones, valueOf: 'each' }, 3), HERONS)).toBe('Worth about 850 herons');
     for (const valueOf of ['lot', undefined, 'some']) expect(heldWorthWords(lineOf({ ...stones, valueOf }), HERONS)).toBe('Worth about 50 herons');
     expect(heldWorthWords(lineOf(stones, 3), HERONS)).toBeNull();
+    expect(heldWorthWords(lineOf({ ...stones, value: { heron: 40 } }, 5), HERONS)).toBe('Worth about 30 herons');
     expect(heldWorthWords(lineOf({ text: 'A lock of hair' }), HERONS)).toBeNull();
     // `units` are the pieces of one thing, which "each" does not count: part of it gone, the rest's worth isn't known.
     const fan = { text: 'A fan of darts', units: 12, value: { heron: 6 }, valueOf: 'each' };
@@ -629,8 +631,9 @@ describe('her held bundles (KG-6, P-7)', () => {
   });
 
   // Purpose (#2075): a magic item she holds is sent under the line's own words where it has some; with none, or on a line
-  // that is no magic item, by its item alone, whose name the database puts on. Her row says the name it is sent under.
-  it('sends a held magic item under the book’s plain name', () => {
+  // that is no magic item, by its item, whose name the database puts on; her row then says the item's name, and the line's
+  // own words go beside it as its look, links read as words (#2285).
+  it('sends a held magic item under the book’s plain name, and any other with its look', () => {
     const rope: HoldsEntry = { packId: ADV, kind: 'item', packEntryId: 'rope', name: 'Rope', data: {}, entryId: 'lib-rope' };
     const heldOf = (line: Record<string, unknown>) => personHolds(sedge([{ itemId: 'rope', ...line }]), [rope], ORDER)!.things;
     const sent = (line: Record<string, unknown>) => heldSendOf(heldOf(line)).things;
@@ -638,7 +641,8 @@ describe('her held bundles (KG-6, P-7)', () => {
     expect([{ text: 'A wet cord', magicItem }, { magicItem }, { text: 'A wet cord' }].map((line) => heldThingWords(heldOf(line)[0]!))).toEqual(['A wet cord', 'Rope', 'Rope']);
     expect(sent({ text: 'A wet cord', magicItem })).toEqual([{ libraryEntryId: 'lib-rope', name: 'A wet cord', qty: 1 }]);
     expect(sent({ magicItem })).toEqual([{ libraryEntryId: 'lib-rope', qty: 1 }]);
-    expect(sent({ text: 'A wet cord' })).toEqual([{ libraryEntryId: 'lib-rope', qty: 1 }]);
+    expect(sent({ text: 'A wet [[item:rope|cord]]', note: 'It hums.' })).toEqual([{ libraryEntryId: 'lib-rope', look: 'A wet cord', qty: 1 }]);
+    expect(sent({ note: 'It hums.' })).toEqual([{ libraryEntryId: 'lib-rope', qty: 1 }]);
   });
 
   // Purpose (messy data): beside her coin in a key the setting doesn't list ("7 zz"), her bundle still sends ten and no

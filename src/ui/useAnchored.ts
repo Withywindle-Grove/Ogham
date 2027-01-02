@@ -19,6 +19,7 @@ const POINT_ROOM = 20;
  * Where the pop-up stands: above the button when the tip fits between the screen's top margin and the button, else
  * below it; its left edge at the button's, kept inside the margins; `point` is where its pointer stands from its left
  * edge, aimed at the button's middle, or at the tip's own where that middle is past the tip (or on its round corner).
+ * `within`: the left and right edges it also keeps inside, where the page's tiles end before the margins do.
  */
 export function tipPlace({
   button,
@@ -26,16 +27,20 @@ export function tipPlace({
   view,
   margin,
   gap,
+  within,
 }: {
   button: Box;
   tip: { width: number; height: number };
   view: { width: number; height: number };
   margin: number;
   gap: number;
+  within?: { left: number; right: number } | undefined;
 }): { side: 'above' | 'below'; top: number; left: number; point: number } {
   const above = button.top - gap - tip.height >= margin;
   const top = above ? button.top - gap - tip.height : button.bottom + gap;
-  const left = Math.max(margin, Math.min(button.left, view.width - margin - tip.width));
+  const first = Math.max(margin, within?.left ?? margin);
+  const last = Math.min(view.width - margin, within?.right ?? view.width);
+  const left = Math.max(first, Math.min(button.left, last - tip.width));
   const middle = button.left + button.width / 2 - left;
   // A wide button's middle (a place's box of words, #1671) can be past the tip: then the point stands at the tip's own.
   const point = button.width > tip.width && middle > tip.width - POINT_ROOM ? tip.width / 2 : middle;
@@ -43,7 +48,7 @@ export function tipPlace({
 }
 
 /** Read a length token (a `px` custom property) from the page, or the fallback where nothing is laid out. */
-function tokenPx(name: string, fallback: number): number {
+export function tokenPx(name: string, fallback: number): number {
   const read = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
   return Number.isFinite(read) ? read : fallback;
 }
@@ -51,8 +56,9 @@ function tokenPx(name: string, fallback: number): number {
 /**
  * Keeps `card` at its place by `anchor` while it is open (`tipPlace`), hidden until it is measured, and closes it when
  * `anchor` leaves the page or its kept tab hides: it never points at nothing. `words`: what it says, so it is measured again.
+ * `within`: the part of the page whose sides it does not pass.
  */
-export function useAnchored(card: RefObject<HTMLElement | null>, anchor: Element, onClose: () => void, words: string): { side: 'above' | 'below'; style: CSSProperties } {
+export function useAnchored(card: RefObject<HTMLElement | null>, anchor: Element, onClose: () => void, words: string, within: Element | null = null): { side: 'above' | 'below'; style: CSSProperties } {
   const [at, setAt] = useState<ReturnType<typeof tipPlace> | null>(null);
   // Kept, so a new `onClose` does not start the watch again and miss an anchor that leaves in the same render.
   const close = useRef(onClose);
@@ -71,6 +77,7 @@ export function useAnchored(card: RefObject<HTMLElement | null>, anchor: Element
         view: { width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight },
         margin: tokenPx('--gutter', 16),
         gap: tokenPx('--space-3', 12),
+        within: within?.getBoundingClientRect(),
       });
       setAt((was) => (was && was.side === next.side && was.top === next.top && was.left === next.left && was.point === next.point ? was : next));
     };
@@ -81,7 +88,7 @@ export function useAnchored(card: RefObject<HTMLElement | null>, anchor: Element
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [card, anchor, words]);
+  }, [card, anchor, words, within]);
 
   useEffect(() => {
     const watch = typeof MutationObserver !== 'undefined' ? new MutationObserver(() => !onScreen(anchor) && close.current()) : null;

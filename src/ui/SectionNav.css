@@ -39,6 +39,12 @@
   box-shadow: inset 0 var(--line-selected) 0 var(--selected-edge);
 }
 
+/* Under a page in the standard look the tabs take its typeface, as its top row does (#2455); under an older page they keep
+   the older one. A page kept behind another is hidden and does not count. */
+:root:has(.top-row.book-faces:not([hidden] *)) .section-nav {
+  font-family: var(--font-book-text);
+}
+
 /* The icon, with room for a badge at its top right corner. */
 .section-nav__icon {
   position: relative;

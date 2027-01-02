@@ -10,18 +10,19 @@ import type { FieldDefinition, FieldValues } from '../modules/characters/fields.
 import { languageApprovals, languagesLine, languagesPlan, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { APP_HELP, withStepApprovals } from '../modules/characters/creationSteps.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { FinishSpells, type SavedSpells } from './FinishSpells.tsx';
+import { cantripsOwedPlan, spellsLeftName, spellsLeftPlan } from './spellsLeft.ts';
 import { LanguagesStep } from './LanguagesStep.tsx';
 import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { ExpertiseStep, doneWords, expertiseSetup, sameExpertise, type ExpertiseSetup } from './ExpertiseStep.tsx';
 import { pointsUnspent, readExpertise, type Expertise } from '../modules/characters/expertise.ts';
-import { campaignChoices, weaponSetup } from './weaponSetup.ts';
+import { campaignChoices, setupApprovals, weaponSetup } from './weaponSetup.ts';
 import { TraitListStep } from './TraitListStep.tsx';
-import { laterKeepsPicks, layoutHints, nothingLeftToPick, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
+import { laterKeepsPicks, layoutHints, listsWithoutField, nothingLeftToPick, traitPicksDue, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
 import { abilityNames, classRace } from '../modules/characters/creation.ts';
 import { grantedWords, grantTraitGear, traitGearStands, traitUnchanged, undoTraitGear } from './traitGear.ts';
 import { entryRollPlan, powerSpell, rolledSpellOf, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
-import { readFieldInputs, fieldInputsFrom } from '../modules/characters/fields.ts';
-import { penaltyWords, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
+import { penaltyWords, picksUsed, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { exceptionsOf } from './creationReview.ts';
 import { InfoButton } from '../ui/parts.tsx';
 import { pointsToast } from './pointsToast.ts';
@@ -32,12 +33,16 @@ import { BookType } from '../ui/creation.tsx';
 import { ToFinishCard } from '../ui/organisms.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
+import { fieldsOffFor } from '../modules/library/optionGate.ts';
 import { entryByRef, resolveReplaced, idsOfRef } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The steps this app can open from the card; one it can't (from a newer version) still shows, and says so. */
 const OPENS = new Set(['languages', 'weaponSkills']);
+
+/** The line for level-0 spells owed (`cantripsOwedPlan`); no trait list's id, which shares the card's ids. */
+const CANTRIPS = 'spells:known';
 
 /**
  * The steps the To finish card lists, one line each, in its order (pure: the card and the Player tab's notices box
@@ -53,6 +58,8 @@ export function finishSteps({
   weaponSkills,
   expertise,
   fields,
+  campaignFields,
+  spellBook,
 }: {
   creation: unknown;
   classRef: string | null;
@@ -65,9 +72,13 @@ export function finishSteps({
   expertise?: unknown;
   /** The sheet's field values: which picks a list already holds. */
   fields?: unknown;
+  /** All the campaign's fields, hidden ones too: a due pick with no field to keep it gets a line. Left out, or empty (a failed read), none does. */
+  campaignFields?: readonly FieldDefinition[];
+  /** The spell book as saved; left out, no level-0 spell reads as owed. */
+  spellBook?: unknown;
 }): { id: string; name: string }[] {
   // Weapon skills come back to To finish whenever picks are unspent, after a level-up too (the ruling, 2026-11-01).
-  const weapons = weaponSetup(setting, classRef, level);
+  const weapons = weaponSetup(setting, classRef, raceRef, level);
   const unspent = weapons ? weapons.allowed - picksUsed(weaponSkillsOf(weaponSkills), weapons.proficiency) : 0;
   // A trait list put off lands on the card under the list's id (M5b step 0b); its line shows the list's name. The
   // list a per-race field points at follows the race (m5b-0c slice 6, cr-17).
@@ -84,8 +95,21 @@ export function finishSteps({
   const listed = toFinishOf(creation).filter((s) => s !== 'weaponSkills' && s !== 'patron' && s !== 'expertise');
   // Nor a list with set levels (07 `atLevels`) with no pick left to make (#2102).
   const picked = (id: string) => nothingLeftToPick(id, lists, traits, isRecord(fields) ? fields : {});
+  const nameOf = (id: string) => (id === 'spells' && setting ? spellsLeftName(setting, { classRef, raceRef, level, creation, fields }) : (traits.find((t) => t.id === id)?.list.name ?? toFinishName(id)));
+  // A list with set levels comes back whenever a pick is owed, as weapon skills do: the character was made at a level
+  // where creation did not ask, its level was changed by hand, or the campaign had no field for the list then.
+  const due = classRef ? traitPicksDue(traits, isRecord(fields) ? fields : {}).filter((t) => !listed.includes(t.id)) : [];
+  const homeless =
+    classRef && setting && campaignFields && campaignFields.length > 0
+      ? listsWithoutField(campaignFields, lists, { layout: layoutHints(setting.all), off: fieldsOffFor(setting, { classRef, raceRef }), raceId: idsOfRef(setting.all, 'race', raceId), choices: campaignChoices(setting), taker: { classIds: idsOfRef(setting.all, 'class', classRef), level } })
+      : [];
+  // First spells put off asks for them itself.
+  const cantrips = setting && spellBook !== undefined && !listed.includes('spells') ? cantripsOwedPlan(setting, { classRef, raceRef, level, creation, fields, spellBook }) : null;
   return [
-    ...listed.filter((id) => !picked(id)).map((id) => ({ id, name: traits.find((t) => t.id === id)?.list.name ?? toFinishName(id) })),
+    ...listed.filter((id) => !picked(id)).map((id) => ({ id, name: nameOf(id) })),
+    ...due.map(({ id, name, count }) => ({ id, name: count > 0 ? `${name}: ${count} to pick` : name })),
+    ...(cantrips ? [{ id: CANTRIPS, name: `${cantrips.knownTitle}: ${cantrips.cantrips.count} to pick` }] : []),
+    ...homeless.map(({ id, name }) => ({ id, name: `${name}: no field on the sheet` })),
     ...(unspent > 0 ? [{ id: 'weaponSkills', name: `Weapon skills: ${unspent} to pick` }] : []),
     // "Expertise, 1 to spend" (X5), in the pack's word for its points.
     ...(points && toSpend > 0 ? [{ id: 'expertise', name: `${points.rule.name}, ${toSpend} to spend` }] : []),
@@ -107,6 +131,8 @@ export function FinishCreation({
   gm,
   weaponSkills,
   expertise,
+  campaignFields,
+  spellBook,
   onSaved,
   notice = false,
 }: {
@@ -126,7 +152,12 @@ export function FinishCreation({
   weaponSkills: unknown;
   /** The expertise points as saved (actors.expertise, G-208). */
   expertise?: unknown;
-  onSaved: () => void;
+  /** All the campaign's fields, hidden ones too (`finishSteps`). */
+  campaignFields?: readonly FieldDefinition[];
+  /** The spell book as saved. */
+  spellBook?: unknown;
+  /** With what was saved, for first spells: the sheet shows it at once; with nothing, it reads again. */
+  onSaved: (saved?: SavedSpells) => void;
   /** In the Player tab's notices sheet (row C1; frame M1e): the card's notice variant, plain rows with chevrons. */
   notice?: boolean;
 }) {
@@ -135,7 +166,7 @@ export function FinishCreation({
   // the step has closed is the error toast (92-10).
   const { tip, refuse, failed } = useRefusal();
   const [open, setOpen] = useState<string | null>(null);
-  const weapons = weaponSetup(setting, classRef, level);
+  const weapons = weaponSetup(setting, classRef, raceRef, level);
   const picks = weaponSkillsOf(weaponSkills);
   const klass = entryByRef(setting?.all, 'class', classRef) ?? null;
   const raceId = raceRef ?? (klass && setting ? (classRace(klass.data, setting.all.filter((e) => e.kind === 'race'))?.packEntryId ?? null) : null);
@@ -144,7 +175,7 @@ export function FinishCreation({
   // Expertise (G-208, ex-5, ex-8): the component needs the setup to open the step; the card's list is `finishSteps`.
   const points = expertiseSetup(klass?.data, setting?.rulesSets ?? []);
   const savedPoints = readExpertise(expertise);
-  const steps = finishSteps({ creation, classRef, raceRef, fieldDefs, setting, level, weaponSkills, expertise, fields });
+  const steps = finishSteps({ creation, classRef, raceRef, fieldDefs, setting, level, weaponSkills, expertise, fields, spellBook, ...(campaignFields ? { campaignFields } : {}) });
   if (steps.length === 0) return null;
   const values = isRecord(fields) ? fields : {};
   const languagesField = fieldDefs.find((def) => def.key.toLowerCase() === 'languages' && !def.hidden) ?? null;
@@ -174,8 +205,8 @@ export function FinishCreation({
       failed(saved.message, at);
       return false;
     }
-    // A weapon not the class's (R3-5) is flagged for the GM before approval, as a closed class is.
-    const flags = weapons ? weaponApprovals(next, weapons.restricted, weapons.proficiency) : [];
+    // A weapon the class or the race forbids (R3-5, #2666) is flagged for the GM before approval, as a closed class is.
+    const flags = weapons ? setupApprovals(weapons, next) : [];
     if (toFinishOf(creation).includes('weaponSkills') || flags.length > 0 || exceptionsOf(creation).some((e) => e.step === 'weaponSkills')) {
       const done = await saveToFinish(db, user, character, 'weaponSkills', false, (record) => withStepApprovals(record, 'weaponSkills', flags));
       if (!done.ok) toast({ text: done.message, error: true });
@@ -188,12 +219,8 @@ export function FinishCreation({
   /** Saves the picks; `finished` false (Decide later with some picked, pf-16) keeps the step on To finish. */
   async function saveTrait(step: NonNullable<ReturnType<typeof traitOf>>, picks: TraitPick[], rolled: RolledSpell | null, finished = true): Promise<boolean> {
     const at = tappedButton();
-    const fields = readFieldInputs(fieldDefs, { ...fieldInputsFrom(fieldDefs, values), [step.field.key]: traitValues(step, picks) });
-    if (!fields.ok) {
-      refuse(fields.message, at);
-      return false;
-    }
-    const saved = await runCommand(registry, db, user, editCharacter, { character, changes: { fields: fields.values } });
+    // This one field: sent with the sheet's others, a value in a field off for the character would be dropped.
+    const saved = await runCommand(registry, db, user, editCharacter, { character, changes: { field: { key: step.field.key, value: traitValues(step, picks) } } });
     if (!saved.ok) {
       failed(saved.message, at);
       return false;
@@ -203,7 +230,7 @@ export function FinishCreation({
       const gear = await grantTraitGear(db, user, setting, character, step.id, pickedGearEntry(step.list, picks), rolled);
       // The gear goes into the pack, out of sight: its toast with Undo stays (92-9); its failure is a late error (92-10).
       if (!gear.ok) toast({ text: gear.message, error: true });
-      else if (grantedWords(gear)) toast({ text: grantedWords(gear), ...(gear.added.length > 0 ? { onUndo: () => void undoTraitGear(db, user, character, step.id).then(onSaved) } : {}) });
+      else if (grantedWords(gear)) toast({ text: grantedWords(gear), ...(gear.added.length > 0 ? { onUndo: () => void undoTraitGear(db, user, character, step.id).then(() => onSaved()) } : {}) });
     }
     if (!finished) {
       setOpen(null);
@@ -217,6 +244,9 @@ export function FinishCreation({
     return done.ok;
   }
 
+  const spellsLeft = { classRef, raceRef, level, creation, fields, spellBook };
+  const spells = setting && steps.some((s) => s.id === 'spells') ? spellsLeftPlan(setting, spellsLeft) : null;
+  const cantrips = setting && steps.some((s) => s.id === CANTRIPS) ? cantripsOwedPlan(setting, spellsLeft) : null;
   const guide = setting ? stepGuide(setting.rulesSets, 'languages') : null;
   // The same Languages step as at creation (cr-15): the scores are the sheet's ability fields.
   const scores = Object.fromEntries(Object.entries(values).flatMap(([k, v]) => (typeof v === 'number' ? [[k, v]] : [])));
@@ -245,7 +275,12 @@ export function FinishCreation({
           if (id === 'weaponSkills' && weapons) return setOpen(id);
           if (id === 'expertise' && points) return setOpen(id);
           if (traitOf(id)) return setOpen(id);
-          if (!OPENS.has(id) || id === 'weaponSkills' || (id === 'languages' && (!languagesField || !guide || !plan))) return refuse(`${toFinishName(id)} can't be finished on this screen yet. Ask your GM.`);
+          if (id === 'spells' && spells) return setOpen(id);
+          // The book of an approved character is the GM's to write (`setSpellBook`).
+          if (id === CANTRIPS && cantrips) return gm || !approved ? setOpen(id) : refuse(`Only your GM can pick the ${cantrips.knownByList ? cantrips.knownTitle : (cantrips.knownName?.many ?? 'level 0 spells')}.`);
+          const list = traitListsOf(setting?.all ?? []).find((l) => l.id === id);
+          if (list?.levels) return refuse(`The character sheet has no field for ${list.name}. ${gm ? 'In Setting rules, Sheet layout brings back a deleted one.' : 'Ask your GM.'}`);
+          if (!OPENS.has(id) || id === 'weaponSkills' || (id === 'languages' && (!languagesField || !guide || !plan))) return refuse(`${steps.find((s) => s.id === id)?.name ?? toFinishName(id)} can't be finished on this screen yet. Ask your GM.`);
           setOpen(id);
         }}
       />
@@ -291,11 +326,24 @@ export function FinishCreation({
           />
         </Dialog>
       )}
+      {open === 'spells' && spells && setting && (
+        // Its own form, though the card stands in the notices sheet.
+        <SheetScope.Provider value={false}>
+          <FinishSpells db={db} user={user} character={{ ...character, toFinish: toFinishOf(creation) }} name={spellsLeftName(setting, spellsLeft)} plan={spells} left={spellsLeft} tables={setting.all} onClose={() => setOpen(null)} onSaved={onSaved} />
+        </SheetScope.Provider>
+      )}
+      {open === CANTRIPS && cantrips && setting && (
+        <SheetScope.Provider value={false}>
+          <FinishSpells db={db} user={user} character={{ ...character, toFinish: toFinishOf(creation) }} name={cantrips.knownTitle} plan={cantrips} left={spellsLeft} tables={setting.all} onClose={() => setOpen(null)} onSaved={onSaved} />
+        </SheetScope.Provider>
+      )}
       {open === 'weaponSkills' && weapons && setting && (
         <Dialog label="Weapon skills" onClose={() => setOpen(null)}>
           <WeaponSkillsStep
             groups={weapons.groups}
             restricted={weapons.restricted}
+            raceRefused={weapons.raceRefused}
+            exceptions={weapons.exceptions}
             proficiency={weapons.proficiency}
             allowed={weapons.allowed}
             damageRule={weapons.damage}
@@ -425,9 +473,9 @@ export function ExpertisePopUp({
  * The full sheet's weapon skills row (the ruling, 2026-11-01): "Weapon skills · Reed spear, Eel knife · specialised",
  * with ⓘ for the pack's rule and the penalty. Only while the setting's weapon proficiency is on and something is picked.
  */
-export function WeaponSkillsLine({ setting, classRef, level, weaponSkills }: { setting: CampaignSetting | null; classRef: string | null; level: number; weaponSkills: unknown }) {
+export function WeaponSkillsLine({ setting, classRef, raceRef, level, weaponSkills }: { setting: CampaignSetting | null; classRef: string | null; raceRef: string | null; level: number; weaponSkills: unknown }) {
   const [about, setAbout] = useState(false);
-  const weapons = weaponSetup(setting, classRef, level);
+  const weapons = weaponSetup(setting, classRef, raceRef, level);
   const picks = weaponSkillsOf(weaponSkills);
   if (!weapons || !setting || picks.length === 0) return null;
   const name = (itemId: string) => entryByRef(setting.items, 'item', itemId)?.name ?? itemId;
@@ -435,7 +483,14 @@ export function WeaponSkillsLine({ setting, classRef, level, weaponSkills }: { s
   const penalty = p.penalty !== 0 ? `A weapon you haven't picked: ${p.penalty > 0 ? '+' : ''}${p.penalty} to hit.` : '';
   // A pick outside the class (a GM-approved exception, R3-5) says its cost in place (as-8): "Bog sling (not your class’s
   // weapon, usable at −2 to hit)".
-  const outside = (itemId: string) => (penaltyWords(p) && !!entryByRef(weapons.restricted, 'item', itemId) ? ` (not your class’s weapon, ${penaltyWords(p)})` : '');
+  // One that only the race refuses says that (#2638), with its cost while the option for restricted weapons opens it (#2666).
+  const outside = (itemId: string) => {
+    if (penaltyWords(p) && entryByRef(weapons.restricted, 'item', itemId)) return ` (not your class’s weapon, ${penaltyWords(p)})`;
+    const { raceRefused } = weapons;
+    if (!raceRefused || !entryByRef(raceRefused.weapons, 'item', itemId)) return '';
+    if (!entryByRef(weapons.exceptions, 'item', itemId)) return ` (${raceRefused.name} can’t use it)`;
+    return penaltyWords(p) ? ` (not a weapon for ${raceRefused.name}, ${penaltyWords(p)})` : '';
+  };
   const rule = about && (
     <Dialog label="Weapon skills" onClose={() => setAbout(false)}>
       {p.note && <p>{p.note}</p>}

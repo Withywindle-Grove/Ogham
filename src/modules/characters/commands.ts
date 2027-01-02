@@ -108,8 +108,8 @@ export const createCharacter = defineCommand({
      * (startingXp.ts); absent, 0. Kept on the class's entry, beside its level.
      */
     xp?: number;
-    /** How it was made: the method and the scores as rolled (ruled 2026-10-25), for the GM's review. */
-    creation?: { method: string | null; rolled: Record<string, number>; scores?: Record<string, number> };
+    /** How it was made: the method and the scores as rolled (ruled 2026-10-25), for the GM's review; or typed on the Freeform page (#2403). */
+    creation?: { method: string | null; rolled: Record<string, number>; scores?: Record<string, number> } | { freeform: true };
     /** Fields the setting filled that the player changed by hand. */
     editedFields?: string[];
     /** Saved as a draft the GM doesn't see, sent later from the review (guided creation, ruled 2026-10-26). */
@@ -359,8 +359,15 @@ export type Review =
   /** "Ask for a different level" (ruled 2026-10-25): sent back at that level, HP to be entered again. */
   | { character: CharacterRef; decision: 'level'; level: number; note?: string; sections?: string[] };
 
-/** "Croak and Starting coin 190": the exceptions an approval allowed, in words. */
-const allowedWords = (names: string[]) => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`);
+/**
+ * "Croak and Starting coin": the exceptions an approval allowed, in words. Everyone reads them, so a starting coin loses
+ * the number the player typed (StartingGear.tsx names it "Starting coin 190"; hard rule 5; Francis, 2026-12-31). The
+ * database does the same (private.clear_send_back_note), for a page opened before this.
+ */
+const allowedWords = (named: string[]) => {
+  const names = named.map((name) => name.replace(/^Starting coin \d+$/, 'Starting coin'));
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`;
+};
 
 const ticked = (sections: string[] | undefined) => [...new Set((sections ?? []).map((s) => s.trim()).filter((s) => s && s.length <= 20))].slice(0, 12);
 
@@ -476,13 +483,29 @@ export const archiveCharacter = defineCommand({
     refResult(db.from('actors').update({ status: 'archived' }).eq('id', input.character.id).select(REF_COLUMNS)),
 });
 
+/**
+ * The character comes back with the status that stood before it was archived (#2194): a dead one is still dead. The log
+ * keeps it, in the newest line that archived the character, an Undo of a restore too; with no such line it is active.
+ */
 export const restoreCharacter = defineCommand({
   name: 'character.restore',
   describe: restoreSentence,
   target: (input: { character: CharacterRef }) => input.character,
   allowed: (user, character) => character.archived && isGm(user, character.campaignId),
-  run: (db, _user, input) =>
-    refResult(db.from('actors').update({ status: 'active' }).eq('id', input.character.id).select(REF_COLUMNS)),
+  run: async (db, _user, { character }) => {
+    const archived = await db
+      .from('events')
+      .select('before')
+      .eq('campaign_id', character.campaignId)
+      .eq('target_table', 'actors')
+      .eq('target_id', character.id)
+      .eq('after->>status', 'archived')
+      .order('seq', { ascending: false })
+      .limit(1);
+    if (archived.error) return fromError(archived.error);
+    const { status } = asRecord(archived.data[0]?.before);
+    return refResult(db.from('actors').update({ status: typeof status === 'string' ? status : 'active' }).eq('id', character.id).select(REF_COLUMNS));
+  },
 });
 
 /**

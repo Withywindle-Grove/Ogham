@@ -211,8 +211,9 @@ const ACTIONS: Extract<EncounterStep, { kind: 'actions' }> = {
 };
 const row = (charm: number) => ({ 'abilityModifiers.CHARM': { parley: charm } });
 const PARTY: ReactionParty = {
-  characters: [{ id: 'wren', name: 'Wren', filled: row(1) }, { id: 'ash', name: 'Ash', filled: row(2) }, { id: 'moss', name: 'Moss', filled: row(2) }],
+  characters: [{ id: 'wren', name: 'Wren', filled: row(1), bonuses: [] }, { id: 'ash', name: 'Ash', filled: row(2), bonuses: [] }, { id: 'moss', name: 'Moss', filled: row(2), bonuses: [] }],
   caller: 'wren',
+  initiativeForEach: false,
   tables: [{ ability: 'CHARM', rows: [{ range: '3–12', words: '0' }, { range: '13–18', words: '+1' }] }],
   abilityName: (key) => (key === 'CHARM' ? 'Charm' : key),
 };
@@ -270,6 +271,17 @@ describe('Distance (97-G15)', () => {
     await tap.click(button('Set distance'));
     await at('Who goes first');
     expect(distanceAnswers()).toEqual([[kept, 'feet', false]]);
+  });
+
+  // Purpose: where the pack has no roll the app reads, the field is empty: − says why at the first tap, and a screen
+  // reader does not hear of an average (#2457).
+  it('says why at the first − of an empty field, and names no average', async () => {
+    const { user: tap } = run([{ ...DISTANCE, distance: { ...DISTANCE.distance, average: null }, rolls: { roll: null, whenSurprised: null } }, INITIATIVE]);
+    const box = within(sheet()).getByRole('textbox', { name: /^Distance in/ }) as HTMLInputElement;
+    expect(box.value).toBe('');
+    expect(within(sheet()).queryByText('Starts at the average.')).toBeNull();
+    await tap.click(button(/^Lower Distance in/));
+    expect(within(sheet()).getByText(DISTANCE_AT_ZERO)).toBeTruthy();
   });
 
   // Purpose: a step below 0 from a small number stops at 0, never under it.
@@ -336,6 +348,67 @@ describe('Distance after a surprise (es-1; 97-G15)', () => {
     await tap.click(button('Party'));
     await at('How far');
     expect(field().value).toBe('45');
+  });
+});
+
+describe('Modifier (Kindred or class) (#2599)', () => {
+  const from = { source: 'Bog folk', from: 'kindred', with: null } as const;
+  const WITH: ReactionParty = {
+    ...PARTY,
+    characters: [
+      { ...PARTY.characters[0]!, bonuses: [{ ...from, when: 'with herons', reaction: 1 }, { ...from, when: null, initiative: 'winsTies' }, { ...from, when: null, surprisedOn: 1 }] },
+      ...PARTY.characters.slice(1),
+    ],
+  };
+  const box = () => within(sheet()).queryByText('Modifier (Kindred or class)')?.parentElement ?? null;
+
+  // Purpose: each sheet has the box over its answers, with who, how much, when and from what; nothing in it can be tapped,
+  // and the answers stay as they are.
+  it('stands over the answers of Surprise, Initiative and Reaction', () => {
+    const said = (step: EncounterStep, answer: string) => {
+      run([step], 'Lurkers', WITH);
+      const shown = box()!;
+      const group = within(sheet()).getByRole('group', { name: answer });
+      expect(shown.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(within(shown).queryByRole('button')).toBeNull();
+      const words = shown.textContent;
+      cleanup();
+      return words;
+    };
+    expect(said(SURPRISE, 'Who is surprised?')).toBe('Modifier (Kindred or class)WWren: Surprised on a 1 only, from Bog folk');
+    expect(said(INITIATIVE, 'Who won?')).toBe('Modifier (Kindred or class)WWren: Acts first on a tie, from Bog folk');
+    expect(said(ACTIONS, 'The reaction')).toBe('Modifier (Kindred or class)WWren: +1 with herons, from Bog folk');
+  });
+
+  // Purpose: a pack whose reaction names no score column, or has no table, still has the box, and the step's words stay on
+  // the sheet.
+  it('stands on a Reaction sheet with no column, and with no table, too', () => {
+    for (const without of [{ modifierColumn: null }, { reaction: null }]) {
+      run([{ ...ACTIONS, ...without }], 'Lurkers', WITH);
+      expect(box()).not.toBeNull();
+      expect(within(sheet()).getByText('The side that won acts first.')).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  // Purpose (cs-55): characters that can't be read are said, on a sheet that would show their modifiers alone; the
+  // answers stay, so the run goes on.
+  it('says when the characters can’t be read, and the answers stay', async () => {
+    const { user: tap } = run([SURPRISE, OTHER], 'Lurkers', 'unread');
+    expect(within(sheet()).getByRole('alert').textContent).toBe("Couldn't read the characters. Check your connection and try again.");
+    expect(button('Try again')).toBeTruthy();
+    await tap.click(button('Party'));
+    await at('Omens');
+    expect(within(sheet()).queryByRole('alert')).toBeNull();
+  });
+
+  // Purpose: with no such bonus in the group there is no box, nor on a step that no bonus is for.
+  it('is not there with no bonus, nor on Distance or a step of words', () => {
+    for (const [step, party] of [[SURPRISE, PARTY], [INITIATIVE, PARTY], [ACTIONS, PARTY], [DISTANCE, WITH], [OTHER, WITH], [SURPRISE, null]] as const) {
+      run([step], 'Lurkers', party);
+      expect(box(), step.kind).toBeNull();
+      cleanup();
+    }
   });
 });
 

@@ -48,7 +48,7 @@ export async function wayOfExploring(user: Pick<Clicker, 'click'>): Promise<Scop
 
 /**
  * Start expedition: the sheet's Start (opening the sheet first if it isn't open). Where nothing is picked yet, `where`
- * is typed under Other… first (`ANY_PLACE` unless given). `way` is the way of exploring tapped before Start: Dungeon
+ * is typed under New place first (`ANY_PLACE` unless given). `way` is the way of exploring tapped before Start: Dungeon
  * unless given, so a test's expedition steps by turns; null taps none (the row as the sheet has it, or a marked place).
  */
 export async function startExpedition(user: Clicker, where: string = ANY_PLACE, way: 'Dungeon' | 'Wilderness' | 'Waterborne' | null = 'Dungeon'): Promise<void> {
@@ -56,6 +56,11 @@ export async function startExpedition(user: Clicker, where: string = ANY_PLACE, 
   if (sheet.queryByRole('button', { name: 'Where: Pick a Location' })) {
     await typePlace(user, where, WHERE, sheet);
     // Start says why until the campaign's rules are read (#1227); a typed place has the row once they are.
+    await sheet.findByRole('group', { name: 'Way of exploring' });
+  } else if (!sheet.queryByRole('button', { name: WHERE }) && !sheet.queryByRole('group', { name: 'Way of exploring' })) {
+    // From a town (#2254) the places are in the sheet itself: the name is typed under New place.
+    await user.click(await sheet.findByRole('button', { name: 'New place' }));
+    await user.type(sheet.getByRole('textbox', { name: 'New place' }), where);
     await sheet.findByRole('group', { name: 'Way of exploring' });
   }
   if (way) await user.click((await wayOfExploring(user)).getByRole('button', { name: way }));

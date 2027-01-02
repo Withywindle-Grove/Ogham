@@ -57,8 +57,8 @@ export interface FirstReadsHost {
   out(out: boolean): void;
   refused(): void;
   show(value: unknown): void;
-  /** The small answers and the whole one together are what a whole read gives at this tick. */
-  complete(answer: Exclude<StoreAnswer<unknown>, 'refused' | null>): void;
+  /** The small answers and the whole one together are what a whole read gives at this tick; `sentAt`: when the small one was sent. */
+  complete(answer: Exclude<StoreAnswer<unknown>, 'refused' | null>, sentAt: number): void;
 }
 
 export class FirstReads {
@@ -72,6 +72,8 @@ export class FirstReads {
   /** The newest change that a small read was sent for: until an answer holds it, there is more to read. */
   private wanted = -1;
   private nowOut = false;
+  /** When the read of `now` was sent (ms since the epoch). */
+  private nowSentAt = 0;
   private nowAgain = false;
   private movedOut = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -153,7 +155,7 @@ export class FirstReads {
     this.kept(value, now.tick);
     this.whole = { tick: now.tick, kept };
     [this.now, this.moved, this.changedAt] = [null, null, null];
-    this.host.complete({ value, tick: now.tick, kept });
+    this.host.complete({ value, tick: now.tick, kept }, this.nowSentAt);
   }
 
   /** The value as it is to show: with the pieces of the small answer on the screen, where that one is of the same tick. */
@@ -172,13 +174,14 @@ export class FirstReads {
       return;
     }
     this.nowOut = true;
+    const sentAt = Date.now();
     this.send(this.reads!.now, (answer) => {
       this.nowOut = false;
       const again = this.nowAgain;
       this.nowAgain = false;
       // An older answer than one that is shown changes nothing.
       if (answer && answer.tick > Math.max(this.whole?.tick ?? Infinity, this.now?.tick ?? -1)) {
-        this.now = answer;
+        [this.now, this.nowSentAt] = [answer, sentAt];
         this.shown = { tick: answer.tick, value: this.laid(null).value };
         this.host.show(this.shown.value);
       }

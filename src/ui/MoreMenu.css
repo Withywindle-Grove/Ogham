@@ -91,6 +91,19 @@
   box-shadow: inset var(--line-selected) 0 0 var(--selected-edge);
 }
 
+/* Unavailable (#2466): the words muted, the icon grey; no fill and no edge, as every row. The tap still answers. */
+.more-menu__item--unavailable,
+.more-menu__item--unavailable:hover,
+.more-menu__item--unavailable:active {
+  background: none;
+  color: var(--muted);
+}
+
+.more-menu__item--unavailable .more-menu__symbol {
+  color: var(--muted);
+  opacity: 0.45;
+}
+
 /* A character's letter in a ring, in place of a symbol (the phone's drawer, slice E). */
 .more-menu__avatar {
   display: inline-flex;
@@ -110,6 +123,27 @@
   display: inline-flex;
   flex: none;
   color: var(--accent);
+}
+
+/* The GM's ⋯ on the Scene (std-37): one meaning a colour, as on the tiles. */
+.more-menu__symbol--people {
+  color: var(--sky-plum);
+}
+
+.more-menu__symbol--time {
+  color: var(--sky-amber);
+}
+
+.more-menu__symbol--land {
+  color: var(--sky-coral);
+}
+
+.more-menu__symbol--rules {
+  color: var(--info);
+}
+
+.more-menu__symbol--muted {
+  color: var(--muted);
 }
 
 /* An item's line under its words, saying what it does (B7: End session vs End expedition). */

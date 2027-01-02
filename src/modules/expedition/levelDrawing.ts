@@ -38,6 +38,15 @@ export interface LevelDrawing {
   features: ({ kind: LevelFeature['kind'] } & ({ at: SquarePoint } | { squares: SquareRect }))[];
 }
 
+/** A group's own copy of a level: a picture, or the app's drawing (#1863). Each is null while it is held back. */
+export interface PlayersCopy {
+  group: number;
+  viewAssetId: string | null;
+  held: boolean;
+  /** On a drawn level only. */
+  drawing?: LevelDrawing | null;
+}
+
 /** The level as stored: its grid, and what the pack writes of its squares and ways. */
 export interface DrawnLevel {
   grid: { width: number; height: number; walls: readonly Pick<GridWall, 'line'>[]; doors: readonly Pick<GridDoor, 'line'>[] };

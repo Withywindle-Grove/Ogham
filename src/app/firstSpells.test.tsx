@@ -131,7 +131,7 @@ describe('First spells (cr-13)', () => {
     expect(table('First whispers').getAllByRole('radio')).toHaveLength(4);
     expect(hint()).toBe('2 spells, 1 roll and 2 level 0 spells to go');
     await next(user);
-    // Said from Next (92-8); its pop-up takes the next tap, so each one is closed before the walk goes on.
+    // Said from Next (92-8); Escape closes each pop-up before the walk goes on.
     expect(await tipSays('2 spells, 1 roll and 2 level 0 spells to go, or Decide later')).toBeTruthy();
     expect(heading()).toBe('First spells');
     await closeTip(user);
@@ -144,13 +144,32 @@ describe('First spells (cr-13)', () => {
     await closeTip(user);
     await pick(user, 'Frog chorus');
     await pick(user, 'Knot charm');
-    expect(hint()).toBe('Roll d4 at the table, then tap what it shows');
+    // Only the roll is left: the line over its table says it, the foot nothing (#2501).
+    expect(hint()).toBe('');
     await pick(user, '3: Damp wick');
     expect(hint()).toBe('6 spells in your book');
     await next(user);
     await screen.findByRole('heading', { name: 'Gear' }); // the step after (slice 5)
     expect(tam().spell_book).toEqual(['glimmer', 'reed-whisper', 'mire-grip', 'damp-wick', 'frog-chorus', 'knot-charm']);
     expect(world.tables.events.some((e) => e.type === 'creation.spellBook.set')).toBe(true);
+  });
+
+  // Purpose (#2632): with the campaign's advanced spell books on, the pack's table says how many first spells the caster
+  // learns by the score; with them off the class's own number stands.
+  it.each([
+    ['advanced-books', 1],
+    ['standard', 2],
+  ])('asks for the number of first spells that the campaign’s spell-book rule gives: %s', async (choice, count) => {
+    fenWorld();
+    const entry = (kind: string, id: string, data: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+    entry('option', 'fen-books', { ruleKey: 'spell-books', default: 'standard', choices: [{ id: 'standard', name: 'Standard books' }, { id: 'advanced-books', name: 'Advanced books', tableId: 'fen-learning', ability: 'LORE', firstSpellsColumn: 'First spells' }] });
+    entry('table', 'fen-learning', { gmOnly: false, columns: ['First spells'], rows: [{ key: '3+', values: ['1'] }] });
+    world.tables.campaign_packs[0]!.option_choices = { 'fen-books': choice };
+    const user = openApp();
+    await pastWho(user, 'Reed Witch');
+    await screen.findByRole('heading', { name: 'First spells' });
+    expect(group(new RegExp(`^Pick ${count}`)).getAllByRole('checkbox')).toHaveLength(3);
+    expect(hint()).toMatch(new RegExp(`^${count} spells?, 1 roll`));
   });
 
   it("a player sees the class's shared table and no other: the GM-only Bog omens is nowhere on the step", async () => {
@@ -171,12 +190,16 @@ describe('First spells (cr-13)', () => {
     await pastWho(user, 'Fen Cantor');
     await screen.findByRole('heading', { name: 'First spells' });
     expect(rollGroups()).toEqual(['First whispers', 'First charms']);
-    expect(hint()).toBe('Roll d4 at the table, then tap what it shows');
+    // The foot names no die while only rolls are left (#2501); Next names the first one still to roll.
+    expect(hint()).toBe('');
     await user.click(table('First whispers').getByRole('radio', { name: /^2 Mire grip/ }));
-    expect(hint()).toBe('Roll d2 at the table, then tap what it shows');
+    expect(hint()).toBe('');
+    await next(user);
+    expect(await tipSays(/^Roll d2 at the table, then tap what it shows/)).toBeTruthy();
+    await closeTip(user);
     // The second table's Mire grip is now a duplicate; the whole-book row goes in as two spells.
     const charms = table('First charms');
-    expect(charms.getByRole('radio', { name: /^2 Mire grip/ }).textContent).toContain('Already yours: roll again');
+    expect(charms.getByRole('radio', { name: '2 Mire grip, Already yours: roll again' })).toBeTruthy();
     await user.click(charms.getByRole('radio', { name: /^1 Light and dark/ }));
     expect(hint()).toBe('3 spells in your book');
     await next(user);
@@ -283,6 +306,23 @@ describe('First spells (cr-13)', () => {
     expect((tam().creation as { toFinish?: string[] }).toFinish).toEqual(['spells']);
   });
 
+  // Purpose: a step the pack names in its own words has that name on the review's To finish line, as on its card (#2577).
+  it('put off, the step has the pack’s own name on the review’s To finish line', async () => {
+    fenWorld();
+    const rules = world.tables.library_entries.find((e) => e.kind === 'rulesSet')!;
+    const data = rules.data as Record<string, unknown>;
+    rules.data = { ...data, creationGuide: { ...(data.creationGuide as Record<string, unknown> | undefined), spells: { title: 'Lamps you know' } } };
+    const user = openApp();
+    await pastWho(user, 'Reed Witch');
+    await screen.findByRole('heading', { name: 'Lamps you know' });
+    await user.click(screen.getByRole('button', { name: 'Decide later' }));
+    await screen.findByRole('heading', { name: 'Gear' });
+    await next(user);
+    await screen.findByRole('button', { name: 'Send to the GM' });
+    expect(screen.getByRole('button', { name: 'Lamps you know, Do it now' })).toBeTruthy();
+    expect(screen.queryByText('First spells')).toBeNull();
+  });
+
   // #1133 R4-57: the group's head says "not shared with players"; the how-to sits behind its ⓘ, not on the face.
   it("a table the pack doesn't share (no gmOnly: false): the group says so, its ⓘ says how, and Next doesn't wait for it", async () => {
     fenWorld({ shared: false });
@@ -364,7 +404,7 @@ describe('First spells: the roll, with the table readable (cr-13; mockup creatio
     );
     const roll = table('First whispers');
     // The given spell's row is a duplicate: it says so, and a tap answers.
-    expect(roll.getByRole('radio', { name: /^4 Glimmer/ }).textContent).toContain('Already yours: roll again');
+    expect(roll.getByRole('radio', { name: '4 Glimmer, Already yours: roll again' })).toBeTruthy();
     await user.click(roll.getByRole('radio', { name: /^4 Glimmer/ }));
     expect(await tipSays('Already yours: roll again.')).toBeTruthy();
     await closeTip(user);
@@ -372,13 +412,62 @@ describe('First spells: the roll, with the table readable (cr-13; mockup creatio
     await pick(user, 'Mire grip');
     await pick(user, 'Frog chorus');
     await pick(user, 'Knot charm');
-    expect(hint()).toBe('Roll d4 at the table, then tap what it shows');
+    expect(hint()).toBe('');
     await user.click(roll.getByRole('radio', { name: /^3 Damp wick/ }));
     expect(hint()).toBe('6 spells in your book');
     // One count per step (P26a): the foot's; the roll's group says no "1 of 1 tapped".
     expect(roll.queryByText(/tapped/)).toBeNull();
     await next(user);
     expect(saved).toEqual([['glimmer', 'reed-whisper', 'mire-grip', 'damp-wick', 'frog-chorus', 'knot-charm']]);
+  });
+});
+
+// #2379 (Francis, 2026-12-28): a class's roll and its power of a later level, on the same powers, beside a kindred's roll.
+describe('First spells: a later level’s power on the class’s own table', () => {
+  const entry = (e: Record<string, unknown>) => ({ packEntryId: String(e.id), name: String(e.name), data: e });
+  const caller = entry({ id: 'marsh-caller', name: 'Marsh caller', spellcasting: { listId: 'witch-list', known: { listLevel: 1, byLevel: [{ level: 2, count: 1 }] }, firstSpells: { rollTable: 'first-whispers' } } });
+  const folk = entry({ id: 'reed-folk', name: 'Reed folk', firstSpells: { rollTable: 'first-whispers' } });
+  const plan = firstSpellsPlan(caller, 2, { spells: pack.spells!.map(entry), lists: pack.spellLists!.map(entry), tables: pack.tables!.map(entry), choices: {} }, folk)!;
+
+  function Step({ onSave }: { onSave: (book: string[]) => Promise<boolean> }) {
+    const [picks, setPicks] = useState<FirstSpellsPicks>(NO_PICKS);
+    return (
+      <ToastHost>
+        <FirstSpellsStep plan={plan} picks={picks} onPicks={setPicks} title="Magic" counter={{ at: 7, of: 9 }} why="Why" help={null} level={2} onBack={() => undefined} onSave={onSave} />
+      </ToastHost>
+    );
+  }
+
+  // Purpose: the three choices are three tables in one style, each heading says whose it is and the later one its level;
+  // no Pick row and no search; a repeat is refused; Next goes on once each is tapped.
+  it('draws each choice as the table, refuses a repeat, and goes on with all three', async () => {
+    const saved: string[][] = [];
+    const user = userEvent.setup();
+    render(
+      <Step
+        onSave={async (book) => {
+          saved.push(book);
+          return true;
+        }}
+      />,
+    );
+    expect(document.querySelectorAll('.book-tap-table')).toHaveLength(3);
+    expect(screen.queryByRole('checkbox', { name: /^Pick / })).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    const rolled = (name: RegExp) => group(name).getByRole('radio', { name: /^3 Damp wick/ });
+    const later = group(/^From your class, reed witch spells: 1 more by level 2/);
+    await user.click(rolled(/^From your class$/));
+    await user.click(later.getByRole('radio', { name: /^3 Damp wick/ }));
+    expect(await tipSays('Already yours: roll again.')).toBeTruthy();
+    await closeTip(user);
+    // The latest tap wins, as on the first roll.
+    await user.click(later.getByRole('radio', { name: /^4 Glimmer/ }));
+    await user.click(later.getByRole('radio', { name: /^2 Mire grip/ }));
+    expect(hint()).toBe('');
+    await user.click(group(/^From your kindred$/).getByRole('radio', { name: /^1 Reed whisper/ }));
+    expect(hint()).toBe('All picked: 3 yours');
+    await next(user);
+    expect(saved).toEqual([['damp-wick', 'reed-whisper', 'mire-grip']]);
   });
 });
 

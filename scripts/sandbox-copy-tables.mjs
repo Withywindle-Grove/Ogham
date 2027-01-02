@@ -34,6 +34,7 @@ export const COPY_TABLES = [
   'patron_standings',
   'spell_books',
   'spell_failures',
+  'spell_risks',
   'character_rests',
   'character_statuses',
   'status_secrets',
@@ -41,11 +42,17 @@ export const COPY_TABLES = [
   'carrier_loads',
   'party_group_members',
   'purses',
-  'inventory_lines',
-  'inventory_line_secrets',
   'company_invitations',
   'finds_seen',
   'places',
+  // #2268: the coins stored in a town, after the places and the characters.
+  'town_deposits',
+  'town_coin_asks',
+  // #2265: the items left at a service, after the same; the line of each points at it, so the lines come next.
+  'town_left_items',
+  'town_left_answers',
+  'inventory_lines',
+  'inventory_line_secrets',
   'place_notes',
   'place_pieces',
   'place_rule_switches',
@@ -58,6 +65,8 @@ export const COPY_TABLES = [
   'town_piece_shows',
   // M1 of the Scene build: the rows of a place's book text the GM has shown, after the places and the groups.
   'place_row_shows',
+  // #2388: the rows that wait for a group, after the visits and the shows they name.
+  'place_rows_ahead',
   // M5 of the Scene build (#1659): what was destroyed at a place stays destroyed in the copy.
   'place_units_gone',
   // M2 of the Scene build (#1665): which magic item is which, then its rows the GM has shown.
@@ -68,6 +77,20 @@ export const COPY_TABLES = [
   'travel_groups',
   'travel_group_secrets',
   'expedition_places',
+  // #2245: where each character is in a town, after the places and the expeditions.
+  'character_settlements',
+  // #2269: the rooms a character took at an inn, after the places and the characters.
+  'town_rooms',
+  'town_room_shares',
+  'town_nights',
+  // #2275: how a character lives in a town, and what each dawn asked for it.
+  'lifestyle_picks',
+  'lifestyle_days',
+  // #2273: who rests in a town, and what each night and each full day gave.
+  'town_rests',
+  'town_rest_gains',
+  // #2272: the rooms that characters left behind, and the answers.
+  'town_leavings',
   'weather_rolls',
   'group_lost',
   'camps',
@@ -88,6 +111,8 @@ export const COPY_TABLES = [
   'grid_reveals',
   // HO-2: each group's players' copy of a level, after the grid and the asset it points at.
   'level_grid_views',
+  // #1863: each group's drawing of a level that the app draws.
+  'level_drawings',
   'way_reveals',
   'door_states',
   // M11 of the Scene build (#1791): which door of a level is which way, and the doors and rooms each group saw.
@@ -98,6 +123,8 @@ export const COPY_TABLES = [
   'reminders',
   'table_pins',
   'shop_stock',
+  // #2257: what the GM set at a town's shops, after the places they are in.
+  'town_shop_marks',
   'hook_sends',
   // M7 of the Scene build (#1658): the place each hook or rumour was given at.
   'hook_send_places',
@@ -139,11 +166,15 @@ export const SKIP_TABLES = [
   'table_reads',
   'requests',
   'invites',
+  // Those the GM removed (#2453): history, each of a person the copy has no row for.
+  'removed_players',
   'campaign_ticks',
   // The share-out records (LU2, #824): history; the XP they gave is already on the copied characters.
   'xp_shares',
   // The level-up records (LU7, #830): history; the levels they took are already on the copied characters.
   'level_ups',
+  // The rolls of earlier levels (#2569): history too; the signs and growths they gave are already on the copied characters.
+  'earlier_rolls',
   // A turn's Player Actions: chosen afresh each turn, and the closed ones are history (#1079).
   'turn_actions',
   // M14 of the Scene build (#1911): who a place's rule caught; history, as the log is: what it did is on the copied characters.

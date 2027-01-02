@@ -1,6 +1,6 @@
 // The one walk of a pack's references to other entries (spec setting-format A-D10, ticket #363; One shared rule, one
 // function): a kit line (with its oneOf and ifSize swaps, and a kit roll's lines), a trait list's item and spell, a
-// kindred's startingItems, a pick-many member's group, a patch's match.ids, a holds line's itemId and itemRef, a
+// kindred's or a class's startingItems, a pick-many member's group, a patch's match.ids, a holds line's itemId and itemRef, a
 // `statBlockRef` / `itemRef` on a contents line, a treasure line or a person (ZS-T9, EB1), a route's lock's key, a shop's
 // stock line's item (#2063), and a spell list's spells. The checker's stack check (scripts/pack-stack.mjs) reads it; the importer's resolving of an old
 // id (A-D12) and the core-names-toolkit note below read it too. No other walk of references is written. Pure.
@@ -69,6 +69,17 @@ export function packReferences(file: unknown): PackReference[] {
   }
   for (const [race, r] of objects(file.races))
     for (const [id, j] of texts(race.startingItems)) push({ part: 'races', id: label(race) }, `races: "${label(race)}": startingItems`, 'item', id, ['races', r, 'startingItems', j]);
+  for (const [klass, c] of objects(file.classes)) {
+    // A class's own things (#2674), those an option's choice brings included: ids, or lines as a kit's.
+    const given = (value: unknown, at: string, path: Path) => {
+      for (const [id, j] of texts(value)) push({ part: 'classes', id: label(klass) }, at, 'item', id, [...path, j]);
+      for (const [line, j] of objects(value)) gear({ part: 'classes', id: label(klass) }, `${at}, line ${j + 1}`, line, [...path, j], true);
+    };
+    const where = `classes: "${label(klass)}"`;
+    given(klass.startingItems, `${where}: startingItems`, ['classes', c, 'startingItems']);
+    for (const [choice, over] of Object.entries(isObject(klass.byOption) ? klass.byOption : {}))
+      if (isObject(over)) given(over.startingItems, `${where}: byOption "${choice}", startingItems`, ['classes', c, 'byOption', choice, 'startingItems']);
+  }
   for (const part of ['classes', 'races'] as const)
     for (const [entry, e] of objects(file[part]))
       if (isText(entry.group)) push({ part, id: label(entry) }, `${part}: "${label(entry)}": group`, 'group', entry.group.trim(), [part, e, 'group'], { groupOf: part });
@@ -118,6 +129,15 @@ export function packReferences(file: unknown): PackReference[] {
       const item = stockItemOf(line);
       if (item) push({ part: 'shops', id: label(shop) }, `shops: "${label(shop)}": stock line ${i + 1}`, 'item', item.id, ['shops', s, 'stock', i, item.field], item.pack ? { pack: item.pack } : {});
     }
+  // A merchant's trades and service lines name items as a stock line does (#2242).
+  for (const [shop, s] of objects(file.shops)) {
+    const line = (at: string, entry: Record<string, unknown>, path: Path) => {
+      const item = stockItemOf(entry);
+      if (item) push({ part: 'shops', id: label(shop) }, `shops: "${label(shop)}": ${at}`, 'item', item.id, ['shops', s, ...path, item.field], item.pack ? { pack: item.pack } : {});
+    };
+    for (const [trade, t] of objects(shop.trades)) for (const [good, g] of objects(trade.goods)) line(`trade "${label(trade)}", goods line ${g + 1}`, good, ['trades', t, 'goods', g]);
+    for (const [service, v] of objects(shop.services)) line(`service "${label(service)}"`, service, ['services', v]);
+  }
   for (const [list, l] of objects(file.spellLists))
     for (const [level, v] of objects(list.levels))
       for (const [id, j] of texts(level.spells))

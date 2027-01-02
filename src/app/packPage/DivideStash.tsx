@@ -8,7 +8,7 @@ import { isGm, runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { undoLatest } from '../../core/undo.ts';
 import { downAtOf } from '../../modules/characters/hp.ts';
-import { denominationsOf } from '../../modules/inventory/coinWords.ts';
+import { denominationsOf, metalHeld } from '../../modules/inventory/coinWords.ts';
 import type { InventoryLine, NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { shownName, typeHidden } from '../../modules/inventory/packView.ts';
 import { coinsOf, loadStashCoin, type Coins } from '../../modules/inventory/purse.ts';
@@ -95,6 +95,7 @@ export function DivideStash({
   const letters = circleInitials(sharers.map((s) => ({ id: s.actorId, name: s.name })));
   const shares = ready ? coinShares(ready.coins, denominations, sharers.length) : [];
   const each = eachGets(shares, denominations);
+  const metal = metalHeld(denominations, ready?.coins);
   const stays = whatStays(shares, denominations);
   const things = givenThings(
     lines.map((l) => l.id),
@@ -145,7 +146,7 @@ export function DivideStash({
   const coinLine = ready && (
     <p className="divide-stash__coin">
       {!empty && (
-        <span className="divide-stash__coin-icon">
+        <span className={`divide-stash__coin-icon${metal ? ` divide-stash__coin-icon--${metal}` : ''}`}>
           <Icon name="two-coins" size={28} />
         </span>
       )}

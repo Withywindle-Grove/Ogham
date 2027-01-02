@@ -16,6 +16,7 @@ import { useTabState } from '../ui/tabShown.ts';
 import { isGm, runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange, undoLatest, type CameBack, type ChangeTarget } from '../core/undo.ts';
+import { TurnButton } from './accentTurn.tsx';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { activityModifierWords } from '../modules/expedition/activities.ts';
 import { depthWords } from '../modules/expedition/dungeonExit.ts';
@@ -47,7 +48,7 @@ import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
-import { Chip, StackedButton, Switch } from '../ui/parts.tsx';
+import { ButtonRow, Chip, StackedButton, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
@@ -69,6 +70,7 @@ import { purchaseToast } from './purchaseToast.ts';
 import { useSpendSheet } from './spendSheet.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { copyOf, oneOffCopy } from './itemCopy.ts';
+import '../ui/RaisedTile.css';
 import { SmallName } from '../ui/SmallName.tsx';
 import './RequestCard.css';
 import { possessive } from '../core/nameWords.ts';
@@ -226,6 +228,8 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
   const shown = mine(requests, player).filter((r) => !(r.kind === 'lodging' && r.answer?.kind === 'stay')).filter((r) => r.status === 'waiting' || waitsForReply(r) || !seen.includes(r.id));
   if (shown.length === 0) return sheets;
   // One accent on the screen (sitting C, C8; hard rule 7): only the first "For you" card's Buy it takes it.
+  // Two answers or more that stand together are a list: their Got it stays plain (std-26).
+  const answers = shown.filter((r) => r.status === 'answered').length;
   const accentBuy = shown.find((r) => waitsForReply(r) && r.answer?.kind === 'buy')?.id;
   return (
     <>
@@ -241,9 +245,9 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
             {answerWords(request) && <p className="request__answer">{answerWords(request)}</p>}
             {request.answer && 'note' in request.answer && request.answer.note && <p className="request__note">{request.answer.note}</p>}
             {request.text && <p className="request__text">{`“${request.text}”`}</p>}
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setSeen((s) => [...s, request.id])}>
+            <TurnButton wants={answers === 1} onClick={() => setSeen((s) => [...s, request.id])}>
               Got it
-            </button>
+            </TurnButton>
           </article>
         ) : request.kind === 'escapeRoll' ? (
           <EscapeRollCard key={request.id} request={request} onEnter={(entry) => run(enterRequest, { request, entry })} />
@@ -335,7 +339,8 @@ export function EscapeRollCard({ request, onEnter, forName, bare = false }: { re
     if (done) setChanging(false);
   }
   return (
-    <article className="request request--waiting" aria-label={`Leave the dungeon: ${whose} escape roll`}>
+    // On the page, until the roll is in, it is to be resolved before the party moves on (std-28): not in Urgent, nor the GM's own form.
+    <article className={`request request--waiting${!sent && !bare && !forName ? ' request--due raised-tile--glowing' : ''}`} aria-label={`Leave the dungeon: ${whose} escape roll`}>
       {!bare && <p className="request__title">{`Leave the dungeon: ${whose} escape roll`}</p>}
       <p className="request__text">{escapeRollWords(prompt)}</p>
       {sent ? (
@@ -368,11 +373,11 @@ export function EscapeRollCard({ request, onEnter, forName, bare = false }: { re
             // card's whole width.
             <StackedButton icon="rolling-dices" label="Enter roll" wide onClick={() => void enterRoll()} />
           ) : (
-            <button type="button" className="button-secondary" onClick={() => void enterRoll()}>
+            <TurnButton wants={!forName} onClick={() => void enterRoll()}>
               {/* The dice, as the Urgent pop-up's Enter roll (#1133 C-17). */}
               <Icon name="rolling-dices" size={24} />
               Enter roll
-            </button>
+            </TurnButton>
           )}
         </>
       )}
@@ -602,14 +607,7 @@ function GmRequestCardBody({
           </button>
         )}
         {entering && <EscapeRollCard request={request} forName={who === 'The party' ? 'the party' : who} onEnter={enterFor} />}
-        <div className="request__chips" role="group" aria-label="Outcome">
-          <Chip pressed={out} onClick={() => setOut(true)}>
-            Out safely
-          </Chip>
-          <Chip pressed={!out} onClick={() => setOut(false)}>
-            Lost below
-          </Chip>
-        </div>
+        <ButtonRow<'out' | 'lost'> label="Outcome" options={[{ value: 'out', label: 'Out safely' }, { value: 'lost', label: 'Lost below' }]} value={out ? 'out' : 'lost'} onChange={(picked) => setOut(picked === 'out')} />
         <div className="field">
           <label htmlFor={noteId}>
             <SmallName>A note for them</SmallName>
@@ -627,6 +625,7 @@ function GmRequestCardBody({
               })
             }
           >
+            <Icon name="messages" size={20} />
             Send
           </button>
         </div>

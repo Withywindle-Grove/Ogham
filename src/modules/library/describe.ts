@@ -31,6 +31,7 @@ export interface Described {
 }
 
 const LABELS: Record<string, string> = {
+  appearsAs: 'Appearance',
   hitDie: 'Hit die',
   xpTableId: 'XP table',
   xp: 'XP',
@@ -70,9 +71,10 @@ const LABELS: Record<string, string> = {
  * that tells its truth (B15, p2p-29): the item shows the truth, never the pointer. An entry's `part` (the article it came
  * from) and `replaces` (the ids it had before) are ids too, never a row (fxl-5, 2026-12-05; lb-10: no screen shows an id).
  * `imageAlt` and `imageTitle` are a named picture's words, which the import keeps for `pictureOf` (PF6, packArt.ts), and
- * `bookPictures` those of a place's text (#2046).
+ * `bookPictures` those of a place's text (#2046). `innList` says which of an inn's lists an item is on (#2242).
+ * `startsUnidentified` decides how a thing arrives, and is no row (#2359).
  */
-export const BOOKKEEPING_KEYS: readonly string[] = ['pinnedFrom', 'convertedFrom', 'sameAs', 'imageId', 'imageAlt', 'imageTitle', 'bookPictures', 'turnAs', 'tags', 'baseId', 'truthPiece', 'part', 'replaces'];
+export const BOOKKEEPING_KEYS: readonly string[] = ['pinnedFrom', 'convertedFrom', 'sameAs', 'imageId', 'imageAlt', 'imageTitle', 'bookPictures', 'turnAs', 'tags', 'baseId', 'truthPiece', 'part', 'replaces', 'innList', 'startsUnidentified'];
 
 /** The app's own words for an item's slot (fxl-5): a stored word outside these four reads with a capital first letter. */
 const SLOT_WORDS: Record<string, string> = { armour: 'Armour', shield: 'Shield', hand: 'Hand', worn: 'Worn' };
@@ -87,11 +89,20 @@ export const STAT_BLOCK_BEHAVIOUR_KEYS: readonly string[] = ['profile', 'nudges'
 /** The spread fields of a class, a kindred (fx2-19, fx2-23; FX2-10, B12), a patron and a trait-list entry (#1830): the entry's pages, never a row. */
 export const SPREAD_KEYS: readonly string[] = ['spread', 'afterLevel'];
 
+/** An entry's or a row's data without its `bonuses` and `attacks` and those of its abilities (07 Bonuses, #2597; attacks of the body, #2601): the ability's own words say them. */
+function withoutBonuses(row: Record<string, unknown>): Record<string, unknown> {
+  const own = (part: Record<string, unknown>) => Object.fromEntries(Object.entries(part).filter(([key]) => key !== 'bonuses' && key !== 'attacks'));
+  return { ...own(row), ...(Array.isArray(row.abilities) ? { abilities: row.abilities.map((a: unknown) => (isRecord(a) ? own(a) : a)) } : {}) };
+}
+
 /** An entry's data without its spread, and a trait list's without its entries' (FX2-10, B12; #1830). */
 function withoutSpread(kind: string, data: Record<string, unknown>): Record<string, unknown> {
   const rest = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).filter(([key]) => !SPREAD_KEYS.includes(key)));
-  if (kind === 'class' || kind === 'race' || kind === 'patron') return rest(data);
-  if (kind === 'traitList' && Array.isArray(data.entries)) return { ...data, entries: data.entries.map((e: unknown) => (isRecord(e) ? rest(e) : e)) };
+  if (kind === 'class' || kind === 'race') return withoutBonuses(rest(data));
+  if (kind === 'patron') return rest(data);
+  // A layout's printed sheet (PRS2 of spec print-sheets) is places on a page, not words to read.
+  if (kind === 'fieldTemplate') return Object.fromEntries(Object.entries(data).filter(([key]) => key !== 'printed'));
+  if (kind === 'traitList' && Array.isArray(data.entries)) return { ...data, entries: data.entries.map((e: unknown) => (isRecord(e) ? withoutBonuses(rest(e)) : e)) };
   return data;
 }
 
@@ -131,7 +142,7 @@ const plural = (unit: string, amount: unknown) => (amount === 1 ? unit : unit.en
 interface Ctx {
   nameOf: (id: string) => string | undefined;
   level?: number;
-  /** A kindred's skill names, by the skill's id (#2101); null on any other kind of entry. */
+  /** The skills' names by id, for an entry that may have `skillTargets` (#2101, #2662); null on any other kind. */
   skillName: ((id: string) => string | undefined) | null;
   /** An item's own Slot and Category words (fxl-5); null on any other kind of entry, whose words stay as stored. */
   item: { categoryWord: (category: string) => string } | null;
@@ -184,11 +195,19 @@ function linesOf(record: Record<string, unknown>, ctx: Ctx, depth: number, hidde
       lines.push({ label: labelOf(key), value: key === 'slot' ? slotWord(value) : ctx.item.categoryWord(value) });
       continue;
     }
-    // A kindred's better chances are keyed by skill id, and a skill is a rules set's row, not an entry (#2101): its name
+    // A kindred's, a class's or a trait's better chances are keyed by skill id, and a skill is a rules set's row, not an entry (#2101): its name
     // is written here, and no entry's name is looked up, so a spell with the same id never gives it.
-    if (depth === 0 && ctx.skillName && key === 'skillTargets' && isRecord(value)) {
+    if (ctx.skillName && key === 'skillTargets' && isRecord(value)) {
       const named = Object.fromEntries(Object.entries(value).map(([id, target]) => [ctx.skillName?.(id) ?? id, target]));
       lines.push(lineOf(labelOf(key), named, { ...ctx, nameOf: () => undefined }, depth, hidden, gm));
+      continue;
+    }
+    // A thing's one property reads beside "Properties", without its own name; two or more keep theirs, to tell them apart (#2359).
+    if (depth === 0 && ctx.item && key === 'properties' && Array.isArray(value) && value.length === 1) {
+      const all = lineOf(labelOf(key), value, ctx, depth, hidden, gm);
+      const only = all.lines?.[0];
+      // One with a name and no words of its own is its name.
+      lines.push(!only ? all : only.value || only.lines ? { ...only, label: all.label } : { label: all.label, value: only.label });
       continue;
     }
     if (key === 'gmOnly') {
@@ -278,7 +297,7 @@ function rowOf(label: string, row: Record<string, unknown>, used: string[], ctx:
  * `gmOnly` are left out unless `gm` (the database sends the whole entry, so this is about not showing them).
  * With a `level`, formulas show their worked value beside them ("2 + level turns → 5 turns"). An item's "Category" reads
  * `categoryWord`'s word for it (the caller's, from the setting's rules sets: `categoryWord.ts`); without one, or where it
- * has none, the stored word tidied ("Magic misc"). A kindred's `skillTargets` read with `skillName`'s name for each skill
+ * has none, the stored word tidied ("Magic misc"). A kindred's, a class's or a trait's `skillTargets` read with `skillName`'s name for each skill
  * (the caller's, from the rules sets' `skills`: `skillName.ts`); the id as written where it has none.
  */
 export function describeEntry(
@@ -292,7 +311,7 @@ export function describeEntry(
   }: { gm?: boolean; level?: number; categoryWord?: (category: string) => string | undefined; skillName?: (id: string) => string | undefined } = {},
 ): Described {
   const item = entry.kind === 'item' ? { categoryWord: (category: string) => categoryWord?.(category)?.trim() || tidiedCategory(category) || category } : null;
-  const ctx: Ctx = { nameOf, level, item, skillName: entry.kind === 'race' ? (skillName ?? null) : null };
+  const ctx: Ctx = { nameOf, level, item, skillName: ['race', 'class', 'traitList'].includes(entry.kind) ? (skillName ?? null) : null };
   const data = entry.data;
   const hidden = new Set(!gm && Array.isArray(data.gmOnly) ? data.gmOnly.map(String) : []);
   // A rules set's GM reference panels reach a player's device since LR-10 (#1054, G-247), for the equipment chapter;

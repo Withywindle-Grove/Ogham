@@ -92,7 +92,8 @@ const pick = (user: User, name: string) => user.click(screen.getByRole('checkbox
 const picked = (name: string) => screen.getByRole('checkbox', { name: `Pick ${name}` }).getAttribute('aria-checked');
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent ?? '';
 const derived = (label: string) => (screen.getByRole('button', { name: label }).closest('.derived-fields__row') as HTMLElement | null)?.querySelector('dd')?.textContent ?? null;
-const counter = () => document.querySelector('.step-counter')?.textContent ?? '';
+// Read aloud only since #2402: the number is not drawn.
+const counter = () => document.querySelector('.creation-step > .visually-hidden')?.textContent ?? '';
 
 /** Scores (WIT as given), the kindred and the warden, to Who they are. */
 async function toWho(user: User, { wit = '6', race = 'Bog folk' } = {}) {
@@ -207,11 +208,11 @@ describe('the kindred’s skill target and spell ward, and movement, from the pa
     expect(derived('Movement')).toBe('125');
   });
 
-  it('a bog folk’s Hark stays at the default 6 (their 4 when wading beside it), with no kindred bonus to the spell ward', async () => {
+  it('a bog folk’s Hark stays at the default 6 (their 4+ when wading beside it), with no kindred bonus to the spell ward', async () => {
     fenWorld();
     const user = openApp();
     await toWho(user, { race: 'Bog folk' });
-    expect(derived('Hark')).toBe('6, 4 when wading');
+    expect(derived('Hark')).toBe('6, 4+ when wading');
     expect(derived('Spell ward')).toBe('0');
   });
 });

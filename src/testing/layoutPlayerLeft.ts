@@ -19,10 +19,15 @@
 //               what it inflicts and a note under each roll; worn and pinned the coat, not allowed either; pinned a ring not
 //               identified, with what the character notices, and a lantern to light. Best with &p1=unlit: no light burns
 //   &left=noteslong  the same with long names and long words
+//   &left=turning  a turning with no numbers by kind and one attempt a turn, its text in every shape (#2536), pinned
+//   &left=flask gear that can be used as a weapon (Francis, 30 Dec 2026): a flask of oil in hand and one pinned, a pinned
+//               vial that no fire makes work, a torch held
+//   &left=rule  the burning lantern with the book's words on it (#2463): a rule in blocks with its page
+//   &left=rulelong  the same with a long name, and a table in its words
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail', 'bent', 'notes', 'noteslong'] as const;
+export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail', 'bent', 'notes', 'noteslong', 'turning', 'flask', 'rule', 'rulelong'] as const;
 export type LeftFlag = (typeof LEFT_FLAGS)[number];
 export const isLeftFlag = (flag: string | null): flag is LeftFlag => LEFT_FLAGS.some((f) => f === flag);
 
@@ -32,6 +37,7 @@ export const ITEM_POWER = 'Heron bell: Call the tide';
 export const LONG_THING = 'Stoppered flask of the elder weir-keeper’s bitter black moss draught';
 export const LONG_SPEAR = 'Hooked eel-spear of the Seven Drowned Cairns, twice reforged in barrow-bronze';
 export const LONG_CARD = 'The Lady of the Lanterns who waits below the seventh weir';
+export const LONG_LANTERN = 'Storm lantern of the Seven Drowned Cairns';
 export const LONG_WAND = 'Wand of the seven reeds that never bend in any wind';
 /** The things of `notes`, and of `noteslong`: the fork in hand, the coat worn, the ring and the lantern pinned. */
 export const NOTED = {
@@ -54,6 +60,10 @@ const ability = (name: string, count: number) => ({ name, note: 'Hold the lanter
 const trait = (key: string) => ({ kind: 'trait', key });
 const spell = (key: string) => ({ kind: 'spell', key });
 const torch = { category: 'light', item_data: { lightTypeId: 'reed-torch', slot: 'hand', weapon: { damage: '1d4' } } };
+const SPLASH = { slot: 'hand', hands: 1, weaponTags: ['Missile'], weapon: { damage: '1d8', qualities: ['Missile', 'Splash'], range: { unit: 'feet', bands: [{ name: 'Short', upTo: 10, toHit: 1 }, { name: 'Medium', upTo: 30, toHit: 0 }, { name: 'Long', upTo: 50, toHit: -1 }] } } };
+/** The oil the storm lantern burns, as a pack writes it: gear, with a `weapon` block for a throw. */
+export const OIL_FLASK = { category: 'light', source_pack_id: 'pack-p1-lantern', source_entry_id: 'lamp-oil', item_data: { ...SPLASH, description: 'It feeds a lantern through a long watch. Lit and thrown, it burns where it lands.', source: 'p. 42' } };
+export const BLESSED_VIAL = { category: 'holy', source_pack_id: 'pack-p1-fen', item_data: { ...SPLASH, description: 'It burns the restless dead and nothing else.', source: 'p. 42' } };
 const wand = { category: 'wand', item_data: { charges: { initial: '2d4' } } };
 
 const THING_CONDITIONS = {
@@ -110,6 +120,29 @@ export function addLeft(world: FakeWorld, character: string, flag: LeftFlag): vo
     line('held', 'Reed torch', { ...torch, equipped: true, pinned: false });
     line('shield', 'Reed shield', { category: 'armour', equipped: true, pinned: false, item_data: { slot: 'shield', armour: { acBonus: 1 } } });
     line('charm', 'Heron charm', { at_hand_hidden: true });
+  }
+  if (flag === 'turning') {
+    const note = {
+      blocks: [
+        { p: 'Ring the ferry bell three times and hold the lantern low over the water.' },
+        { lead: 'The bell:', text: 'Without a bell, an iron pot will do, but the ferryman wants his toll twice.' },
+        { list: ['8 or lower: The bell cracks.', '9–17: They stand on the bank until the oil runs dry, and the frogs fall silent with them.', '18 or higher: The ferryman takes them all.'] },
+        { lead: 'The toll', text: 'Every bell costs a silver coin, dropped in the reeds. A warden who keeps it back hears the oars behind the boat for a month, and so does everyone who sleeps under the same roof.' },
+        { lead: 'After dark on the long water:', text: 'Nobody rings alone.' },
+      ],
+    };
+    (warden.data as { abilities: unknown[] }).abilities.push({ name: TURNING, note, source: 'p. 19', turningTableId: 'fen-calling', turning: { outcomes: ['stand', 'cross over'], uses: { count: 1, per: 'turn' } } });
+    world.tables.library_entries.push({
+      id: 'entry-left-calling', pack_id: 'pack-p1-fen', kind: 'table', pack_entry_id: 'fen-calling', name: 'The ferry bell',
+      data: { id: 'fen-calling', name: 'The ferry bell', gmOnly: false, die: '3d8', rows: [{ min: 3, max: 17, result: 'Stand' }, { min: 18, max: 24, result: 'Cross over' }] },
+    });
+    play.pins = [spell('marsh-light'), trait(TURNING), trait('Steady flame')];
+  }
+  if (flag === 'flask') {
+    line('oil', 'Oil flask', { ...OIL_FLASK });
+    line('oil-held', 'Oil flask', { ...OIL_FLASK, pinned: false, equipped: true });
+    line('vial', 'Blessed water (vial)', BLESSED_VIAL);
+    line('held', 'Reed torch', { ...torch, equipped: true, pinned: false });
   }
   if (flag === 'long') {
     abilities(ability(LONG_POWER, 999));
@@ -174,6 +207,30 @@ export function addLeft(world: FakeWorld, character: string, flag: LeftFlag): vo
     // Wielding the knife too gives the warning's card over its pop-up.
     world.tables.library_entries.push({ id: 'entry-left-crowded', pack_id: 'pack-p1-fen', kind: 'hook', pack_entry_id: 'warn-crowded', name: 'warn-crowded', data: { id: 'warn-crowded', name: 'warn-crowded', kind: 'warn', when: 'equip', test: 'item.id == "eel-knife" and equipped.hand != null', message: 'The hands are full.', offer: 'swap' } });
     line('spikes', 'Bog spikes', { qty: 12, stack: 20 });
+  }
+  if (flag === 'rule' || flag === 'rulelong') {
+    const long = flag === 'rulelong';
+    const type = world.tables.library_entries.find((e) => e.kind === 'lightType' && e.pack_entry_id === 'storm-lantern')!;
+    if (long) {
+      type.name = LONG_LANTERN;
+      world.tables.inventory_lines.find((l) => l.id === 'line-p1-lantern')!.name = LONG_LANTERN;
+    }
+    type.data = {
+      ...(type.data as object),
+      notes: 'It lights 30 ft.',
+      rule: {
+        text: {
+          blocks: [
+            { lead: 'Light', text: 'A storm lantern casts light in a circle of 30 ft. Past it is dim light for 10 ft more, in which shapes can be seen but no words read.' },
+            { lead: 'Oil', text: 'One flask of [[item:lamp-oil|lamp oil]] burns for 6 turns. A flask can be poured in while the lantern burns.' },
+            { lead: 'Shutter', text: 'The bearer can close the shutter. A closed lantern gives no light, and its oil [[mark:b|still burns]].' },
+            { list: ['In strong wind a storm lantern stays lit.', 'Under water it goes out.', 'Dropped, it goes out on a 1 or 2 on 1d6.'] },
+            ...(long ? [{ table: { title: 'What the wind does', columns: ['Wind', 'The flame'], rows: [['Breeze', 'Stays lit'], ['Gale over the drowned causeway', 'Stays lit with the shutter closed, else it goes out on a 1 on 1d6'], ['Storm', 'Goes out']] } }] : []),
+          ],
+        },
+        source: 'p. 41',
+      },
+    };
   }
   if (flag === 'notes' || flag === 'noteslong') {
     const long = flag === 'noteslong';

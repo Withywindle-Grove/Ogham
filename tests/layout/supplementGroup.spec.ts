@@ -41,8 +41,8 @@ async function openRulesTab(page: Page) {
   return group;
 }
 
-/** Every target in the group: 44 px, 8 px from the others; rows one indent in from the kind's line, never more. */
-async function checkGroup(group: Locator, width: number) {
+/** Every target in the group: 44 px, 8 px from the others; rows at these steps in from the kind's line and no other. */
+async function checkGroup(group: Locator, width: number, ...steps: number[]) {
   await expect(group.getByText('9 rules, 999 toolkit, 1 adventure, none on')).toBeVisible();
   await expect(group.getByText('Written for River Rules')).toBeVisible();
   const m = await group.evaluate((root) => {
@@ -63,7 +63,7 @@ async function checkGroup(group: Locator, width: number) {
   });
   expect(m.small, 'every target 44 px').toEqual([]);
   expect(m.close, 'every target 8 px from the others').toEqual([]);
-  expect(m.indents, 'one indent, never more').toEqual([24]);
+  expect(m.indents, 'one indent, never more').toEqual(steps);
   expect(m.right).toBeLessThanOrEqual(width);
 }
 
@@ -77,7 +77,9 @@ for (const size of [
 
       test('set-up step 3: the head, the open kind, its topics', async ({ page }) => {
         const group = await openSetupStep(page);
-        await checkGroup(group, size.width);
+        // On a tile, as on the GM's page below (#2525); here the toolkit and the adventures are open too, a step in from
+        // their own fold.
+        await checkGroup(group, size.width, ...(size.width === 375 ? [0] : [48, 24]));
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await group.scrollIntoViewIfNeeded();
@@ -86,7 +88,9 @@ for (const size of [
 
       test('the Rules tab: the same group, its kind opened', async ({ page }) => {
         const group = await openRulesTab(page);
-        await checkGroup(group, size.width);
+        // On the GM's tile (#2509) a rule stands under its topic's name, a step in from the kind and one from the topic; on
+        // a phone at the tile's own edge.
+        await checkGroup(group, size.width, size.width === 375 ? 0 : 48);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await group.scrollIntoViewIfNeeded();

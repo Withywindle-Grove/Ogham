@@ -171,6 +171,13 @@ export const townPlaceSentence =
     return by(on ? `opened ${what} in ${place}` : `closed ${what} in ${place}`);
   };
 
+/** The key's eye of a town's map (#2243): the GM's lines alone. */
+export const townKeySentence: LogSentence = (entry, { by, names, named }) => {
+  const { main, after } = changeOf(entry);
+  const place = named(names.placeNames ?? new Map(), main.targetId, 'a town');
+  return by(after.key_shown === true ? `showed players the names in the key of ${place}` : `hid the names in the key of ${place} from players`);
+};
+
 /**
  * A piece of a place in town shown or hidden (W4c, ge-1): the GM's lines alone. The piece's words when this line made
  * the show (its first show on the visit); otherwise "a piece of a place in town" (the store's change holds only shown).
@@ -196,10 +203,22 @@ export const bookRowSentence =
   (entry, { by }) => {
     const change = entry.events.find((e) => e.targetTable === 'place_row_shows');
     const after = change?.after ?? {};
-    const group = typeof after.group_number !== 'number' ? 'players' : after.group_number !== 1 ? groupName(after.group_number) : 'the party';
+    const group = typeof after.group_number !== 'number' || after.group_number === 0 ? 'players' : after.group_number !== 1 ? groupName(after.group_number) : 'the party';
     const words = ruleTextParagraphs(readRuleText(after.words).value).join(' ');
     const what = words ? `“${words.length > 80 ? `${words.slice(0, 79).trimEnd()}…` : words}”` : 'a row of a place’s book text';
     return by(show ? `showed ${group} ${what}` : `hid ${what} from ${group}`);
+  };
+
+/**
+ * The eye of a row at a place read ahead (#2388): the GM's lines alone. The record holds neither the words nor the
+ * place's name, so the line says what the tap did. A shut eye may only have hidden a row of an earlier visit.
+ */
+export const rowAheadSentence =
+  (ready: boolean): LogSentence =>
+  (entry, { by }) => {
+    const group = entry.events.find((e) => e.targetTable === 'place_rows_ahead')?.after?.group_number;
+    const who = typeof group !== 'number' ? 'players' : group !== 1 ? groupName(group) : 'the party';
+    return by(ready ? `readied a row of a place’s book text, to show ${who} when they arrive` : 'shut the eye of a row at a place read ahead');
   };
 
 /**
@@ -247,6 +266,13 @@ export const chooseWaySentence: LogSentence = (entry, { by, names, named }) => {
   if (typeof mode === 'string' && !entry.events.some((e) => e.targetTable === 'exploration_choices')) return by(METHOD_WORDS.gmChanged(names.modeNames?.get(mode) ?? null));
   const place = named(names.placeNames ?? new Map(), row.place_id, 'a place');
   return by(typeof row.way === 'string' ? `set the way of exploring ${place} to ${WAY_NAMES[row.way as WayOfExploring] ?? row.way}` : `set the way of exploring ${place} back to the book's`);
+};
+
+/** exploration.outdoors (#2432). */
+export const markOutdoorsSentence: LogSentence = (entry, { by, names, named }) => {
+  const row = entry.events.find((e) => e.targetTable === 'exploration_choices')?.after ?? changeOf(entry).after;
+  const place = named(names.placeNames ?? new Map(), row.place_id, 'a place');
+  return by(typeof row.outdoors === 'boolean' ? `marked ${place} as ${row.outdoors ? 'outdoors' : 'indoors'}` : `took the mark outdoors or indoors off ${place}`);
 };
 
 // A section of a place's Knowledge shared, or taken back (P4, p4s-2): the GM's line alone; the section's heading and the

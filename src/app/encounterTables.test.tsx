@@ -18,6 +18,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition, timeOption } from '../testing/depart.ts';
+import { endExpeditionAway } from '../testing/endExpedition.ts';
 import { nextStep } from '../testing/nextStep.ts';
 import { addPastExpedition } from '../testing/pastExpedition.ts';
 import { openDue, openWaiting } from '../testing/openWaiting.ts';
@@ -149,7 +150,7 @@ describe('Encounter tables, full screen (B2)', () => {
     const which = await hitOnTurn3(user);
     await user.click(which.getByRole('button', { name: /^Abbey/ }));
     const abbey = within(await screen.findByRole('dialog', { name: 'Abbey' }));
-    expect(abbey.getByText('Roll d6, then tap the row.')).toBeTruthy();
+    expect(abbey.getByText('Roll d6')).toBeTruthy();
     await user.click(abbey.getByRole('radio', { name: /Reed cutters/ }));
     await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'entry-abbey', roll: '2–3', row_text: 'Abbey: Reed cutters, 2d4' }));
     const setRoll = world.tables.events.filter((e) => e.type === 'check.setRoll');
@@ -264,7 +265,7 @@ describe('Encounter tables, full screen (B2)', () => {
     await screen.findByText('Session 2');
     // Between expeditions the library has the table unpinned; on the expedition there was no way to it.
     expect(screen.queryByRole('button', { name: 'Table library ›' })).toBeNull();
-    await timeOption(user, 'End expedition');
+    await endExpeditionAway(user);
     await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
     expect(within(await screen.findByRole('dialog', { name: 'Table library' })).getByRole('button', { name: 'Pin Roll call of the drowned' })).toBeTruthy();
   });

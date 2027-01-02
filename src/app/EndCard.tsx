@@ -138,7 +138,7 @@ export function RestLines({
 
 /**
  * "6 of 8", the figure bold, with the bar under it at the right; "—" with no bar while unset. A character holding bonus
- * hit points has "+4 bonus" under them, bold at 14 px (#716, FX2-13; page 72, 72-E2).
+ * hit points has "+4 temporary" under them, bold at 14 px (#716, FX2-13; page 72, 72-E2).
  */
 function HitPoints({ row }: { row: EndCardRow }) {
   return (

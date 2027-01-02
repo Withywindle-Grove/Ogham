@@ -10,11 +10,17 @@ import { Icon, StepIcon } from '../ui/icons.tsx';
 import { PlaceRow, PlaceRows } from '../ui/PlaceRows.tsx';
 import './FindPlace.css';
 
-/** A place's name with no map number (97-G1's trail); the number itself for a place named by it alone. */
-const bareName = (p: PackPlace) => nameWithoutKey(p.key ?? '', p.name) || p.name;
+/** What the trail reads of a place. */
+type Named = Pick<PackPlace, 'entryId' | 'name' | 'key'>;
 
-/** The places up from the one shown, outermost first, each a link; the place itself is the heading under them. */
-export function PlaceTrail({ up, onOpen }: { up: readonly PackPlace[]; onOpen: (place: PackPlace) => void }) {
+/** A place's name with no map number (97-G1's trail); the number itself for a place named by it alone. */
+export const bareName = (p: Named) => nameWithoutKey(p.key ?? '', p.name) || p.name;
+
+/**
+ * The places up from the one shown, outermost first, each a link; the place itself is the heading under them. `inPlace`:
+ * a name opens its places on the same card (End expedition), not in a sheet.
+ */
+export function PlaceTrail<P extends Named>({ up, inPlace = false, onOpen }: { up: readonly P[]; inPlace?: boolean | ((place: P) => boolean); onOpen: (place: P) => void }) {
   if (up.length === 0) return null;
   return (
     <nav className="place-trail" aria-label="Where it sits">
@@ -22,7 +28,7 @@ export function PlaceTrail({ up, onOpen }: { up: readonly PackPlace[]; onOpen: (
         {up.map((p, at) => (
           <li key={p.entryId}>
             {at > 0 && <Icon name="chevron" size={16} />}
-            <button type="button" className="place-trail__link" aria-haspopup="dialog" onClick={() => onOpen(p)}>
+            <button type="button" className="place-trail__link" aria-haspopup={(typeof inPlace === 'function' ? inPlace(p) : inPlace) ? undefined : 'dialog'} onClick={() => onOpen(p)}>
               {bareName(p)}
             </button>
           </li>
@@ -82,10 +88,11 @@ const BACK = 'Back to the Scene'; // words: names
 
 /**
  * Over a place read ahead (97-G37). `partyAt`: said to a screen reader alone, for the two buttons show it. `relocate`:
- * the second button's words, which name the group when the party is split, and its tap. A player reads a place visited
+ * the second button's words, which name the group when the party is split, its tap, and
+ * whether it is the page's one red button (#2387; mbm-2). A player reads a place visited
  * again and moves nobody (97-P22): the way back alone, the row's width.
  */
-export function ReadAheadBar({ partyAt, relocate, onBack }: { partyAt: string; relocate?: { words: string; onTap: () => void }; onBack: () => void }) {
+export function ReadAheadBar({ partyAt, relocate, onBack }: { partyAt: string; relocate?: { words: string; accent: boolean; onTap: () => void }; onBack: () => void }) {
   return (
     <>
       <p className="visually-hidden" role="status">{`Reading ${relocate ? 'ahead' : 'again'}. The party is at ${partyAt}.`}</p>
@@ -95,7 +102,7 @@ export function ReadAheadBar({ partyAt, relocate, onBack }: { partyAt: string; r
           {BACK}
         </button>
         {relocate && (
-          <button type="button" className="button-secondary" onClick={relocate.onTap}>
+          <button type="button" className={relocate.accent ? 'button-primary' : 'button-secondary'} onClick={relocate.onTap}>
             <StepIcon name="travel" size={24} />
             {relocate.words}
           </button>

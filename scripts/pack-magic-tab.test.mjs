@@ -76,6 +76,15 @@ describe("the Magic tab's pack fields (#1738)", () => {
     expect(notes.join(' ')).toMatch(/usage should be.*scrollCopy\.onFailure should be.*scrollCopy\.when should be/);
   });
 
+  // Purpose (#2520): a power's limit may be a count, a count with the book's words, or the words alone; empty words, and
+  // words beside half a count, are named.
+  it("takes a limit in the book's words, with a count or alone", () => {
+    const notesOf = (usage) => magicTabNotes(fen({ spells: [{ id: 'mist', usage }] }));
+    const text = 'Once per traveller';
+    for (const good of [{ per: 'day', times: 1 }, { per: 'day', times: 1, text }, { per: 'week', byLevel: [{ level: 1, times: 1 }], text }, { text }]) expect(notesOf(good), JSON.stringify(good)).toEqual([]);
+    for (const wrong of [{ text: '' }, { text: 7 }, { text, per: 'day' }, { text, times: 1 }, { per: 'day', times: 1, text: '' }]) expect(notesOf(wrong), JSON.stringify(wrong)).toEqual([expect.stringMatching(/usage should be .*or \{ text \} alone\./)]);
+  });
+
   // Purpose (#1293): a reversed form's own text may be words, blocks, or either by class; anything else is named.
   it('notes a reversed text that is neither words nor blocks', () => {
     const notesOf = (text) => magicTabNotes(fen({ spells: [{ id: 'mist', reversed: { name: 'Clear air', text } }] }));
@@ -92,6 +101,18 @@ describe("the Magic tab's pack fields (#1738)", () => {
       `rulesSets: "fen-settings", magic.sections: "Turning" isn't a heading in this rules set's magic chapter.`,
       `rulesSets: "fen-settings", magic.sections, entry 2 should be { heading, castingTypes: [words] }.`,
     ]);
+  });
+
+  // Purpose (#2287): a mark that counts for more than one heading is named, and so are more or fewer marks than equal
+  // headings; one mark for each, an empty one among them, is right.
+  it('notes a mark that fits more than one heading', () => {
+    const notesOf = (times, ...marks) => magicTabNotes(fen({ rulesSets: [{ id: 'fen-settings', patronKinds: [{ id: 'circle' }], magic: { text: { blocks: Array.from({ length: times }, () => ({ h: 'Casting' })) }, sections: marks.map((castingTypes) => ({ heading: 'Casting', castingTypes })) } }] }));
+    const where = 'rulesSets: "fen-settings", magic.sections';
+    expect(notesOf(2, ['divine'])).toEqual([`${where}: "Casting" stands 2 times in the chapter, and its one mark counts for all of them. To tell them apart, give one mark for each, in the chapter's order; "castingTypes": [] is every caster.`]);
+    expect(notesOf(3, ['divine'], ['arcane'])).toEqual([`${where}: "Casting" stands 3 times in the chapter and has 2 marks; give one for each, in the chapter's order.`]);
+    expect(notesOf(2, [], ['divine'])).toEqual([]);
+    expect(notesOf(1, ['divine'])).toEqual([]);
+    expect(notesOf(1, [])).toEqual([`${where}, entry 1 should be { heading, castingTypes: [words] }.`]);
   });
 
   // Purpose: a patron's picture with no artist is named.

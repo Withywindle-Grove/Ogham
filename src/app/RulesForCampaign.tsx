@@ -39,10 +39,16 @@ import {
   type RuleSource,
   choiceName,
 } from '../modules/library/ruleGroups.ts';
+import { bookDefault, isChanged } from '../modules/library/renamedChoices.ts';
 import { stackOrder } from '../modules/library/stack.ts';
+import { BookFaces } from '../ui/BookFaces.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
+import { InfoButton } from '../ui/parts.tsx';
+import { tappedButton } from '../ui/refusal.tsx';
 import { picksByPack } from '../modules/library/joinedPicks.ts';
 import { pickMembers, supplementLayout, supplementRow, type PickMember } from '../modules/library/supplementList.ts';
 import { kindsIn, pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
@@ -62,11 +68,14 @@ import { kindredChanges, kindredChangeWords, kindredReading, kindredsOf } from '
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
-import { FieldsEditor } from './FieldsEditor.tsx';
+import { townTime } from './townRestRead.ts';
+import { FIELDS_WORDS, FieldsEditor } from './FieldsEditor.tsx';
 import { appRuleGroups, appRuleSetting, CompaniesAbout } from './appRules.tsx';
-import { CalendarStartForm, StartTimeForm, startWords } from './CalendarStart.tsx';
+import { CalendarStartForm, StartTimeForm, StartTimeHeading, startWords } from './CalendarStart.tsx';
+import { DawnAndDuskForm, dawnAndDuskWords } from './DawnAndDusk.tsx';
 import { calendarStartOf, monthsOf, startIndex } from '../modules/expedition/clock.ts';
 import { campaignUnits, DEFAULT_START_TIME, loadStartClock, setStartTime, startTimeOf, startTimeWords, type Clock } from '../modules/expedition/play.ts';
+import { setDawnAndDusk, type Hours } from '../modules/expedition/dawnAndDusk.ts';
 import { loadFieldDefinitions } from '../modules/characters/fields.ts';
 import './EntryEditor.css';
 import { entriesInPlay, fieldsAddedBy, withFieldsAdded } from '../modules/library/optionGate.ts';
@@ -258,7 +267,7 @@ export function RulesForCampaign({
     return kindredChangeWords(kindredChanges(allowedKindreds, read(setting.packs), read(after))).join(' ');
   };
 
-  if (!settings) return unread ? <p className="reading">Couldn't read the campaign's settings. Check your connection and try again.</p> : null;
+  if (!settings) return unread ? <ErrorLine>Couldn't read the campaign's settings. Check your connection and try again.</ErrorLine> : null;
   const retired = !!campaign.retiredAt;
 
   // One of the app's own settings, changed on the settings as they stand now (#1984).
@@ -285,6 +294,19 @@ export function RulesForCampaign({
       setStartClock({ clock: saved.value, moved: false });
       quiet.saved();
     } else toast({ text: saved.message, error: true });
+  }
+
+  // Dawn and dusk (#2271, twn-53): the database keeps today's own hours beside the new ones, so the settings are read again.
+  async function saveDawnAndDusk(hours: Hours) {
+    if (retired) return refuse(RETIRED_WORDS);
+    if (busy) return;
+    setBusy(true);
+    const saved = await runCommand(registry, db, user, setDawnAndDusk, { campaignId: campaign.id, hours });
+    const now = saved.ok ? await loadCampaignSettings(db, campaign.id) : null;
+    setBusy(false);
+    if (!saved.ok) return toast({ text: saved.message, error: true });
+    if (now) setSettings(now);
+    quiet.saved();
   }
 
   // Packs' optional-rule choices and allowed state, and the load method when it moves (A3), in one logged change
@@ -401,18 +423,20 @@ export function RulesForCampaign({
           ? `Calendar starts ${startWords(months, fallback)} (the setting's)`
           : 'Calendar start not set';
   const startSummary = savedStart ? `Starts at ${startTimeWords(savedStart)}` : `Starts at ${startTimeWords(start)} (the default)`;
+  // Dawn and dusk stand only once the setting rules are read: the setting may have hours of its own.
+  const day = setting && townTime(setting, settings);
   groups.splice(groups.findIndex((g) => g.id === 'table'), 0, {
     id: 'time',
     name: 'Time and calendar',
     rules: [],
-    summary: [startSummary, calendarSummary].filter(Boolean).join(', '),
+    summary: [startSummary, calendarSummary, day && dawnAndDuskWords(day.hours, day.units)].filter(Boolean).join(', '),
     body: (
       <>
-        <h4 className="label">Start time</h4>
+        <StartTimeHeading moved={startClock === null || startClock === 'unread' ? null : startClock.moved} />
         {startClock === null ? (
-          <p className="time-strip__notes">Reading the clock…</p>
+          <p className="start-line__said">Reading the clock…</p>
         ) : startClock === 'unread' ? (
-          <p className="time-strip__notes">Couldn't read the clock. The start time is {startTimeWords(start)}; try again later to change it.</p>
+          <ErrorLine>Couldn't read the clock. The start time is {startTimeWords(start)}; try again later to change it.</ErrorLine>
         ) : (
           <StartTimeForm
             key={`${start.hour}-${start.minute}-${startClock.moved}`}
@@ -425,13 +449,19 @@ export function RulesForCampaign({
         )}
         {months.length > 0 && (
           <>
-            <h4 className="label">Calendar start</h4>
+            <p className="start-line__heading start-line__heading--next">Calendar start</p>
             <CalendarStartForm
               key={`${chosen?.month ?? fallback?.month ?? 0}-${chosen?.day ?? fallback?.day ?? 0}`}
               months={months}
               start={chosen ?? fallback}
               onSave={(next) => void set('calendarStart', { month: next.month, day: next.day })}
             />
+          </>
+        )}
+        {day && (
+          <>
+            <p className="start-line__heading start-line__heading--next">Dawn and dusk</p>
+            <DawnAndDuskForm key={`${day.hours.dawn}-${day.hours.dusk}`} hours={day.hours} units={day.units} onSave={(hours) => void saveDawnAndDusk(hours)} />
           </>
         )}
       </>
@@ -540,7 +570,7 @@ export function RulesForCampaign({
         .join('. ')}
       choices={own.choices ?? option.choices}
       current={loadUnmet.includes(option.id) ? ENCUMBRANCE_WORDS[campaignLoad].name : choiceOf(option, source.choices)}
-      defaultChoice={own.defaultChoice ?? option.defaultChoice}
+      defaultChoice={own.defaultChoice ?? bookDefault(option)}
       decided={decidedAbove(clashes, source.packId, option, loadUnmet)}
       manual={option.manual}
       chapter={own.chapter}
@@ -653,7 +683,7 @@ export function RulesForCampaign({
       lead: index === 0 ? clashCallouts : undefined,
       source: {
         count: countLine(source.rules.length, changedCount),
-        rows: source.rules.map((option) => ({ id: option.id, changed: choiceOf(option, source.choices) !== option.defaultChoice, row: rowOf(source, option) })),
+        rows: source.rules.map((option) => ({ id: option.id, changed: isChanged(option, source.choices), row: rowOf(source, option) })),
         top: presets,
       },
     });
@@ -667,6 +697,7 @@ export function RulesForCampaign({
       id: CHARACTER_FIELDS,
       name: 'Character fields',
       rules: [],
+      info: <InfoButton label="character fields" onOpen={() => blocked.explain('Character fields', `${FIELDS_WORDS.about} ${FIELDS_WORDS.move}`, tappedButton())} />,
       summary: fieldCount === 0 ? 'None yet' : fieldCount === 1 ? '1 field' : `${fieldCount} fields`,
       // Character fields save at once too: the same quiet "Saved" (page 92 part 2, ⚑ 11).
       body: (
@@ -684,16 +715,16 @@ export function RulesForCampaign({
     });
   }
 
-  // Reset to the books' defaults (lr-6, lr-7): locked rules stay as chosen; rules that ask first are named, and it
+  // Reset to the books' defaults (lr-6, lr-7): locked rules, and those their book leaves open (`noDefault`, brl-5), stay as chosen; rules that ask first are named, and it
   // asks; then it happens at once with Undo.
   function resetToDefaults(button: Element) {
     if (retired) return refuse(RETIRED_WORDS, button);
     if (busy) return;
     const edits: Record<string, Choices> = {};
     for (const { packId, rules, choices } of sources) {
-      const open = rules.filter((r) => r.changeLater !== 'lock');
+      const open = rules.filter((r) => r.changeLater !== 'lock' && !r.noDefault);
       const next = withoutKept(choices, open.map((o) => o.id));
-      for (const o of open) if (choiceOf(o, choices) !== o.defaultChoice) next[o.id] = o.defaultChoice;
+      for (const o of open) if (isChanged(o, choices)) next[o.id] = o.defaultChoice;
       edits[packId] = next;
     }
     const plan = planOf(changesWith(sources, edits));
@@ -731,113 +762,116 @@ export function RulesForCampaign({
   const askingKindreds = asking ? kindredChangeText(asking.plan) : '';
 
   return (
-    <div ref={here} className="campaign-rules__screen">
-      <SavedBeside heading={<h3 className="label">Rules for this campaign</h3>} shown={quiet.shown} />
-      {/* A rule's ⓘ and its choices: the sheet from the foot on a phone (55-9, approved 2026-11-30); from 700 px a
-          centred card fitted to its content, as every card (pw-1). */}
-      <SheetScope.Provider value>
-        <RulesForThisCampaign groups={groups} onChange={change} open={open} onOpen={setOpen} single={single} />
-      </SheetScope.Provider>
-      {/* The foot (lr-8): Copy the set-up (cs-set-1), Reset to the books' defaults when there are optional rules, then
-          Retire campaign…. */}
-      <div className="campaign-rules__foot">
-        <button type="button" className="button-secondary button-secondary--small" onClick={(event) => void copySetup(event.currentTarget)}>
-          Copy the set-up
-        </button>
-        {/* #1133 c, R3-19: Reset takes the turned-back arrow; no icon in the set fits Copy the set-up. */}
-        {hasOptions && (
-          <button type="button" className="button-secondary button-secondary--small" onClick={(event) => resetToDefaults(event.currentTarget)}>
-            <Icon name="anticlockwise-rotation" size={20} />
-            Reset to the books' defaults
+    // The standard look (#2509): the page's typeface, for its pop-ups too; one raised tile, its buttons under it.
+    <BookFaces>
+      <div ref={here} className="campaign-rules__screen">
+        <SavedBeside heading={<SectionHeading level={2}>Rules for this campaign</SectionHeading>} shown={quiet.shown} />
+        {/* A rule's ⓘ and its choices: the sheet from the foot on a phone (55-9, approved 2026-11-30); from 700 px a
+            centred card fitted to its content, as every card (pw-1). */}
+        <SheetScope.Provider value>
+          <RulesForThisCampaign groups={groups} onChange={change} open={open} onOpen={setOpen} single={single} />
+        </SheetScope.Provider>
+        {/* The foot (lr-8): Copy the set-up (cs-set-1), Reset to the books' defaults when there are optional rules, then
+            Retire campaign…. */}
+        <div className="campaign-rules__foot">
+          <button type="button" className="button-secondary" onClick={(event) => void copySetup(event.currentTarget)}>
+            Copy the set-up
           </button>
-        )}
-        {foot}
-      </div>
-      {blocked.sheet}
-      {about === 'companies' && (
-        <CompaniesAbout onClose={() => setAbout(null)} />
-      )}
-      {asking && (
-        <Dialog label={`Change ${asking.option.name}?`} onClose={() => setAsking(null)}>
-          <p className="reading">Changing it mid-campaign can leave characters and items out of step with the new rule. {asking.option.notes}</p>
-          {alsoLines(asking.plan, asking.option.id).map((line) => (
-            <p key={line} className="reading">
-              {line}
-            </p>
-          ))}
-          {/* Who gains and loses abilities (ka-8, 73-A3): one paragraph, gains first, never cut; none when nothing changes. */}
-          {askingKindreds && <p className="reading">{askingKindreds}</p>}
-          {/* Icons left of the words (#1133 c, R3-20). */}
-          <div className="dialog__actions">
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setAsking(null)}>
-              <Icon name="cancel" size={20} />
-              Not now
-            </button>
-            <button
-              type="button"
-              className="button-primary"
-              onClick={() => {
-                const { plan } = asking;
-                setAsking(null);
-                void changeOptions(plan, planWords(plan));
-              }}
-            >
-              <Icon name="check-mark" size={20} />
-              Change to {asking.choiceName}
-            </button>
-          </div>
-        </Dialog>
-      )}
-      {preview && (
-        <RulePresetPreview
-          name={preview.plan.preset.name}
-          notes={preview.plan.preset.notes}
-          moves={preview.plan.moves}
-          also={alsoLines(preview.options, null)}
-          kept={preview.plan.kept}
-          onClose={() => setPreview(null)}
-          onUse={() => void changeOptions(preview.options, `${preview.plan.preset.name}: ${preview.plan.moves.length === 1 ? '1 rule' : `${preview.plan.moves.length} rules`} changed`)}
-        />
-      )}
-      {byHand !== null && (
-        <Dialog label="The set-up" onClose={() => setByHand(null)}>
-          <p className="reading">Couldn't copy it here. Select the text below and copy it by hand.</p>
-          <pre className="campaign-rules__setup">{byHand}</pre>
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setByHand(null)}>
-              Done
-            </button>
-          </div>
-        </Dialog>
-      )}
-      {resetting && (
-        <Dialog label="Reset to the books' defaults?" onClose={() => setResetting(null)}>
-          <p className="reading">
-            This changes {resetting.names.join(', ')}. Changing {resetting.names.length === 1 ? 'it' : 'them'} mid-campaign can affect characters and
-            records made under the old rule.
-          </p>
-          {/* Icons left of the words (#1133 c, R3-21). */}
-          <div className="dialog__actions">
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setResetting(null)}>
-              <Icon name="cancel" size={20} />
-              Not now
-            </button>
-            <button
-              type="button"
-              className="button-primary"
-              onClick={() => {
-                const { apply } = resetting;
-                setResetting(null);
-                apply();
-              }}
-            >
+          {/* #1133 c, R3-19: Reset takes the turned-back arrow; no icon in the set fits Copy the set-up. */}
+          {hasOptions && (
+            <button type="button" className="button-secondary" onClick={(event) => resetToDefaults(event.currentTarget)}>
               <Icon name="anticlockwise-rotation" size={20} />
-              Reset
+              Reset to the books' defaults
             </button>
-          </div>
-        </Dialog>
-      )}
-    </div>
+          )}
+          {foot}
+        </div>
+        {blocked.sheet}
+        {about === 'companies' && (
+          <CompaniesAbout onClose={() => setAbout(null)} />
+        )}
+        {asking && (
+          <Dialog label={`Change ${asking.option.name}?`} onClose={() => setAsking(null)}>
+            <p className="reading">Changing it mid-campaign can leave characters and items out of step with the new rule. {asking.option.notes}</p>
+            {alsoLines(asking.plan, asking.option.id).map((line) => (
+              <p key={line} className="reading">
+                {line}
+              </p>
+            ))}
+            {/* Who gains and loses abilities (ka-8, 73-A3): one paragraph, gains first, never cut; none when nothing changes. */}
+            {askingKindreds && <p className="reading">{askingKindreds}</p>}
+            {/* Icons left of the words (#1133 c, R3-20). */}
+            <div className="dialog__actions">
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setAsking(null)}>
+                <Icon name="cancel" size={20} />
+                Not now
+              </button>
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => {
+                  const { plan } = asking;
+                  setAsking(null);
+                  void changeOptions(plan, planWords(plan));
+                }}
+              >
+                <Icon name="check-mark" size={20} />
+                Change to {asking.choiceName}
+              </button>
+            </div>
+          </Dialog>
+        )}
+        {preview && (
+          <RulePresetPreview
+            name={preview.plan.preset.name}
+            notes={preview.plan.preset.notes}
+            moves={preview.plan.moves}
+            also={alsoLines(preview.options, null)}
+            kept={preview.plan.kept}
+            onClose={() => setPreview(null)}
+            onUse={() => void changeOptions(preview.options, `${preview.plan.preset.name}: ${preview.plan.moves.length === 1 ? '1 rule' : `${preview.plan.moves.length} rules`} changed`)}
+          />
+        )}
+        {byHand !== null && (
+          <Dialog label="The set-up" onClose={() => setByHand(null)}>
+            <p className="reading">Couldn't copy it here. Select the text below and copy it by hand.</p>
+            <pre className="campaign-rules__setup">{byHand}</pre>
+            <div className="dialog__actions">
+              <button type="button" className="button-primary" onClick={() => setByHand(null)}>
+                Done
+              </button>
+            </div>
+          </Dialog>
+        )}
+        {resetting && (
+          <Dialog label="Reset to the books' defaults?" onClose={() => setResetting(null)}>
+            <p className="reading">
+              This changes {resetting.names.join(', ')}. Changing {resetting.names.length === 1 ? 'it' : 'them'} mid-campaign can affect characters and
+              records made under the old rule.
+            </p>
+            {/* Icons left of the words (#1133 c, R3-21). */}
+            <div className="dialog__actions">
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setResetting(null)}>
+                <Icon name="cancel" size={20} />
+                Not now
+              </button>
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => {
+                  const { apply } = resetting;
+                  setResetting(null);
+                  apply();
+                }}
+              >
+                <Icon name="anticlockwise-rotation" size={20} />
+                Reset
+              </button>
+            </div>
+          </Dialog>
+        )}
+      </div>
+    </BookFaces>
   );
 }
 

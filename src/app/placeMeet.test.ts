@@ -91,6 +91,22 @@ describe('the piece-kind rule', () => {
     expect(found[2]!.meet).toEqual({ statBlockId: 'reed-ferryman', count: '1d4' });
   });
 
+  // Purpose (#2468): a person with a hidden and a shown line is met once, by the line players see.
+  it('meets a person of two lines once, by the shown one', () => {
+    const [hidden, shown] = [piece('person', 'NPC: old-harl'), { ...piece('person', 'NPC: old-harl'), shown: true }];
+    expect(meetablesAt([hidden, shown], place, read).map((m) => m.meet)).toEqual([{ piece: shown.id, npcId: 'old-harl' }]);
+  });
+
+  // Purpose (#2672): with no line shown now, a person is met by the one shown before; one shown now still wins.
+  it('meets a person of two hidden lines by the one shown before', () => {
+    const [first, older] = [piece('person', 'NPC: old-harl'), piece('person', 'NPC: old-harl')];
+    const by = (...lines: Piece[]) => meetablesAt(lines, place, read, new Set([older.id])).map((m) => m.meet.piece);
+    expect(by(first, older)).toEqual([older.id]);
+    expect(by({ ...first, shown: true }, older)).toEqual([first.id]);
+    // The box's key names the person, not the line, so a pick stays when the line changes.
+    expect(meetablesAt([first, older], place, read)[0]!.key).toBe(meetablesAt([older], place, read)[0]!.key);
+  });
+
   // Purpose (sitting C, C2 "A"): a dice count is met as the book writes it, from a piece's stat line too; a count that
   // is neither a whole number from 1 to 999 nor a short dice count is left off, so encounter.meet never refuses it.
   it('meets a dice count as written, and leaves off a count it cannot keep', () => {
@@ -228,6 +244,35 @@ describe('two groups of one creature at a place (#2096)', () => {
     expect(new Set(found.map((m) => m.key)).size).toBe(2);
   });
 
+  // Purpose (108-3, #2693): where two groups would read the same, each has its line's note, so the GM knows which is which.
+  // The note is for the GM's list alone: nothing of what an encounter is given holds it.
+  it('gives each of two alike groups its note, and the encounter none', () => {
+    const found = meetablesAt([], at([crabs({ id: 'by-day', count: 2, note: 'by day' }), crabs({ id: 'by-night', count: 2, note: 'at night' })]), read);
+    expect(found.map((m) => [m.name, m.count, m.note])).toEqual([['Mud crab', '2', 'by day'], ['Mud crab', '2', 'at night']]);
+    expect(JSON.stringify(found.map((m) => [m.meet, m.other]))).not.toMatch(/by day|at night/);
+  });
+
+  // Purpose (ssc-8, #2693): a row that no other reads like has no note, whatever its line says, a group of another count
+  // included; nor has a group whose line has none, while its twin's stands; nor have lines met as one, whose notes speak of
+  // a part of them.
+  it('gives no note to a row that reads like no other, to a line with none, and to lines met as one', () => {
+    const notes = (...contents: unknown[]) => meetablesAt([], at(contents), read).map((m) => m.note);
+    expect(notes(crabs({ id: 'by-day', count: 2, note: 'by day' }), crabs({ id: 'by-night', count: 3, note: 'at night' }))).toEqual([undefined, undefined]);
+    expect(notes(crabs({ id: 'by-day', count: 2, note: 'by day' }), { statBlockId: 'reed-ferryman', count: 1, note: 'asleep' })).toEqual([undefined, undefined]);
+    expect(notes(crabs({ id: 'by-day', count: 2 }), crabs({ id: 'by-night', count: 2, note: 'at night' }))).toEqual([undefined, 'at night']);
+    expect(notes(crabs({ count: 1, note: 'on the bar' }), crabs({ id: 'by-night', count: 2, note: 'at night' }), crabs({ count: 1 }))).toEqual([undefined, 'at night']);
+  });
+
+  // Purpose (#2693): where the groups are pieces and the GM changed one's stat line, its note is the GM's, not the pack's.
+  it('takes the note from the piece where the GM changed it', () => {
+    const made = (statLine: string, text: string) => ({ ...piece('person', statLine), text });
+    const contents = [crabs({ id: 'by-day', count: 2, note: 'by day', appearance: 'Claws.' }), crabs({ id: 'by-night', count: 2, note: 'at night', appearance: 'Eyes.' })];
+    const notes = (night: string) => meetablesAt([made('mud-crab ×2 (by day)', 'Claws.'), made(night, 'Eyes.')], at(contents), read).map((m) => [m.count, m.note]);
+    expect(notes('mud-crab ×2 (at night)')).toEqual([['2', 'by day'], ['2', 'at night']]);
+    expect(notes('mud-crab ×2 (at dusk (or later))')).toEqual([['2', 'by day'], ['2', 'at dusk (or later)']]);
+    expect(notes('mud-crab ×2')).toEqual([['2', 'by day'], ['2', undefined]]);
+  });
+
   // Purpose: with an appearance on each line the groups are pieces of the place, and Location still lists both, in the
   // pieces' order, each with its own line's number: two groups may have the same words and the same count.
   it('lists each marked group when they are pieces of the place', () => {
@@ -327,6 +372,53 @@ describe('two groups of one creature at a place (#2096)', () => {
     const { details, others } = metCardParts([{ statBlockId: 'mud-crab', count: 2 }, { statBlockId: 'mud-crab', count: 3 }], read);
     expect(details.map((d) => d.count)).toEqual(['2', '3']);
     expect(otherSideName(others)).toBe('Mud crab');
+  });
+});
+
+describe('a creature met only by chance (#2446)', () => {
+  const at = (contents: unknown[]): AtHandPlace => ({ ...place, entryId: 'the-jetty', data: { contents } });
+  const crabs = (more: Record<string, unknown>) => ({ statBlockId: 'mud-crab', ...more });
+  const made = (statLine: string, text: string) => ({ ...piece('person', statLine), text });
+  const LOOK = 'Claws in the mud.';
+  const met = (contents: unknown[], pieces: Piece[] = []) => meetablesAt(pieces, at(contents), read).map((m) => m.meet);
+
+  // Purpose (Francis, 28 Dec 2026, "Approve all"): Location says who is there now, so a marked creature is not in it; with
+  // every line marked the place reads as one with no creatures. Only `true` is the mark.
+  it('is not in Location, and only true marks it', () => {
+    expect(met([crabs({ count: '4d6', ifMet: true })])).toEqual([]);
+    expect(met([crabs({ count: '4d6', ifMet: true }), { statBlockId: 'reed-ferryman' }])).toEqual([{ statBlockId: 'reed-ferryman' }]);
+    for (const ifMet of [false, 'true', 1, null]) expect(met([crabs({ count: 2, ifMet })]), String(ifMet)).toEqual([{ statBlockId: 'mud-crab', count: 2 }]);
+  });
+
+  // Purpose: the same creature may be there now and also come by chance: Location has the one that is there, with its own
+  // number and hit points, whichever line comes first.
+  it('leaves the same creature’s other line with its own number', () => {
+    const [now, chance] = [crabs({ count: 2, hp: 5 }), crabs({ count: 3, hp: 9, ifMet: true })];
+    for (const lines of [[now, chance], [chance, now]]) expect(met(lines)).toEqual([{ statBlockId: 'mud-crab', count: 2, hp: [5, 5] }]);
+  });
+
+  // Purpose: the piece the app made from a marked line does not bring the creature back, as it was made or with its number
+  // changed by the GM; nor does a required pack's creature, whose piece names nobody.
+  it('is not brought back by the piece made from its line', () => {
+    const line = crabs({ count: '4d6', appearance: LOOK, ifMet: true });
+    for (const old of [made('mud-crab ×4d6', LOOK), made('mud-crab ×13', LOOK)]) expect(met([line], [old]), old.gm.statLine).toEqual([]);
+    expect(met([{ statBlockRef: 'reed-road:mud-crab', count: 2, appearance: LOOK, ifMet: true }], [made('a creature ×2', LOOK)])).toEqual([]);
+    const now = made('mud-crab ×2', LOOK);
+    expect(met([line, crabs({ count: 2, appearance: LOOK })], [made('mud-crab ×4d6', LOOK), now])).toEqual([{ piece: now.id, statBlockId: 'mud-crab', count: 2 }]);
+  });
+
+  // Purpose: a creature the GM put there is there, beside the old piece of the marked line or without it, a marked group's
+  // too, and with the line's own number: a piece with other words than the line's is never taken for the line's.
+  it('leaves a creature that the GM typed', () => {
+    const typed = made('mud-crab ×3', 'Three came ashore.');
+    const row = [{ piece: typed.id, statBlockId: 'mud-crab', count: 3 }];
+    for (const count of ['4d6', 3]) {
+      for (const group of [{}, { id: 'by-night' }]) {
+        const line = crabs({ count, appearance: LOOK, ifMet: true, ...group });
+        expect(met([line], [typed]), JSON.stringify(line)).toEqual(row);
+        expect(met([line], [made(`mud-crab ×${count}`, LOOK), typed]), JSON.stringify(line)).toEqual(row);
+      }
+    }
   });
 });
 

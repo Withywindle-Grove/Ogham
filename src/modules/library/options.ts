@@ -32,6 +32,11 @@ export interface OptionalRule {
   /** The app doesn't apply it yet (`manual: true`, ex-7): shown as "Run by hand", its choice still saved. */
   manual?: boolean;
   /**
+   * The book prefers none of its choices (`noDefault: true`, 07; brl-3): a new campaign must pick one (leftToPick.ts).
+   * `defaultChoice` stays what every reader falls back on where nothing is stored. Absent when the book has a default.
+   */
+  noDefault?: true;
+  /**
    * The parent choices it needs (`requires`, 07; A1, bq3-13): offered only while every option named has one of its
    * choices; otherwise hidden, at its default. Absent when it needs none.
    */
@@ -122,6 +127,7 @@ export function readOptions(entries: PackEntry[]): OptionalRule[] {
           ruleKey: typeof data.ruleKey === 'string' ? data.ruleKey.trim() : '',
           extends: typeof data.extends === 'string' ? data.extends.trim() : '',
           ...(data.manual === true ? { manual: true } : {}),
+          ...(data.noDefault === true ? { noDefault: true as const } : {}),
           ...(Object.keys(requires).length > 0 ? { requires } : {}),
           ...(Object.keys(presets).length > 0 ? { presets } : {}),
           ...(replaces.length > 0 ? { replaces } : {}),
@@ -151,6 +157,9 @@ export function readPresets(entries: readonly PackEntry[]): OptionPreset[] {
 export function defaultChoices(options: OptionalRule[]): Choices {
   return Object.fromEntries(options.filter((option) => !option.extends).map((option) => [option.id, option.defaultChoice]));
 }
+
+/** What a new campaign starts with: each default, but nothing for a rule the book leaves open (`noDefault`), which the GM picks. */
+export const newCampaignChoices = (options: OptionalRule[]): Choices => defaultChoices(options.filter((option) => !option.noDefault));
 
 /** Changing one optional rule: the new choices, whether to warn, or why it can't change. */
 export function changeRule(

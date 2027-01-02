@@ -203,6 +203,83 @@ describe('messaging', () => {
     expect(screen.getByRole('button', { name: 'Handouts' })).toBeTruthy();
   });
 
+  // Purpose (#2507): the list has New message and no title; a row shows "You:" before the GM's own message, and no name
+  // before a character's, whose name stands over it.
+  it("the list names the GM's own message only", async () => {
+    const t = table();
+    const { user } = await gmWrites(t, 'The lectern has moved.');
+    cleanup();
+    open(t, 'gm');
+    await user.click(screen.getByRole('button', { name: 'Messages' }));
+    const panel = await screen.findByRole('dialog', { name: 'Messages' });
+    expect((await within(panel).findByRole('button', { name: /^Wren/ })).textContent).toContain('You: The lectern has moved.');
+    expect(within(panel).queryByRole('heading')).toBeNull();
+    expect(within(panel).queryByText('The Ash Barrows')).toBeNull();
+    cleanup();
+
+    open(t, 'sam');
+    await user.click(await screen.findByRole('button', { name: /^Messages/ }));
+    await user.type(await screen.findByLabelText('Message'), 'Who moved it?');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    // The two are sent in one millisecond in a test: the player's is the newer.
+    rows()[1]!.created_at = new Date(Date.now() + 60_000).toISOString();
+    cleanup();
+
+    open(t, 'gm');
+    await user.click(await screen.findByRole('button', { name: /^Messages/ }));
+    const row = await screen.findByRole('button', { name: /^Wren/ });
+    expect(within(row).getByText('Who moved it?').textContent).toBe('Who moved it?');
+  });
+
+  // Purpose (#2507): Back goes from a thread, and from a new message, to the list; a player, who has one thread, has none.
+  it('Back goes to the list; a player has none', async () => {
+    const t = table();
+    open(t, 'gm');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Messages' }));
+    await user.click(await screen.findByRole('button', { name: /^Wren/ }));
+    expect(screen.getByRole('heading', { name: 'Wren' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Back to Messages' }));
+    await user.click(await screen.findByRole('button', { name: 'New message' }));
+    await user.click(screen.getByRole('button', { name: 'Back to Messages' }));
+    expect(await screen.findByRole('button', { name: 'New message' })).toBeTruthy();
+    cleanup();
+
+    open(t, 'sam');
+    await user.click(await screen.findByRole('button', { name: 'Messages' }));
+    expect(await screen.findByRole('heading', { name: 'The GM' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Back/ })).toBeNull();
+  });
+
+  // Purpose (#2507): what a message to several does is said by the ⓘ after "To", not on the page.
+  it("New message's ⓘ after To says what a message to several does", async () => {
+    const t = table();
+    open(t, 'gm');
+    const user = userEvent.setup();
+    const words = "Pick one or more characters: a message to several lands in each one's thread. What everyone hears, say aloud.";
+    await user.click(screen.getByRole('button', { name: 'Messages' }));
+    await user.click(await screen.findByRole('button', { name: 'New message' }));
+    expect(screen.queryByText(words)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words }));
+    expect(within(await screen.findByRole('dialog', { name: 'To' })).getByText(words)).toBeTruthy();
+  });
+
+  // Purpose (#2507): when the messages, or the messages and the characters, cannot be read, the GM and a player read the
+  // error, not "Loading…" for ever.
+  it.each([
+    { who: 'gm' as const, tables: ['messages'] as const },
+    { who: 'gm' as const, tables: ['messages', 'actors'] as const },
+    { who: 'sam' as const, tables: ['messages'] as const },
+  ])('says so when $tables cannot be read ($who)', async ({ who, tables }) => {
+    const t = table();
+    for (const name of tables) world.failTable(name, 'Failed to fetch');
+    open(t, who);
+    await userEvent.click(await screen.findByRole('button', { name: 'Messages' }));
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't load the messages. Check your connection.");
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
   /** The GM's thread with Wren open, and its Attach pop-up. */
   async function gmAttach() {
     const t = table();

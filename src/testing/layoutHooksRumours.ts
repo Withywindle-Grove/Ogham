@@ -7,6 +7,8 @@
 //   &hooksRumours=setting the same as 1, and the setting's own pack with two hooks and two rumours tables, one of them heard
 //                        at a place (#2087);
 //   &hooksRumours=setting-here the same as setting, and the party is at the place that table is heard at;
+//   &hooksRumours=setting-giver the same as setting, and the party is where the first hook's giver is: that place's card
+//                        has the line Calls to adventure;
 //   &hooksRumours=none   no hooks and no rumours at all;
 //   &hooksRumours=unread the same as 1, and the sheet's read fails.
 // Given through the app's own commands, as the GM. Every name and word is invented (hard rule 2).
@@ -123,6 +125,14 @@ export async function addHooksRumours(world: FakeWorld, { gm, campaign, wren, fl
   if (flag === 'setting-here') {
     const { setPlace } = await import('../modules/expedition/placePlay.ts');
     done(await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-coast', packEntryId: 'reed-country', name: 'The Reed Country', data: { key: '' } } }));
+  }
+  if (flag === 'setting-giver') {
+    // As the pack keeps a giver who has a place: the person's id beside the words, and the place under those words.
+    const hook = world.tables.library_entries.find((e) => e.id === 'entry-pack-harbour-manifest')!;
+    hook.data = { ...(hook.data as Record<string, unknown>), giverNpcId: 'mother-tallow' };
+    entry('pack-harbour', 'location', 'harbour-office', 'the harbour office', { key: '' });
+    const { setPlace } = await import('../modules/expedition/placePlay.ts');
+    done(await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-harbour', packEntryId: 'harbour-office', name: 'the harbour office', data: { key: '' } } }));
   }
   if (flag === 'unread') world.failTable('hook_send_ends', 'Failed to fetch');
   if (messy) {

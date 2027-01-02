@@ -13,7 +13,7 @@ import { NOT_IN_CAMPAIGN, notInCampaignWords } from '../modules/library/partRows
 import { entryKey, resolveStack, type ResolvedEntry } from '../modules/library/stack.ts';
 import { partOf } from '../modules/library/supplementParts.ts';
 import { layOutStatBlock, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
-import { StatBlock, STAT_BLOCK_NAME } from './StatBlock.tsx';
+import { StatBlock } from './StatBlock.tsx';
 import { LinkedNote } from './LinkedNote.tsx';
 import type { LinkDetails } from './placeLinesAtHand.ts';
 import { linkDetailsOf } from './placeLinesAtHand.ts';
@@ -24,6 +24,9 @@ import { KIND_WORDS } from './PackPreview.tsx';
 import { TopRow } from './TopRow.tsx';
 import { useWide } from './useWide.ts';
 import { searchDone } from '../ui/searchDone.ts';
+import { BookFacesScope } from '../ui/Dialog.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
+import '../ui/bookFaces.css';
 import './RulesBrowser.css';
 import { ErrorToast } from '../ui/ToastHost.tsx';
 import { asOfWords, loadCampaignPacksAndEntries } from './campaignSetting.ts';
@@ -154,7 +157,7 @@ export function RulesBrowser({
   }, [given]);
   // The reader of a link's book entry over these setting rules (#2071). One pack's entries alone (the library) have none:
   // a link there is its label.
-  const links = useMemo(() => (stack ? linkDetailsOf({ packs: stack, entries: entries.flatMap((e) => (e.packId ? [{ ...e, packId: e.packId }] : [])) }) : null), [stack, entries]);
+  const links = useMemo(() => (stack ? linkDetailsOf({ packs: stack, entries: entries.flatMap((e) => (e.packId ? [{ ...e, packId: e.packId }] : [])), gm }) : null), [stack, entries, gm]);
   // An item's "Category" (fxl-5; SB-5): the shared rule (`categoryWord`) over the rules sets here, lowest first: in a
   // campaign the stack's, so the highest that names the category wins; in the Rules library the browsed pack's own.
   // A kindred's skill targets (#2101) take each skill's name from the same rules sets.
@@ -219,43 +222,57 @@ export function RulesBrowser({
       }
     />
   );
-  if (chosen && !wide) return <div className="rules-browser">{detail}</div>;
+  if (chosen && !wide)
+    return (
+      <BookFacesScope.Provider value>
+        <div className="rules-browser book-faces">{detail}</div>
+      </BookFacesScope.Provider>
+    );
 
   return (
-    <div className={wide ? 'rules-browser rules-browser--wide' : 'rules-browser'}>
-      <div className="rules-browser__list">
-        <div className="field">
-          <label className="label" htmlFor={searchId}>
-            Search these rules
-          </label>
-          <input id={searchId} className="field__input" type="search" {...searchDone} autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </div>
-        {groups.length === 0 && <p className="auth__meta">Nothing called “{query.trim()}”.</p>}
-        {groups.map(([kind, list]) => (
-          <details key={kind} className="rules-browser__group" open={needle ? true : undefined}>
-            <summary className="rules-browser__summary">
-              {capital(KIND_WORDS[kind][1])}: {list.length}
-            </summary>
-            <ul className="rules-browser__entries">
-              {list.map((entry) => [entry, listLine(entry)] as const).map(([entry, line]) => (
-                <li key={keyOf(entry)}>
-                  <button
-                    type="button"
-                    className="rules-browser__entry"
-                    aria-current={keyOf(entry) === selected ? 'true' : undefined}
-                    onClick={() => setSelected(keyOf(entry))}
-                  >
-                    <span>{shownEntryName(entry)}</span>
-                    {line && <span className="auth__meta">{line}</span>}
-                  </button>
-                </li>
+    <BookFacesScope.Provider value>
+      <div className={`rules-browser book-faces${wide ? ' rules-browser--wide' : ''}`}>
+        <div className="rules-browser__list">
+          <div className="field">
+            <label className="label" htmlFor={searchId}>
+              Search these rules
+            </label>
+            <input id={searchId} className="field__input" type="search" {...searchDone} autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </div>
+          {groups.length === 0 && <p className="auth__meta">Nothing called “{query.trim()}”.</p>}
+          {groups.length > 0 && (
+            <div className="rules-browser__groups tile-surface">
+              {groups.map(([kind, list]) => (
+                <details key={kind} className="rules-browser__group" open={needle ? true : undefined}>
+                  <summary className="rules-browser__summary">
+                    <span className="rules-browser__chevron">
+                      <Icon name="chevron" size={20} />
+                    </span>
+                    {capital(KIND_WORDS[kind][1])}: {list.length}
+                  </summary>
+                  <ul className="rules-browser__entries">
+                    {list.map((entry) => [entry, listLine(entry)] as const).map(([entry, line]) => (
+                      <li key={keyOf(entry)}>
+                        <button
+                          type="button"
+                          className="rules-browser__entry"
+                          aria-current={keyOf(entry) === selected ? 'true' : undefined}
+                          onClick={() => setSelected(keyOf(entry))}
+                        >
+                          <span>{shownEntryName(entry)}</span>
+                          {line && <span className="auth__meta">{line}</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               ))}
-            </ul>
-          </details>
-        ))}
+            </div>
+          )}
+        </div>
+        {wide && <div className="rules-browser__detail">{/* Nothing in its place until an entry is tapped (#1133 C, R4-28: the list says it). */}{detail}</div>}
       </div>
-      {wide && <div className="rules-browser__detail">{/* Nothing in its place until an entry is tapped (#1133 C, R4-28: the list says it). */}{detail}</div>}
-    </div>
+    </BookFacesScope.Provider>
   );
 }
 
@@ -333,7 +350,6 @@ function EntryDetail({
   const byOrder = !versions.some((version) => version.packId !== entry.packId && notAllowed(version));
   const formulas = hasFormula(shown);
   const { notes, lines } = describeEntry(shown, nameOf, { gm, level: formulas ? level : undefined, categoryWord: categoryOf, skillName: skillOf });
-  const Heading = headingLevel === 2 ? 'h2' : 'h3';
 
   const focusOnOpen = Boolean(onBack);
   useEffect(() => {
@@ -366,137 +382,139 @@ function EntryDetail({
   }
 
   return (
-    <article className="rules-browser__article" aria-label={shownEntryName(entry)}>
+    <>
       {onBack && (
         <button type="button" className="button-quiet rules-browser__back" onClick={onBack}>
           ‹ Back to the list
         </button>
       )}
-      <Heading ref={heading} tabIndex={-1} className={shown.kind === 'statBlock' ? `rules-browser__name ${STAT_BLOCK_NAME}` : 'rules-browser__name'}>
-        {shownEntryName(shown)}
-      </Heading>
-      <p className="auth__meta">
-        {winning
-          ? homebrewHere && entry.alsoIn.length > 0
-            ? `${capital(KIND_WORDS[entry.kind][0])}, Your version (${packName(shown.packId)})`
-            : [capital(KIND_WORDS[entry.kind][0]), from].filter(Boolean).join(', ')
-          : `${withTheStart(packName(shown.packId))} version, not used`}
-      </p>
-      {whyNot && <p className="auth__meta">{`${NOT_IN_CAMPAIGN}. ${whyNot}`}</p>}
+      <article className="rules-browser__article tile-surface" aria-label={shownEntryName(entry)}>
+        <SectionHeading level={headingLevel} focusRef={heading}>
+          {shownEntryName(shown)}
+        </SectionHeading>
+        <p className="auth__meta">
+          {winning
+            ? homebrewHere && entry.alsoIn.length > 0
+              ? `${capital(KIND_WORDS[entry.kind][0])}, Your version (${packName(shown.packId)})`
+              : [capital(KIND_WORDS[entry.kind][0]), from].filter(Boolean).join(', ')
+            : `${withTheStart(packName(shown.packId))} version, not used`}
+        </p>
+        {whyNot && <p className="auth__meta">{`${NOT_IN_CAMPAIGN}. ${whyNot}`}</p>}
 
-      {entry.alsoIn.length > 0 && (
-        <div className="rules-browser__versions" role="group" aria-label="Other versions">
-          <p className="auth__meta">
-            {winning
-              ? entry.preferred
-                ? `Also in ${entry.alsoIn.map(packName).join(', ')}. ${packName(entry.packId)} wins for this one, by your choice.`
-                : `Also in ${entry.alsoIn.map(packName).join(', ')}.${byOrder ? ` ${packName(entry.packId)} wins: it's higher in the stack.` : ''}`
-              : `${withTheStart(packName(entry.packId))} version is the one used.`}
-          </p>
-          {/* Each row of buttons is one button group (la-4): one height, 8 px apart. */}
-          <div className="rules-browser__version-actions">
-            <ButtonGroup>
-              {[entry.packId, ...entry.alsoIn]
-                .filter((packId) => packId !== shown.packId)
-                .map((packId) => (
-                  <button key={packId} type="button" className="button-secondary button-secondary--small" onClick={() => setReading(packId === entry.packId ? undefined : packId)}>
-                    {/* #1133 C, R3-33 (Francis, 2026-12-19: "take your advice"): back, the tick, back. */}
-                    <Icon name="back" size={20} />
-                    {packId === entry.packId ? 'Back to the one used' : `See ${withThe(packName(packId))} version`}
-                  </button>
-                ))}
-              {gm && onPrefer && !winning && (
-                <button type="button" className="button-secondary" aria-busy={busy} onClick={() => (whyNot ? blocked.explain(NOT_IN_CAMPAIGN, whyNot) : void prefer(shown.packId ?? null))}>
-                  <Icon name="check-mark" size={20} />
-                  Use this version
-                </button>
-              )}
-              {gm && onPrefer && winning && entry.preferred && (
-                <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void prefer(null)}>
-                  <Icon name="back" size={20} />
-                  Back to the stack order
-                </button>
-              )}
-            </ButtonGroup>
-          </div>
-          <ErrorToast message={problem} />
-        </div>
-      )}
-
-      {formulas && (
-        <div className="rules-browser__level" role="group" aria-label="Work out at level">
-          <span className="label">At level</span>
-          <span className="stepper">
-            <PillStep sign="minus" label="Lower level" onClick={() => (level <= 1 ? blocked.explain("Can't go lower", 'Level 1 is the lowest.') : onLevel(level - 1))} />
-            <span className="stepper__value" aria-live="polite">
-              {level}
-            </span>
-            <PillStep sign="plus" label="Higher level" onClick={() => (level >= 99 ? blocked.explain("Can't go higher", 'Level 99 is the highest the app works out.') : onLevel(level + 1))} />
-          </span>
-        </div>
-      )}
-      {blocked.sheet}
-      {editing &&
-        (deleting ? (
-          <div className="rules-browser__versions" role="group" aria-label={`Delete ${shown.name} from the homebrew`}>
-            <p>
-              Delete <strong>{shown.name}</strong> from this campaign’s homebrew?
-              {otherVersion ? ` ${withTheStart(packName(otherVersion))} version applies again.` : ''} The log keeps a copy.
+        {entry.alsoIn.length > 0 && (
+          <div className="rules-browser__versions" role="group" aria-label="Other versions">
+            <p className="auth__meta">
+              {winning
+                ? entry.preferred
+                  ? `Also in ${entry.alsoIn.map(packName).join(', ')}. ${packName(entry.packId)} wins for this one, by your choice.`
+                  : `Also in ${entry.alsoIn.map(packName).join(', ')}.${byOrder ? ` ${packName(entry.packId)} wins: it's higher in the stack.` : ''}`
+                : `${withTheStart(packName(entry.packId))} version is the one used.`}
             </p>
+            {/* Each row of buttons is one button group (la-4): one height, 8 px apart. */}
             <div className="rules-browser__version-actions">
               <ButtonGroup>
-                {/* #1133 C, R3-35: the bin and the cancel at the left of their words. */}
-                <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void remove()}>
-                  <Icon name="delete" size={20} />
-                  Delete
-                </button>
-                <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setDeleting(false)}>
-                  <Icon name="cancel" size={20} />
-                  Cancel
-                </button>
+                {[entry.packId, ...entry.alsoIn]
+                  .filter((packId) => packId !== shown.packId)
+                  .map((packId) => (
+                    <button key={packId} type="button" className="button-secondary button-secondary--small" onClick={() => setReading(packId === entry.packId ? undefined : packId)}>
+                      {/* #1133 C, R3-33 (Francis, 2026-12-19: "take your advice"): back, the tick, back. */}
+                      <Icon name="back" size={20} />
+                      {packId === entry.packId ? 'Back to the one used' : `See ${withThe(packName(packId))} version`}
+                    </button>
+                  ))}
+                {gm && onPrefer && !winning && (
+                  <button type="button" className="button-secondary" aria-busy={busy} onClick={() => (whyNot ? blocked.explain(NOT_IN_CAMPAIGN, whyNot) : void prefer(shown.packId ?? null))}>
+                    <Icon name="check-mark" size={20} />
+                    Use this version
+                  </button>
+                )}
+                {gm && onPrefer && winning && entry.preferred && (
+                  <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void prefer(null)}>
+                    <Icon name="back" size={20} />
+                    Back to the stack order
+                  </button>
+                )}
               </ButtonGroup>
             </div>
+            <ErrorToast message={problem} />
           </div>
-        ) : (
-          <div className="rules-browser__version-actions">
-            <ButtonGroup>
-              {/* #1133 C, R3-35: Edit takes the edit icon too (the list thought it had one), so the pair both have one. */}
-              <button type="button" className="button-secondary" onClick={() => editing.onEdit(shown)}>
-                <Icon name="edit" size={20} />
-                {homebrewHere ? 'Edit' : 'Edit as homebrew'}
-              </button>
-              {homebrewHere && editing.onDelete && (
-                <button type="button" className="button-secondary button-secondary--small" onClick={() => setDeleting(true)}>
-                  <Icon name="delete" size={20} />
-                  Delete from homebrew
+        )}
+
+        {formulas && (
+          <div className="rules-browser__level" role="group" aria-label="Work out at level">
+            <span className="label">At level</span>
+            <span className="stepper">
+              <PillStep sign="minus" label="Lower level" onClick={() => (level <= 1 ? blocked.explain("Can't go lower", 'Level 1 is the lowest.') : onLevel(level - 1))} />
+              <span className="stepper__value" aria-live="polite">
+                {level}
+              </span>
+              <PillStep sign="plus" label="Higher level" onClick={() => (level >= 99 ? blocked.explain("Can't go higher", 'Level 99 is the highest the app works out.') : onLevel(level + 1))} />
+            </span>
+          </div>
+        )}
+        {blocked.sheet}
+        {editing &&
+          (deleting ? (
+            <div className="rules-browser__versions" role="group" aria-label={`Delete ${shown.name} from the homebrew`}>
+              <p>
+                Delete <strong>{shown.name}</strong> from this campaign’s homebrew?
+                {otherVersion ? ` ${withTheStart(packName(otherVersion))} version applies again.` : ''} The log keeps a copy.
+              </p>
+              <div className="rules-browser__version-actions">
+                <ButtonGroup>
+                  {/* #1133 C, R3-35: the bin and the cancel at the left of their words. */}
+                  <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void remove()}>
+                    <Icon name="delete" size={20} />
+                    Delete
+                  </button>
+                  <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setDeleting(false)}>
+                    <Icon name="cancel" size={20} />
+                    Cancel
+                  </button>
+                </ButtonGroup>
+              </div>
+            </div>
+          ) : (
+            <div className="rules-browser__version-actions">
+              <ButtonGroup>
+                {/* #1133 C, R3-35: Edit takes the edit icon too (the list thought it had one), so the pair both have one. */}
+                <button type="button" className="button-secondary" onClick={() => editing.onEdit(shown)}>
+                  <Icon name="edit" size={20} />
+                  {homebrewHere ? 'Edit' : 'Edit as homebrew'}
                 </button>
-              )}
-            </ButtonGroup>
-          </div>
-        ))}
-      {problem && !entry.alsoIn.length && (
-        <p className="form-error" role="alert">
-          {problem}
-        </p>
-      )}
-      {shown.kind === 'statBlock' ? (
-        // A stat block is the shared part (December 5c), laid out as its pack says, as View shows it.
-        <StatBlock
-          shown={layOutStatBlock(shown.data, layoutOf(shown.packId), nameOf, gm || !Array.isArray(shown.data.gmOnly) ? [] : shown.data.gmOnly.map(String))}
-          source={sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId))}
-        />
-      ) : (
-        <>
-          {notes.map((note) => (
-            <p key={note} className="rules-browser__notes">
-              <LinkedNote text={note} home={shown.packId ?? null} links={links} />
-            </p>
+                {homebrewHere && editing.onDelete && (
+                  <button type="button" className="button-secondary button-secondary--small" onClick={() => setDeleting(true)}>
+                    <Icon name="delete" size={20} />
+                    Delete from homebrew
+                  </button>
+                )}
+              </ButtonGroup>
+            </div>
           ))}
-          {lines.length > 0 && <Lines lines={lines} tableOf={tableOf} links={links} home={shown.packId ?? null} />}
-          {sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId)) && <p className="auth__meta">{sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId))}</p>}
-        </>
-      )}
-    </article>
+        {problem && !entry.alsoIn.length && (
+          <p className="form-error" role="alert">
+            {problem}
+          </p>
+        )}
+        {shown.kind === 'statBlock' ? (
+          // A stat block is the shared part (December 5c), laid out as its pack says, as View shows it.
+          <StatBlock
+            shown={layOutStatBlock(shown.data, layoutOf(shown.packId), nameOf, gm || !Array.isArray(shown.data.gmOnly) ? [] : shown.data.gmOnly.map(String))}
+            source={sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId))}
+          />
+        ) : (
+          <>
+            {notes.map((note) => (
+              <p key={note} className="rules-browser__notes">
+                <LinkedNote text={note} home={shown.packId ?? null} links={links} />
+              </p>
+            ))}
+            {lines.length > 0 && <Lines lines={lines} tableOf={tableOf} links={links} home={shown.packId ?? null} />}
+            {sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId)) && <p className="auth__meta">{sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId))}</p>}
+          </>
+        )}
+      </article>
+    </>
   );
 }
 
@@ -510,7 +528,7 @@ export function Lines({ lines, kv = false, tableOf, links, home = null }: { line
   return (
     <dl className={kv ? 'rules-browser__lines rules-browser__lines--kv' : 'rules-browser__lines'}>
       {lines.map((line, index) => (
-        <div key={`${line.label}-${index}`} className="rules-browser__line">
+        <div key={`${line.label}-${index}`} className={line.lines && line.label === 'Abilities' ? 'rules-browser__line rules-browser__line--heading' : 'rules-browser__line'}>
           <dt>{line.label}</dt>
           <dd>{line.lines ? <Lines lines={line.lines} tableOf={tableOf} links={links} home={home} /> : line.text ? <LineText text={line.text} tableOf={tableOf} links={links} home={home} /> : line.value && <LinkedNote text={line.value} home={home} links={links} />}</dd>
         </div>
@@ -573,23 +591,25 @@ export function CampaignRules({
   }, [db, userId, campaign.id]);
 
   return (
-    <section className="rules-screen">
-      <TopRow back={backLabel} onBack={onBack} />
-      <h1 className="rules-screen__title">Setting rules</h1>
-      <p className="auth__meta">{campaign.name}</p>
-      {loaded === null && <p role="status">Opening…</p>}
-      {loaded === 'error' && (
-        <p className="form-error" role="alert">
-          Couldn't load the setting rules. Check your connection and try again.
-        </p>
-      )}
-      {loaded && loaded !== 'error' && loaded.asOf && (
-        // Offline on the device's stored copy (ruled 2026-11-07, ⚑ 4 B): one quiet line, gone when online.
-        <p className="auth__meta" role="status">
-          {asOfWords(loaded.asOf)}
-        </p>
-      )}
-      {loaded && loaded !== 'error' && <RulesBrowser entries={loaded.entries} stack={loaded.packs} gm={campaign.role === 'gm'} startLevel={level} />}
-    </section>
+    <BookFacesScope.Provider value>
+      <section className="rules-screen book-faces">
+        <TopRow back={backLabel} onBack={onBack} />
+        <h1 className="rules-screen__title">Setting rules</h1>
+        <p className="auth__meta">{campaign.name}</p>
+        {loaded === null && <p role="status">Opening…</p>}
+        {loaded === 'error' && (
+          <p className="form-error" role="alert">
+            Couldn't load the setting rules. Check your connection and try again.
+          </p>
+        )}
+        {loaded && loaded !== 'error' && loaded.asOf && (
+          // Offline on the device's stored copy (ruled 2026-11-07, ⚑ 4 B): one quiet line, gone when online.
+          <p className="auth__meta" role="status">
+            {asOfWords(loaded.asOf)}
+          </p>
+        )}
+        {loaded && loaded !== 'error' && <RulesBrowser entries={loaded.entries} stack={loaded.packs} gm={campaign.role === 'gm'} startLevel={level} />}
+      </section>
+    </BookFacesScope.Provider>
   );
 }

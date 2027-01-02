@@ -137,6 +137,14 @@ describe("a setting's chapters", () => {
     expect(chapters({ 'fen-fog': 'on' }, true).head).toBe('10 choices, 2 on');
   });
 
+  // Purpose: a rule its book leaves open (`noDefault`) neither keeps nor removes "as the book suggests", whatever is picked.
+  it('leaves an open rule out of "as the book suggests"', () => {
+    const open = { ...FEN, options: FEN.options.map((o) => (o.id === 'fen-fog' ? { ...o, noDefault: true } : o)) };
+    expect(chapters({}, true, open).head).toBe('10 choices, 1 on as the book suggests');
+    expect(chapters({ 'fen-fog': 'on' }, true, open).head).toBe('10 choices, 2 on as the book suggests');
+    expect(chapters({ 'fen-fog': 'on', mud: 'on' }, true, open).head).toBe('10 choices, 3 on');
+  });
+
   // Purpose: a setting with nothing to choose says so in one line and still shows its toolkit.
   it('says when there are no choices', () => {
     const tree = chapters({}, false, { ...FEN, options: [] });

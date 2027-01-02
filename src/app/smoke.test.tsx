@@ -26,6 +26,10 @@ vi.mock('./image.ts', async (original) => {
       if (shrink.fail) throw new real.PhotoError(shrink.fail);
       return new Blob(['a shrunk picture'], { type: 'image/jpeg' });
     },
+    shrinkPortrait: async () => {
+      if (shrink.fail) throw new real.PhotoError(shrink.fail);
+      return { image: new Blob(['a shrunk picture'], { type: 'image/jpeg' }), large: new Blob(['its larger copy'], { type: 'image/jpeg' }) };
+    },
   };
 });
 
@@ -167,9 +171,11 @@ describe('signing in', () => {
     expect(await screen.findByRole('heading', { name: 'Your campaigns' })).toBeTruthy();
     expect(await screen.findByText(/No campaigns yet/)).toBeTruthy();
 
-    // Sign out from the ⋯ menu, then back in: the name isn't asked again.
+    // Sign out from the ⋯ menu, then back in: the name isn't asked again. What the device kept for a town's page is gone.
+    localStorage.setItem('grimoire.openTiles.2', '[]');
     await openMenu(user);
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(localStorage.getItem('grimoire.openTiles.2')).toBeNull());
     await signIn(user, 'wren@lantern.example');
     expect(await screen.findByRole('heading', { name: 'Your campaigns' })).toBeTruthy();
     expect(screen.queryByLabelText('Your name')).toBeNull();
@@ -355,7 +361,7 @@ describe("the GM's Campaign screen", () => {
     await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
     await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
     await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
-    // The form is open from the start (#2374).
+    // The invite form is open from the start (#2374).
     await user.click(await screen.findByRole('button', { name: 'Make invite link' }));
     const code = (await screen.findByText(/\/join\/[A-Z2-9]{8}$/)).textContent!.slice(-8);
     const stored = () => world.tables.invites.find((invite) => invite.code === code)!.status;
@@ -473,9 +479,22 @@ describe("the GM's Campaign screen", () => {
     await gmPlayers(user);
     await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
     await user.click(screen.getByRole('button', { name: 'Less level' }));
+    await user.click(screen.getByRole('button', { name: 'Less level' }));
     await user.click(screen.getByRole('button', { name: 'Ask for level 1' }));
     await screen.findByText(/Sent back to Sam/);
     expect(world.tables.actors.find((a) => a.name === 'Hollis')).toMatchObject({ approval: 'rejected', level: 1, hp_max: null, review_note: 'Your GM asks for level 1.' });
+  });
+
+  // Purpose (#2484, point 3): the form never opens on the level the character has: one higher, and at 20 one lower.
+  it.each([[2, 3], [19, 20], [20, 19]])('"Ask for a different level" at level %i opens on level %i', async (has, opensOn) => {
+    const { gm } = waitingCharacter();
+    world.tables.actors.find((a) => a.name === 'Hollis')!.level = has;
+    world.signInAs(gm);
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await gmPlayers(user);
+    await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
+    expect(screen.getByRole('button', { name: `Ask for level ${opensOn}` })).toBeTruthy();
   });
 
   it('the GM sends a character back with a note and a ticked section; the player sees it marked, fixes it, and sends it again', async () => {
@@ -507,7 +526,7 @@ describe("the GM's Campaign screen", () => {
     await stepLevelTo(user, 1);
     await user.click(screen.getByRole('button', { name: 'Done' }));
     // The ticked section is marked; until it changes, Resend explains (and could resend anyway).
-    expect(screen.getByRole('button', { name: 'Change Backstory' }).closest('.review__section--flagged')?.textContent).toMatch(/^Backstory.*Your GM asks for a change/);
+    expect(screen.getByRole('button', { name: 'Change Backstory' }).closest('.creation-review__part--flagged')?.textContent).toMatch(/^Backstory.*Your GM asks for a change/);
     // cs-53 (22-G5's words on today's screen): the GM's note is headed "Your GM asks for a change", with the sign.
     expect(screen.getByRole('complementary', { name: 'Note from your GM' }).querySelector('.pinned-note__from')?.textContent).toBe(' Your GM asks for a change');
     await user.click(screen.getAllByRole('button', { name: 'Send to the GM' })[0]!);
@@ -644,7 +663,7 @@ describe('invites', () => {
     expect(await screen.findByRole('heading', { name: 'Who are they?' })).toBeTruthy();
   });
 
-  it('Back on "How do you want to make them?" leaves the player at "No character yet", with Create your character', async () => {
+  it('Back on creation\'s first page leaves the player at "No character yet", with Create your character', async () => {
     const { me, campaign } = fillWorld();
     world.addMember(campaign, me, 'player');
     world.signInAs(me);
@@ -872,7 +891,7 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /^Guided/ }));
     await user.click(await screen.findByRole('button', { name: 'Next' }));
     // Rewritten for m5b-0c: the words are "<label> is missing" / "<label> must be 3–18", in the hint and in the pop-up
-    // from Next (92-8), which takes the next tap: closed before typing.
+    // from Next (92-8), which Escape closes before typing.
     expect(await tipSays('Strength is missing')).toBeTruthy();
     await closeTip(user);
     await user.type(screen.getByRole('textbox', { name: 'Strength' }), '25');
@@ -967,7 +986,7 @@ describe('invites', () => {
     // Then Gear, with the money roll to type.
     expect(await screen.findByRole('heading', { name: 'Gear' })).toBeTruthy();
     // Starting coin starts at the usual (cw-11); the player rolled 110 and types it.
-    expect(screen.getByText('Average')).toBeTruthy();
+    expect(screen.getByText('Starts at the average.')).toBeTruthy();
     await user.clear(screen.getByRole('textbox', { name: 'Starting coin' }));
     await user.type(screen.getByRole('textbox', { name: 'Starting coin' }), '110');
     await waitFor(() => expect(coin()).toBe('110 rolled'));
@@ -1009,7 +1028,7 @@ describe('invites', () => {
 
     // A paid kit with the coin cleared answers instead of being taken.
     await user.clear(await screen.findByRole('textbox', { name: 'Starting coin' }));
-    await user.click(screen.getByRole('checkbox', { name: "Pick Warden's kit" }));
+    await user.click(screen.getByRole('checkbox', { name: "Pick Warden's kit, 3 gp" }));
     expect((await screen.findAllByText('Type your starting money first.')).length).toBeGreaterThan(0);
     await user.clear(screen.getByRole('textbox', { name: 'Starting coin' }));
     await user.type(screen.getByRole('textbox', { name: 'Starting coin' }), '10');
@@ -1018,9 +1037,9 @@ describe('invites', () => {
     const kitRow = screen.getByRole('button', { name: /^Warden's kit/ }).closest('.pick-row') as HTMLElement;
     expect(kitRow.textContent).toContain('Reed lamp ×2');
     expect(kitRow.textContent).toContain('3 gp');
-    await user.click(screen.getByRole('checkbox', { name: "Pick Warden's kit" }));
+    await user.click(screen.getByRole('checkbox', { name: "Pick Warden's kit, 3 gp" }));
     await waitFor(() => expect(coin()).toBe('10 rolled, 3 gp spent: 7 gp left'));
-    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit" }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit, 3 gp" }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe('1 kit, nothing bought');
     // The shop: 7 gp 5 sp is more than what's left, so Buy answers in the pop-up from its button, not a toast (never
     // greyed; page 92 part 2, 92-T, 92-8; review Important 5), and nothing is bought.
@@ -1029,7 +1048,7 @@ describe('invites', () => {
     await user.type(screen.getByLabelText('Search items'), 'eel');
     await user.click(screen.getByRole('button', { name: 'Buy Eel spear, 7 gp 5 sp' }));
     expect(await screen.findByText('5 sp short.', { selector: '.button-tip strong' })).toBeTruthy();
-    // The next tap closes it and does nothing else.
+    // A tap on empty space closes it and does nothing else.
     await user.click(document.body);
     await waitFor(() => expect(shopLeft()).toBe('7 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Done shopping' }));
@@ -1050,7 +1069,7 @@ describe('invites', () => {
     // The review's Change › on Gear (cr-18).
     await user.click(await screen.findByRole('button', { name: 'Change Gear' }));
     await waitFor(() => expect(coin()).toBe('10 rolled, 3 gp spent: 7 gp left'));
-    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit" }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit, 3 gp" }).getAttribute('aria-checked')).toBe('true');
     // Before approval, putting something bought back refunds its full price (ruled 2026-10-26).
     await user.click(screen.getByRole('button', { name: 'Open The shop' }));
     await user.type(screen.getByLabelText('Search items'), 'lamp');
@@ -1108,10 +1127,12 @@ describe('invites', () => {
 
     // Both kits (both are the class's, cw-9); the other one is free, and its entry lists its rolls and what it names in words.
     const kits = within(screen.getByRole('group', { name: /^To choose/ }));
-    expect(kits.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label')).sort()).toEqual(["Pick Fen walker's kit", "Pick Warden's kit"]);
-    // Purpose: a kit with no price has no price line, never "Free" (follow-up E, nit 3); a priced one shows its price.
+    expect(kits.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label')).sort()).toEqual(["Pick Fen walker's kit", "Pick Warden's kit, 3 gp"]);
+    // Purpose: a kit with no price keeps the word "Pick", never "Free" (follow-up E, nit 3); a priced one shows its price
+    // on its button (106-4a).
     expect(screen.getByRole('button', { name: /^Fen walker's kit/ }).closest('.pick-row')!.textContent).not.toContain('Free');
-    expect(screen.getByRole('button', { name: /^Warden's kit/ }).closest('.pick-row')!.textContent).toMatch(/\d+ gp/);
+    expect(screen.getByRole('checkbox', { name: "Pick Fen walker's kit" }).textContent).toBe('Pick');
+    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit, 3 gp" }).textContent).toBe('3 gp');
     // Its line (cw-11): what it always holds (no blurb), then how many rolls.
     expect(screen.getByRole('button', { name: /^Fen walker's kit/ }).closest('.pick-row')!.textContent).toContain('Reed lamp ×2. 3 rolls');
     await user.click(screen.getByRole('button', { name: /^Fen walker's kit/ }));
@@ -1126,14 +1147,14 @@ describe('invites', () => {
     await user.click(screen.getByRole('checkbox', { name: "Pick Fen walker's kit" }));
     const rolls = within(await screen.findByRole('dialog', { name: "Fen walker's kit" }));
     expect(rolls.getByText('Roll 1 of 2')).toBeTruthy();
-    await user.click(rolls.getByRole('radio', { name: /^4 to 6 Quilted coat/ }));
+    await user.click(rolls.getByRole('radio', { name: /^4–6 Quilted coat/ }));
     await user.click(rolls.getByRole('button', { name: 'Next' }));
     expect(rolls.getByText('Roll 2 of 2')).toBeTruthy();
-    await user.click(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }));
-    await user.click(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }));
+    await user.click(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }));
+    await user.click(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }));
     // Rolled twice: ✓✓ on the row, no count in words (R3-8, retest 4 T3; phone test 2026-11-09).
-    expect(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }).textContent).toBe('1 to 4 Hooked staff✓✓');
-    expect(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }).getAttribute('aria-checked')).toBe('true');
+    expect(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }).textContent).toBe('1–4 Hooked staff✓✓');
+    expect(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }).getAttribute('aria-checked')).toBe('true');
     const reed = world.tables.actors.find((a) => a.name === 'Reed')!;
     expect(world.tables.inventory_lines.filter((l) => l.actor_id === reed.id)).toEqual([]);
     // Done on the last step takes the kit.
@@ -1153,7 +1174,7 @@ describe('invites', () => {
     const kitEntry = within(await screen.findByRole('dialog', { name: "Fen walker's kit" }));
     await user.click(kitEntry.getByRole('button', { name: 'Change Armour' }));
     const again = within(await screen.findByRole('dialog', { name: "Fen walker's kit" }));
-    await user.click(again.getByRole('radio', { name: /^1 to 3 nothing/ }));
+    await user.click(again.getByRole('radio', { name: /^1–3 nothing/ }));
     await user.click(again.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.actor_id === reed.id).map((l) => l.name)).toEqual(['Reed lamp', 'Hooked staff', 'Hooked staff']));
   });
@@ -1251,7 +1272,7 @@ describe('invites', () => {
     await pickOption(user, 'Lantern Warden');
     await user.type(await screen.findByLabelText('Name'), 'Reed');
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByRole('checkbox', { name: "Pick Warden's kit" })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: "Pick Warden's kit, 3 gp" })).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: "Pick Fen walker's kit" })).toBeNull();
   });
 
@@ -1573,6 +1594,23 @@ describe('invites', () => {
     await waitFor(() => expect(world.tables.actors.find((a) => a.id === reed)).toMatchObject({ approval: 'pending', hp_max: 14, fields: { saveR: 11 } }));
   });
 
+  // Purpose: a character sent back can't be set above its class's highest level (#2635).
+  it("a guided character sent back: More stops at the class's highest level", async () => {
+    const { me, campaign } = fillWorld();
+    world.addMember(campaign, me, 'player');
+    (world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!.data as Record<string, unknown>).maxLevel = 3;
+    const reed = world.addCharacter(campaign, 'Reed', { ownerId: me, approval: 'rejected' });
+    Object.assign(world.tables.actors.find((a) => a.id === reed)!, { level: 3, fields: { STR: 12 }, classes: [{ classRef: 'lantern-warden', level: 3, xp: 0 }], creation: { method: null, rolled: { STR: 12 }, scores: { STR: 12 } }, edited_fields: [] });
+    world.signInAs(me);
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await user.click(await screen.findByRole('button', { name: 'Open Reed' }));
+    await waitFor(() => expect(screen.getByText('River: 11')).toBeTruthy());
+    await user.click(screen.getByRole('button', { name: /^Change Who they are/ }));
+    await user.click(await screen.findByRole('button', { name: 'More starting level' }));
+    expect(await screen.findByText('Level 3 is the highest for a Lantern Warden.')).toBeTruthy();
+  });
+
   // A13 / B20 (ruled 2026-10-25): no "From your setting" heading; filled values sit under their block, one tap away.
   // The Player tab (99-P1): the level tile, the vitals with tap-to-explain, the Skills book and the saves from the
   // setting, then the full character sheet from the menu.
@@ -1596,13 +1634,15 @@ describe('invites', () => {
     const attack = await screen.findByRole('button', { name: "THAC0 18: how it's worked out" });
     expect(attack.textContent).toContain('Melee −1');
     await user.click(attack);
-    expect(within(await screen.findByRole('dialog', { name: 'THAC0' })).getByText('THAC0 18 for a Lantern Warden at level 3.')).toBeTruthy();
+    // Its rows, as on a save's sheet (#2598): the class's figure, in words and by its number.
+    const thac0 = within(await screen.findByRole('dialog', { name: 'THAC0' })).getByText('Lantern Warden at level 3');
+    expect(thac0.closest('.breakdown-sheet__row')!.textContent).toBe('Lantern Warden at level 318');
     await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Close' }));
 
-    // The Skills book says the odds as a percent (ptb-3): 2 of the 6 faces.
+    // The Skills book says the odds in the pack's form (#2532).
     const skills = await openBook(user, 'Skills');
     await user.click(skills.getByRole('button', { name: 'Hide in reeds' }));
-    expect(skills.getByRole('article', { name: 'Hide in reeds' }).textContent).toContain('33% or lower');
+    expect(skills.getByRole('article', { name: 'Hide in reeds' }).textContent).toContain('2-in-6');
     await user.click(skills.getByRole('button', { name: 'Back to Skills' }));
     await user.click(skills.getByRole('button', { name: 'Listen at water' }));
     expect(skills.getByRole('article', { name: 'Listen at water' }).textContent).toContain('Your GM rolls this one secretly and tells you what happens.');
@@ -1687,7 +1727,7 @@ describe('invites', () => {
     await user.click(level.getByRole('button', { name: 'Cast Glimmer' }));
     expect(await screen.findByText('None left today.')).toBeTruthy();
     expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:glimmer': 2 });
-    // The next tap only closes that pop-up.
+    // A tap on empty space only closes that pop-up.
     await user.click(document.body);
     // Its rules still open, and say none is left: the way out is the ✕.
     await user.click(level.getByRole('button', { name: /^Glimmer, 0 of 2 left today/ }));
@@ -2260,7 +2300,7 @@ describe('invites', () => {
     // A score tile: the full name, the score, the modifier under it (a screen reader hears what it modifies); its
     // sheet has the full name and, under "Modifiers", each thing it changes with what it gives (plan D; sv-2a).
     await user.click(screen.getByRole('button', { name: /^Strength 5, −1 melee: where it comes from$/ }));
-    expect(within(await screen.findByRole('dialog', { name: 'Strength' })).getByText('Melee: −1.')).toBeTruthy();
+    expect(within(await screen.findByRole('dialog', { name: 'Strength' })).getByText('Melee').closest('.breakdown-sheet__row')!.textContent).toBe('Melee−1');
     await user.click(within(screen.getAllByRole('dialog').at(-1)!).getAllByRole('button', { name: 'Close' })[0]!);
 
     // Tap Level for how it's worked out (ruled 2026-10-26); HP's tap types a value now (hit points in place).
@@ -2394,7 +2434,7 @@ describe('invites', () => {
     // The ability's pop-up: "Modifiers" first (sv-2a), then the setting's words, the blurb before the note (ruled 2026-10-29).
     await user.click(tile);
     const brawn = await screen.findByRole('dialog', { name: 'Brawn' });
-    expect([...brawn.querySelectorAll('.breakdown-sheet__modifiers p.reading')].map((p) => p.textContent)).toEqual(['Melee: −1.', 'AC: −1.']);
+    expect([...brawn.querySelectorAll('.breakdown-sheet__row')].map((p) => p.textContent)).toEqual(['Melee−1', 'AC−1']);
     const lines = [...brawn.querySelectorAll('.breakdown-sheet__rule p.reading')].map((p) => p.textContent);
     expect(lines.slice(0, 2)).toEqual(['Lifting, shoving and hitting hard.', 'Adds to melee hits and to AC.']);
   });
@@ -2426,7 +2466,7 @@ describe('invites', () => {
       await user.click(await screen.findByRole('button', { name: /^(Muscle|Strength) 12(, [^:]+)?: where it comes from$/ }));
       const dialog = await screen.findByRole('dialog', { name: /Muscle|Strength/ });
       // Its effects are under "Modifiers", said once there: a 12 is in the 9–18 row, which gives melee nothing (sv-2a).
-      expect([...dialog.querySelectorAll('.breakdown-sheet__modifiers p.reading')].map((p) => p.textContent)).toEqual(['Melee: no change.']);
+      expect([...dialog.querySelectorAll('.breakdown-sheet__row')].map((p) => p.textContent)).toEqual(['Meleeno change']);
       // The setting's words on the score (the rule's lines, sv-2).
       const shown = [...dialog.querySelectorAll('.breakdown-sheet__rule p.reading')].map((p) => p.textContent);
       cleanup();
@@ -2531,9 +2571,9 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
     await user.click(await screen.findByRole('button', { name: /^Characters/ }));
-    const approval = within(await screen.findByRole('group', { name: 'New characters need approval' }));
-    expect(approval.getByRole('button', { name: 'Yes' }).getAttribute('aria-pressed')).toBe('true');
-    await user.click(approval.getByRole('button', { name: 'No' }));
+    const approval = await screen.findByRole('switch', { name: 'New characters need approval' });
+    expect(approval.getAttribute('aria-checked')).toBe('true');
+    await user.click(approval);
     const start = within(screen.getByRole('radiogroup', { name: 'New characters start at' }));
     expect(start.getByRole('radio', { name: /^Player proposes, GM approves/ }).getAttribute('aria-checked')).toBe('true');
     await user.click(start.getByRole('radio', { name: /^Party's lowest/ }));
@@ -2773,18 +2813,18 @@ describe('character fields', () => {
     await user.click(await screen.findByRole('button', { name: 'Character fields, None yet' }));
     expect(await screen.findByText(/No fields yet/)).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: '+ Add a field' }));
+    await user.click(screen.getByRole('button', { name: 'Add a field' }));
     await user.type(screen.getByLabelText('Name'), 'Path');
     await user.selectOptions(screen.getByLabelText('Type'), 'List');
     await user.type(screen.getByLabelText('Choices, one per line'), 'Lantern Warden{Enter}Reedblade');
     // A category is picked from those in use, or "New category…" to type one (ruled 2026-10-26).
     await user.selectOptions(screen.getByLabelText('Category (optional)'), 'New category…');
     await user.type(screen.getByLabelText('New category'), 'Calling');
-    await user.click(screen.getByLabelText('Show on the character card'));
+    await user.click(screen.getByRole('switch', { name: 'Show on the character card' }));
     await user.click(screen.getByRole('button', { name: 'Add field' }));
     expect(await screen.findByText('List: Lantern Warden, Reedblade, Calling, on the card')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: '+ Add a field' }));
+    await user.click(screen.getByRole('button', { name: 'Add a field' }));
     await user.type(screen.getByLabelText('Name'), 'Might');
     await user.selectOptions(screen.getByLabelText('Type'), 'Number');
     expect(within(screen.getByLabelText('Category (optional)')).getByRole('option', { name: 'Calling' })).toBeTruthy();
@@ -2806,7 +2846,7 @@ describe('character fields', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Hide Might' }));
-    expect(await screen.findByText('Hidden fields (1)')).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Hidden fields (1)' }));
     // A save says itself in the quiet "Saved" beside the heading, never a toast (review Important 4; ⚑ 11).
     await user.click(screen.getByRole('button', { name: 'Delete Might' }));
     await vi.waitFor(() => expect(world.tables.field_definitions.map((f) => f.label)).toEqual(['Path']));
@@ -2821,7 +2861,10 @@ describe('character fields', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: 'Create your character' }));
 
-    expect(await screen.findByText('Calling')).toBeTruthy();
+    // The group is a tile of its own; its heading goes, and a screen reader still hears it (#2403).
+    const calling = await screen.findByRole('group', { name: 'Calling' });
+    expect(within(calling).getByLabelText('Path')).toBeTruthy();
+    expect(within(calling).queryByText('Calling')).toBeNull();
     expect(screen.queryByLabelText('Old oath')).toBeNull();
     await user.type(screen.getByLabelText('Name'), 'Hollis');
     await user.selectOptions(await screen.findByLabelText('Path'), 'Reedblade');
@@ -2875,7 +2918,7 @@ describe('portraits', () => {
     return { gm, player, campaign };
   }
 
-  it('a player adds a portrait under the name; it is uploaded with the character and shows on their card', async () => {
+  it('a player adds a portrait beside the name; it is uploaded with the character and shows on their card', async () => {
     const { player } = joinedPlayer();
     world.signInAs(player);
     const user = openApp();
@@ -2883,7 +2926,7 @@ describe('portraits', () => {
     await user.click(await screen.findByRole('button', { name: 'Create your character' }));
 
     await user.type(await screen.findByLabelText('Name'), 'Hollis');
-    await user.upload(screen.getByLabelText('Add a portrait (optional)'), photo());
+    await user.upload(screen.getByLabelText('Add a portrait'), photo());
     expect(await screen.findByText('Change portrait')).toBeTruthy();
     expect(pictureIn(document.body)).toBe('blob:preview');
 
@@ -2892,6 +2935,8 @@ describe('portraits', () => {
     const hollis = world.tables.actors.find((a) => a.name === 'Hollis')!;
     const path = `${String(hollis.campaign_id)}/${String(hollis.portrait_asset_id)}`;
     expect(world.files.has(path)).toBe(true);
+    // Its larger copy, for the Portrait pop-up, goes with it.
+    expect(world.files.has(`${path}-large`)).toBe(true);
 
     await user.click(screen.getByRole('button', { name: 'Back to The Ash Barrows' }));
     const card = (await screen.findByText("Level 1, waiting for your GM's approval.")).closest('.character-card') as HTMLElement;
@@ -2905,7 +2950,7 @@ describe('portraits', () => {
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: 'Create your character' }));
-    await user.upload(await screen.findByLabelText('Add a portrait (optional)'), photo());
+    await user.upload(await screen.findByLabelText('Add a portrait'), photo());
     expect((await screen.findByRole('alert')).textContent).toBe("Problem: Couldn't read that picture. Try a JPEG or PNG.");
   });
 
@@ -3124,7 +3169,7 @@ describe('companies', () => {
     await user.click(screen.getByRole('button', { name: 'Party' }));
     const found = within(await screen.findByRole('form', { name: 'Found a party' }));
     await user.type(found.getByLabelText('Name'), 'The Reed Cutters');
-    await user.click(found.getByRole('checkbox', { name: 'Ash' }));
+    await user.click(found.getByRole('switch', { name: 'Ash' }));
     await user.click(found.getByRole('button', { name: 'Found it' }));
     expect(await screen.findByRole('heading', { name: 'The Reed Cutters' })).toBeTruthy();
     expect(world.tables.company_invitations).toMatchObject([{ kind: 'cofounder', status: 'open' }]);
@@ -3397,12 +3442,12 @@ describe('the Player screen', () => {
     expect(menuItem('Setting rules')).toBeTruthy();
   });
 
-  // Hit points in place (ruled 2026-11-08, replacing the damage pad on the Player screen): − and + in the box, + stops
-  // at the most and − at 0, each burst one change with no toast (the figure shows it; the log's Undo puts it back)
-  // (the burst itself: hpInPlace.test.tsx).
-  // Purpose: + stops at the most and − at 0, each saying so from the tapped button (during a burst too), with no toast;
+  // Hit points in place (ruled 2026-11-08, replacing the damage pad on the Player screen): − and + in the box, + heals to
+  // the most (past it, a temporary point: #2380) and − stops at 0, each burst one change with no toast (the figure shows
+  // it; the log's Undo puts it back) (the burst itself: hpInPlace.test.tsx).
+  // Purpose: + heals to the most and − stops at 0, saying so from the tapped button (during a burst too), with no toast;
   // the log's Undo puts the hit points back, and no Damage or heal pop-up opens.
-  it('hit points in place: + stops at the most, − stops at 0, each saying so from the button with no toast, the log’s Undo puts it back, and no Damage or heal pop-up', async () => {
+  it('hit points in place: + heals to the most, − stops at 0 and says so from the button with no toast, the log’s Undo puts it back, and no Damage or heal pop-up', async () => {
     const { wren, campaign } = playing({ current: 1, max: 2 });
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
@@ -3413,14 +3458,10 @@ describe('the Player screen', () => {
       const square = await screen.findByRole('button', { name: heal ? 'Heal 1' : 'Take 1 damage' });
       for (let i = 0; i < amount; i++) await user.click(square);
     };
-    await burst(5, true);
+    await burst(1, true);
     await vi.waitFor(() => expect(hpOf(wren)).toBe(2), { timeout: 5000 });
     expect(await screen.findByRole('button', { name: 'Hit points 2 of 2. Type a value' })).toBeTruthy();
     expect(screen.queryByText('Healed 1, 2 of 2, at the most')).toBeNull();
-    // One more + at the most says so in the pop-up from the button; the next tap closes it and does nothing else.
-    await user.click(screen.getByRole('button', { name: 'Heal 1' }));
-    expect(await tipSays('Wren is at the most already, 2 of 2')).toBeTruthy();
-    await closeTip(user);
 
     await burst(3);
     // The third − is at 0 during the burst: it says so from the button (review of #1337, Important 3); closed here.
@@ -3441,7 +3482,8 @@ describe('the Player screen', () => {
     expect(await screen.findByRole('button', { name: 'Hit points 2 of 2. Type a value' })).toBeTruthy();
   });
 
-  it('tapping the number lets you type any whole number, above max too; anything else gets a plain message', async () => {
+  // Purpose: any whole number can be typed; the part above the most becomes temporary (#2380).
+  it('tapping the number lets you type any whole number, the part above max becoming temporary; anything else gets a plain message', async () => {
     const { wren } = playing({ current: 9, max: 14 });
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
@@ -3454,9 +3496,9 @@ describe('the Player screen', () => {
 
     await user.type(box, '17');
     await user.click(screen.getByRole('button', { name: 'Set' }));
-    expect(await screen.findByText('over max')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Hit points 17 of 14, over max. Type a value' })).toBeTruthy();
-    expect(hpOf(wren)).toBe(17);
+    expect(await screen.findByRole('button', { name: 'Hit points 14 of 14, and 3 temporary. Type a value' })).toBeTruthy();
+    expect(screen.queryByText('over max')).toBeNull();
+    expect(hpOf(wren)).toBe(14);
   });
 
   it('a character with nothing the setting fills shows no Skills or Saves, and AC only when there is one', async () => {
@@ -3482,7 +3524,7 @@ describe('the Player screen', () => {
     await waitFor(() => expect(document.querySelector('.players-page')).toBeTruthy());
     expect(screen.queryByRole('heading', { name: 'Recently' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Full log/ })).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: /Verbose/ })).toBeNull();
+    expect(screen.queryByRole('switch', { name: /Verbose/ })).toBeNull();
     await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     await openTab(user, 'Player');
@@ -3653,7 +3695,7 @@ describe('the log', () => {
 
     await openLog(user);
     expect(await screen.findByText('The log is blank. What happens at the table is kept here.')).toBeTruthy();
-    await user.click(screen.getByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(screen.getByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     expect(await screen.findByText("You set Wren’s HP to 10 (was 11).")).toBeTruthy();
   });
 
@@ -3706,7 +3748,7 @@ describe('undo', () => {
     await vi.waitFor(() => expect(hpOf(wren)).toBe(10));
 
     await tab(user, 'Log');
-    await user.click(await screen.findByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(await screen.findByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     await openLine(user, "You set Wren’s HP to 10 (was 11).");
     await user.click(await screen.findByRole('button', { name: "Undo: You set Wren’s HP to 10 (was 11)." }));
     expect(await screen.findByText('Undone.')).toBeTruthy();
@@ -3754,7 +3796,7 @@ describe('undo', () => {
     await vi.waitFor(() => expect(hpOf(wren)).toBe(9));
 
     await tab(user, 'Log');
-    await user.click(await screen.findByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(await screen.findByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     await openLine(user, "You set Wren’s HP to 10 (was 11).");
     await user.click(await screen.findByRole('button', { name: "Undo: You set Wren’s HP to 10 (was 11)." }));
     // The refusal is the pop-up from the tapped Undo, still on screen (table 92-T).
@@ -4321,7 +4363,9 @@ describe('Campaign → Setting rules', () => {
     expect(world.tables.events.some((e) => e.type === 'rules.setOptions')).toBe(true);
   });
 
-  it('setting rules with a sheet layout offer it after adding; using it adds the fields and keeps the GM’s own', async () => {
+  // Purpose: a pack added to a campaign brings its character fields by itself, with no step to answer (#2572); the GM's
+  // own field of the same name stays as it was.
+  it('setting rules with a sheet layout bring its fields once added, and keep the GM’s own', async () => {
     const gm = gmWithLibrary();
     const campaign = world.tables.members.find((m) => m.user_id === gm)!.campaign_id;
     world.tables.field_definitions.push({ id: 'field-grit', campaign_id: campaign, applies_to: 'pc', key: 'grit', label: 'Grit', type: 'text', choices: [], field_group: '', sort_order: 0, show_on_card: false, hidden: false, created_at: '2026-10-18T12:00:00Z' });
@@ -4339,13 +4383,9 @@ describe('Campaign → Setting rules', () => {
     await user.click(await screen.findByRole('button', { name: 'From your library' }));
     await user.click(screen.getByRole('button', { name: 'Add River Rules to this campaign' }));
     await user.click(await screen.findByRole('button', { name: 'Add to this campaign' }));
-    const offer = within(await screen.findByRole('group', { name: 'Sheet layout of River Rules' }));
-    expect(offer.getByText('Luck')).toBeTruthy();
-    expect(offer.getByText(/already here/)).toBeTruthy();
-    await user.click(offer.getByRole('button', { name: 'Use this sheet layout' }));
-    expect(await screen.findByText("One field was added from River Rules’ sheet layout.")).toBeTruthy();
-    expect(world.tables.field_definitions.map((f) => f.label)).toEqual(['Grit', 'Luck']);
+    await waitFor(() => expect(world.tables.field_definitions.map((f) => [f.label, f.type])).toEqual([['Grit', 'text'], ['Luck', 'number']]));
     expect(world.tables.events.filter((e) => e.type === 'field.useLayout')).toHaveLength(1);
+    expect(screen.queryByRole('group', { name: 'Sheet layout of River Rules' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Sheet layout' })).toBeTruthy();
   });
 
@@ -4453,7 +4493,8 @@ describe('starting a campaign', () => {
   });
 
   // Gate test 3 (2026-10-25): the starting settings were saved after the layout and wiped its "HP is asked".
-  it('setting rules with a sheet layout offer it on the last step; left on, the campaign starts with its fields, and its required HP is asked', async () => {
+  // Nothing asks for it since #2572: the fields come when the new campaign opens.
+  it('a new campaign takes the fields of its setting rules’ sheet layout by itself, and its required HP is asked', async () => {
     gmWithPack();
     world.tables.library_entries.push({
       id: 'entry-river-sheet',
@@ -4469,9 +4510,7 @@ describe('starting a campaign', () => {
     await user.click(screen.getByRole('button', { name: 'Next: setting rules' }));
     await user.click(await screen.findByRole('checkbox', { name: 'Pick River Rules' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    const offer = screen.getByRole('checkbox', { name: 'Use the sheet layout from River Rules for characters' }) as HTMLInputElement;
-    expect(offer.checked).toBe(true);
-    expect(screen.getByText('Grit, Luck, Hit points')).toBeTruthy();
+    expect(screen.queryByText(/sheet layout/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
     await waitFor(() => expect(world.tables.field_definitions.map((f) => f.label)).toEqual(['Grit', 'Luck']));
     await waitFor(() => expect(world.tables.campaigns.find((c) => c.name === 'The Lantern Road')?.settings).toMatchObject({ hpRequired: true }));
@@ -4786,7 +4825,7 @@ describe('browsing setting rules', () => {
     expect(detail.getByText('Hit die').nextSibling?.textContent).toBe('d8');
     expect(detail.getByText('XP table').nextSibling?.textContent).toBe('Warden XP');
 
-    await user.click(detail.getByRole('button', { name: '‹ Back to the list' }));
+    await user.click(screen.getByRole('button', { name: '‹ Back to the list' })); // above the entry's tile, not in it (#2516)
     await user.type(screen.getByLabelText('Search these rules'), 'rope');
     expect(groups()).toEqual(['Items: 1']);
     expect(screen.getByRole('button', { name: 'Rope, 50 ft' })).toBeTruthy();
@@ -4995,6 +5034,8 @@ describe('stacking setting rules', () => {
       { id: 'entry-fen-sheet', pack_id: 'pack-fen', kind: 'fieldTemplate', pack_entry_id: 'fen-sheet', name: 'fen-sheet', data: { id: 'fen-sheet', appliesTo: 'pc', fields: [{ key: 'LUCK', label: 'Luck', type: 'number', group: 'Abilities' }] } },
     );
     world.tables.field_definitions.push({ id: 'field-grit', campaign_id: campaign, applies_to: 'pc', key: 'grit', label: 'Grit', type: 'number', choices: [], field_group: 'Abilities', sort_order: 0, show_on_card: false, hidden: false, created_at: '2026-10-18T12:00:00Z' });
+    // The GM deleted Luck before, so it does not come back by itself (#2572): "Use this sheet layout" brings it back.
+    world.tables.events.push({ id: 'event-luck-gone', campaign_id: campaign, type: 'field.delete', level: 'simple', actor_user_id: gm, target_table: 'field_definitions', target_id: 'field-luck', before: { key: 'luck', label: 'Luck' }, after: null, audience: 'campaign', seq: 1, created_at: '2026-10-18T12:00:00Z' });
     world.signInAs(gm);
     const user = openApp();
     await openRules(user);
@@ -5087,7 +5128,7 @@ describe('formulas in the browser', () => {
     await user.click(article.getByRole('button', { name: 'Higher level' }));
     expect(article.getByText('Duration').nextSibling?.textContent).toBe('2 + level turns → 6 turns');
 
-    await user.click(article.getByRole('button', { name: '‹ Back to the list' }));
+    await user.click(screen.getByRole('button', { name: '‹ Back to the list' })); // above the entry's tile, not in it (#2516)
     await user.click(screen.getByText('Items: 1'));
     await user.click(screen.getByRole('button', { name: 'Rope' }));
     expect(within(await screen.findByRole('article', { name: 'Rope' })).queryByRole('group', { name: 'Work out at level' })).toBeNull();
@@ -6131,11 +6172,11 @@ describe('the Pack tab (M4 step 4)', () => {
     await openTab(user, 'Rules');
     // Rules for this campaign, in topic groups (B15): this one is under Items and treasure.
     await user.click(await screen.findByRole('button', { name: /^Items and treasure/ }));
-    const recharge = within(await screen.findByRole('group', { name: 'Charged items can be recharged' }));
-    expect(recharge.getByRole('button', { name: 'No' }).getAttribute('aria-pressed')).toBe('true');
-    await user.click(recharge.getByRole('button', { name: 'Yes' }));
+    const recharge = await screen.findByRole('switch', { name: 'Charged items can be recharged' });
+    expect(recharge.getAttribute('aria-checked')).toBe('false');
+    await user.click(recharge);
     await waitFor(() => expect(world.tables.campaigns.find((c) => c.id === campaign)!.settings).toEqual({ encumbrance: { mode: 'coin' }, rechargeDefault: true }));
-    expect(recharge.getByRole('button', { name: 'Yes' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('switch', { name: 'Charged items can be recharged' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('Rules for this campaign no longer has "Any class can take any kit" (cw-9); the other Characters rules stay', async () => {
@@ -6145,8 +6186,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
     await user.click(await screen.findByRole('button', { name: /^Characters/ }));
-    await screen.findByRole('group', { name: 'New characters need approval' });
-    expect(screen.queryByRole('group', { name: 'Any class can take any kit' })).toBeNull();
+    await screen.findByRole('switch', { name: 'New characters need approval' });
+    expect(screen.queryByText('Any class can take any kit')).toBeNull();
     expect(world.tables.campaigns.find((c) => c.id === campaign)!.settings).toEqual({ encumbrance: { mode: 'coin' } });
   });
 

@@ -9,7 +9,7 @@
 //   * on a phone the tiles' words are 19 px at the most, 16 px at the least, and the place's name 26 px, all of them larger
 //     at the device's largest text size, with nothing cut (97-H1);
 //   * on a phone Areas, Locations and the marching order come from the foot, as every sheet of the Scene (97-G35, 97-P4);
-//   * a pop-up opened on the Scene has 20 px over its words, 24 px beside them and under them, on a phone 16, 16 and 28;
+//   * a pop-up opened on the Scene has 20 px over its words, 24 px beside them and under them, on a phone 16, 16 and 28 (16 where it stands free);
 //     one opened on another tab keeps the app's 12 px.
 // Widths, taps, contrast and the pictures are the screens' own specs' (gmTopTiles, gmScenePage, findPlace, marchingFile).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -65,7 +65,11 @@ for (const { name, width, height } of [
     test('the light’s mark stands outside its circle', async ({ page }) => {
       await open(page, DAY);
       const lit = page.locator('.marching .party-circle--lit').first();
-      const [disc, mark] = [await box(lit.locator('.party-circle__disc')), await box(lit.locator('.party-circle__badge'))];
+      // Both in one reading: the tiles above fit their words a frame after they draw, which moves the row by a line.
+      const { disc, mark } = await lit.evaluate((el) => {
+        const rect = (part: string) => el.querySelector(part)!.getBoundingClientRect().toJSON() as DOMRect;
+        return { disc: rect('.party-circle__disc'), mark: rect('.party-circle__badge') };
+      });
       expect([mark.width, mark.height].map(Math.round)).toEqual([24, 24]);
       expect(mark.x + mark.width - (disc.x + disc.width)).toBeCloseTo(6, 0);
       expect(mark.y + mark.height - (disc.y + disc.height)).toBeCloseTo(6, 0);
@@ -142,20 +146,19 @@ for (const { name, width, height } of [
       expect(await spaceIn(page.getByRole('dialog'))).toEqual([12, 12, 12, 12]);
     });
 
-    // Purpose: the sheets that open from the place's own words, a creature's and a person's (#1673), and Travel (#1681) have
-    // the Scene's space too.
-    test('the space inside a creature’s sheet, a person’s and Travel', async ({ page }) => {
+    // Purpose: the sheets that open from the place's own words, a creature's and a person's (#1673), and Move on (#1681) have
+    // the Scene's space too. A creature's stands free on a phone, so it has 16 px on every side (#2455).
+    test('the space inside a creature’s sheet, a person’s and Move on', async ({ page }) => {
       await open(page, `${GM}&check=none&coin=1&bookRows=1`);
       const drawn = phone ? [16, 16, 16, 28] : [20, 24, 24, 24];
       await page.locator('.book-rows__stat--tap').first().click();
-      expect(await spaceIn(sheet(page, 'Tide crab'))).toEqual(drawn);
+      expect(await spaceIn(sheet(page, 'Tide crab'))).toEqual(phone ? [16, 16, 16, 16] : drawn);
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Open Odo Marsh', exact: true }).click();
       expect(await spaceIn(sheet(page, 'Odo Marsh'))).toEqual(drawn);
       await page.keyboard.press('Escape');
       await tile(page, 'Move on').click();
-      await tile(page, 'Travel').click();
-      expect(await spaceIn(sheet(page, 'Travel'))).toEqual(drawn);
+      expect(await spaceIn(sheet(page, 'Move on'))).toEqual(drawn);
     });
 
     // Purpose (97-G11, 97-H6): the Encounter sheet's switch, in its title's place, stands the drawn space under the card's
@@ -178,7 +181,7 @@ test.describe("the Scene's drawn sizes on a phone alone (375 px)", () => {
   test.use({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' });
 
   // Purpose (97-H1, 97-H5; 06, Text size): every row's words are 19 px where they fit and never under 16 px, and the
-  // place's name is 26 px; at the largest text size each is a quarter larger, and no word is cut.
+  // place's name is 26 px; at the largest text size the name and the least size are a quarter larger, and no word is cut.
   for (const scale of [1, 1.25]) {
     test(`the tiles’ words and the place’s name (text size ${scale})`, async ({ page }) => {
       if (scale > 1) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
@@ -190,8 +193,8 @@ test.describe("the Scene's drawn sizes on a phone alone (375 px)", () => {
         expect(row[0]!).toBeGreaterThanOrEqual(16 * scale - 0.1);
         expect(row[0]!).toBeLessThanOrEqual(19 * scale + 0.1);
       }
-      // "Rules" and "Move on" fit at the full size.
-      expect(rows.at(-1)![0]!).toBeCloseTo(19 * scale, 1);
+      // "Rules", "Next day" and "Move on" fit at the full size; at the largest text the row shrinks a little (#2357).
+      if (scale === 1) expect(rows.at(-1)![0]!).toBeCloseTo(19, 1);
       expect(parseFloat(await page.locator('.place-page__name').evaluate((el) => getComputedStyle(el).fontSize))).toBeCloseTo(26 * scale, 1);
       expect(await page.locator('.raised-tile__word').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map((el) => el.textContent))).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/scene-drawn-phone-words-${scale}.png`, fullPage: true });

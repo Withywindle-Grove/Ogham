@@ -28,22 +28,24 @@ type Settings = NonNullable<Loaded['settings']>;
  * A read beside the page, made again whenever `again` changes. Every answer newer than the one held is taken, though a
  * later read is out already: log lines that keep coming never hold it back. A failed read keeps the last good one.
  */
-function useReadBeside<T>(read: (() => Promise<T | null>) | null, again: string): T | null {
+function useReadBeside<T>(read: (() => Promise<T | null>) | null, again: string): { value: T | null; failed: boolean } {
   const [held, setHeld] = useState<{ of: typeof read; value: T | null } | null>(null);
   const marks = useRef({ sent: 0, taken: 0 });
   useEffect(() => {
     if (!read) return;
     const mark = ++marks.current.sent;
-    void read().then((value) => {
+    const settle = (value: T | null) => {
       if (mark < marks.current.taken) return;
       marks.current.taken = mark;
       setHeld((had) => {
         const last = had?.of === read ? had : null;
         return last && (value === null || value === last.value) ? last : { of: read, value };
       });
-    });
+    };
+    void read().then(settle, () => settle(null));
   }, [read, again]);
-  return read !== null && held?.of === read ? held.value : null;
+  const answer = read !== null && held?.of === read ? held : null;
+  return { value: answer?.value ?? null, failed: answer?.value === null };
 }
 
 /** What an expedition's mode asks for beside the store: the day's travel, or the turn's travellers. */
@@ -80,7 +82,7 @@ export function useGmPartyPage(db: Db, userId: string | null, campaignId: string
   const logVersion = useLogVersion();
   const rulesEpoch = useRulesEpoch(campaignId);
   const readSetting = useCallback(() => loadCampaignSetting(db, userId ?? '', campaignId), [db, userId, campaignId]);
-  const setting = useReadBeside(userId === null ? null : readSetting, `${version}:${logVersion}:${rulesEpoch}`);
+  const { value: setting, failed: settingFailed } = useReadBeside(userId === null ? null : readSetting, `${version}:${logVersion}:${rulesEpoch}`);
   const settingsRead = useGmSettings(db, campaignId, userId !== null, version);
   const answered = settingsRead !== null;
   const settings = settingsRead?.value ?? null;
@@ -106,7 +108,7 @@ export function useGmPartyPage(db: Db, userId: string | null, campaignId: string
     // An older copy on the device has no pieces: it counts as not read, so no eye is drawn shut that may be open.
     if (!place?.time || !place.groupPlaces || !place.meeting) return scene.failed ? 'error' : null;
     if (!answered) return null;
-    const { scene: now, members, marchers, camps, switches } = place.time;
+    const { scene: now, members, marchers, camps } = place.time;
     return {
       members,
       marchers,
@@ -116,11 +118,11 @@ export function useGmPartyPage(db: Db, userId: string | null, campaignId: string
       meeting: place.meeting,
       recent: place.recentRows,
       setting,
+      settingFailed,
       settings,
       travel: trip?.travel ?? null,
       camps: trip?.travel ? campsOn(camps, trip.travel.day) : new Map(),
       now: now.clock?.seconds ?? 0,
-      switches,
       townMode: now.expedition?.mode ?? now.lastMode ?? null,
       adventure: now.campaignMode !== 'downtime',
       units: setting ? campaignUnits(settings, setting.rulesSets) : null,
@@ -132,6 +134,6 @@ export function useGmPartyPage(db: Db, userId: string | null, campaignId: string
       placeRules: [],
       pictures: new Map(),
     };
-  }, [scene.status, scene.value, scene.failed, answered, setting, settings, trip]);
+  }, [scene.status, scene.value, scene.failed, answered, setting, settingFailed, settings, trip]);
   return { loaded, refreshFailed: scene.failed || tripRead.failed };
 }

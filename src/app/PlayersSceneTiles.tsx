@@ -1,6 +1,6 @@
 // The players' Scene's two rows of tiles (scene-build SB14, "The same frame"; #1683; page 97, 97-P1, 97-P3, 97-Q1, 97-Q2,
 // approved 2026-12-21; phone frames by Claude). A tile stands only where it can open something; Adventure always:
-//   PlayersTopTiles: Caller, Weather, Light; under them, Caller open, Vote and Notes (97-P5; #1686, #1692).
+//   PlayersTopTiles: Caller, Weather, Light (which of the two stand: playersTopFacts, #2357); under them, Caller open, Vote and Notes (97-P5; #1686, #1692).
 //   PlayersBottomTiles: Quest, Adventure (SB17; #1691), Move on; under them, Move on open, Rest, Wait and Travel to
 //   suggest (SB16; #1690; 97-P13, 97-Q5).
 // The tiles left in a row share its width: with one missing the last takes its place.
@@ -10,8 +10,10 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { SUGGEST_ICONS } from '../modules/expedition/suggestionRows.ts';
-import { callSceneVote, ONLY_THE_CALLER } from '../modules/expedition/sceneVotes.ts';
-import { Icon, StatusIcon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
+import { callSceneVote } from '../modules/expedition/sceneVotes.ts';
+import { Icon, StatusIcon, StepIcon } from '../ui/icons.tsx';
+import { useAccentTaken } from './accentTurn.tsx';
+import { WeatherTile } from './WeatherTile.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { CallerPicker, type CallerChoice } from './CallerBanner.tsx';
 import { changeCaller } from './callerChange.ts';
@@ -56,7 +58,7 @@ export function PlayersTopTiles({
   campaignId,
   people,
   caller,
-  callerRow,
+  own,
   gm,
   view,
   ownLight = null,
@@ -68,8 +70,8 @@ export function PlayersTopTiles({
   campaignId: string;
   people: readonly CallerChoice[];
   caller: string | null;
-  /** The caller with their player, who alone calls a vote; null for no caller. */
-  callerRow: Pick<SuggestPerson, 'id' | 'ownerUserId'> | null;
+  /** The player's own character in this page's group, for whose group they call a vote (#2495); null for none. */
+  own: Pick<SuggestPerson, 'id' | 'ownerUserId'> | null;
   /** The campaign's GM looks (his view as a player): he may choose the caller here. */
   gm: boolean;
   view: PlayersSceneFactsView | null;
@@ -108,16 +110,15 @@ export function PlayersTopTiles({
     tapOwnLight(ownLight);
   }
 
-  // The tap on Vote (SB15): the caller's player calls one of their group; anyone else hears why not.
+  // The tap on Vote (SB15; #2495): any player calls one of their group, with a caller or without.
   async function callVote() {
     if (playerOnly.blocked('callVote')) return;
-    if (!callerRow) return refusal.refuse(ONLY_THE_CALLER, 'The GM chooses a caller.');
-    if (callerRow.ownerUserId !== user.id) return refusal.refuse(ONLY_THE_CALLER);
+    if (!own) return refusal.refuse(PLAYERS_VOTE_WORDS.noCharacter);
     if (votes?.vote) return refusal.refuse(PLAYERS_VOTE_WORDS.openAlready);
     if (calling.current) return;
     calling.current = true;
-    // The party's row of the caller: marching with it, so approved and not archived. The database decides.
-    const result = await runCommand(registry, db, user, callSceneVote, { campaignId, caller: { id: callerRow.id, campaignId, ownerType: 'user', ownerUserId: callerRow.ownerUserId, approval: 'approved', archived: false } });
+    // The party's row of their character: marching with it, so approved and not archived. The database decides.
+    const result = await runCommand(registry, db, user, callSceneVote, { campaignId, caller: { id: own.id, campaignId, ownerType: 'user', ownerUserId: own.ownerUserId, approval: 'approved', archived: false } });
     calling.current = false;
     if (!result.ok) return refusal.failed(result.message);
     votes?.refresh();
@@ -148,20 +149,21 @@ export function PlayersTopTiles({
       <RaisedTiles columns={count === 3 ? 3 : 2} label={view ? 'Scene facts' : undefined}>
         <RaisedTile
           icon={<Icon name="knight-banner" size={TILE_ICON} />}
+          tone="people"
           word={name}
           name={`Caller: ${name}`}
           open={open}
           wide={count === 1}
           onClick={() => setOpen((on) => !on)}
         />
-        {weather && <RaisedTile icon={weather.icon ? <WeatherSymbol name={weather.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={weather.value} name={factName(weather)} onClick={() => view?.onOpen('weather')} />}
+        {weather && <WeatherTile weather={weather} onTap={() => view?.onOpen('weather')} />}
         {light && <RaisedTile icon={<LightRing dark={light.state === 'dark'} />} word="Light" name={ownLight ? `${factName(light)}. ${lit ? `Put out your ${lit.name.trim() || 'light'}` : 'Light which?'}` : factName(light)} className="scene-fact--light" onClick={onLight} />}
       </RaisedTiles>
       {open && gm && <CallerPicker db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setOpen(false)} onChoose={(id) => void choose(id)} />}
       {open && notesOf && (
         <RaisedTiles columns={2} label="Caller">
-          <RaisedTile icon={<Icon name="vote" size={TILE_ICON} />} tone="accent" word="Vote" onClick={() => void callVote()} />
-          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} tone="info" word="Notes" onClick={() => setWriting(true)} />
+          <RaisedTile icon={<Icon name="vote" size={TILE_ICON} />} tone="people" word="Vote" onClick={() => void callVote()} />
+          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} tone="rules" word="Notes" onClick={() => setWriting(true)} />
         </RaisedTiles>
       )}
       {writing && notesOf && <PlayerNotesSheet db={db} user={user} campaignId={campaignId} reads={notesOf === 'own' ? null : notesOf.player} onClose={() => setWriting(false)} />}
@@ -175,14 +177,16 @@ export function PlayersTopTiles({
  * Quest, Adventure, Move on. Quest opens the hooks and the rumours this player was given; it stands where the Scene has the
  * player's notices (their own, or the GM's view of it). Adventure opens the packs' rules for adventuring, with the
  * player's own chances over a rule. Move on stands where something can be suggested, on an expedition only (scn-8): it opens
- * its three small tiles, a sheet each, and moves nobody. `accent`: false while something else holds the screen's one accent. `initials`: the letters of each circle on the page
+ * its three small tiles, a sheet each, and moves nobody. It is quiet while a card on
+ * the page has the main color (accentTurn.tsx). `initials`: the letters of each circle on the page
  * (two where the first clash, mc-5), for the player's own over a rule.
  */
-export function PlayersBottomTiles({ db, userId, campaignId, initials, accent }: { db: Db; userId: string; campaignId: string; initials: ReadonlyMap<string, string>; accent: boolean }) {
+export function PlayersBottomTiles({ db, userId, campaignId, initials }: { db: Db; userId: string; campaignId: string; initials: ReadonlyMap<string, string> }) {
   const [open, setOpen] = useState<'quest' | 'adventure' | null>(null);
   const quest = useContext(PlayersNoticesContext)?.quest;
   const own = useContext(OwnCharacterContext);
   const moveOn = useContext(PlayersSuggestionsContext);
+  const taken = useAccentTaken();
   const close = () => setOpen(null);
   const count = 1 + (quest ? 1 : 0) + (moveOn ? 1 : 0);
   return (
@@ -191,7 +195,7 @@ export function PlayersBottomTiles({ db, userId, campaignId, initials, accent }:
         {quest && (
           <RaisedTile
             icon={<Icon name="stabbed-note" size={TILE_ICON} />}
-            tone="accent"
+            tone="people"
             word="Quest"
             onClick={() => {
               quest.open();
@@ -199,14 +203,14 @@ export function PlayersBottomTiles({ db, userId, campaignId, initials, accent }:
             }}
           />
         )}
-        <RaisedTile icon={<Icon name="mountain-climbing" size={TILE_ICON} />} tone="info" word="Adventure" wide={count === 1} onClick={() => setOpen('adventure')} />
-        {moveOn && <RaisedTile look={accent ? 'accent' : 'quiet'} icon={<StepIcon name="travel" size={TILE_ICON} />} word="Move on" open={moveOn.choosing} onClick={() => moveOn.setChoosing(!moveOn.choosing)} />}
+        <RaisedTile icon={<Icon name="mountain-climbing" size={TILE_ICON} />} tone="rules" word="Adventure" wide={count === 1} onClick={() => setOpen('adventure')} />
+        {moveOn && <RaisedTile look={taken ? 'quiet' : 'accent'} icon={<StepIcon name="travel" size={TILE_ICON} />} word="Move on" open={moveOn.choosing} onClick={() => moveOn.setChoosing(!moveOn.choosing)} />}
         {/* In the same row of tiles, so that the words of both lines are one size (97-Q5). */}
         {moveOn?.choosing && (
           <div className="raised-tiles__under" role="group" aria-label="Move on">
-            <RaisedTile icon={<Icon name={SUGGEST_ICONS.rest} size={TILE_ICON} />} tone="info" word="Rest" onClick={() => moveOn.open('rest')} />
-            <RaisedTile icon={<Icon name={SUGGEST_ICONS.wait} size={TILE_ICON} />} tone="gold" word="Wait" onClick={() => moveOn.open('wait')} />
-            <RaisedTile icon={<Icon name={SUGGEST_ICONS.travel} size={TILE_ICON} />} tone="brown" word="Travel" onClick={() => moveOn.open('travel')} />
+            <RaisedTile icon={<Icon name={SUGGEST_ICONS.rest} size={TILE_ICON} />} tone="time" word="Rest" onClick={() => moveOn.open('rest')} />
+            <RaisedTile icon={<Icon name={SUGGEST_ICONS.wait} size={TILE_ICON} />} tone="time" word="Wait" onClick={() => moveOn.open('wait')} />
+            <RaisedTile icon={<Icon name={SUGGEST_ICONS.travel} size={TILE_ICON} />} tone="land" word="Travel" onClick={() => moveOn.open('travel')} />
           </div>
         )}
       </RaisedTiles>

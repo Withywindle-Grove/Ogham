@@ -72,10 +72,11 @@ function useSceneRead(db: Db, campaignId: string, on: boolean): SceneState | nul
   return read;
 }
 
-export function PlayerPageHeader({ data: { db, campaignId, header, stored, setting, units, settings, inMore }, own: ownMenu }: { data: HeaderData; own?: OwnMenu }) {
+/** `onPrint`: the Player tab's Print row (#1980), the last of the screen's own rows in ⋯; left out where no pack of the campaign has a sheet. */
+export function PlayerPageHeader({ data: { db, campaignId, header, stored, setting, units, settings, inMore }, own: ownMenu, onPrint }: { data: HeaderData; own?: OwnMenu; onPrint?: (() => void) | undefined }) {
   const own = useSceneRead(db, campaignId, stored === undefined);
   const scene = stored === undefined ? own : stored;
-  const menu = ownMenu ? <OwnPageMenu {...ownMenu} /> : <PageMenu inMore={inMore} />;
+  const menu = ownMenu ? <OwnPageMenu {...ownMenu} onPrint={onPrint} /> : <PageMenu inMore={inMore} onPrint={onPrint} />;
   const words = scene ? headerWords(scene, setting, units, settings) : { session: { session: null }, date: { day: '', date: null, season: null } };
   return (
     <SceneHeaderProvider header={header}>
@@ -89,20 +90,32 @@ export function PlayerPageHeader({ data: { db, campaignId, header, stored, setti
   );
 }
 
-export type OwnMenu = { onEdit: () => void; onYourCharacters: () => void };
+/** `onEdit` is left out where there is nothing to open: an approved character's broken tab (#2694). */
+export type OwnMenu = { onEdit?: () => void; onYourCharacters: () => void };
 
-/** ⋯ on a player's own tab (#1844; 99-P27, Q16): Edit and Your characters. Every other row is under ≡, Messages with them. */
-function OwnPageMenu({ onEdit, onYourCharacters }: OwnMenu) {
+/** Print, where the campaign has a sheet to print on (#1980; 101-3, 101-4). */
+const PrintItem = ({ onPrint }: { onPrint: (() => void) | undefined }) =>
+  onPrint ? (
+    <MenuItem icon="print" onClick={onPrint}>
+      Print
+    </MenuItem>
+  ) : null;
+
+/** ⋯ on a player's own tab (#1844; 99-P27, Q16): Edit, Your characters and Print. Every other row is under ≡, Messages with them. */
+function OwnPageMenu({ onEdit, onYourCharacters, onPrint }: OwnMenu & { onPrint: (() => void) | undefined }) {
   return (
     <div className="own-page-menu book-faces">
       <MoreMenu label="Character options">
         <MenuItems>
-          <MenuItem icon="edit" onClick={onEdit}>
-            Edit
-          </MenuItem>
+          {onEdit && (
+            <MenuItem icon="edit" onClick={onEdit}>
+              Edit
+            </MenuItem>
+          )}
           <MenuItem icon="players" onClick={onYourCharacters}>
             Your characters
           </MenuItem>
+          <PrintItem onPrint={onPrint} />
         </MenuItems>
       </MoreMenu>
     </div>
@@ -120,14 +133,14 @@ export function MessagesItem() {
   );
 }
 
-/** ⋯ in the GM's view: today's rows (the campaign's, the device's, the account's), with Messages, which left the row. */
-function PageMenu({ inMore }: Pick<HeaderData, 'inMore'>) {
+/** ⋯ in the GM's view: today's rows (the campaign's, the device's, the account's), with Messages, which left the row; Print is the last of the screen's own (101-4), so it shows with no scroll on a phone. */
+function PageMenu({ inMore, onPrint }: Pick<HeaderData, 'inMore'> & { onPrint: (() => void) | undefined }) {
   const messaging = useMessaging();
   const reference = useReferenceMenuItem();
   return (
     <>
       <MoreSheet label="Character options">
-        {(inMore || messaging) && (
+        {(inMore || messaging || onPrint) && (
           <MenuItems>
             {inMore && (
               <MenuItem icon="trumpet-flag" onClick={inMore.onOpen} {...(inMore.count > 0 ? { sub: noticesWords(inMore.count) } : {})}>
@@ -136,6 +149,7 @@ function PageMenu({ inMore }: Pick<HeaderData, 'inMore'>) {
             )}
             <MessagesItem />
             {inMore && reference.item}
+            <PrintItem onPrint={onPrint} />
           </MenuItems>
         )}
         <ShellMenuItems />

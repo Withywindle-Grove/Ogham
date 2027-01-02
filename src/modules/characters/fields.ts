@@ -320,6 +320,51 @@ export interface LayoutField {
 const LIST_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LAYOUT_TYPES: Record<string, FieldType> = { number: 'number', text: 'text', longtext: 'longtext', checkbox: 'checkbox', list: 'list' };
 
+/** A layout field's name and key as the campaign would keep them. */
+const layoutNames = (field: LayoutField) => {
+  const label = (field.label ?? field.key ?? '').trim().slice(0, LABEL_MAX);
+  return { label, key: keyFromLabel(field.key ?? label, []) };
+};
+
+/**
+ * The layout's fields that the campaign does not have, by name or key as `applySheetLayout` tells them apart. "hp" is
+ * the character's own HP: missing only while the layout requires it and creation does not ask for it yet.
+ */
+export function missingLayoutFields<T extends LayoutField>(existing: readonly { key: string; label: string }[], fields: readonly T[], hpAsked: boolean): T[] {
+  const labels = new Set(existing.map((f) => f.label.toLowerCase()));
+  const keys = new Set(existing.map((f) => f.key));
+  return fields.filter((field) => {
+    const { label, key } = layoutNames(field);
+    if (key === 'hp') return field.required === true && !hpAsked;
+    return label !== '' && !labels.has(label.toLowerCase()) && !keys.has(key);
+  });
+}
+
+/** The most rows the database sends for one request (Supabase's max_rows). */
+const LOG_PAGE = 1000;
+
+/**
+ * Of these missing fields, the ones the campaign never had (#2572). The log tells: a field the GM deleted left a line,
+ * and it does not come back by itself. Null if the log couldn't be read.
+ */
+export async function neverHad<T extends LayoutField>(db: Db, campaignId: string, missing: readonly T[]): Promise<T[] | null> {
+  const hp = await db.from('events').select('id').eq('campaign_id', campaignId).eq('target_table', 'campaigns').eq('type', 'field.useLayout').limit(1);
+  if (hp.error) return null;
+  const taken: { key: string; label: string }[] = [];
+  // A page at a time: the database cuts a longer answer without a word, and a removal not read would bring its field back.
+  for (let last: number | null = null; ; ) {
+    const removals = db.from('events').select('seq, before').eq('campaign_id', campaignId).eq('target_table', 'field_definitions').is('after', null);
+    const { data, error } = await (last === null ? removals : removals.lt('seq', last)).order('seq', { ascending: false }).limit(LOG_PAGE);
+    if (error) return null;
+    // `before` is the whole row as it was, kept as JSON, so its type is not known here.
+    const rows = data as { seq: number; before: { key?: unknown; label?: unknown } | null }[];
+    taken.push(...rows.map(({ before }) => ({ key: String(before?.key ?? ''), label: String(before?.label ?? '') })));
+    if (rows.length < LOG_PAGE) break;
+    last = rows.at(-1)!.seq;
+  }
+  return missingLayoutFields(taken, missing, hp.data.length > 0);
+}
+
 /**
  * Uses a sheet layout from setting rules: adds its fields after the campaign's own. A field the campaign already
  * has (same name or key) is kept as the GM made it. Logged as one line; returns how many fields were added.
@@ -339,8 +384,7 @@ export const applySheetLayout = defineCommand({
     let order = existing.reduce((max, f) => Math.max(max, f.order), -1) + 1;
     let added = 0;
     for (const field of input.fields) {
-      const label = (field.label ?? field.key ?? '').trim().slice(0, LABEL_MAX);
-      const key = keyFromLabel(field.key ?? label, []);
+      const { label, key } = layoutNames(field);
       if (key === 'hp') {
         if (field.required === true) {
           const found = await db.from('campaigns').select('settings').eq('id', input.campaignId).maybeSingle();

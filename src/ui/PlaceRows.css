@@ -31,17 +31,58 @@
   text-align: start;
 }
 
-button.place-row {
+/* The tap of a row that holds a control at its end: the rest of the row, its whole height. */
+.place-row__tap {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  min-block-size: var(--tap);
+  margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-2));
+  padding: var(--space-2) 0 var(--space-2) var(--space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.place-row,
+.place-row__tap {
   cursor: pointer;
 }
 
-button.place-row:active {
+button.place-row:active,
+.place-row__tap:active {
   background: var(--tint);
 }
 
-.place-row > .icon {
+.place-row > .icon,
+.place-row__tap > .icon {
   flex: none;
   color: var(--muted);
+}
+
+/* A button before the arrow: the row's tap lies over the whole row, the button over the tap. */
+.place-row--beside {
+  position: relative;
+}
+
+.place-row--beside > .place-row__tap {
+  margin: 0;
+  padding: 0;
+}
+
+.place-row--beside > .place-row__tap::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.place-row--beside > :not(.place-row__tap, .icon) {
+  position: relative;
 }
 
 /* The disc: wider than high for a long number, never cut. */
@@ -68,10 +109,50 @@ button.place-row:active {
   background: none;
 }
 
+/* A row with an icon in the disc's room. */
+.place-row__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--space-6);
+}
+
+.place-row__words {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  column-gap: var(--space-4);
+  min-inline-size: 0;
+}
+
 .place-row__name {
   flex: 1;
   min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+
+/* What the place is: quiet, at the end of the row; on a phone under the name. */
+.place-row__kind {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+/* A row with no arrow or tick keeps its room, so the words end in one line, also when a tick comes. */
+.place-row:not(.place-row--beside) .place-row__words:last-child > .place-row__kind {
+  margin-inline-end: calc(var(--space-3) + var(--space-4) + var(--space-1));
+}
+
+@media (max-width: 599px) {
+  .place-row__words {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .place-row__name {
+    flex: none;
+  }
 }
 
 /* The party's row: the wash and the disc in the light's colour, the words in ink (4.5:1 in both modes). */
@@ -81,10 +162,14 @@ button.place-row:active {
   background: color-mix(in srgb, var(--light-glow) 16%, transparent);
 }
 
-.place-row--here > .place-row__number:not(.place-row__number--none) {
+.place-row--here .place-row__number:not(.place-row__number--none) {
   background: var(--light-glow);
   box-shadow: 0 0 0 var(--line-selected) color-mix(in srgb, var(--light-glow) 45%, transparent);
   color: var(--on-glow);
+}
+
+.place-row--here .place-row__kind {
+  color: var(--ink);
 }
 
 .place-row__here {
@@ -92,4 +177,20 @@ button.place-row:active {
   font-family: var(--font-body);
   font-size: var(--text-14);
   font-weight: var(--weight-bold);
+}
+
+/* The picked row (End expedition, #2496): the Selected look of a row, with a tick. */
+.place-row--picked {
+  border-block-end-color: transparent;
+  border-radius: var(--radius);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+}
+
+.place-row--picked .place-row__name {
+  font-weight: var(--weight-bold);
+}
+
+.place-row--picked .icon {
+  color: var(--ink);
 }

@@ -9,6 +9,9 @@ export type TypedFigures = Readonly<Record<string, string | number>>;
 /** Whether a field's fill is a save, a skill or the title. */
 export const isTypedOverFill = (fill: string | null | undefined): boolean => /^(saves|skills)\..|^title$/.test(fill?.trim() ?? '');
 
+/** Whether a field's fill is the attack figure or the hit dice, which the class gives at each level (savedFigures.ts). */
+export const isClassFigureFill = (fill: string | null | undefined): boolean => /^(attack|hitDice)$/.test(fill?.trim() ?? '');
+
 /** What the character's sheet has typed over its figures. A hidden field gives nothing: its value is the GM's alone. */
 export function typedFigures(fieldDefs: readonly { key: string; fill: string | null; hidden: boolean }[], fields: unknown, edited: readonly string[]): TypedFigures {
   const values = typeof fields === 'object' && fields !== null ? (fields as Record<string, unknown>) : {};

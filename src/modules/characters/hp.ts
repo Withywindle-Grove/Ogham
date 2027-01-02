@@ -1,18 +1,16 @@
-// Hit points on the Player screen: whole numbers; HP may go below 0; + stops at max, but the keypad may set
-// any whole number, including above max (temporary HP). M2 adds a log entry and undo to setHp.
+// Hit points on the Player screen: whole numbers; HP may go below 0. At the most, + adds a temporary hit point, and the
+// part of a typed number above the most becomes temporary too (#2380). The code's word for them stays "bonus".
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { gmRuling, isOwner, type CharacterRef } from './commands.ts';
 import { diceRange } from './creationRules.ts';
 import { grantBonusHpSentence, setHpSentence } from './characterLog.ts';
+import { BY_HAND, isByHand, partsOf, readSource, storedSource, withPart, marksOf, type BonusHpSource, type StoredBonusSource } from './hpParts.ts';
+
+export type { BonusHpMarks, BonusHpSource } from './hpParts.ts';
 
 /** An empty current HP shows as full; null when there's no max either. */
 export function shownHp(current: number | null, max: number | null): number | null {
   return current ?? max;
-}
-
-/** What + leads to: one more, but never past max (and never lowering HP that's already over it). */
-export function afterPlus(current: number, max: number | null): number {
-  return max !== null && current >= max ? current : current + 1;
 }
 
 /** "11 of 14", "16 of 14 · over max", or just "7" with no max. */
@@ -34,19 +32,35 @@ const mayChangeHp = (user: CurrentUser, character: CharacterRef): boolean =>
 /** What none looks like on the character's row: no amount, no source, no until-rest mark, no end (pp-32). */
 const NO_BONUS_HP = { bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false, bonus_hp_ends_at: null } as const;
 
-type SetHpInput = { character: CharacterRef; hpCurrent: number; bonusLeft?: number };
+type SetHpInput = {
+  character: CharacterRef;
+  hpCurrent: number;
+  bonusLeft?: number;
+  /** The bonus held before the change (null: none), so points above it are kept as added by hand (#2380). */
+  held?: BonusHp | null;
+};
+
+/**
+ * Points added by hand (#2380). With none held before: a source of their own, and no end (they stay until used or set
+ * to 0). With some held: one more part, and the source and the end stay as they are.
+ */
+function addedByHand(held: BonusHp | null, amount: number): Pick<HpColumns, 'bonus_hp_source' | 'bonus_hp_until_rest' | 'bonus_hp_ends_at'> {
+  if (!held) return { bonus_hp_source: { name: BY_HAND }, bonus_hp_until_rest: false, bonus_hp_ends_at: null };
+  return { bonus_hp_source: storedSource(held.source, withPart(partsOf(held.amount, held.source), { name: BY_HAND }, amount - held.amount, true)) };
+}
 
 /** The columns of the character's row a change of hit points writes, or the words for an input that isn't whole. */
 function hpColumns(input: SetHpInput): HpColumns | string {
   if (!Number.isInteger(input.hpCurrent)) return 'HP must be a whole number.';
-  const { bonusLeft } = input;
-  if (bonusLeft !== undefined && !(Number.isInteger(bonusLeft) && bonusLeft >= 0)) return 'Bonus HP must be a whole number, 0 or more.';
-  const bonus = bonusLeft === undefined ? {} : bonusLeft === 0 ? NO_BONUS_HP : { bonus_hp: bonusLeft };
+  const { bonusLeft, held } = input;
+  if (bonusLeft !== undefined && !(Number.isInteger(bonusLeft) && bonusLeft >= 0)) return 'Temporary HP must be a whole number, 0 or more.';
+  const added = held !== undefined && bonusLeft !== undefined && bonusLeft > (held?.amount ?? 0) ? addedByHand(held, bonusLeft) : {};
+  const bonus = bonusLeft === undefined ? {} : bonusLeft === 0 ? NO_BONUS_HP : { ...added, bonus_hp: bonusLeft };
   return { hp_current: input.hpCurrent, ...bonus };
 }
 
 /** What a change of hit points writes on the character's row: current HP, and with `bonusLeft` the bonus columns. */
-export type HpColumns = { hp_current: number; bonus_hp?: number | null; bonus_hp_source?: null; bonus_hp_until_rest?: boolean; bonus_hp_ends_at?: null };
+export type HpColumns = { hp_current: number; bonus_hp?: number | null; bonus_hp_source?: StoredBonusSource | null; bonus_hp_until_rest?: boolean; bonus_hp_ends_at?: null };
 
 /** A change of hit points shown at once (perf P7a): the character and the columns its row will hold. */
 export interface HpChange {
@@ -59,8 +73,8 @@ export const hpKey = (characterId: string): string => `hp:${characterId}`;
 
 /**
  * The owner or the GM sets current HP on an approved character still in play. With `bonusLeft` (pp-32), the bonus hit
- * points left after a blow (worked out by `splitHpChange`) are written in the same change, so one log line and one
- * Undo cover both; 0 left is stored as none. `bonusLeft` never sets a source or an end: a bonus can only shrink here.
+ * points held after it, fewer or more, are written in the same change, so one log line and one Undo cover both; 0 is
+ * stored as none. Points above what was `held` are added by hand (`addedByHand`, #2380).
  * Shown at once (perf P7a): its change is the row's new columns.
  */
 export const setHp = defineCommand({
@@ -89,19 +103,14 @@ export const setHp = defineCommand({
 // Bonus hit points (pp-32, ruled 2026-12-05, ⚑ C-3; 04 `bonusHp`): kept on the character where hp_current is, taken
 // first by damage, never refilled by healing, ended by a rest (until rest), by the clock (an end), or at 0.
 
-/** What granted them: a trait's id and name (later a spell's, an item's, or "by hand"). */
-export interface BonusHpSource {
-  id?: string;
-  name: string;
-}
-
 /** How they end: at the character's next rest, at a time on the campaign clock (seconds), or neither. */
 export type BonusHpEnd = 'rest' | { atClock: number } | null;
 
 /** A character's bonus hit points as kept. */
 export interface BonusHp {
   amount: number;
-  source: BonusHpSource;
+  /** The newest source, with the parts when others gave some too (hpParts.ts). */
+  source: StoredBonusSource;
   untilRest: boolean;
   /** On the campaign clock (seconds); null with no end on the clock. */
   endsAt: number | null;
@@ -125,10 +134,15 @@ export function bonusHpNow(row: BonusHpColumns, clockNow: number | null): BonusH
   if (amount === null || !Number.isInteger(amount) || amount <= 0) return null;
   const endsAt = row.bonus_hp_ends_at;
   if (endsAt !== null && clockNow !== null && clockNow >= endsAt) return null;
-  const raw = row.bonus_hp_source && typeof row.bonus_hp_source === 'object' ? (row.bonus_hp_source as Record<string, unknown>) : {};
-  const source: BonusHpSource = { name: typeof raw.name === 'string' ? raw.name : '' };
-  if (typeof raw.id === 'string') source.id = raw.id;
-  return { amount, source, untilRest: row.bonus_hp_until_rest, endsAt };
+  return { amount, source: readSource(row.bonus_hp_source), untilRest: row.bonus_hp_until_rest, endsAt };
+}
+
+/** The bonus held once `amount` is left, as `character.setHp` keeps it: null at 0; points above what was held are by hand. */
+export function bonusAfter(held: BonusHp | null, amount: number): BonusHp | null {
+  if (amount <= 0) return null;
+  if (held && amount <= held.amount) return { ...held, amount };
+  const { bonus_hp_source: source } = addedByHand(held, amount);
+  return { amount, source: source ?? { name: BY_HAND }, untilRest: held?.untilRest ?? false, endsAt: held?.endsAt ?? null };
 }
 
 /**
@@ -136,7 +150,7 @@ export function bonusHpNow(row: BonusHpColumns, clockNow: number | null): BonusH
  * HP box share. Damage (a negative change) takes the bonus first and the rest from hit points, below 0 too; a heal (a
  * positive change) goes to hit points only, never refills the bonus, stops at `max`, never lowers hit points already
  * above it, and with no maximum (null or left out) adds the whole amount. Says how much of the damage each took, for the split's
- * words ("3 from bonus HP, 2 from HP", `splitWords`).
+ * words ("3 from temporary HP, 2 from HP", `splitWords`).
  */
 export function splitHpChange(input: { bonus: number; hp: number; max?: number | null; change: number }): { bonus: number; hp: number; fromBonus: number; fromHp: number } {
   const bonus = Math.max(0, input.bonus);
@@ -152,17 +166,26 @@ export function splitHpChange(input: { bonus: number; hp: number; max?: number |
   return { bonus: bonus - fromBonus, hp: input.hp - fromHp, fromBonus, fromHp };
 }
 
-type GrantBonusInput = { character: CharacterRef; amount: number; source: BonusHpSource; ends: BonusHpEnd };
+type GrantBonusInput = {
+  character: CharacterRef;
+  amount: number;
+  source: BonusHpSource;
+  ends: BonusHpEnd;
+  /** The bonus held before the grant, which it adds to; none held when null or left out. */
+  held?: BonusHp | null;
+};
 
 /** What a grant of bonus hit points keeps, or the words for an input it refuses. */
 function grantedBonus(input: GrantBonusInput): BonusHp | string {
   const { amount, source, ends } = input;
-  if (!(Number.isInteger(amount) && amount >= 1)) return 'Bonus HP must be a whole number, 1 or more.';
+  if (!(Number.isInteger(amount) && amount >= 1)) return 'Temporary HP must be a whole number, 1 or more.';
   const name = source.name.trim();
-  if (name === '') return 'Say what grants the bonus HP.';
+  if (name === '') return 'Say what grants the temporary HP.';
   const endsAt = ends !== null && ends !== 'rest' ? ends.atClock : null;
   if (endsAt !== null && !(Number.isInteger(endsAt) && endsAt >= 0)) return 'The end must be a time on the campaign clock.';
-  return { amount, source: source.id === undefined ? { name } : { id: source.id, name }, untilRest: ends === 'rest', endsAt };
+  const own: BonusHpSource = { ...(source.id === undefined ? {} : { id: source.id }), name, ...marksOf({ ...source }) };
+  const parts = withPart(input.held ? partsOf(input.held.amount, input.held.source) : [], own, amount, false);
+  return { amount: parts.reduce((sum, part) => sum + part.amount, 0), source: storedSource(own, parts), untilRest: ends === 'rest', endsAt };
 }
 
 /** The four columns of the character's row a grant writes. */
@@ -176,7 +199,8 @@ export interface BonusChange {
 
 /**
  * Takes bonus hit points for a character (pp-32): the owner or the GM, exactly as `character.setHp` allows. A new grant
- * replaces what is left (amount, source and end together), never adds to it; one logged event, Undo puts back the
+ * is added to what other sources gave, replaces what is left of its own, and its end is the end of them all (#2380); one
+ * logged event, Undo puts back the
  * earlier amount, source and end, or none. Named for what it does, so M6's "Add bonus HP…" and M7's spells call it too.
  * Shown at once (DC5, #889): its change is the row's four bonus columns, under the hit points' key.
  */
@@ -207,12 +231,6 @@ export const grantBonusHp = defineCommand({
 
 /** How long after the last tap a burst of − and + is sent as one change. */
 export const HP_BURST_MS = 2000;
-
-/** One tap of − (−1) or + (+1): − stops at 0 (and leaves a figure already below it), + stops at the most. */
-export function stepHp(current: number, max: number | null, step: 1 | -1): number {
-  if (step < 0) return current <= 0 ? current : current - 1;
-  return max !== null && current >= max ? current : current + 1;
-}
 
 /**
  * The HP at which the rules set marks a character Down (`death.at`, 07), from the top rules set that says (the
@@ -248,14 +266,13 @@ function figureWords(now: number, max: number | null, downAt: number | null): st
 }
 
 /**
- * A burst's toast: "Took 3 damage, 5 of 8", "Healed 3, 8 of 8, at the most", "Took 5 damage, 0 of 8: Down"; a tap
- * that changes nothing says why ("Wren is at the most already, 8 of 8"); taps that cancel out say "No change".
+ * A burst's toast: "Took 3 damage, 5 of 8", "Healed 3, 8 of 8, at the most", "Took 5 damage, 0 of 8: Down"; a −
+ * that changes nothing says why ("Wren is at the lowest already, 0 of 8"); taps that cancel out say "No change".
  */
 export function burstWords(input: { name: string; start: number; now: number; max: number | null; downAt: number | null; step: 1 | -1 }): string {
   const { name, start, now, max, downAt, step } = input;
   if (now < start) return `Took ${start - now} damage, ${figureWords(now, max, downAt)}`;
   if (now > start) return `Healed ${now - start}, ${figureWords(now, max, downAt)}`;
-  if (step > 0 && max !== null && now >= max) return `${name} is at the most already, ${figureLine(now, max)}`;
   if (step < 0 && now <= 0) return `${name} is at the lowest already, ${figureWords(now, max, downAt).replace(', the lowest it goes', '')}`;
   return `No change, ${figureLine(now, max)}`;
 }
@@ -263,13 +280,13 @@ export function burstWords(input: { name: string; start: number; now: number; ma
 // What a person sees of bonus hit points (pp-33, ticket #637; page 66 of december, approved 2026-12-06): the band's and
 // the split's words, a tap of − or + against them, and how a trait's grant is taken (a roll asked, or a figure taken).
 
-/** The band's words (06): "+4 bonus". */
-export const bonusWords = (amount: number): string => `+${amount} bonus`;
+/** The band's words (06): "+4 temporary" (#2380). */
+export const bonusWords = (amount: number): string => `+${amount} temporary`;
 
 /**
- * The split's words (06's, with a comma for its middle dot: page 66, Francis 2026-12-06): "3 from bonus HP, 2 from HP".
+ * The split's words (06's, with a comma for its middle dot: page 66, Francis 2026-12-06): "3 from temporary HP, 2 from HP".
  */
-export const splitWords = (fromBonus: number, fromHp: number): string => `${fromBonus} from bonus HP, ${fromHp} from HP`;
+export const splitWords = (fromBonus: number, fromHp: number): string => `${fromBonus} from temporary HP, ${fromHp} from HP`;
 
 /** The band's pips (page 66, R5): one a point up to this many; above it, one block as long as these, so it never grows. */
 export const BONUS_PIPS_MOST = 12;
@@ -281,19 +298,27 @@ export interface HpAndBonus {
 }
 
 /**
- * One tap of − or + with bonus hit points (page 66, R1): − takes a point of the bonus while any is left (hit points stay
- * as they are, at 0 or below too), then steps hit points as `stepHp` does; + heals hit points only, never the bonus.
- * Says what the tap took from each, so a burst can add them up for its split.
+ * One tap of − or + with bonus hit points (page 66, R1; #2380): − takes a point of the bonus while any is left (hit
+ * points stay as they are, at 0 or below too), then one of hit points, never past 0; + heals below the most, and at the
+ * most (or above it) adds a point to the bonus.
  */
-export function stepWithBonus(now: HpAndBonus, max: number | null, step: 1 | -1): HpAndBonus & { fromBonus: number; fromHp: number } {
-  // A − tap stops at 0 once no bonus is left (`stepHp`); otherwise it is the one rule's change of 1 (FX3-13).
-  if (step < 0 && now.bonus <= 0 && now.hp <= 0) return { hp: now.hp, bonus: now.bonus, fromBonus: 0, fromHp: 0 };
-  return splitHpChange({ ...now, max, change: step });
+export function stepWithBonus(now: HpAndBonus, max: number | null, step: 1 | -1): HpAndBonus {
+  if (step > 0 && max !== null && now.hp >= max) return { hp: now.hp, bonus: now.bonus + 1 };
+  if (step < 0 && now.bonus <= 0 && now.hp <= 0) return { hp: now.hp, bonus: now.bonus };
+  // Otherwise it is the one rule's change of 1 (FX3-13).
+  const { hp, bonus } = splitHpChange({ ...now, max, change: step });
+  return { hp, bonus };
+}
+
+/** What Set keeps (#2380): the part of a typed number above the most joins the bonus on the pop-up's line. */
+export function typedHp(typed: number, bonus: number, max: number | null): HpAndBonus {
+  const above = max === null ? 0 : Math.max(0, typed - max);
+  return { hp: typed - above, bonus: bonus + above };
 }
 
 /**
  * A burst's toast with bonus hit points held (page 66, D1 and D2; R7): the first line counts the damage both took
- * ("Took 6 damage, 20 of 27"), the second is the split ("4 from bonus HP, 2 from HP"). A burst the bonus had no part in
+ * ("Took 6 damage, 20 of 27"), the second is the split ("4 from temporary HP, 2 from HP"). A burst the bonus had no part in
  * reads as `burstWords`, with no second line.
  */
 export function burstWordsWithBonus(input: {
@@ -303,14 +328,13 @@ export function burstWordsWithBonus(input: {
   max: number | null;
   downAt: number | null;
   step: 1 | -1;
-  fromBonus: number;
-  fromHp: number;
 }): { text: string; split: string | null } {
-  const { name, start, now, max, downAt, step, fromBonus, fromHp } = input;
+  const { name, start, now, max, downAt, step } = input;
+  const fromBonus = Math.max(0, start.bonus - now.bonus);
   if (fromBonus === 0) return { text: burstWords({ name, start: start.hp, now: now.hp, max, downAt, step }), split: null };
   const lost = start.hp + start.bonus - (now.hp + now.bonus);
   const text = lost > 0 ? `Took ${lost} damage, ${figureWords(now.hp, max, downAt)}` : lost < 0 ? `Healed ${-lost}, ${figureWords(now.hp, max, downAt)}` : `No change, ${figureLine(now.hp, max)}`;
-  return { text, split: splitWords(fromBonus, fromHp) };
+  return { text, split: splitWords(fromBonus, Math.max(0, start.hp - now.hp)) };
 }
 
 /**
@@ -334,7 +358,7 @@ export function bonusTakeOf(amount: string): BonusTake {
  * ends them: "until you rest" ("Bark hide, until you rest"). The clock ends them (`left`, seconds to their end): below
  * one hour in turns, the campaign's exploration step, "Bark hide, 6 turns left"; from one hour up in hours, "2 hours
  * left"; each count rounded up, so anything left reads at least 1. With the time left or the campaign's lengths of a
- * turn and an hour not known, the source alone, as built.
+ * turn and an hour not known, the source alone, as built. Points added by hand say nothing (#2380).
  */
 export function bandSourceWords(bonus: Pick<BonusHp, 'source' | 'untilRest'>, left: number | null = null, units: Readonly<Record<string, number>> | null = null): string {
   const turn = units?.turn;
@@ -342,13 +366,16 @@ export function bandSourceWords(bonus: Pick<BonusHp, 'source' | 'untilRest'>, le
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'} left`;
   const time = bonus.untilRest
     ? 'until you rest'
+    : bonus.source.untilDawn
+      ? 'until dawn'
     : left !== null && left > 0 && turn && hour
       ? left < hour
         ? count(Math.ceil(left / turn), 'turn')
         : count(Math.ceil(left / hour), 'hour')
       : '';
-  return [bonus.source.name, time].filter(Boolean).join(', ');
+  const source = isByHand(bonus.source) ? '' : bonus.source.name;
+  return [source, time].filter(Boolean).join(', ');
 }
 
-/** "Took 4 bonus hit points from Bark hide" (page 66, C1): the taking's toast, with Undo. */
-export const tookBonusWords = (amount: number, source: string): string => `Took ${amount} bonus ${amount === 1 ? 'hit point' : 'hit points'}${source ? ` from ${source}` : ''}`;
+/** "Took 4 temporary hit points from Bark hide" (page 66, C1): the taking's toast, with Undo. */
+export const tookBonusWords = (amount: number, source: string): string => `Took ${amount} temporary ${amount === 1 ? 'hit point' : 'hit points'}${source ? ` from ${source}` : ''}`;

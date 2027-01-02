@@ -44,9 +44,6 @@
 }
 
 .rule-group__title {
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-20);
   line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
@@ -71,7 +68,7 @@
   gap: var(--space-2) var(--space-3);
   min-block-size: var(--tap);
   padding: var(--space-2) 0;
-  border-block-end: var(--line-hair) dotted var(--row-rule);
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
 .rule-row:last-child {
@@ -95,6 +92,7 @@
 }
 
 .rule-row__about {
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
@@ -227,6 +225,7 @@
 }
 
 .rule-sheet__notes {
+  white-space: pre-line;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -241,6 +240,7 @@
 }
 
 .rule-sheet__about {
+  white-space: pre-line;
   margin: 0 0 var(--space-3);
 }
 
@@ -271,6 +271,11 @@
   font-family: var(--font-body);
   font-weight: 400;
   font-size: var(--text-14);
+}
+
+/* A line break in a choice's notes is a new line (#570). */
+.rule-sheet__choice-notes {
+  white-space: pre-line;
 }
 
 /* A topic group's fold line (Rules for this campaign's groups, lr-7), shared by the ruleKey card and the "New choice"
@@ -310,15 +315,63 @@
 /* A rule card (rc-fold, approved with fixes 2026-11-20): folded, a plain row like the topic groups' (their dotted
    rule under it, no box); open, its box under the row. */
 .rule-card {
-  border-bottom: var(--row-rule);
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+/* The "New choice" card (07; SettingRules): the standard look, one raised tile with no box in it (#2509). */
+.rule-card--tile {
+  padding: var(--space-1) var(--space-5);
+  border: 0;
+}
+
+.rule-card--tile .campaign-rules__name {
+  font-size: var(--text-weather-line);
+}
+
+.rule-card--tile .campaign-rules__count {
+  font-size: var(--text-16);
 }
 
 .rule-clash {
-  margin-block: var(--space-3);
+  padding-block: var(--space-1) var(--space-3);
 }
 
-.rule-clash .button-secondary {
-  text-align: start;
+.rule-clash__offers .button-secondary {
+  min-block-size: var(--tap-hp);
+}
+
+.rule-clash > .rule-clash__now {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+@media (max-width: 699px) {
+  .rule-card--tile {
+    padding-inline: var(--space-4);
+  }
+}
+
+/* A rule's choices in a pop-up of the standard look (std-15): each a raised white tile, the picked one flat on the wash.
+   New campaign's pop-ups are in the book's own type (`.book-type`) and keep their strips. */
+.rule-sheet__choice.tile-surface {
+  min-block-size: var(--tap-hp);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-hair) solid transparent;
+  color: var(--ink);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-weather-line);
+  cursor: pointer;
+}
+
+.rule-sheet__choice.tile-surface[aria-pressed='true'] {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+  box-shadow: none;
+}
+
+.dialog__backdrop.book-faces :is(.rule-sheet__default, .rule-sheet__choice-notes, .rule-row__source) {
+  font-size: var(--text-16);
 }
 
 /* A ruleKey card (tf-1): each pack's name, then its choices as full-width strips. */
@@ -385,7 +438,7 @@
 .supplement__kind > .campaign-rules__toggle,
 .supplement__topic > .campaign-rules__toggle,
 .supplement__topic-head {
-  border-block-end: var(--row-rule);
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
 /* A topic's line: the name in the body's bold, a step under a kind's (56-1 .fold.l2). */
@@ -461,7 +514,7 @@
 
 /* The group's last row keeps its dotted rule when a row follows the group. */
 .supplement__picks:not(:last-child) > .rule-pick:last-child {
-  border-block-end: var(--line-hair) dotted var(--row-rule);
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
 @media (max-width: 599px) {
@@ -528,6 +581,14 @@
 
   .pick-sheet__all > .button-secondary {
     flex: 1 1 0;
+  }
+}
+
+/* In the standard look Allow all and Allow none have one width on a tablet too (#2509). */
+@media (min-width: 700px) {
+  .dialog__backdrop.book-faces .pick-sheet__all {
+    display: grid;
+    grid-template-columns: 1fr repeat(2, 11rem);
   }
 }
 

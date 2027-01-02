@@ -16,30 +16,35 @@
   margin: 0;
 }
 
+/* Retire campaign, one of the buttons under Rules for this campaign's tile (#2509): it stands in their row as they do, and
+   what it asks takes the whole width under them, on a raised tile. */
 .retire {
-  padding-top: var(--pad);
-  border-top: 1px dotted var(--row-rule);
+  display: contents;
 }
 
 .retire__confirm {
   display: flex;
+  flex: 1 0 100%;
   flex-direction: column;
-  gap: var(--gap);
-  padding: var(--pad);
-  border: 1px solid var(--warning);
-  border-radius: var(--radius);
-  background: var(--sheet);
+  gap: var(--space-4);
+  box-sizing: border-box;
+  margin-block-start: var(--space-2);
+  padding: var(--space-5);
 }
 
 .retire__confirm p {
   margin: 0;
 }
 
-.retire__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--gap);
+.retire__actions .button-secondary {
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-weather-line);
+}
+
+@media (max-width: 699px) {
+  .retire__confirm {
+    padding: var(--space-4);
+  }
 }
 
 /* The folded rail's mark (mn-2, ap-17; mockup december/16, frame T13): a bordered tile with the lock above the word

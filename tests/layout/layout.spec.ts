@@ -10,6 +10,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { departStart, openDepart, timeOption } from './depart.ts';
+import { endExpeditionAway } from './endExpedition.ts';
 import { stepTile } from './gmTiles.ts';
 import { expectTab, openBarItem, openTab } from './playerTabs.ts';
 
@@ -405,16 +406,15 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
       await openDepart(page);
       await departStart(page);
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'End expedition' }).click();
-      await page.getByRole('button', { name: 'Full rest' }).click();
+      await (await endExpeditionAway(page)).getByRole('button', { name: 'Full rest' }).click();
       await expect(page.getByText('Rest and day abilities are back.')).toBeVisible();
     },
   },
   {
     // The end card just after End expedition, answered Yes (S19; page 16, T11b, T11d): the two-sided switch at the
-    // row's right, Staying a while? with Start downtime and Not yet, Full rest the accent, Done; Undo in the card's head.
-    name: 'gm-scene-end-card-staying',
+    // row's right, Full rest the accent, Done; Undo in the card's head. The party stands at a place now, and a town's page
+    // offers no downtime (#2276); `src/app/endInSafety.test.tsx` holds the card that asks Staying a while?.
+    name: 'gm-scene-end-card-in-town',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
@@ -422,11 +422,11 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Start session' }).click();
       await openDepart(page);
       await departStart(page);
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'End expedition' }).click();
-      const card = page.getByRole('region', { name: 'Expedition ended' });
-      await card.getByRole('group', { name: 'In a safe place?' }).getByRole('button', { name: 'Yes' }).click();
-      await expect(card.getByRole('button', { name: 'Not yet' })).toBeVisible();
+      const card = await endExpeditionAway(page);
+      const yes = card.getByRole('group', { name: 'In a safe place?' }).getByRole('button', { name: 'Yes' });
+      await yes.click();
+      await expect(yes).toHaveAttribute('aria-pressed', 'true');
+      await expect(card.getByText('Staying a while?')).toHaveCount(0);
       await expect(card.getByRole('button', { name: 'Undo ending the expedition' })).toBeVisible();
     },
   },
@@ -803,7 +803,7 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       // The phone's tab bar; on a tablet the drawer's Sections (mpd-2).
       await openTab(page, 'Log');
-      await page.getByLabel('Verbose: every change, like each HP tick').check();
+      await page.getByRole('switch', { name: 'Verbose: every change, like each HP tick' }).click();
       await expect(page.getByText("You set Wren of the Lantern Wardens’ HP to 11 (was 14).")).toBeVisible();
     },
   },
@@ -1131,7 +1131,7 @@ const SCENES: Scene[] = [
       await openTab(page, 'Rules');
       // Character fields is a group in Rules for this campaign (N20, ruled 2026-10-28), opened here to check it.
       await page.getByRole('button', { name: /^Character fields/ }).click();
-      await expect(page.getByRole('button', { name: '+ Add a field' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Add a field' })).toBeVisible();
     },
   },
   {
@@ -1261,7 +1261,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       await openTab(page, 'Scene');
-      await expect(page.getByLabel('Roll d6 for the weather')).toBeVisible();
+      await expect(page.getByLabel(/^Roll 1d6 for the weather/)).toBeVisible();
     },
   },
   {
@@ -1274,7 +1274,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       await page.getByRole('button', { name: 'Urgent, 1 waiting' }).click();
       const item = page.getByRole('dialog', { name: 'Urgent' }).getByRole('region', { name: 'The GM asks' });
-      await expect(item.getByLabel('Weather due: roll d6')).toBeVisible();
+      await expect(item.getByLabel(/^Roll 1d6 for the weather/)).toBeVisible();
       await expect(item.getByRole('button', { name: 'Enter roll' })).toBeVisible();
     },
   },
@@ -1296,14 +1296,14 @@ const SCENES: Scene[] = [
   ...(['light', 'dark'] as const).flatMap((theme): Scene[] => [
     {
       // The players' wilderness screen: the budget card's points, Around you, the button group (Cut reeds, Scout
-      // ahead · 3 points, Force march), What we know; a long character name.
+      // ahead · 3 points, Force march), with no What we know under them (#2452); a long character name.
       name: `player-wilderness${theme === 'dark' ? '-dark' : ''}`,
       open: async (page) => {
         if (theme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
         await openFenTrek(page, 'player', /The Long Fen Road/);
         await expect(page.getByRole('button', { name: 'Force march' })).toBeVisible();
         await expect(page.getByRole('button', { name: /^Cut reeds/ })).toBeVisible();
-        await expect(page.getByRole('button', { name: /^What we know/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^What we know/ })).toHaveCount(0);
       },
     },
   ]),
@@ -1314,15 +1314,6 @@ const SCENES: Scene[] = [
       await larger(page);
       await openFenTrek(page, 'player', /The Long Fen Road/);
       await expect(page.getByRole('button', { name: 'Force march' })).toBeVisible();
-    },
-  },
-  {
-    // What we know, popped out: the place shown with its description.
-    name: 'player-what-we-know',
-    open: async (page) => {
-      await openFenTrek(page, 'player', /The Long Fen Road/);
-      await page.getByRole('button', { name: /^What we know/ }).click();
-      await expect(page.getByRole('dialog', { name: 'What we know' }).getByText('Heron Rise')).toBeVisible();
     },
   },
   {
@@ -1383,8 +1374,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       await expect(page.getByRole('heading', { name: 'Where are we?' })).toBeVisible();
-      // Set place is Move on's small tile (#1669).
-      await page.getByRole('button', { name: 'Move on' }).click();
+      // Set place stands in Move on's place (#2357).
       await expect(page.getByRole('button', { name: 'Set place' })).toBeVisible();
     },
   },
@@ -1497,7 +1487,7 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // tf-9: New message's Attach and Send sit together, their bottoms level with the field's, inside the screen. Opened
+    // #2507: New message's Attach and Send sit together under the field, their bottoms level, inside the screen. Opened
     // from Players: the Scene's bar has no Messages (#1670).
     name: 'gm-message-compose',
     open: async (page) => {
@@ -1512,9 +1502,7 @@ const SCENES: Scene[] = [
       const width = page.viewportSize()!.width;
       expect(Math.abs(attach.y + attach.height - (send.y + send.height))).toBeLessThanOrEqual(1);
       expect(send.x + send.width).toBeLessThanOrEqual(width);
-      // Beside the field on a wide screen: level with its foot; under it on a phone.
-      if (send.y < field.y + field.height) expect(Math.abs(send.y + send.height - (field.y + field.height))).toBeLessThanOrEqual(1);
-      else expect(send.y).toBeGreaterThanOrEqual(field.y + field.height);
+      expect(send.y).toBeGreaterThanOrEqual(field.y + field.height);
     },
   },
   {
@@ -2212,11 +2200,11 @@ test.describe('phone (375×667): the back link and ≡', () => {
 });
 
 // Score tiles (m5b-0c second test, PR D, 2026-11-02): −, the number and + in the one pill of 105-4 (#2323), the number
-// field 88 px, or as little as 64 in a narrow tile, so a two-digit score never clips; every tile the same height; room for
-// four 212 px tiles on a row on an iPad in landscape (1024); every control at least 44 px.
-// On a phone, from the creation rework (cw-11, mockup creation/12): one ability per row, the name and the stepper in line.
-// The column fills the screen (Design on #555): three across on an iPad upright, four past 1000 px.
-for (const size of [{ width: 1024, height: 768, perRow: 4 }, { width: 820, height: 1180, perRow: 3 }, { width: 375, height: 667, perRow: 1 }]) {
+// field 88 px, or as little as 64 in a narrow tile, so a two-digit score never clips; every tile the same height; three
+// tiles on a row on an iPad, upright and in landscape (106-2a, #2398); every control at least 44 px.
+// On a phone, from the creation rework (cw-11, mockup creation/12): one ability per row, the name and the stepper in line,
+// the number field 56 px.
+for (const size of [{ width: 1024, height: 768, perRow: 3 }, { width: 820, height: 1180, perRow: 3 }, { width: 375, height: 667, perRow: 1 }]) {
   test.describe(`score tiles at ${size.width}px`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
     test('a two-digit score never clips; the controls stay on one line; the tiles are one height', async ({ page }) => {
@@ -2235,7 +2223,7 @@ for (const size of [{ width: 1024, height: 768, perRow: 4 }, { width: 820, heigh
       expect(tiles.length).toBeGreaterThan(0);
       for (const tile of tiles) {
         if (size.perRow > 1) expect(tile.width).toBeGreaterThanOrEqual(211.5);
-        expect(tile.input).toBeGreaterThanOrEqual(64);
+        expect(tile.input).toBeGreaterThanOrEqual(size.perRow === 1 ? 56 : 64);
         expect(tile.input).toBeLessThanOrEqual(88);
         expect(tile.inside).toBe(true);
         expect(tile.smallest).toBeGreaterThanOrEqual(43.5);
@@ -2285,8 +2273,8 @@ test.describe('landscape tablet (1180px): Rules tab consistency', () => {
 });
 
 // Purpose: at phone width the Rules tab draws the same as on a tablet: every group's title starts at one left edge,
-// every action on a pack's row and under Setting rules uses the small size, and an empty group's "· none" follows
-// its title inline (wrapping as words, never pushed to the right edge or left alone on a line).
+// every action on a pack's row uses the small size and the two under Setting rules one larger size (#2510), and an empty
+// group's "· none" follows its title inline (wrapping as words, never pushed to the right edge or left alone on a line).
 test.describe('phone (390px): Rules tab consistency', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -2300,7 +2288,7 @@ test.describe('phone (390px): Rules tab consistency', () => {
     expect(new Set(lefts).size).toBe(1);
   });
 
-  test('every action under Setting rules uses the small size', async ({ page }) => {
+  test("a pack row's actions use the small size, and the two under the list one larger size", async ({ page }) => {
     await page.goto('/layout.html?as=gm');
     await campaignRow(page).click();
     await openTab(page, 'Rules');
@@ -2314,7 +2302,7 @@ test.describe('phone (390px): Rules tab consistency', () => {
     );
     expect(sizes.some((s) => s.startsWith('Browse these rules'))).toBe(true);
     expect(sizes.some((s) => s.startsWith('New homebrew entry'))).toBe(true);
-    for (const size of sizes) expect(size).toMatch(/: 16px$/);
+    for (const size of sizes) expect(size).toMatch(/^(Browse these rules|New homebrew entry)/.test(size) ? /: 18px$/ : /: 16px$/);
   });
 
   test("an empty group's summary follows its title inline", async ({ page }) => {
@@ -2602,9 +2590,9 @@ for (const width of [820, 1180]) {
       const content = (await page.locator('.creation-step__content').boundingBox())!;
       expect(content.width).toBeGreaterThan(step.width - 4);
       expect(step.width).toBeGreaterThan(width - 140);
-      // Running text keeps the reading measure: the step's line is no wider than about 65 characters.
+      // Running text fills the column too (#2376): the step's line is as wide as the content.
       const line = (await page.locator('.creation-step .guided-instruction').first().boundingBox())!;
-      if (width >= 1180) expect(line.width).toBeLessThan(step.width - 100);
+      expect(line.width).toBeGreaterThan(content.width - 4);
     });
   });
 }

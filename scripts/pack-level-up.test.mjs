@@ -17,6 +17,7 @@ describe('the level-up notes', () => {
       locations: [{ id: 'mill' }],
       npcs: [{ id: 'old-reed', locationId: 'mill', mentor: { classes: ['lantern-warden'], level: 6, trainsTo: 5 } }],
       traitLists: [{ id: 'knacks', atLevels: [1, 5], forClasses: ['lantern-warden'] }],
+      fieldTemplates: [{ id: 'fen-sheet', fields: [{ key: 'knacks', label: 'Knacks', type: 'list', from: 'knacks' }] }],
     };
     expect(levelUpNotes(pack)).toEqual([]);
   });
@@ -96,13 +97,49 @@ describe('the level-up notes', () => {
         progression: [{ level: 9, hpGain: { fixed: 1 } }, { level: 10, hpGain: { fixed: 1 } }],
       }],
       traitLists: [{ id: 'knacks', atLevels: [1, 5] }],
+      fieldTemplates: [{ id: 'fen-sheet', fields: [{ key: 'knacks', label: 'Knacks', type: 'list', from: 'knacks' }] }],
     };
     expect(levelUpNotes(pack)).toEqual([
       'classes: "k", ability "Odd": byLevel should be a list of rows, each with a whole level of 1 or more ([{ "level": 1, … }, { "level": 5, … }]); a row without one isn\'t read at level-up.',
       'classes: "k", ability "Flat": byLevel\'s rows all share one level; level-up shows no change.',
-      'traitLists: "knacks": atLevels with no forClasses; no class picks from it at a later level (write forClasses: [class ids]).',
+      'traitLists: "knacks": atLevels with no forClasses; every class picks from it at those levels (if only some classes do, write forClasses: [class ids]).',
       'classes: "k": hpGain on 2 progression rows has no addCon; it is read as false (the CON modifier isn\'t added).',
     ]);
+  });
+
+  // Purpose (#2569): the roll at each level reaches players' devices only with every table it opens there; a second
+  // table is easy to forget, and two tables that name each other don't stop the check. A table with no rows, or a roll
+  // that can give nothing at all, is said too.
+  it('checks the roll at each level, its second tables too', () => {
+    const roll = (tables) => levelUpNotes({ classes: [{ id: 'k', spellcasting: { runeRoll: 'new-sign' } }], tables });
+    expect(roll([{ id: 'new-sign', gmOnly: false, rows: [{ roll: '1', result: 'Nothing' }, { roll: '2', result: 'A sign', spells: ['marsh-door'] }] }])).toEqual([]);
+    expect(roll([{ id: 'new-sign', gmOnly: false, rows: [{ roll: '1-6', tableId: 'bright' }] }, { id: 'bright', gmOnly: false, rows: [] }])).toEqual([
+      'classes: "k": spellcasting.runeRoll: "bright" has no rows; the roll can\'t be made.',
+      'classes: "k": spellcasting.runeRoll: no row of its tables has "spells"; every roll would give nothing.',
+    ]);
+    const klass = (runeRoll) => ({ id: 'k', spellcasting: { runeRoll } });
+    const tables = [
+      { id: 'new-sign', gmOnly: false, rows: [{ roll: '2-3', result: 'Nothing' }, { roll: '4-6', tableId: 'bright' }, { roll: '7-8', tableId: 'lost' }] },
+      { id: 'bright', rows: [{ roll: '1-4', tableId: 'new-sign' }] },
+    ];
+    expect(levelUpNotes({ classes: [klass('new-sign')], tables })).toEqual([
+      'classes: "k": spellcasting.runeRoll: "bright" is a table players can\'t read; write "gmOnly": false on the table so the level-up page can show it.',
+      'classes: "k": spellcasting.runeRoll: "lost" isn\'t a table in this pack (fine if another attached pack has it, marked "gmOnly": false).',
+    ]);
+    expect(levelUpNotes({ classes: [klass(['new-sign'])], tables })).toEqual(['classes: "k": spellcasting.runeRoll should be one table id; no roll is offered at a level.']);
+  });
+
+  // Purpose (#2569): a language level the app can't read is offered to nobody, so the checker says so.
+  it('checks a class’s languages at set levels', () => {
+    const pack = (languagesAtLevels, list = [{ id: 'eelish', name: 'Eelish' }]) => ({ rulesSets: [{ id: 'fen', languages: { list } }], classes: [{ id: 'k', languagesAtLevels }] });
+    expect(levelUpNotes(pack({ levels: [4, 8], from: ['eelish'] }))).toEqual([]);
+    expect(levelUpNotes(pack({ levels: ['4'] }))).toEqual(['classes: "k": languagesAtLevels should be { "levels": [whole levels], "from"?: [language ids], "also"?: [language ids] }; no language is offered at a level.']);
+    expect(levelUpNotes(pack({ levels: [4], from: 'eelish', also: ['heronspeech'] }))).toEqual([
+      'classes: "k": languagesAtLevels: from should be a list of language ids.',
+      'classes: "k": languagesAtLevels: also "heronspeech" isn\'t in this pack\'s languages.list (fine if another attached pack has it).',
+    ]);
+    // A pack with no list of its own names another pack's: nothing to say.
+    expect(levelUpNotes(pack({ levels: [4], from: ['heronspeech'] }, []))).toEqual([]);
   });
 
   it('runs inside the format notes', () => {

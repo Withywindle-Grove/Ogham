@@ -26,7 +26,7 @@ import type { Db } from '../core/supabase.ts';
 import { confirmLevel } from '../modules/characters/levelUpData.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { tipSays } from '../testing/buttonTip.ts';
+import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { LevelUpPreview, type LevelUpCharacter } from './LevelUpPreview.tsx';
@@ -228,6 +228,59 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     expect(w.hero.spell_book).toEqual(['frog-chorus']);
   });
 
+  // Purpose (#2404; 106-7; crs-15, tsr-48): a class that rolls its powers rolls the next one on the same table: the level
+  // says Roll and nowhere Pick or Choose, one it has is refused, Done stands alone in the foot and a tap on it says what
+  // is missing, the ⓘ only reads, and Confirm adds the one rolled to the ones it has.
+  it('rolls the next power of a class with a roll table, on that table', async () => {
+    const charmed = { ...WARDEN, abilities: [], spellcasting: { listId: 'reed-charms', known: { byLevel: [{ level: 4, count: 1 }], listLevel: 1 }, firstSpells: { rollTable: 'first-charm' } } };
+    const charms = [['frog-chorus', 'Frog chorus'], ['dry-boots', 'Dry boots'], ['knot-charm', 'Knot charm']] as const;
+    const inSetting = {
+      ...setting,
+      all: [
+        entry('class', charmed),
+        entry('spellList', { id: 'reed-charms', name: 'Reed charms', levels: [{ level: 1, spells: charms.map(([id]) => id) }] }),
+        ...charms.map(([id, name]) => entry('spell', { id, name, blurb: `${name} of the fen.`, notes: 'Hum it low.' })),
+        entry('table', { id: 'first-charm', name: 'First charm', die: 'd3', gmOnly: false, rows: charms.map(([id, name], i) => ({ min: i + 1, max: i + 1, result: name, spells: [id] })) }),
+      ],
+    } as unknown as CampaignSetting;
+    const w = world();
+    w.hero.spell_book = ['frog-chorus'];
+    const user = userEvent.setup();
+    const { onClose } = open(w, { inSetting, character: { ...wren, spellBook: ['frog-chorus'] } });
+    const sheet = await screen.findByRole('dialog', { name: 'Wren reaches level 4' });
+    await user.click(within(sheet).getByRole('button', { name: 'Raise Hit points rolled' }));
+    expect(sheet.textContent).not.toMatch(/\b(pick|choose)\b/i);
+    await user.click(within(sheet).getByRole('button', { name: 'Reed charms, roll' }));
+    const picker = screen.getByRole('dialog', { name: 'Reed charms: 1 more at level 4' });
+    expect(picker.textContent).not.toMatch(/\b(pick|choose)/i);
+    // The roll alone: "then tap the row" is creation's (#2457).
+    expect(within(picker).getByText('Roll d3')).toBeTruthy();
+    expect(picker.textContent).not.toContain('to go');
+    await user.click(within(picker).getByRole('button', { name: 'Done' }));
+    expect(await tipSays('Roll d3')).toBeTruthy();
+    // Names only: the pack's short line stands nowhere in the rows.
+    expect(picker.textContent).not.toContain('of the fen.');
+    await closeTip(user);
+    await user.click(within(picker).getByRole('radio', { name: '1 Frog chorus, Already yours: roll again' }));
+    expect(await tipSays('Already yours: roll again.')).toBeTruthy();
+    await closeTip(user);
+    expect(within(picker).getByRole('radio', { name: /^1 Frog/ }).getAttribute('aria-checked')).toBe('false');
+    await user.click(within(picker).getByRole('button', { name: 'Dry boots: read it' }));
+    const read = screen.getByRole('dialog', { name: 'Dry boots' });
+    expect(within(read).queryByRole('checkbox')).toBeNull();
+    await user.click(within(read).getByRole('button', { name: 'Close' }));
+    // The latest tap wins: one power is rolled.
+    await user.click(within(picker).getByRole('radio', { name: /^3 Knot charm/ }));
+    await user.click(within(picker).getByRole('radio', { name: /^2 Dry boots/ }));
+    expect(within(picker).getByRole('radio', { name: /^2 Dry boots/ }).getAttribute('aria-checked')).toBe('true');
+    expect(picker.querySelector('.level-up__foot-say')).toBeNull();
+    await user.click(within(picker).getByRole('button', { name: 'Done' }));
+    expect(within(sheet).getByRole('button', { name: 'Reed charms: Dry boots, change' })).toBeTruthy();
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(w.hero.spell_book).toEqual(['frog-chorus', 'dry-boots']);
+  });
+
   // Purpose (lu-25; hard rule 10; #1406, 92-8): a refusal keeps the sheet and says the reason in the pop-up from
   // Confirm, with no toast.
   it('keeps the sheet open with the reason from Confirm when refused, with no toast', async () => {
@@ -267,6 +320,44 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(w.hero.level).toBe(3));
     expect(w.hero.fields).toEqual({ knack: 'eel-grip' });
+  });
+
+  // Purpose (#2675): on a list with no result twice, a knack the character has is refused at level 4 with the reason,
+  // tapped or typed; one that may be taken again is picked, but not with the same kind of foe.
+  it('refuses a knack the character has, but for one that may be taken again', async () => {
+    const knacks = entry('traitList', { id: 'fen-knack', name: 'Fen knack', distinct: true, atLevels: [1, 4], forClasses: ['lantern-warden'], entries: [{ id: 'eel-grip', name: 'Eel grip', notes: 'What you hold does not slip.' }, { id: 'bane', name: 'Bane', repeats: true, choose: { label: 'Kind of foe', free: true } }] });
+    const inSetting = { ...setting, all: setting.all.map((e) => (e.kind === 'traitList' ? knacks : e)) } as unknown as CampaignSetting;
+    const user = userEvent.setup();
+    open(world(), { inSetting, fieldDefs: [KNACK_FIELD], character: { ...wren, fields: { knack: 'eel-grip; bane (toads)' } } });
+    await user.click(within(await screen.findByRole('dialog', { name: 'Wren reaches level 4' })).getByRole('button', { name: 'Fen knack, choose' }));
+    const picker = screen.getByRole('dialog', { name: 'Fen knack' });
+    await user.click(within(picker).getByRole('checkbox', { name: /Eel grip/ }));
+    expect(await screen.findByText('Already yours: pick another.', { selector: '.button-tip strong' })).toBeTruthy();
+    expect(within(picker).getByRole('checkbox', { name: /Eel grip/ }).getAttribute('aria-checked')).toBe('false');
+    // A tap on empty space after a refusal only closes its words.
+    await user.click(picker);
+    // Its open entry refuses too, and stays, so the words have their button.
+    await user.click(within(picker).getByText('Eel grip'));
+    await user.click(within(screen.getByRole('dialog', { name: 'Eel grip' })).getByRole('button', { name: /^Pick/ }));
+    expect(await screen.findByText('Already yours: pick another.', { selector: '.button-tip strong' })).toBeTruthy();
+    await user.click(picker);
+    await user.click(within(screen.getByRole('dialog', { name: 'Eel grip' })).getByRole('button', { name: /^Close/ }));
+    // Typed under Other….
+    await user.click(within(picker).getByRole('button', { name: /^Other/ }));
+    await user.type(within(picker).getAllByRole('textbox')[0]!, 'eel grip');
+    await user.click(within(picker).getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText('eel grip is already yours.', { selector: '.button-tip strong' })).toBeTruthy();
+    await user.click(picker);
+    await user.click(within(picker).getByRole('checkbox', { name: /Bane/ }));
+    await user.type(within(picker).getByRole('textbox', { name: /Kind of foe/ }), 'Toads');
+    await user.click(within(picker).getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText('You have Toads already.', { selector: '.button-tip strong' })).toBeTruthy();
+    await user.click(picker);
+    await user.clear(within(picker).getByRole('textbox', { name: /Kind of foe/ }));
+    await user.type(within(picker).getByRole('textbox', { name: /Kind of foe/ }), 'Herons');
+    await user.click(within(picker).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog', { name: 'Fen knack' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Fen knack: Bane.*Herons.*change/ })).toBeTruthy();
   });
 
   // Purpose (#1352): with no field keeping the list, the pick stays on the record alone and the sheet's fields are as

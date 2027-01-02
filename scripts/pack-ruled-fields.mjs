@@ -20,9 +20,13 @@
 //   place names (a note);
 // - a hazard's `row` that is no row of its place, or that two hazards of one place share (PF10, #1653;
 //   scripts/pack-pf10-hazard-row.mjs): errors;
+// - a map's numbered places with no pin (#2389; scripts/pack-map-pins.mjs): notes;
+// - a hidden way's `rows`, the lines of the book that describe it (BT7, #2437; scripts/pack-way-rows.mjs): notes;
 // - a picture in a place's text and a level's two pictures (#2046; scripts/pack-level-pictures.mjs): errors, a warning, notes;
 // - a patron's `spread` with words of its `cult` (an error), a `spread` that differs from the fields beside it (a note), a
-//   class's `restrictions` that isn't a list of lines (a warning) (#1830; scripts/pack-printed-entry.mjs).
+//   class's `restrictions` that isn't a list of lines (a warning) (#1830; scripts/pack-printed-entry.mjs);
+// - the advanced spell-book rule's table and columns (#2094; scripts/pack-spell-books.mjs): errors, a note.
+// - a limit on the gender of a class or a kindred (Francis, 2026-12-30; scripts/pack-gender-limits.mjs): errors, warnings.
 // Each finding has a level, error, warning or note; the checker prints them among its format notes, each starting "Error:",
 // "Warning:" or "Note:". An error makes the command exit 1 (check-pack.mjs; the lead's ruling, 2026-11-13); a warning alone
 // doesn't. A pack that uses none of the three gets nothing from here.
@@ -33,11 +37,15 @@ import { COIN_METALS } from '../src/modules/inventory/coinWords.ts';
 import { startsUnidentified } from '../src/modules/characters/play.ts';
 import { packReferences } from '../src/modules/library/packReferences.ts';
 import { magicItemNotes } from './pack-additions.mjs';
+import { genderFindings } from './pack-gender-limits.mjs';
 import { hiddenScanFindings } from './pack-hidden-scan.mjs';
 import { pictureFindings } from './pack-level-pictures.mjs';
 import { magicRowFindings } from './pack-magic-rows.mjs';
 import { hazardRowFindings } from './pack-pf10-hazard-row.mjs';
 import { printedEntryFindings } from './pack-printed-entry.mjs';
+import { mapPinFindings } from './pack-map-pins.mjs';
+import { spellBookFindings } from './pack-spell-books.mjs';
+import { wayRowFindings } from './pack-way-rows.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -294,7 +302,7 @@ export function holdsRefNotes(packs) {
 /** Every finding on the ruled fields, `{ level: 'error' | 'warning' | 'note', text }`, in file order. Never throws. */
 export function ruledFieldFindings(file) {
   if (!isObject(file)) return [];
-  return [...placeFindings(file), ...coinFindings(file), ...unidentifiedFindings(file), ...chargeUnitFindings(file), ...holdsFindings(file), ...magicRowFindings(file), ...hazardRowFindings(file), ...pictureFindings(file), ...printedEntryFindings(file)];
+  return [...placeFindings(file), ...coinFindings(file), ...unidentifiedFindings(file), ...chargeUnitFindings(file), ...holdsFindings(file), ...magicRowFindings(file), ...hazardRowFindings(file), ...wayRowFindings(file), ...mapPinFindings(file), ...pictureFindings(file), ...printedEntryFindings(file), ...spellBookFindings(file), ...genderFindings(file)];
 }
 
 /** The findings as the checker's format notes, each starting with its level ("Error: …", "Warning: …"). */

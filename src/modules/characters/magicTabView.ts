@@ -6,6 +6,7 @@ import type { Filled } from '../library/fills.ts';
 import type { RuleText } from '../library/ruleText.ts';
 import { forClass, ruleTextFor } from './firstSpells.ts';
 import { nextReady } from './magicState.ts';
+import { withKindred, type KindredPower } from './kindredPowers.ts';
 import { countSpells, magicTabLevels, type MagicTabRow, type SpellCount, type TabCantrips } from './magicView.ts';
 import { patronOf, type Patron, type PatronEntry } from './patrons.ts';
 import type { PatronStanding } from './patronStanding.ts';
@@ -58,6 +59,8 @@ export type MagicTabTile =
   | { kind: 'books'; trouble: 'lost' | 'destroyed' | null }
   /** A divine caster's patron (only with one in play); `favoured` null while the standing is not read, or unreadable. */
   | { kind: 'patron'; patron: Patron; favoured: boolean | null }
+  /** In the patron's place while the character has one still to pick (#2681; 123-2). */
+  | { kind: 'pickPatron' }
   /** An arcane caster's activities (MGT11), and those of a class with its own kind of magic, where a pack gives it one (#1998). */
   | { kind: 'arcana' }
   /** The turning, the divine powers and a divine caster's activities (MGT11). */
@@ -81,6 +84,8 @@ export interface MagicTabViewInput {
   play: Pick<CharacterPlay, 'prepared' | 'spellsCast' | 'chosen'>;
   packSpells?: ReadonlySet<string>;
   cantrips?: TabCantrips | null;
+  /** The powers the kindred gave (`kindredPowersOf`), after the class's own. */
+  kindred?: readonly KindredPower[];
   /** The character's stored books, or its one old list (`booksOf` reads either). */
   spellBook: unknown;
   /** The character's creation record and the setting's patrons (`patronOf` reads them). */
@@ -94,6 +99,8 @@ export interface MagicTabViewInput {
   classKeys: readonly string[];
   /** Whether the character turns at its level (RC-2's reader): Divinity is there then, whatever its casting kind. */
   turns: boolean;
+  /** Whether the character has a patron still to pick (`patronOffer`). */
+  picksPatron?: boolean;
   /** Whether the packs give the class a downtime activity (`listedActivities`). */
   activities: boolean;
 }
@@ -194,7 +201,7 @@ export function magicTabView(input: MagicTabViewInput): MagicTabView {
   const served = servedPatronOf(input.klass, input.creation, input.patrons);
   const withheld = withheldLevels(served, standing);
 
-  const rows = magicTabLevels(input.play, slots, input.packSpells, input.cantrips).flatMap((l) =>
+  const rows = withKindred(magicTabLevels(input.play, slots, input.packSpells, input.cantrips), input.kindred, input.packSpells).flatMap((l) =>
     l.rows.map((r): MagicTabViewRow => {
       const always = l.group === 'always';
       const held = heldBack(r, withheld);
@@ -203,7 +210,7 @@ export function magicTabView(input: MagicTabViewInput): MagicTabView {
         always,
         embers: always && r.usesPerDay === undefined ? null : { left: r.left, spent: r.cast },
         reverse: r.power ? null : spellReverse(input.spellData(r.spell), input.classKeys, reverseAt),
-        blocked: held === 'withheld' ? held : r.offersCast ? held : 'spent',
+        blocked: held === 'withheld' || !r.spent ? held : 'spent',
       };
     }),
   );
@@ -221,6 +228,7 @@ export function magicTabView(input: MagicTabViewInput): MagicTabView {
   if (caster && kind) tiles.push({ kind: 'rest', button, trouble: book ?? (patron && standing?.favoured === false ? 'displeased' : null) });
   if (own && kind === 'arcane') tiles.push({ kind: 'books', trouble: book });
   if (patron) tiles.push({ kind: 'patron', patron, favoured: standing ? standing.favoured : null });
+  else if (input.picksPatron) tiles.push({ kind: 'pickPatron' });
   if ((kind === 'arcane' && (own || (powers && input.activities))) || (kind === null && input.activities && !input.turns)) tiles.push({ kind: 'arcana' });
   if (input.turns || (kind === 'divine' && (own || (powers && input.activities)))) tiles.push({ kind: 'divinity' });
   tiles.push({ kind: 'spellcasting' });

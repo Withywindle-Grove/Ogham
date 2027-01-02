@@ -399,9 +399,9 @@ describe("the Player screen on the standard (A, B)", () => {
     expect(sheet.getByText(/^From your setting: Fen sample/)).toBeTruthy();
   });
 
-  // Purpose: a skill's page in the Skills book says its chance as a percent, the book's own roll in words, and what the
-  // kindred changes (ptb-3; the other dice: playerPage/playerPageRight.test.tsx).
-  it("a skill's page says the percent, the book's roll in words and the kindred's change, with no dot", async () => {
+  // Purpose: a skill's page in the Skills book says its roll once, and the kindred's better target for a situation under
+  // it (#2532; the other dice: playerPage/playerPageRight.test.tsx).
+  it("a skill's page says its roll, and the kindred's target when wading, with no dot", async () => {
     fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -409,9 +409,9 @@ describe("the Player screen on the standard (A, B)", () => {
     const skills = await openTile(user, "Character", "Skills");
     await user.click(skills.getByRole("button", { name: "Hark" }));
     const words = bookPage().textContent!;
-    expect(bookPage().querySelector(".book-page__chance")?.textContent).toBe("17% or lower");
-    expect(words).toContain("Succeeds on a 6+, roll 1d6");
-    expect(words).toContain("4 when wading");
+    expect(bookPage().querySelector(".book-page__chance")?.textContent).toBe("6+ on 1d6");
+    expect(words).not.toContain("Succeeds on");
+    expect(words).toContain("4+ on 1d6 when wading");
     expect(words).not.toContain("·");
   });
 
@@ -867,7 +867,7 @@ describe('pins reach traits (dec-13 C8, pin-2; on the new page, ptb-2, ptb-23)',
     await waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === wren)?.uses_spent).toMatchObject({ 'Steady flame': 1 }));
     expect(screen.queryByText('Used Steady flame, 0 of 1 left')).toBeNull();
     await user.click(within(rows()[0]!).getByRole('button', { name: /^Steady flame/ }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Steady flame' }));
+    const sheet = within(await screen.findByRole('dialog', { name: /^Steady flame, 0 of 1 left/ }));
     const star = sheet.getByRole('button', { name: 'Unpin' });
     expect(star.getAttribute('aria-pressed')).toBe('true');
     await user.click(star);

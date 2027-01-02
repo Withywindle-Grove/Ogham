@@ -14,6 +14,17 @@ const entry = (kind: PackEntry['kind'], data: Record<string, unknown>): PackEntr
 });
 
 describe('describing an entry', () => {
+  // Purpose: the rules browser shows no raw list of a class's or a kindred's attacks of the body (#2601): the ability's own
+  // words say them.
+  it('leaves out the attacks of the body, of the entry and of its abilities', () => {
+    const attacks = [{ id: 'stone-fists', name: 'Stone fists', damage: '1d3', kind: 'melee' }];
+    for (const kind of ['class', 'race'] as const) {
+      const described = JSON.stringify(describeEntry(entry(kind, { id: 'bog-folk', name: 'Bog folk', attacks, abilities: [{ name: 'Hands of stone', note: 'Hard as river stone.', attacks }] }), nameOf));
+      expect(described).toContain('Hard as river stone.');
+      expect(described).not.toMatch(/stone-fists|Stone fists|1d3/);
+    }
+  });
+
   it('a class reads as plain labelled lines, with ids shown as names and notes kept apart', () => {
     const described = describeEntry(
       entry('class', { id: 'lantern-warden', name: 'Lantern Warden', xpTableId: 'warden-xp', hitDie: 'd8', fields: { 'Prime stat': 'WIS' }, notes: 'Keeps the lamps lit.' }),
@@ -175,10 +186,33 @@ describe("the app's own bookkeeping never prints (test feedback 2026-11-19, A4)"
   });
 
   // Purpose: the list names the keys the plan calls the app's own, starting with sn-1b's pinnedFrom, with of-7's tags
-  // and baseId, B15's truthPiece (an item line's pointer to its truth's piece), fxl-5's part and replaces (ids), and
-  // PF6's imageAlt and imageTitle (a named picture's words, kept by the import), and bookPictures, those of a place's text.
-  it('the shared list holds pinnedFrom, convertedFrom, sameAs, imageId, imageAlt, imageTitle, bookPictures, turnAs, tags, baseId, truthPiece, part and replaces', () => {
-    expect([...BOOKKEEPING_KEYS].sort()).toEqual(['baseId', 'bookPictures', 'convertedFrom', 'imageAlt', 'imageId', 'imageTitle', 'part','pinnedFrom', 'replaces', 'sameAs', 'tags', 'truthPiece', 'turnAs']);
+  // and baseId, B15's truthPiece (an item line's pointer to its truth's piece), fxl-5's part and replaces (ids), PF6's
+  // imageAlt and imageTitle (a named picture's words, kept by the import), bookPictures, those of a place's text, #2242's
+  // innList (which inn's list an item is on), and startsUnidentified, a switch for the app (#2359).
+  it('the shared list holds pinnedFrom, convertedFrom, sameAs, startsUnidentified, imageId, imageAlt, imageTitle, bookPictures, innList, turnAs, tags, baseId, truthPiece, part and replaces', () => {
+    expect([...BOOKKEEPING_KEYS].sort()).toEqual(['baseId', 'bookPictures', 'convertedFrom', 'imageAlt', 'imageId', 'imageTitle', 'innList', 'part','pinnedFrom', 'replaces', 'sameAs', 'startsUnidentified', 'tags', 'truthPiece', 'turnAs']);
+  });
+});
+
+describe("a magic item's details (#2359)", () => {
+  const ring = (properties: unknown[], more: Record<string, unknown> = {}) => describeEntry(entry('item', { id: 'ring', appearsAs: 'Bronze ring', startsUnidentified: true, properties, ...more }), nameOf, { gm: true }).lines;
+  const CARRIED = { name: 'While carried', note: 'The wearer breathes under water.' };
+
+  // Purpose: the words players see are under "Appearance", and the app's switch prints no row.
+  it('heads what players see "Appearance", and says nothing of starting unidentified', () => {
+    expect(ring([])).toEqual([{ label: 'Appearance', value: 'Bronze ring' }]);
+  });
+
+  // Purpose: the name of the only property is a second heading, so its words stand beside "Properties" alone.
+  it('leaves out the name of the only property', () => {
+    expect(ring([CARRIED])).toContainEqual({ label: 'Properties', value: 'The wearer breathes under water.' });
+  });
+
+  // Purpose: a name tells two properties apart, so both stay; a property that is only a name still shows it.
+  it('keeps the names of two properties, and of one with no words', () => {
+    const two = JSON.stringify(ring([CARRIED, { name: 'Once a day', note: 'It calls a fog.' }]));
+    for (const word of ['While carried', 'Once a day', 'It calls a fog.']) expect(two).toContain(word);
+    expect(JSON.stringify(ring([{ name: 'Waterproof' }]))).toContain('Waterproof');
   });
 });
 

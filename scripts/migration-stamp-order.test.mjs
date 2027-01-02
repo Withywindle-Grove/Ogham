@@ -118,9 +118,33 @@ describe('the problems it prints', () => {
     expect(lines[0]).toMatch(/20261111000000_mossy_tower_two\.sql/);
   });
 
-  it('names the three KG-2 migrations Francis let through on 2026-12-11', () => {
-    expect([...APPLIED_EXCEPTIONS.keys()]).toEqual(['20261211080000', '20261211090000', '20261211100000']);
-    for (const reason of APPLIED_EXCEPTIONS.values()) expect(reason).toMatch(/Francis, card 2026-12-11/);
+  // Purpose: the list holds exactly the files Francis ruled on, and each reason names the ruling.
+  it('names only the migrations Francis let through: KG-2 on 2026-12-11, #2469 on 2026-12-29, the book text files, #1862 and the larger portrait copy on 2026-12-30, the two weather rolls files, the creation record and the four Place page files on 2026-12-31', () => {
+    expect([...APPLIED_EXCEPTIONS.keys()]).toEqual([
+      '20261211080000',
+      '20261211090000',
+      '20261211100000',
+      '20270102000450',
+      '20270102000190',
+      '20270102000250',
+      '20270102000320',
+      '20270102000580',
+      '20270102000620',
+      '20270102000920',
+      '20270102001540',
+      '20270102001550',
+      '20270102001560',
+      '20270102001570',
+      '20270102001571',
+      '20270102001572',
+      '20270102001573',
+    ]);
+    const reasons = [...APPLIED_EXCEPTIONS.values()];
+    for (const reason of reasons.slice(0, 3)) expect(reason).toMatch(/Francis, card 2026-12-11/);
+    expect(reasons[3]).toMatch(/Francis, card 2026-12-29/);
+    for (const reason of reasons.slice(4, 8)) expect(reason).toMatch(/Francis, message 2026-12-30/);
+    for (const reason of reasons.slice(8, 10)) expect(reason).toMatch(/Francis, card 2026-12-30/);
+    for (const reason of reasons.slice(10)) expect(reason).toMatch(/Francis, card 2026-12-31/);
   });
 
   it('a file removed from the working tree is not checked', () => {

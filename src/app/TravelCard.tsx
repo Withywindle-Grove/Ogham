@@ -1,14 +1,14 @@
 // The travel card for one group of the party (M5b step 1; ruled 2026-10-30, S1–S7, D4, D7–D10, S2-5, S4-6; docs/05
-// "Movement", "Lost"; docs/06 "Wilderness day", "Wilderness on Scene"). The GM's **budget card** ("<the pack's name>
-// 3 of 8" with the weather change, pips to 12 then a bar, the breakdown behind the number, On foot / Riding / Cart,
+// "Movement", "Lost"; docs/06 "Wilderness day", "Wilderness on Scene"). The GM's **budget card** ("3 of 8
+// <the pack's name> left" with the weather change, the day's road, the breakdown behind the number, On foot / Riding / Cart,
 // the GM's own number), **Move…** (route, terrain, an optional place name; the cost, the check chances and what the
 // move sets off; Undo on the toast), the **shortfall** line ("Entering <place> · N more tomorrow"), **Spend the day
-// looking**, and **Lost** (mark by hand; the Lost card: the chance, the roll, Found the way / Still lost). The GM's
+// looking**, and **Lost** (mark by hand; the Lost card: the chance with its die, Still lost / Found the way). The GM's
 // device starts each day's budget by itself when the clock reaches a new day (yesterday's shortfall paid first; "N
 // unused points lost" on the toast and in the log). A player's card: the points left, the shortfall, the ground
 // around them (Q1), **Force march** with ⓘ (applied at once; the GM can undo), and, while Getting lost is Open, the
-// Lost status and the roll line. Everything written goes through travelPlay.ts's commands.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+// Lost status and its chance. Everything written goes through travelPlay.ts's commands.
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
@@ -23,6 +23,7 @@ import {
   budgetText,
   dayBudget,
   forceMarch as forcedMarchOf,
+  budgetLeftWords,
   placeLabel,
   previewMove,
   remaining,
@@ -31,7 +32,7 @@ import {
   type Pace,
   type TravelDay,
 } from '../modules/expedition/travel.ts';
-import { enterLostRoll, forceMarch, resolveLost, setLost, setTravelBudget, spendTravelDay, startTravelDay, travelMove, type TravelGroup } from '../modules/expedition/travelPlay.ts';
+import { forceMarch, resolveLost, setLost, setTravelBudget, spendTravelDay, startTravelDay, travelMove, type TravelGroup } from '../modules/expedition/travelPlay.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
@@ -40,7 +41,8 @@ import { TRAVEL_PLACE_WORDS } from '../core/travelWords.ts';
 import { loadPackPlaces, readableEntryAtHand, type Place } from '../modules/expedition/placePlay.ts';
 import { wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { Icon, StepIcon } from '../ui/icons.tsx';
-import { PlacePickerBody, placeWords, type PickedPlace } from './PlacePicker.tsx';
+import { WordsWithDice } from '../ui/StatWords.tsx';
+import { placeWords, usePlacePicker, type PickedPlace } from './PlacePicker.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { usePartRefusal } from './refusal.tsx';
@@ -49,6 +51,7 @@ import { useLogChanged } from './campaignLog.tsx';
 import { useSendToSceneCard } from './sceneCard.tsx';
 import { registry } from './services.ts';
 import { dayStartFor, terrainOf, travelDayNow, type TravelView } from './travelView.ts';
+import '../ui/RaisedTile.css';
 import './TravelCard.css';
 
 export interface TravelCardProps {
@@ -74,23 +77,30 @@ export interface TravelCardProps {
   activities?: (row: TravelGroup) => ReactNode;
 }
 
-const PIPS_MAX = 12;
+const STOPS_MAX = 12;
 
-/** The pips (to 12) or the bar with ticks above it (S3). */
-function BudgetPips({ total, left, name }: { total: number; left: number; name: string }) {
+/**
+ * The day as a road across the card (Francis, 2026-12-29, drawing B; #2452): a stop for the start and one for each point,
+ * the walked part in the land's colour, footprints where the party is, a flag at the day's end. Above 12 points the
+ * road has no stops, which would stand too close to be counted.
+ */
+export function DayRoad({ total, left, name }: { total: number; left: number; name: string }) {
   if (total <= 0) return null;
-  if (total <= PIPS_MAX) {
-    return (
-      <div className="travel__pips" role="img" aria-label={`${left} of ${total} ${name} left`}>
-        {Array.from({ length: total }, (_, i) => (
-          <span key={i} className={`travel__pip${i < left ? ' travel__pip--full' : ''}`} aria-hidden="true" />
-        ))}
-      </div>
-    );
-  }
+  const walked = Math.min(total, Math.max(0, total - left));
+  const at = (point: number) => ({ '--road-share': point / total }) as CSSProperties;
   return (
-    <div className="travel__bar" role="img" aria-label={`${left} of ${total} ${name} left`}>
-      <span className="travel__bar-fill" style={{ width: `${Math.round((left / total) * 100)}%` }} aria-hidden="true" />
+    <div className="travel__road" role="img" aria-label={budgetLeftWords(left, total, name)} style={at(walked)}>
+      <span className="travel__road-ahead" />
+      <span className="travel__road-walked" />
+      {total <= STOPS_MAX &&
+        Array.from({ length: total + 1 }, (_, i) => <span key={i} className={`travel__stop${i <= walked ? ' travel__stop--walked' : ''}`} style={at(i)} />)}
+      <span className="travel__road-party">
+        <StepIcon name="travel" size={28} />
+      </span>
+      {/* The flag: the app's own drawing, its pole over the last stop. */}
+      <svg className="travel__road-end" viewBox="0 0 22 24" width="20" height="22" fill="currentColor" aria-hidden="true" focusable="false">
+        <path d="M16 1h2v22h-2zM16 2H2l4 5-4 5h14z" />
+      </svg>
     </div>
   );
 }
@@ -108,15 +118,15 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
   const [breakdown, setBreakdown] = useState(false);
   const [byHand, setByHand] = useState<'hand' | 'mounted' | 'vehicle' | null>(null);
   const [forcedInfo, setForcedInfo] = useState(false);
-  const [lostRoll, setLostRoll] = useState('');
   const started = useRef<string | null>(null);
   const { travel, mode, rules, tags, weatherTags, day } = view;
+  const budgetTags = view.budgetTags ?? weatherTags;
   const row = view.rows.get(group) ?? null;
   const lost = view.lost.get(group) ?? null;
   const travellers = view.travellers.get(group) ?? [];
   const who = groupLabel ?? 'the party';
   const pace: Pace = row?.pace ?? 'foot';
-  const budget: DayBudget = dayBudget(travel, tags, { travellers, pace, weatherTags, forced: row?.forced ?? 0, gmPerDay: row?.gmPerDay ?? null });
+  const budget: DayBudget = dayBudget(travel, tags, { travellers, pace, weatherTags: budgetTags, forced: row?.forced ?? 0, gmPerDay: row?.gmPerDay ?? null });
   const dayRow: TravelDay = row ?? { total: budget.total, spent: 0, pending: null, forced: 0 };
   const left = remaining(dayRow);
   const text = budgetText(dayRow, budget);
@@ -182,13 +192,13 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     if (next === pace) return;
     if (next === 'riding' && travel.mounted === null && row.gmPerDay === null) return setByHand('mounted');
     if (next === 'cart' && travel.vehicle === null && row.gmPerDay === null) return setByHand('vehicle');
-    const total = dayBudget(travel, tags, { travellers, pace: next, weatherTags, forced: row.forced, gmPerDay: row.gmPerDay }).total;
+    const total = dayBudget(travel, tags, { travellers, pace: next, weatherTags: budgetTags, forced: row.forced, gmPerDay: row.gmPerDay }).total;
     await write(setTravelBudget, { campaignId: campaign.id, row, total, pace: next, gmPerDay: row.gmPerDay });
   }
 
   async function setNumber(value: number | null, asPace: Pace) {
     if (!row || busy) return;
-    const total = dayBudget(travel, tags, { travellers, pace: asPace, weatherTags, forced: row.forced, gmPerDay: value }).total;
+    const total = dayBudget(travel, tags, { travellers, pace: asPace, weatherTags: budgetTags, forced: row.forced, gmPerDay: value }).total;
     setByHand(null);
     await write(setTravelBudget, { campaignId: campaign.id, row, total, pace: asPace, gmPerDay: value });
   }
@@ -249,7 +259,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
 
   async function spendDay() {
     if (!row) return;
-    if (left === 0) return refusal.refuse(`Nothing left today: ${travel.name} 0 of ${row.total}.`);
+    if (left === 0) return refusal.refuse(`${budgetLeftWords(0, row.total, travel.name)} today.`);
     await write(spendTravelDay, { campaignId: campaign.id, row });
   }
 
@@ -281,17 +291,6 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(false);
     onChanged();
     // The card shows the group lost (92-7): no toast, its Undo in the log.
-    if (!result.ok) refusal.failed(result.message);
-  }
-
-  async function enterRoll() {
-    if (!lost || !lostRoll.trim()) return refusal.refuse('What did the dice show?');
-    setBusy(true);
-    const result = await runCommand(registry, db, user, enterLostRoll, { target: { campaignId: campaign.id, group, mine, gettingLost: view.gettingLost }, lost, roll: lostRoll.trim() });
-    setBusy(false);
-    setLostRoll('');
-    onChanged();
-    // The card shows the roll (92-T): no toast.
     if (!result.ok) refusal.failed(result.message);
   }
 
@@ -333,7 +332,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
           </span>
         )}
       </div>
-      <BudgetPips total={dayRow.total} left={left} name={travel.name} />
+      <DayRoad total={dayRow.total} left={left} name={travel.name} />
       {gm && budget.ask !== null && row?.gmPerDay === null && (
         <Note tone="info">
           {budget.ask === 'speed'
@@ -408,38 +407,25 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
         </div>
       )}
       {lost && lostOpen && (
-        <div className="travel__lost-card" role="group" aria-label="Lost">
+        // Finding the way is to be resolved before the party moves on (std-28), and the GM alone answers it (Francis, 2026-12-29).
+        <div className={gm ? 'travel__lost-card travel__lost-card--due raised-tile--glowing' : 'travel__lost-card'} role="group" aria-label="Lost">
           <p className="travel__lost-line">
             {`Lost since day ${lost.sinceDay + 1}${lost.attempts > 0 ? `, still lost ${lost.attempts === 1 ? 'one morning' : `${lost.attempts} mornings`}` : ''}`}
-            {lostPrompt && `, finding the way: ${chanceWords(lostPrompt)}`}
+            {lostPrompt && <WordsWithDice text={`, finding the way: ${chanceWords(lostPrompt)}`} />}
           </p>
           {lost.note && <p className="travel__lost-note">{lost.note}</p>}
-          <div className="travel__roll">
-            {lost.roll ? (
-              <span className="travel__rolled">{`Rolled ${lost.roll}`}</span>
-            ) : (
-              <>
-                <label className="travel__roll-label" htmlFor={`lost-roll-${group}`}>
-                  Roll
-                </label>
-                <input id={`lost-roll-${group}`} className="travel__roll-input" inputMode="numeric" value={lostRoll} onChange={(e) => setLostRoll(e.target.value)} />
-                <button type="button" className="button-secondary" onClick={() => void enterRoll()}>
-                  Enter roll
-                </button>
-              </>
-            )}
-          </div>
+          {lost.roll && <p className="travel__rolled">{`Rolled ${lost.roll}`}</p>}
           {gm && (
             <div className="travel__actions">
               {/* One button group (la-4; 79-4 G2; #1121). */}
               <ButtonGroup>
-                <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('found')}>
-                  <Icon name="check-mark" size={20} />
-                  Found the way
-                </button>
                 <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('still')}>
                   <Icon name="cross" size={20} />
                   Still lost
+                </button>
+                <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('found')}>
+                  <Icon name="check-mark" size={20} />
+                  Found the way
                 </button>
               </ButtonGroup>
             </div>
@@ -561,13 +547,10 @@ function NumberDialog({
     onSave(n);
   };
   return (
-    <Dialog label={label} onClose={onClose}>
+    // The how-to opens from the ⓘ after the title (#1133 C-48; #2456), not on the face.
+    <Dialog label={label} titleInfo={<InfoWords title={label} words={hint} />} onClose={onClose}>
       {blocked.sheet}
-      {/* The how-to opens from the ⓘ beside the number (#1133 C-48), not on the face. */}
-      <span className="travel__field-with-info">
-        <input className="travel__roll-input travel__roll-input--wide" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-label={label} />
-        <InfoWords title={label} words={hint} />
-      </span>
+      <input className="travel__roll-input travel__roll-input--wide" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-label={label} />
       <div className="dialog__actions">
         <button type="button" className="button-secondary" onClick={onClose}>
           <Icon name="cancel" size={24} />
@@ -604,7 +587,7 @@ export function MoveDialog({
   recent: readonly Place[];
   db: Db;
   campaignId: string;
-  /** Where the group is now (the picker's Near here and "here now"). */
+  /** Where the group is now (the picker's Near here and "Party here"). */
   current: Place | null;
   onMove: (input: { routeId: string | null; terrainId: string | null; placeName: string; cost: number; picked: PickedPlace | null }) => void;
   onClose: () => void;
@@ -631,10 +614,14 @@ export function MoveDialog({
   const pickPlace = (p: PickedPlace) => {
     setPicked(p.kind === 'unnamed' ? null : p);
     setPicking(false);
+    picker.reset();
     // A pack's place pre-fills the terrain it names, when the mode has it.
     if (p.kind === 'pack' && p.place.terrain && mode.terrain.some((t) => t.id === p.place.terrain)) setTerrainId(p.place.terrain);
     if (p.kind === 'place' && p.place.terrainId && mode.terrain.some((t) => t.id === p.place.terrainId)) setTerrainId(p.place.terrainId);
   };
+  // The picker is a step inside this sheet (the same Dialog, so focus and Escape stay as they were). Its Back is in the
+  // head, with the path beside it: a place typed by hand has the sheet's one foot (std-6, prt-7).
+  const picker = usePlacePicker({ places: packPlaces, recent, current, onPick: pickPlace });
   const [ownCost, setOwnCost] = useState('');
   const gmCost = ownCost.trim() ? Number(ownCost) : null;
   const preview = previewMove(mode, rules, row, { routeId, terrainId, placeName, gmCost: Number.isInteger(gmCost) ? gmCost : null }, { from: { routeId: row.routeId, terrainId: row.terrainId }, pace: row.pace, weatherTags: view.weatherTags, switches: view.switches, party: view.party?.get(row.group), choices: view.choices });
@@ -723,15 +710,17 @@ export function MoveDialog({
       </div>
     </>
   );
-  // The picker is a step inside this sheet (the same Dialog, so focus and Escape stay as they were). Its Back is in the
-  // head: a place typed by hand has the sheet's one foot (std-6, prt-7).
-  const picker = (
-    <PlacePickerBody places={packPlaces} recent={recent} current={current} onPick={pickPlace} />
-  );
   return (
-    <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} firstRow={picking ? null : undefined} onClose={onClose} onBack={picking ? () => setPicking(false) : undefined} backTo="the move" wide>
+    <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} firstRow={picking ? picker.path : undefined} onClose={onClose} onBack={
+        picking
+          ? () => {
+              setPicking(false);
+              picker.reset();
+            }
+          : undefined
+      } backTo="the move" wide>
       {blocked.sheet}
-      {picking ? picker : moveForm}
+      {picking ? picker.body : moveForm}
     </Dialog>
   );
 }

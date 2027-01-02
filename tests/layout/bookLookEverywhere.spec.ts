@@ -3,8 +3,8 @@
 // sheets, the status pop-up) kept their lines 12 px apart. This walks the whole gallery instead, so a reader added
 // later is measured the day its specimen lands. Purposes, in plain words:
 //   1. On every gallery section, at the phone and tablet widths, light and dark: every book sub-heading (and each
-//      screen heading that reads its tokens) is 700, in ink in light and muted in dark; every book label is in the book
-//      label's colour; labelled lines one under the other sit 8 px apart.
+//      screen heading that reads its tokens) is 700; every one of them, and every book label, is in the book label's
+//      red (std-23, #2455); labelled lines one under the other sit 8 px apart.
 //   2. The walk measures something: a gallery with no book look at all would pass by measuring nothing.
 // Every name the gallery draws is invented (hard rule 2).
 import { expect } from '@playwright/test';
@@ -36,7 +36,7 @@ for (const size of WIDTHS) {
       let measured = 0;
       for (const section of await allOf(page.locator('.gallery__section'), { atLeast: 1 })) {
         const id = await section.getAttribute('id');
-        const found = await lookProblems(section, theme, SUBHEADS);
+        const found = await lookProblems(section, SUBHEADS);
         measured += found.heads + found.labels + found.pairs;
         faults.push(...found.faults.map((fault) => `${id}: ${fault}`));
       }

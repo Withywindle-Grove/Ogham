@@ -71,6 +71,7 @@ import {
 } from '../ui/parts.tsx';
 import { HowMany, LimitStepper } from '../ui/LimitStepper.tsx';
 import { PinnedNote, ReviewScreen, RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
+import { SentBackReview } from '../ui/SentBackReview.tsx';
 import { applyTextSize, type TextSize } from '../ui/textSize.ts';
 import { applyThemeChoice } from '../ui/theme.ts';
 import './Gallery.css';
@@ -100,6 +101,8 @@ import { PlayersVoteSpecimens } from './PlayersVoteSpecimens.tsx';
 import { TimerSpecimens } from './TimerSpecimens.tsx';
 import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
+import { PriceButtonSpecimens } from './PriceButtonSpecimens.tsx';
+import { SkylineSpecimens } from './SkylineSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
 import { WeatherSheetSpecimens } from './WeatherSheetSpecimens.tsx';
 import { StockToggleSpecimens } from './StockToggleSpecimens.tsx';
@@ -301,27 +304,19 @@ export function Gallery() {
       Add to {destinations.find((d) => d.id === picked)?.name ?? 'pack'}
     </button>
   );
-  // Sent back (clo-2, 22-G5): the GM's note and the foot, "1 part marked", Back and Send; else a draft never sent (no
-  // note), its action top right on a tablet and in the sticky bar on a phone.
-  const review = (layout: 'auto' | 'phone' = 'auto', sentBack = true) => (
-    <ReviewScreen
-      layout={layout}
-      heading="Wren, Lantern Warden" // words: names
-      note={sentBack ? <PinnedNote from="Priya (GM)" title="Your GM asks for a change" by="Priya, your GM, today">Please roll HP again; 9 is above the dice for level 1.</PinnedNote> : undefined}
-      onBack={sentBack ? () => undefined : undefined}
-      sections={[
-        { id: 'scores', title: 'Scores', lines: [{ text: 'STR 13, INT 9, WIS 16 (rolled 14), DEX 11, CON 12, CHA 8' }, { text: 'WIS 16', mark: 'override', why: 'traded 2 STR, as the setting allows' }] },
-        { id: 'hp', title: 'Hit points', flagged: sentBack, lines: [{ text: 'HP 9', mark: 'broken', why: 'above 1d6' }] },
-        { id: 'gear', title: 'Gear', lines: [{ text: "Delver's kit, Lantern, Short bow and 20 arrows" }] },
-        { id: 'money', title: 'Starting money', lines: [{ text: '11 rolled, 14 gp spent: 3 gp over.' }, { text: 'over by 3 gp, gold starts at 0 if the GM approves', mark: 'broken' }] },
-      ]}
-      action="Send to the GM"
-      stillNeeded={['Enter your HP again']}
-      onOpenStep={() => undefined}
-      onAction={() => undefined}
-      onExplain={(needed) => setReason(`Still to do: ${needed.join(', ')}.`)}
-    />
-  );
+  const reviewSections = (sentBack: boolean) => [
+    { id: 'scores', title: 'Scores', lines: [{ text: 'STR 13, INT 9, WIS 16 (rolled 14), DEX 11, CON 12, CHA 8' }, { text: 'WIS 16', mark: 'override' as const, why: 'traded 2 STR, as the setting allows' }] },
+    { id: 'hp', title: 'Hit points', flagged: sentBack, lines: [{ text: 'HP 9', mark: 'broken' as const, why: 'above 1d6' }] },
+    { id: 'gear', title: 'Gear', lines: [{ text: "Delver's kit, Lantern, Short bow and 20 arrows" }] },
+    { id: 'money', title: 'Starting money', lines: [{ text: '11 rolled, 14 gp spent: 3 gp over.' }, { text: 'over by 3 gp, gold starts at 0 if the GM approves', mark: 'broken' as const }] },
+  ];
+  const reviewTaps = {
+    action: 'Send to the GM',
+    stillNeeded: ['Enter your HP again'],
+    onOpenStep: () => undefined,
+    onAction: () => undefined,
+    onExplain: (needed: string[]) => setReason(`Still to do: ${needed.join(', ')}.`),
+  };
   const setRule = (ruleId: string, value: string) =>
     setGroups((all) => all.map((g) => ({ ...g, rules: g.rules.map((r) => (r.id === ruleId ? { ...r, value } : r)) })));
 
@@ -709,11 +704,24 @@ export function Gallery() {
         <Specimen name="Pinned note (a working panel; stays until the character is resent)">
           <PinnedNote from="Priya (GM)">Your HP is above the dice. Roll 1d6 again and enter what you rolled.</PinnedNote>
         </Specimen>
-        <Specimen name="Review screen: sent back, a flagged section, an override and broken rules; the foot, 1 part marked, Back and Send (clo-2)">
-          {review()}
+        <Specimen name="Sent-back review (#2501): creation's bar, the GM's note, raised tiles, a marked one, an override and broken rules; the foot, 1 part marked, Back and Send">
+          <SentBackReview
+            heading="Wren, Lantern Warden" // words: names
+            note={<PinnedNote from="Priya (GM)" title="Your GM asks for a change" by="Priya, your GM, today">Please roll HP again; 9 is above the dice for level 1.</PinnedNote>}
+            sections={reviewSections(true)}
+            onBack={() => undefined}
+            {...reviewTaps}
+          />
         </Specimen>
         <Specimen name="Review screen, phone version: a draft never sent, the action in the sticky bottom bar">
-          <div className="gallery__phone-frame">{review('phone', false)}</div>
+          <div className="gallery__phone-frame">
+            <ReviewScreen
+              layout="phone"
+              heading="Wren, Lantern Warden" // words: names
+              sections={reviewSections(false)}
+              {...reviewTaps}
+            />
+          </div>
         </Specimen>
         <Specimen name="Rules for this campaign: topic groups with count lines, source tags, rows that don't fit as a list">
           <RulesForThisCampaign groups={groups} onChange={setRule} open={rulesOpen} onOpen={setRulesOpen} />
@@ -1095,6 +1103,18 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (shared parts, #2324; 105-5, 105-5P); new pictures. */}
       <Section id="text-parts" title="The section heading, the small name, the error line and the toggle">
         <TextPartsSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (town TWN6, #2253; M105, M109); new pictures. */}
+      <Section id="skyline" title="The skyline of a town with no picture">
+        <SkylineSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (#2259; twn-44, twn-64; M138); new pictures. */}
+      <Section id="price-button" title="The button that pays">
+        <BookType>
+          <PriceButtonSpecimens Specimen={Specimen} />
+        </BookType>
       </Section>
 
       {reason && (

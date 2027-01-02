@@ -71,10 +71,10 @@ for (const size of SIZES) {
         }
         const accentRow = await wordsOf(rows[1]!);
         expect(accentRow.map((w) => w.size)).toEqual([size.full, size.full]);
-        const weather = (await wordsOf(rows[5]!)).find((w) => w.text === 'Roll for weather')!;
+        const weather = (await wordsOf(rows[4]!)).find((w) => w.text === 'Roll for weather')!;
         expect(weather.size).toBeLessThan(size.full);
         if (size.name === 'tablet') expect(weather.lines).toBe(1);
-        const long = (await wordsOf(rows[6]!)).find((w) => w.text === 'Bartholomew Underhill')!;
+        const long = (await wordsOf(rows[5]!)).find((w) => w.text === 'Bartholomew Underhill')!;
         expect(long).toMatchObject({ size: 16, lines: 2 });
       });
 
@@ -87,9 +87,6 @@ for (const size of SIZES) {
           const b = (await tile.boundingBox())!;
           expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
         }
-        // A place kept for later (#1742) is a picture: no button, no word.
-        const kept = section.locator('.raised-tile--placeholder');
-        expect(await kept.evaluate((el) => [el.tagName, el.textContent, el.getAttribute('aria-hidden')])).toEqual(['DIV', '', 'true']);
         const accent = section.locator('.raised-tile--accent').first();
         const colours = await accent.evaluate((el) => {
           const probe = document.createElement('i');

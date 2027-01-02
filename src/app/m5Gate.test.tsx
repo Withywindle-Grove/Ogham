@@ -20,6 +20,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openDepart, startExpedition } from '../testing/depart.ts';
+import { endFromMenu } from '../testing/endExpedition.ts';
 import { askEscapeRolls } from '../testing/askEscapeRolls.ts';
 
 vi.mock('./services.ts', async () => {
@@ -190,7 +191,7 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   // Step 9. End expedition shows the summary.
   user = await open(gm, true, 'Scene');
   await user.click(await screen.findByRole('button', { name: 'Time options' }));
-  await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+  await endFromMenu(user);
   expect(await screen.findByText('Expedition ended')).toBeTruthy();
   expect(world.tables.expeditions[0]!.ended_at).not.toBeNull();
 }, 60000);

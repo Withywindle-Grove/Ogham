@@ -1,10 +1,10 @@
 /* A setting's group in the book's chapters (mockup december/57, 57-1, 57-2 and 57-4): its folds, rows and indent are the
    supplement's group's (ruleRows.css). */
 
-/* A dotted rule under every row, as page 57 draws them. */
+/* A thin line under every row, the last too. */
 .setting-group .rule-row,
 .setting-group .rule-row:last-child {
-  border-block-end: var(--row-rule);
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
 /* The ⓘ follows the name's last word and takes no width of its own (the name keeps room for it at its end), so it never

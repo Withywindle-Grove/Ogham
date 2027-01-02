@@ -2,11 +2,12 @@
 // pop-up over the Pack page. The coin first, the loose things, then a box for each container; a plus on each row takes one
 // for the page's character (`useStashTakes`), and Divide stands at the foot. A tap on a row, the coin's plus and Divide
 // each open their own pop-up in this one's place, and their ✕ comes back here. The GM's own stash has no taker: no plus,
-// and a thing's pop-up has Give alone.
+// and a thing's pop-up has Give alone. Offline, "As last seen" stands at the ✕'s left (#2687; page 108, 108-2).
 import { useState } from 'react';
 import { isGm, type CurrentUser } from '../../core/commands.ts';
+import { mayBeOld } from '../../core/comingBack.ts';
 import type { Db } from '../../core/supabase.ts';
-import { coinLine, denominationsOf } from '../../modules/inventory/coinWords.ts';
+import { coinLine, denominationsOf, metalHeld } from '../../modules/inventory/coinWords.ts';
 import { living, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { markerOf, shownName, typeHidden } from '../../modules/inventory/packView.ts';
 import type { Coins } from '../../modules/inventory/purse.ts';
@@ -22,12 +23,14 @@ import { Spark, StackedButton, WarningLine } from '../../ui/parts.tsx';
 import { ThingRow } from '../../ui/ThingRow.tsx';
 import type { OpenCampaign } from '../Campaigns.tsx';
 import { CarrierItems } from '../CarrierItems.tsx';
+import { mayHaveTowns } from '../innWaits.ts';
 import { itemKindIcon } from '../itemKindIcon.ts';
 import type { Run } from '../packHelpers.ts';
 import type { StoredPack } from '../storedPack.ts';
 import type { useLeftPack } from '../playerPage/useLeftPack.tsx';
 import { usePlayerView } from '../playerView.ts';
 import { thingRulesOf } from '../thingRules.ts';
+import { usePackReadAt } from '../useCampaignStore.ts';
 import { DivideStash } from './DivideStash.tsx';
 import { PackBagTile } from './PackPlace.tsx';
 import { StashCoin } from './StashCoin.tsx';
@@ -80,6 +83,9 @@ export function PartyStash({
   const blocked = useBlockedSheet();
   const locationId = stash.locationId ?? '';
   const coin = useStashCoin({ db, campaignId: campaign.id, locationId, stored });
+  const storeReadAt = usePackReadAt(db, stored === undefined ? null : user.id, campaign.id);
+  // Offline, and after that until the things and the coin were both read again (#2687). `online` draws it anew.
+  const lastSeen = mayBeOld(Math.min(storeReadAt, pack.readAt, coin.readAt));
   const changed = () => {
     left.readAgain();
     onChanged?.();
@@ -204,6 +210,7 @@ export function PartyStash({
               // Its conditions are read here, never changed: no Alter condition and no way back in the stash.
               thingRules: thingRulesOf(setting),
               setting,
+              towns: mayHaveTowns(setting),
               follow: () => undefined,
               stash: {
                 onTake: taker
@@ -245,8 +252,10 @@ export function PartyStash({
   }
 
   const coinWords = coins && coinLine(denominations, coins);
+  const metal = metalHeld(denominations, coins);
+  const coinTone = metal ? (`coin-${metal}` as const) : 'quiet';
   return (
-    <Dialog label="Party Stash" firstRow={null} wide onClose={onClose}>
+    <Dialog label="Party Stash" firstRow={lastSeen ? <p role="status" className="party-stash__last-seen">As last seen</p> : null} wide onClose={onClose}>
       {/* On a phone a take's toast stands over the pop-up, not on its rows. */}
       <div className="party-stash" data-toast-above>
         {(coins || coin.failed || places.loose.length > 0 || empty) && (
@@ -263,9 +272,9 @@ export function PartyStash({
                 {coinWords && (
                   <li>
                     {taker ? (
-                      <ThingRow star={false} icon="two-coins" tone="gold" name={coinWords} onOpen={() => open({ on: 'coin' })} end={<Plus name="Take coin" onTake={() => open({ on: 'coin' })} />} />
+                      <ThingRow star={false} icon="two-coins" tone={coinTone} name={coinWords} onOpen={() => open({ on: 'coin' })} end={<Plus name="Take coin" onTake={() => open({ on: 'coin' })} />} />
                     ) : (
-                      <ThingRow icon="two-coins" tone="gold" name={coinWords} star={false} />
+                      <ThingRow icon="two-coins" tone={coinTone} name={coinWords} star={false} />
                     )}
                   </li>
                 )}

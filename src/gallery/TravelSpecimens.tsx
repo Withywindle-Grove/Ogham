@@ -7,6 +7,7 @@ import { takesWords } from '../modules/expedition/moveOn.ts';
 import { lengthWords, NO_TIME_GIVEN, type TravelRow } from '../modules/expedition/travelRows.ts';
 import { WAY_WORDS } from '../modules/expedition/wayStates.ts';
 import type { WayMove } from '../ui/MoveOnParts.tsx';
+import { BookFaces } from '../ui/BookFaces.tsx';
 import { TravelSheet, type AskedRow } from '../ui/TravelSheet.tsx';
 import '../app/Portrait.css'; // the caller's circle, as the app draws it
 
@@ -19,7 +20,7 @@ const lasts = (turns: number) => lengthWords(turns * TURN, UNITS);
 const FRAME: TravelRow[] = [
   row('market', '2. The fish market', lasts(1)),
   row('ferry', '3. Ferry steps', `${lasts(1)}, through the harbour gate, locked`, { locked: true }),
-  row('fen', 'The fen road', `${lasts(6)}, out of the harbour`),
+  row('fen', 'The fen road', `${lasts(6)}, to the Salt Moor`),
 ];
 // Every kind of row, and messy ones: two ways to one place, no time given, a decided obstacle, hidden, not open, a long name.
 const MANY: TravelRow[] = [
@@ -29,7 +30,7 @@ const MANY: TravelRow[] = [
   row('cave', '5. The sea cave', `rowing, ${lasts(4)}, past the breakwater’s gap, hidden from players`),
   row('gate', '6. The reed gate', 'not open: when three lamps are lit', { locked: true, opens: 'to-gate' }),
   row('strongroom', '7. The strongroom', `${NO_TIME_GIVEN}, through the strongroom door, locked`, { locked: true }),
-  row('stair', '12. The Water Stair under the Outer Mole of the Drowned Customs House', `climbing, ${lasts(999)}, out of the harbour`),
+  row('stair', '12. The Water Stair under the Outer Mole of the Drowned Customs House', `climbing, ${lasts(999)}, to the Customs Quarter`),
   FRAME[2]!,
 ];
 
@@ -58,28 +59,31 @@ const ASKED: AskedRow = { id: 'market', key: 'walk', by: 'Wenna', circle: <span 
 const nothing = () => undefined;
 const stepOf = (id: string) => (id === 'cave' ? GAP : id === 'strongroom' ? lockStep(['Wren']) : PLAIN);
 
+// In the book's faces, as the GM's place page opens it.
 function Travel({ rows, asked, step, wayOut = false, preview = true }: { rows: readonly TravelRow[]; asked?: AskedRow; step?: { id: string; move: WayMove }; wayOut?: boolean; preview?: boolean }) {
   return (
-    <TravelSheet
-      rows={rows}
-      asked={asked}
-      moveOf={(id) => step?.move ?? stepOf(id)}
-      onMove={nothing}
-      onAnswer={nothing}
-      onOpenWay={nothing}
-      onElsewhere={nothing}
-      onEnd={wayOut ? nothing : undefined}
-      onClose={nothing}
-      opening={step ? { id: step.id, key: 'walk' } : null}
-      preview={preview}
-    />
+    <BookFaces>
+      <TravelSheet
+        rows={rows}
+        asked={asked}
+        moveOf={(id) => step?.move ?? stepOf(id)}
+        onMove={nothing}
+        onAnswer={nothing}
+        onOpenWay={nothing}
+        onElsewhere={nothing}
+        onEnd={wayOut ? nothing : undefined}
+        onClose={nothing}
+        opening={step ? { id: step.id, key: 'walk' } : null}
+        preview={preview}
+      />
+    </BookFaces>
   );
 }
 
 export function TravelSpecimens({ Specimen }: { Specimen: (props: { name: string; children: ReactNode }) => ReactElement }) {
   return (
     <>
-      <Specimen name="Travel (the GM, 97-G26): a row a way, its time and what is in the way; no title, the ✕ beside the first row">
+      <Specimen name="Travel (the GM, 97-G26): a row a way, its time and what is in the way, under the title Move on">
         <Travel rows={FRAME} />
       </Specimen>
       <Specimen name="Travel: the way the caller asked for glows, with the caller’s circle (SB16)">

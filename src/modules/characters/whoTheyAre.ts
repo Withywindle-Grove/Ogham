@@ -7,13 +7,15 @@ import { showFilled, type Filled } from '../library/fills.ts';
 import { layoutKeys } from '../library/optionGate.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { rowOf, tableOf, type CreationTable } from './kindredTables.ts';
-import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
+import { plainLinks, plainTrimmed, styledTrimmed } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const top = (rulesSets: readonly Record<string, unknown>[], key: string): unknown => {
   for (const rules of [...rulesSets].reverse()) if (rules[key] !== undefined) return rules[key];
   return undefined;
 };
+
+const whole = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) ? value : null);
 
 /** A dice expression's lowest and highest total and how many dice it rolls: "d8" → 1–8, "3d6+1" → 4–19. Null when it isn't dice. */
 export function diceRange(dice: string): { min: number; max: number; count: number } | null {
@@ -27,14 +29,18 @@ export function diceRange(dice: string): { min: number; max: number; count: numb
 }
 
 /**
- * The pack's lowest starting hit points: the rules set's `hitPoints.startMinimum` (07: `hitPoints { startMinimum?,
- * minimumPerDie?, reroll? }`, cf-2, ruled 2026-11-02; `minimumPerDie` is level-up's, M7). Null when the pack says none.
+ * The pack's lowest starting hit points for these dice (07: `hitPoints { startMinimum?, minimumPerDie?, reroll? }`,
+ * cf-2): the rules set's `startMinimum`, or `minimumPerDie` for each die rolled if that is more (#2633). A level that
+ * adds a fixed number in place of a die ("9d6+2") adds that number, never a die. Null when the pack says none.
  */
-export function hpMinimum(rulesSets: readonly Record<string, unknown>[]): number | null {
+export function hpMinimum(rulesSets: readonly Record<string, unknown>[], dice: string): number | null {
   const block = top(rulesSets, 'hitPoints');
   if (!isRecord(block)) return null;
-  const min = block.startMinimum;
-  return typeof min === 'number' && Number.isInteger(min) ? min : null;
+  const start = whole(block.startMinimum);
+  const perDie = whole(block.minimumPerDie);
+  const range = diceRange(dice);
+  if (perDie === null || !range) return start;
+  return Math.max(start ?? 1, perDie * range.count + Math.max(0, range.min - range.count));
 }
 
 export interface HpRoll {
@@ -49,6 +55,14 @@ export interface HpRoll {
    * earned before; `before` is that level). Absent: every die.
    */
   modifierDice?: { count: number; before: number };
+  /** The kindred's trait that gives two rolls for each hit die, the better one counting (`rollsTwice`; clw-6). */
+  twice?: { name: string; words: string };
+}
+
+/** The kindred's ability (as the character plays it) that rolls each hit die twice (07 `hitPointsTwice`, #2636); null without one at this level. */
+export function rollsTwice(race: Record<string, unknown> | null | undefined, level: number): { name: string; words: string } | null {
+  const found = (Array.isArray(race?.abilities) ? race.abilities : []).filter(isRecord).find((a) => a.hitPointsTwice === true && (typeof a.fromLevel !== 'number' || a.fromLevel <= level));
+  return found ? { name: plainTrimmed(found.name) || 'Hit points', words: plainTrimmed(found.notes ?? found.note) } : null;
 }
 
 /** How many dice the modifier counts for: every die, or only the earlier ones (#562). */
@@ -113,9 +127,17 @@ const modifierSource = (modifier: NonNullable<HpRoll['modifier']>) => (modifier.
 
 /**
  * The hit points' Roll row (final drafts C, cut by cs-8 in dec-10 D; picture creation/final 19-D3): the roll alone,
- * "Roll 1d4 for hit points and enter it." What the score adds is said once, in the sum under the stepper.
+ * "Roll 1d4 for hit points and enter it." What the score adds is said once, in the sum under the stepper. With two rolls
+ * a die the line says how to make the figure (124-3a, 3S); the app rolls and adds nothing.
  */
 export function hpAskLine(rule: HpRoll): string {
+  const range = rule.twice && diceRange(rule.dice);
+  // A class gains one hit die a level, so the dice are the levels; a set gain after them is the fixed part.
+  if (range) {
+    if (range.count === 1) return `Roll ${rule.dice} twice for hit points and enter the better roll.`;
+    const fixed = range.min - range.count;
+    return `Roll 1d${(range.max - fixed) / range.count} twice for each of ${range.count} levels. Add the better rolls${fixed > 0 ? ` and ${fixed},` : ''} and enter the sum.`;
+  }
   return `Roll ${rule.dice} for hit points and enter it.`;
 }
 
@@ -131,6 +153,9 @@ function modifierWords(rule: HpRoll): string {
 
 const hpWords = (hp: number) => `${hp} ${hp === 1 ? 'hit point' : 'hit points'}`;
 
+/** ", never below 10" when the floor counts instead of the roll and its modifier, else ''. */
+const flooredWords = (roll: number, rule: HpRoll): string => (roll + (rule.modifier?.value ?? 0) * modifierCount(rule) < hpFloor(rule) ? `, never below ${hpFloor(rule)}` : '');
+
 /**
  * The sum under the roll (final drafts C; Francis, 2026-11-07): "3 rolled, +1 for Grit 13: 4 hit points"; with
  * several dice the modifier counted for each; at the floor ", never below 1". '' until the roll is good.
@@ -139,10 +164,8 @@ export function hpWorkedLine(text: string, rule: HpRoll): string {
   const hp = hpFromRoll(text, rule);
   if (hp === null) return '';
   const roll = readRoll(text)!;
-  const added = (rule.modifier?.value ?? 0) * modifierCount(rule);
   const mod = modifierWords(rule);
-  const floored = roll + added < hpFloor(rule) ? `, never below ${hpFloor(rule)}` : '';
-  return `${roll} rolled${mod ? `, ${mod}` : ''}: ${hpWords(hp)}${floored}`;
+  return `${roll} rolled${mod ? `, ${mod}` : ''}: ${hpWords(hp)}${flooredWords(roll, rule)}`;
 }
 
 /**
@@ -152,7 +175,7 @@ export function hpWorkedLine(text: string, rule: HpRoll): string {
 export function hpAverageLine(average: number, rule: HpRoll): string {
   const mod = modifierWords(rule);
   const hp = hpFromRoll(String(average), rule);
-  return mod && hp !== null ? `${mod}: ${hpWords(hp)}` : '';
+  return mod && hp !== null ? `${mod}: ${hpWords(hp)}${flooredWords(average, rule)}` : '';
 }
 
 /** One alignment row: the choice, the pack's one line for its row, and its full note for its entry. */
@@ -226,10 +249,10 @@ export function alignmentProblem(limit: AlignmentLimit | null, alignment: string
   return alignmentFit(limit, alignment) === 'closed' ? `${aOrAn(className)} can't be ${alignment.trim()}. Pick another ${word}.` : null;
 }
 
-/** The alignment group's line: the pack's general note, else none. */
+/** The alignment group's line: the pack's general note, its marks kept, else none. */
 export function alignmentLine(rulesSets: readonly Record<string, unknown>[]): string {
   const notes = top(rulesSets, 'alignmentNotes');
-  return isRecord(notes) ? plainTrimmed(notes.general) : '';
+  return isRecord(notes) ? styledTrimmed(notes.general) : '';
 }
 
 /**
@@ -293,8 +316,9 @@ export function whoHint(input: {
   const noHp = !!hpWrong && !input.hp!.typed;
   const noAlignment = !!input.alignment && input.alignment.required && !input.alignment.set;
   const word = (input.alignment?.label ?? 'alignment').toLowerCase();
-  // A roll typed but out of range is said in full: it isn't missing, it's wrong. So is an alignment the class can't take.
-  if (hpWrong && !noHp) return { problem: hpWrong, hint: hpWrong };
+  // A roll typed but out of range is said in full by Next and under its field; the foot keeps its own line, without hp.
+  if (hpWrong && !noHp) return { problem: hpWrong, hint: whoHint({ ...input, hp: null }).hint };
+  // An alignment the class can't take is said in full: it isn't missing, it's wrong.
   if (input.alignment?.problem) return { problem: input.alignment.problem, hint: input.alignment.problem };
   const missing = [noName ? 'Name' : null, noHp ? 'hp' : null, noAlignment ? word : null].filter((m): m is string => !!m);
   if (missing.length > 0) {

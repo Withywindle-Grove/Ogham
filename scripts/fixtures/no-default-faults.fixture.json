@@ -1,0 +1,126 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": {
+    "id": "fixture-no-default-faults",
+    "name": "Invented faults of the open mark",
+    "shortName": "Faults",
+    "version": "0.1",
+    "kind": "setting",
+    "author": "Invented for the app's tests",
+    "description": "An invented setting with each fault the checker notes on noDefault (PB1), one option each, beside a mark set to false."
+  },
+  "rulesSets": [
+    {
+      "id": "fault-rules",
+      "name": "Fault rules",
+      "abilities": [
+        {
+          "key": "MUS",
+          "name": "Muscle"
+        },
+        {
+          "key": "WIT",
+          "name": "Wit"
+        }
+      ]
+    }
+  ],
+  "options": [
+    {
+      "id": "mark-in-words",
+      "name": "Mark in words",
+      "category": "Adventuring",
+      "notes": "An invented rule about boarding.",
+      "noDefault": "yes",
+      "default": "elders",
+      "choices": [
+        {
+          "id": "elders",
+          "name": "Elders first",
+          "notes": "The oldest steps aboard first."
+        },
+        {
+          "id": "lots",
+          "name": "Draw lots",
+          "notes": "The longest reed boards first."
+        }
+      ]
+    },
+    {
+      "id": "no-default",
+      "name": "No default beside it",
+      "category": "Adventuring",
+      "notes": "An invented rule about boarding.",
+      "noDefault": true,
+      "choices": [
+        {
+          "id": "elders",
+          "name": "Elders first",
+          "notes": "The oldest steps aboard first."
+        },
+        {
+          "id": "lots",
+          "name": "Draw lots",
+          "notes": "The longest reed boards first."
+        }
+      ]
+    },
+    {
+      "id": "one-choice",
+      "name": "One choice only",
+      "category": "Adventuring",
+      "notes": "An invented rule about boarding.",
+      "noDefault": true,
+      "default": "elders",
+      "choices": [
+        {
+          "id": "elders",
+          "name": "Elders first",
+          "notes": "The oldest steps aboard first."
+        }
+      ]
+    },
+    {
+      "id": "marked-overlay",
+      "name": "Marked overlay",
+      "category": "Adventuring",
+      "notes": "An invented rule about boarding.",
+      "noDefault": true,
+      "default": "elders",
+      "extends": "plain-mark",
+      "choices": [
+        {
+          "id": "elders",
+          "name": "Elders first",
+          "notes": "The oldest steps aboard first."
+        },
+        {
+          "id": "lots",
+          "name": "Draw lots",
+          "notes": "The longest reed boards first."
+        }
+      ]
+    },
+    {
+      "id": "plain-mark",
+      "name": "Mark set to false",
+      "category": "Adventuring",
+      "notes": "An invented rule about boarding.",
+      "noDefault": false,
+      "default": "elders",
+      "choices": [
+        {
+          "id": "elders",
+          "name": "Elders first",
+          "notes": "The oldest steps aboard first."
+        },
+        {
+          "id": "lots",
+          "name": "Draw lots",
+          "notes": "The longest reed boards first."
+        }
+      ]
+    }
+  ]
+}

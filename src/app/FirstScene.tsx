@@ -43,14 +43,14 @@ export function FirstScene({ db, campaignId, modes, recent, onReadRules, when, o
       <WhereBox shown={shown} hint="From your packs, or a name of your own" pin onOpen={onSetOut ?? (() => setPicking(true))} />
       {failed && <PlacesNotRead onAgain={again} />}
       <SectionHeading level={2}>When?</SectionHeading>
-      <AskTile mark={<Icon name="sunrise" size={24} />} said={`When: ${when.name}. ${when.hint}`} name={when.name} under={when.hint} onOpen={when.onSet} />
+      <AskTile mark={<Icon name="sunrise" size={24} />} time said={`When: ${when.name}. ${when.hint}`} name={when.name} under={when.hint} onOpen={when.onSet} />
       {/* Once a session runs, Where opens the sheet that sets out: a picker left open goes. */}
       {picking && !onSetOut && (
         <PlacePicker
           db={db}
           campaignId={campaignId}
           title="Where?"
-          locations
+          start
           picked={from ?? null}
           recent={recent}
           current={null}

@@ -207,6 +207,17 @@ describe('a danger box and a group that stands apart (#2096)', () => {
     ]);
   });
 
+  // Purpose (#2446): a creature met only by chance starts with its line's count and hit points, and a marked group by its
+  // `id`. Two marked lines join as two others do, and a marked one never joins one that is there now: each has its number.
+  it('meets a creature that comes only by chance with its own number', () => {
+    expect(met([lurker({ count: '4d6', ifMet: true })], ['bog-lurker'])).toEqual([['bog-lurker', '4d6']]);
+    expect(met([DAY, { ...NIGHT, ifMet: true }], ['lurkers-by-night'])).toEqual([['bog-lurker', '2d6']]);
+    expect(met([lurker({ count: 1, hp: 9, ifMet: true }), lurker({ count: 5 }), lurker({ count: 2, hp: 4, ifMet: true })], ['bog-lurker'])).toEqual([
+      ['bog-lurker', '3', [9, 4, 4]],
+      ['bog-lurker', '5'],
+    ]);
+  });
+
   // Purpose: a group named, and met again through its stat block or its own name, comes once.
   it('meets a group once, however often the box names it', () => {
     expect(met([DAY, NIGHT], ['lurkers-by-night', 'bog-lurker', 'lurkers-by-night'])).toEqual([
@@ -277,6 +288,21 @@ describe('the rows of a place whose marks are wrong', () => {
       { id: 'f', box, tap: { npc: 'sl-npc-wren' } },
     ];
     expect(bookRowsOf({ gm: { text: { blocks } } }, entries).map((r) => r.id)).toEqual([null, null, null, null, null, 'f']);
+  });
+
+  // Purpose (#2382): a list opens its treasure or its item, so the point of a list that names the treasure is the row that
+  // opens it. No other tap is read on one, and a fight there still makes it no row (hard rule 5). A list with no tap, and
+  // each list's words and id, read as before.
+  it('reads a tap on a list for a treasure and an item only', () => {
+    const entries = imported();
+    const list = ['Under the bed: 40 herons, a tin whistle.'];
+    const tapped = (tap?: unknown) => bookRowsOf({ ...placeOf(entries, 'sl-arrival'), gm: { text: { blocks: [{ id: 'bed', list, ...(tap === undefined ? {} : { tap }) }] } } }, entries)[0]!;
+    expect(tapped({ hoard: 'Under the straw' }).tap).toEqual({ kind: 'hoard', name: 'Under the straw', found: true });
+    const whistle = tapped({ item: 'sl-tin-whistle' }).tap;
+    expect(whistle?.kind === 'item' && whistle.entry?.name).toBe('Tin whistle');
+    for (const tap of [undefined, { npc: 'sl-npc-wren' }, { rule: 'sl-slick' }, { hoard: 'Under the straw', item: 'sl-tin-whistle' }]) expect(tapped(tap)).toEqual({ block: { kind: 'list', items: list, numbered: false }, id: 'bed', aloud: false, tap: null });
+    const fight = tapped({ fight: ['sl-bog-lurker'] });
+    expect([fight.id, fight.tap]).toEqual([null, null]);
   });
 
   // Purpose: a place whose book text has its own source block gets no second source line from its `source` field.

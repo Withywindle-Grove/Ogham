@@ -11,7 +11,7 @@ import { needsPicked } from '../modules/library/ruleGroups.ts';
 import { CreationStep, PickTick } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
-import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
+import { KindGroup, KindPill, PackRow } from '../ui/packList.tsx';
 import { RulesBrowser } from './RulesBrowser.tsx';
 import { PicturesNotInRow } from './ImportedPictures.tsx';
 import { notInWords } from './importPictures.ts';
@@ -31,7 +31,7 @@ const KIND_NOTES: Record<PackKind, string> = {
 export const SETUP_WORDS = {
   emptyLibrary: 'Nothing in your library yet.',
   importHow: 'Import a file to add some, or go on and add setting rules later.',
-  createNow: 'Create campaign now keeps the defaults for the steps left.',
+  createNow: 'Create campaign now keeps the defaults for the steps left. When a rule has no default in its book, it opens Optional rules for you to pick it.',
 } as const;
 
 const PACKS_HELP =
@@ -76,8 +76,9 @@ export function SetupPacksStep({
   /**
    * Packs imported here from a file that was not a .zip, by id, with how many of their maps' pictures did not come
    * (fxl-9; page 67, frame 67-9): the warning row under the pack's row, with "Import the .zip…" a small secondary.
+   * `zip`: it was a .zip, and the count is of the pages of its printed sheet that it lacks (page 101, frame 101-11).
    */
-  leftBehind?: Record<string, number>;
+  leftBehind?: Record<string, { count: number; zip: boolean }>;
   onImportZip?: (packId: string, event: ChangeEvent<HTMLInputElement>) => void;
   /** Packs imported here whose .zip did not bring every picture, by id, with how many (#2015; page 103, 103-2). */
   notIn?: Record<string, number>;
@@ -138,9 +139,9 @@ export function SetupPacksStep({
       help={PACKS_HELP}
       onBack={onBack}
       footExtra={
-        <>
+        <div className="new-campaign__foot-import">
           <span className="new-campaign__import">
-            <label htmlFor={importId} className="button-secondary button-secondary--small new-campaign__file-button">
+            <label htmlFor={importId} className="button-secondary new-campaign__file-button">
               Import a file
             </label>
             <input
@@ -153,7 +154,7 @@ export function SetupPacksStep({
           </span>
           {/* #1133 R4-4 (Francis, 2026-12-19): the empty library's how-to went behind an ⓘ beside Import a file. */}
           {Array.isArray(library) && library.length === 0 && <InfoButton label="Import a file" onOpen={() => setAbout('import')} />}
-        </>
+        </div>
       }
       hint={hint}
       onNext={onNext}
@@ -162,12 +163,12 @@ export function SetupPacksStep({
       {library === null && <p role="status">Opening your library…</p>}
       {library === 'error' && <ErrorLine>Couldn't load your library. You can still go on, and add setting rules later.</ErrorLine>}
       {Array.isArray(library) && library.length === 0 && <p className="auth__meta">{SETUP_WORDS.emptyLibrary}</p>}
-      {packs.length > 0 && <KindChips kinds={present} total={packs.length} selected={showing} onSelect={setShown} />}
+      {packs.length > 0 && <KindPill kinds={present} total={packs.length} selected={showing} onSelect={setShown} />}
       {groups.map((group) => (
         <KindGroup key={group.kind} title={group.title} count={group.items.length} note={KIND_NOTES[group.kind]}>
           {group.items.map((pack) => {
             const on = picked.includes(pack.id);
-            const left = leftBehind[pack.id] ?? 0;
+            const left = leftBehind[pack.id];
             return (
               <PackRow
                 key={pack.id}
@@ -181,7 +182,7 @@ export function SetupPacksStep({
                 lead={<PickTick name={pack.name} picked={on} onPick={() => onPick(pack)} />}
                 onOpen={() => void browse(pack)}
               >
-                {left > 0 && <LeftBehind pack={pack} count={left} onImportZip={(event) => onImportZip?.(pack.id, event)} />}
+                {left && <LeftBehind pack={pack} {...left} onImportZip={(event) => onImportZip?.(pack.id, event)} />}
                 {(notIn[pack.id] ?? 0) > 0 && <NotIn pack={pack} count={notIn[pack.id]!} onSee={() => onSeeNotIn?.(pack.id)} />}
               </PackRow>
             );
@@ -210,13 +211,13 @@ export function SetupPacksStep({
  * Pictures left behind row, and "Import the .zip…" as a small secondary that picks the pack's .zip. Nothing is blocked:
  * the step's own buttons stay as they are.
  */
-function LeftBehind({ pack, count, onImportZip }: { pack: LibraryPack; count: number; onImportZip: (event: ChangeEvent<HTMLInputElement>) => void }) {
+function LeftBehind({ pack, count, zip, onImportZip }: { pack: LibraryPack; count: number; zip: boolean; onImportZip: (event: ChangeEvent<HTMLInputElement>) => void }) {
   const id = useId();
   return (
     <div className="new-campaign__left-behind">
       <div role="status">
         <RowList>
-          <PicturesLeftBehindRow count={count} />
+          <PicturesLeftBehindRow count={count} zip={zip} />
         </RowList>
       </div>
       <span className="new-campaign__import">

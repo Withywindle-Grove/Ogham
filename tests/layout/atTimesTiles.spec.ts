@@ -1,24 +1,23 @@
-// The Save tiles and the Armour class tile with their at-times lines (pp-24, pp-31; ticket #632; frames 64-A1 to A4
-// and 64-B1b of december/64, approved 2026-12-05, and 42-29 of december/42, approved 2026-11-25), in a real browser on
-// the shared P1-like character's new Player tab (layout.html?as=player&new=player&p1=saves, savesmessy;
+// The Armour class tile with its at-times line, and the Save tiles without one (pp-24, pp-31; ticket #632; frames 64-A1
+// to A4 of december/64, approved 2026-12-05; #2568: Francis, 2026-12-30, took the line off the Save tiles), in a real
+// browser on the shared P1-like character's new Player tab (layout.html?as=player&new=player&p1=saves, savesmessy;
 // src/testing/layoutSaveBonuses.ts; page 99: 99-P1, and 99-Q2 for the phone).
 // Purposes, in plain words:
 //   1. 64-A1 to A4: the Armour class tile shows its figure, its built caption ("Nimbleness +1"), then last its at-times
-//      line, "14 in the dark", the number in ink as on a Save tile; it is heard "Armour class 13, 14 in the dark". The
-//      Fever tile shows 13 counted and "11 vs venom" on one line; Wisps shows 12 counted and no line.
-//   2. 64-B1b and the messy data: two conditions on Mire are two lines; two sources with one condition on Fever are one
-//      line; a long condition wraps at its spaces, every line inside its tile; a word too wide for the tile breaks
-//      inside itself and the saves stay five across (ruling 7), on a phone three and two (99-Q2); two Armour class
-//      lines; the number never alone on a line.
+//      line, "14 in the dark", the number in ink; it is heard "Armour class 13, 14 in the dark". The Fever tile shows 13
+//      and Wisps shows 12, counted, and neither has a line.
+//   2. The messy data: whatever situations reach a save, its tile holds the name and the number, and the saves stand
+//      five across, on a phone three and two (99-Q2); two Armour class lines, the long one wrapping inside its tile, the
+//      number never alone on a line.
 //   3. Tiles in a row keep one height; the line's number and words are 4.5 to 1 or better on the tile.
 //   4. At 1,180 × 820 and 375 (and 1,440 for the PC frame 64-A4), light and dark: nothing runs past the screen, no target
-//      under 44 px, nothing under 14 px but the at-times line (layoutProblems), and no serious accessibility problem.
+//      under 44 px, nothing under 14 px (layoutProblems), and no serious accessibility problem.
 // Named pictures go to test-results/layout-screens for sitting C (pp-31: the Armour class tile is approved from them).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { drawnLines, lineContrast, openNewP1 } from './atTimesLines.ts';
-import { P1_LONG_AC_WHEN, P1_LONG_CONDITION, P1_UNBREAKABLE_CONDITION } from '../../src/testing/layoutSaveBonuses.ts';
+import { P1_LONG_AC_WHEN } from '../../src/testing/layoutSaveBonuses.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -80,7 +79,7 @@ async function tilesPictures(page: Page, name: string) {
 
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
-    test(`64-A1 to A4: the Armour class tile's line under its caption, Fever's line, counted Wisps (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`64-A1 to A4: the Armour class tile's line under its caption, Fever and Wisps with a number alone (${size.name}, ${scheme})`, async ({ page }) => {
       await openNewP1(page, 'saves', size.width, size.height, scheme);
       const ac = page.getByRole('button', { name: "Armour class 13, 14 in the dark: how it's worked out" });
       await expect(ac.locator('.stat-tile__value')).toHaveText('13');
@@ -91,43 +90,25 @@ for (const size of SIZES) {
       const line = (await ac.locator('.stat-tile__at-times').boundingBox())!;
       expect(line.y).toBeGreaterThanOrEqual(caption.y + caption.height - 0.5);
       expect(await linesOf(ac)).toEqual([['14 in the dark']]);
-      const fever = page.getByRole('button', { name: 'Fever 13, 11 against venom: where it comes from' });
-      await expect(fever.locator('.stat-tile__value')).toHaveText('13');
-      expect(await linesOf(fever)).toEqual([['11 vs venom']]);
-      const wisps = page.getByRole('button', { name: 'Wisps 12: where it comes from' });
-      await expect(wisps.locator('.stat-tile__at-times')).toHaveCount(0);
-      // The number in ink and the words muted, each 4.5 to 1 or better on its tile.
-      for (const tile of [ac, fever]) {
-        const c = await lineContrast(tile);
-        expect(c.number).toBeGreaterThanOrEqual(4.5);
-        expect(c.words).toBeGreaterThanOrEqual(4.5);
-        expect(c.number).toBeGreaterThan(c.words);
-      }
+      await expect(page.getByRole('button', { name: 'Fever 13: where it comes from' })).toHaveText('Fever13');
+      await expect(page.getByRole('button', { name: 'Wisps 12: where it comes from' })).toHaveText('Wisps12');
+      // The number in ink and the words muted, each 4.5 to 1 or better on the tile.
+      const c = await lineContrast(ac);
+      expect(c.number).toBeGreaterThanOrEqual(4.5);
+      expect(c.words).toBeGreaterThanOrEqual(4.5);
+      expect(c.number).toBeGreaterThan(c.words);
       await rowsOneHeight(page);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await tilesPictures(page, `64-A-at-times-line-${size.name}-${scheme}`);
     });
 
-    test(`64-B1b and the messy data: two lines, one line for two sources, a long wrap, a word broken, two AC lines (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`the messy data: no line on any Save tile, two Armour class lines, the long one wrapping (${size.name}, ${scheme})`, async ({ page }) => {
       await openNewP1(page, 'savesmessy', size.width, size.height, scheme);
       await savesAcross(page, size.name === 'phone' ? 3 : 5);
-      const mire = page.getByRole('button', { name: 'Mire 11, 9 against venom, 7 against marsh-rot: where it comes from' });
-      expect((await linesOf(mire)).map(joined)).toEqual(['9 vs venom', '7 vs marsh-rot']);
-      // Drowning: +2 always, counted.
-      await expect(page.getByRole('button', { name: 'Drowning 10: where it comes from' })).toBeVisible();
-      // Two sources on venom, the kindred's +2 and the class's +1: one line, both counted in.
-      const fever = page.getByRole('button', { name: 'Fever 13, 10 against venom: where it comes from' });
-      expect((await linesOf(fever)).map(joined)).toEqual(['10 vs venom']);
-      // A long condition wraps at its spaces; its words are all there.
-      const wisps = page.getByRole('button', { name: `Wisps 14, 12 against ${P1_LONG_CONDITION}: where it comes from` });
-      const wrapped = await linesOf(wisps);
-      expect(joined(wrapped[0]!)).toBe(`12 vs ${P1_LONG_CONDITION}`);
-      // A word too wide for any tile breaks inside itself (ruling 7): nothing cut, the rows as they were.
-      const barrow = page.getByRole('button', { name: `Barrow 15, 12 against ${P1_UNBREAKABLE_CONDITION}: where it comes from` });
-      const broken = await linesOf(barrow);
-      expect(broken[0]!.length).toBeGreaterThan(1);
-      expect(broken[0]!.join('')).toBe(`12 vs${P1_UNBREAKABLE_CONDITION}`);
+      // Drowning's +2 always holds, so it is counted; every other bonus holds at times.
+      for (const name of ['Mire 11', 'Drowning 10', 'Fever 13', 'Wisps 14', 'Barrow 15']) await expect(page.getByRole('button', { name: `${name}: where it comes from` })).toBeVisible();
+      await expect(page.locator('.save-tiles .stat-tile__at-times')).toHaveCount(0);
       // Two Armour class lines, a `when` each, the long one wrapping inside its tile.
       const ac = page.getByRole('button', { name: `Armour class 13, 14 in the dark, 15 ${P1_LONG_AC_WHEN}: how it's worked out` });
       const acLines = await linesOf(ac);

@@ -1,0 +1,247 @@
+/* Asking, ordering and selling at a town's shop (#2261 to #2263; M43, M45, M46, M49, M52, M53, M140). Tokens only. */
+.shop-ask,
+.gm-answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.shop-ask p,
+.gm-answer p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.shop-ask__words {
+  white-space: pre-line;
+}
+
+.shop-ask__purse {
+  color: var(--muted);
+}
+
+/* The buttons fill the row, the main one at the right. */
+.shop-ask__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.shop-ask__foot > button {
+  flex: 1 1 calc(var(--tap) * 3);
+  min-block-size: var(--tap-hp);
+}
+
+/* A price and a day (M45): the name, the figure, quiet words; a line between two, none after the last. */
+.ask-figures {
+  margin: 0;
+}
+
+.ask-figure {
+  display: grid;
+  grid-template-columns: calc(var(--tap) * 1.5) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+.ask-figure + .ask-figure {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.ask-figure dt {
+  font-weight: var(--weight-book-name);
+}
+
+.ask-figure dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.ask-figure__figure {
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
+}
+
+.ask-figure__words {
+  color: var(--muted);
+}
+
+/* In the shop's table: a state's words may wrap in their column on a phone, and a button there is as wide as one that pays. */
+@media (max-width: 699px) {
+  .shop-row__state .counter-words__quiet {
+    white-space: normal;
+  }
+}
+
+.shop-row__act {
+  inline-size: 100%;
+}
+
+/* Ask in an item's details (M123), as its button that pays. */
+.shop-item__foot > .shop-row__main {
+  flex: 1 1 auto;
+  min-block-size: var(--tap-hp);
+}
+
+/* Sell (M49, M114): the table, and the purse at the right under it. */
+.sell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.sell p {
+  margin: 0;
+}
+
+.sell > .shop-ask__purse {
+  text-align: end;
+}
+
+@media (min-width: 700px) {
+  .dialog:has(> .sell) {
+    inline-size: min(var(--popup-width-list), 100%);
+    max-inline-size: 100%;
+  }
+}
+
+/* The GM's answer (M43, M52, M140): one width, so that Later moves no button. */
+@media (min-width: 700px) {
+  .dialog:has(> .gm-answer) {
+    inline-size: min(var(--popup-width-max), 100%);
+    max-inline-size: 100%;
+  }
+}
+
+/* A service (#2680; picture 3): narrower, and no line over the numbers. With no title, who asks stands on the ✕'s line. */
+@media (min-width: 700px) {
+  .dialog:has(> .gm-answer--service) {
+    inline-size: min(var(--popup-width-answer), 100%);
+  }
+}
+
+.gm-answer--service > .answer-price {
+  display: grid;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.gm-answer--service .answer-price__row {
+  display: contents;
+}
+
+.gm-answer--service .answer-price__row > label {
+  min-inline-size: 0;
+}
+
+.dialog:not(.dialog--preview):has(> .gm-answer--service) > .dialog__head:has(> .dialog__first-row > .gm-answer__who) {
+  align-items: center;
+  padding-block-start: var(--dialog-pad);
+}
+
+.gm-answer__words {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.gm-answer__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.gm-answer__who p {
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.gm-answer__label {
+  margin-inline-end: var(--space-2);
+  font-weight: var(--weight-book-name);
+}
+
+.answer-price {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* A line over the numbers and one over the day (M140). */
+.answer-price,
+.answer-ready {
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.gm-answer__panel > .answer-price {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+/* The days take the next line where they have no room, under the choice. */
+.answer-ready {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.answer-ready__when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.answer-price__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.answer-price__row > label,
+.answer-ready__label {
+  min-inline-size: calc(var(--tap) + var(--space-1));
+  font-weight: var(--weight-book-name);
+  overflow-wrap: anywhere;
+}
+
+.answer-ready__when > .button-row {
+  min-inline-size: calc(var(--tap) * 4);
+}
+
+.gm-answer__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+.answer-price__row > .answer-price__long {
+  inline-size: calc(var(--tap) * 4);
+  max-inline-size: 100%;
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-24);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: center;
+}
+
+/* An empty number reads as the figure that it stands for (3-ask of #2264), in its middle. */
+.answer-price .typed-stepper__input {
+  place-items: normal;
+}
+
+.answer-price .typed-stepper__input::placeholder {
+  font-size: inherit;
+}

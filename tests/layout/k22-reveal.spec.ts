@@ -79,9 +79,9 @@ for (const size of [
       await expectSheetForm(form, size.width, size.height);
       expect((await form.getByRole('button', { name: 'Save' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       // Long words: the fields grow, nothing cut.
-      await form.getByLabel('Appears as').fill('A hooded lantern of green glass, with a ring for the hand, and a shutter that sticks');
+      await form.getByLabel('Appearance').fill('A hooded lantern of green glass, with a ring for the hand, and a shutter that sticks');
       await form.getByLabel('What you notice').fill('Cold to the hand, and no smell of oil. The glass is sea-green and thick as a bottle’s foot; held to the ear it hums, low, like a shell. The shutter sticks, and the ring is worn bright on one side only.');
-      for (const label of ['Appears as', 'What you notice']) {
+      for (const label of ['Appearance', 'What you notice']) {
         const cut = await form.getByLabel(label).evaluate((el) => el.scrollHeight - el.clientHeight);
         expect(cut).toBeLessThanOrEqual(1);
       }

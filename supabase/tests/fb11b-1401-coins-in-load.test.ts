@@ -143,6 +143,24 @@ describe("1. coin mode: each of the carrier's own coins weighs one", () => {
   });
 });
 
+describe('a change of the load rules (#1408)', () => {
+  // Purpose: a character with coin and no item, whose word was never worked out (coin from before #1401), gets it when the
+  // campaign changes to coin or armour mode; one with neither coin nor item gets none.
+  it.each([
+    { mode: 'coin' as const, word: 'Laden' },
+    { mode: 'armour' as const, word: 'Move 90 ft' },
+  ])('works out the word of a character with coin alone at a change to $mode mode', async ({ mode, word }) => {
+    await setMode('none');
+    const [rail, crake] = (must(
+      await world.admin.from('actors').insert(['Rail', 'Crake'].map((name) => ({ campaign_id: campaignId, kind: 'pc', name, owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved' }))).select('id, name'),
+    ) as { id: string; name: string }[]).sort((a, b) => b.name.localeCompare(a.name)).map((a) => a.id) as [string, string];
+    await add(rail, { heron: 101 });
+    must(await world.admin.from('carrier_loads').delete().in('actor_id', [rail, crake]).select('actor_id'));
+    await setMode(mode);
+    expect([await keptOf(rail), await keptOf(crake)]).toEqual([word, undefined]);
+  });
+});
+
 describe('2. coin on the move, and Undo', () => {
   it('a give settles both sides, and the giver’s Undo brings the coin and both words back', async () => {
     const wren = await newCharacter('Wren');

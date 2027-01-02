@@ -4,10 +4,23 @@
 import { describe, expect, it } from 'vitest';
 import { hoardRows } from '../modules/expedition/hoard.ts';
 import { sendOf } from '../modules/expedition/findSend.ts';
-import { hoardSettingOf, sentPieceWords } from './HoardSheet.tsx';
+import { hoardSettingOf, sentPieceWords, treasureIcon } from './HoardSheet.tsx';
 
 const names: Record<string, string> = { wren: 'Wren', ash: 'Ash' };
 const nameOf = (id: string) => names[id] ?? 'someone';
+
+describe('the icon before a treasure', () => {
+  // Purpose (#2579): a flask of oil filed under light, with attack numbers for a throw, is a flask and no sword; a lamp
+  // named after its oil is a light; a weapon, one with no category and a magic one too, keeps the sword. A thing with no
+  // attack numbers is no flask for the word "oil" in its name.
+  it('draws gear that can be thrown as gear', () => {
+    const icon = (name: string, data: Record<string, unknown>) => treasureIcon({ kind: 'thing' }, { packId: 'pack-reed', kind: 'item', packEntryId: 'it', name, data });
+    const weapon = { damage: '1d8' };
+    expect([icon('Oil flask', { category: 'light', weapon }), icon('Oil lamp', { category: 'light', lightTypeId: 'lamp' }), icon('Rushlight', { category: 'light' }), icon('Fen grenade', { category: 'gear', weapon })]).toEqual(['round-bottom-flask', 'torch', 'torch', 'knapsack']);
+    expect([icon('Reed spear', { category: 'weapon', weapon }), icon('Reed spear', { weapon }), icon('Bright pike', { category: 'magic-misc', weapon, baseId: 'pike' }), icon('Moon pike', { category: 'magic-misc', weapon })]).toEqual(['broadsword', 'broadsword', 'broadsword', 'broadsword']);
+    expect([icon('Oil painting of a heron', { category: 'art' }), icon('Oil lamp', { category: 'light' })]).toEqual(['knapsack', 'torch']);
+  });
+});
 
 describe("the setting a hoard reads", () => {
   // Purpose: an item kept only because a character still holds it (marked removed, #316) is no longer the pack's, so a
@@ -20,7 +33,8 @@ describe("the setting a hoard reads", () => {
   });
 
   // Purpose (EB5, #802): a find that names the setting's item (`itemRef`, "<meta.id>:<id>") is given as that library
-  // entry, so its weight counts; one of a pack not attached goes as a one-off by its words, as built.
+  // entry, so its weight counts, with the find's words as its look (#2285); one of a pack not attached goes as a one-off
+  // by its words, as built.
   it("gives a find named from the setting as the setting's own item", () => {
     const flask = { packId: 'pack-isle', kind: 'item' as const, packEntryId: 'oil-flask', name: 'Flask of lamp oil', data: { weight: 1 }, entryId: 'row-oil-flask' };
     const setting = hoardSettingOf([flask], [], [{ packId: 'pack-isle', refId: 'saltwick' }]);
@@ -31,7 +45,7 @@ describe("the setting a hoard reads", () => {
       ],
     };
     const crate = hoardRows({ kind: 'treasure', text: 'Eight flasks of lamp oil, dry.' }, place, setting.coins, setting.items);
-    expect(sendOf(crate.rows, setting.libraryIds).things).toEqual([{ libraryEntryId: 'row-oil-flask', qty: 8 }]);
+    expect(sendOf(crate.rows, setting.libraryIds).things).toEqual([{ libraryEntryId: 'row-oil-flask', look: 'Eight flasks of lamp oil, dry.', qty: 8 }]);
     const doll = hoardRows({ kind: 'treasure', text: 'A rag doll.' }, place, setting.coins, setting.items);
     expect(sendOf(doll.rows, setting.libraryIds).things).toEqual([{ name: 'A rag doll.', qty: 1 }]);
   });
@@ -62,9 +76,9 @@ describe("the setting a hoard reads", () => {
       ],
     };
     const sends = (text: string) => sendOf(rowsWith({ kind: 'treasure', text }, place, setting.coins, setting.items, setting.bundles).rows, setting.libraryIds).things;
-    expect(sends('A quiver of reed arrows.')).toEqual([{ libraryEntryId: 'row-reed-arrow', qty: 10 }]);
-    expect(sends('Two quivers, by the setting.')).toEqual([{ libraryEntryId: 'row-reed-arrow', qty: 20 }]);
-    expect(sends('An odd bundle.')).toEqual([{ libraryEntryId: 'row-odd', qty: 3 }]);
+    expect(sends('A quiver of reed arrows.')).toEqual([{ libraryEntryId: 'row-reed-arrow', look: 'A quiver of reed arrows.', qty: 10 }]);
+    expect(sends('Two quivers, by the setting.')).toEqual([{ libraryEntryId: 'row-reed-arrow', look: 'Two quivers, by the setting.', qty: 20 }]);
+    expect(sends('An odd bundle.')).toEqual([{ libraryEntryId: 'row-odd', look: 'An odd bundle.', qty: 3 }]);
   });
 });
 

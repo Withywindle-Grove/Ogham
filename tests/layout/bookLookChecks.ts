@@ -6,10 +6,10 @@ import type { Locator } from '@playwright/test';
 
 export type Scheme = 'light' | 'dark';
 
-/** Every heading that reads the book sub-heading's look (bookFaces.css and the twelve CSS readers CEF1 moved). */
+/** Every heading that reads the book sub-heading's look (bookFaces.css and the CSS readers CEF1 moved). A pick group's
+ * title left this list with #2396: it is the shared section heading (creationStep.spec.ts checks it). */
 export const SUBHEADS = [
   '.book-subhead',
-  '.book-type .pick-group__title',
   '.book-type .campaign-fields__legend',
   '.players-page__heading',
   '.find-card__head',
@@ -20,9 +20,9 @@ export const SUBHEADS = [
 ].join(', ');
 
 /** What breaks the book's look inside `scope`: each fault in words, so a failure names the element. */
-export async function lookProblems(scope: Locator, scheme: Scheme, subheads: string) {
+export async function lookProblems(scope: Locator, subheads: string) {
   return scope.evaluate(
-    (root, { scheme, subheads }) => {
+    (root, subheads) => {
       const token = (el: Element, t: string) => {
         const probe = document.createElement('span');
         probe.style.color = `var(${t})`;
@@ -37,7 +37,8 @@ export async function lookProblems(scope: Locator, scheme: Scheme, subheads: str
       const heads = [...root.querySelectorAll(subheads)].filter(seen);
       for (const h of heads) {
         const s = getComputedStyle(h);
-        const want = token(h.parentElement!, scheme === 'light' ? '--ink' : '--muted');
+        // Red, in light and in dark (std-23, #2455).
+        const want = token(h.parentElement!, '--book-label');
         if (s.fontWeight !== '700') faults.push(`${name(h)} weight ${s.fontWeight}`);
         // The stock table's item name is a quiet button, not a heading: it reads the colour only (CEF1's note).
         if (s.color !== want) faults.push(`${name(h)} colour ${s.color}, not ${want}`);
@@ -60,6 +61,6 @@ export async function lookProblems(scope: Locator, scheme: Scheme, subheads: str
       }
       return { faults, heads: heads.length, labels: labels.length, pairs };
     },
-    { scheme, subheads },
+    subheads,
   );
 }

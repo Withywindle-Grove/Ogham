@@ -58,6 +58,11 @@ export interface CreationTable {
    * Absent: the app says only "Roll d<N>, then tap the rows." The app never composes one from the parts' names.
    */
   rollPrompt?: string;
+  /**
+   * The columns of a name table of which one pick counts (07 `oneOf`, #2741): a pick in one takes away the pick in the
+   * others. Column indexes, two or more. Absent: every pick adds to the name (two halves need both). Never guessed.
+   */
+  oneOf?: number[];
 }
 
 /** The tables a kindred points at; a missing or unknown one is null (or left out of `details`). */
@@ -97,8 +102,15 @@ export function tableOf(entry: { packEntryId: string; name: string; data: Record
   });
   if (rows.length === 0) return null;
   const rollPrompt = text(data.rollPrompt);
-  return { id: entry.packEntryId, name: entry.name, die: text(data.die), description: text(data.description), source: text(data.source), columns, rows, join: joinOf(data), ...(rollPrompt ? { rollPrompt } : {}) };
+  const oneOf = oneOfColumns(data, columns);
+  return { id: entry.packEntryId, name: entry.name, die: text(data.die), description: text(data.description), source: text(data.source), columns, rows, join: joinOf(data), ...(rollPrompt ? { rollPrompt } : {}), ...(oneOf.length > 1 ? { oneOf } : {}) };
 }
+
+/** A table's `oneOf` as column indexes; a head the table doesn't have is left out (`pack:check` names it). */
+const oneOfColumns = (data: Record<string, unknown>, columns: readonly string[]): number[] => {
+  const heads = Array.isArray(data.oneOf) ? data.oneOf.map(text) : [];
+  return columns.flatMap((c, i) => (heads.includes(c) ? [i] : []));
+};
 
 /** A table's `join` (ct-7): the text put between tapped name columns; a space when it doesn't say (or says something not text). */
 export const joinOf = (data: Record<string, unknown>): string => (typeof data.join === 'string' ? data.join : ' ');
@@ -194,21 +206,22 @@ export function kindredTables(race: { packEntryId?: string; data: Record<string,
   };
 }
 
-/** Whether the Details step has anything to show for this kindred: a detail table, a growth, or age, height or weight dice. */
+/** Whether the Details step has anything to show for this kindred: a detail table, a growth, or something to roll of its body (`PHYSICAL`). */
 export function detailsStepExists(race: { data: Record<string, unknown> } | null | undefined, tables: KindredTables): boolean {
-  return tables.details.length > 0 || tables.growth !== null || physicalOf(race).length > 0;
+  return tables.details.length > 0 || tables.growth !== null || physicalOf(race).some(asksRoll);
 }
 
-/** The kindred's age, height and weight: the pack's words (shown) and, where the pack gives one, its usual value. */
+/** The kindred's age, lifespan, height and weight, in the book's order (lrs-1): the pack's words (shown) and, where the pack gives one, its usual value. */
 export const PHYSICAL = [
   { key: 'age', label: 'Age' },
+  { key: 'lifespan', label: 'Lifespan' },
   { key: 'height', label: 'Height' },
   { key: 'weight', label: 'Weight' },
 ] as const;
 export type PhysicalKey = (typeof PHYSICAL)[number]['key'];
 
 /** The unit each is kept in (Design's answers, 2026-11-06): whole years, inches, pounds. */
-const UNIT: Record<PhysicalKey, 'years' | 'in' | 'lb'> = { age: 'years', height: 'in', weight: 'lb' };
+const UNIT: Record<PhysicalKey, 'years' | 'in' | 'lb'> = { age: 'years', lifespan: 'years', height: 'in', weight: 'lb' };
 
 /** One way of working out the usual value: a base, plus dice (their total times `times`); a variant's label ("Tall"). */
 export interface UsualPart {
@@ -219,10 +232,11 @@ export interface UsualPart {
 }
 
 /**
- * A kindred's usual age, height or weight as the pack gives it (07 `races[].usual.<age|height|weight>`; Design's
+ * A kindred's usual age, lifespan, height or weight as the pack gives it (07 `races[].usual.<age|lifespan|height|weight>`; Design's
  * answers 2026-11-06): `{ base, dice?, times?, unit }`, or `{ variants: [{ label, base, dice }], unit }`. `start` is where
- * the stepper starts (the first variant's base plus its dice's average, rounded to the step); `step` is what − and +
- * move by (age 1, or the formula's `times`; height 1 in; weight 5 lb).
+ * the stepper starts: the base plus its dice's average, or halfway between the variants' averages, never one variant's
+ * (Francis, 2026-12-30: a pack's rows by gender presume none), rounded to the step; `step` is what − and + move by
+ * (age and lifespan 1, or the formula's `times`; height 1 in; weight 5 lb).
  */
 export interface Usual {
   unit: 'years' | 'in' | 'lb';
@@ -270,8 +284,10 @@ export function usualOf(race: { data: Record<string, unknown> } | null | undefin
   const listed = Array.isArray(raw.variants) ? raw.variants.map(usualPart) : [usualPart(raw)];
   if (listed.length === 0 || listed.some((p) => p === null)) return null;
   const parts = listed as UsualPart[];
-  const step = key === 'age' ? (parts[0]!.times ?? 1) : key === 'weight' ? 5 : 1;
-  const start = Math.max(step, Math.round(averageOf(parts[0]!) / step) * step);
+  const step = UNIT[key] === 'years' ? (parts[0]!.times ?? 1) : key === 'weight' ? 5 : 1;
+  const averages = parts.map(averageOf);
+  const middle = (Math.min(...averages) + Math.max(...averages)) / 2;
+  const start = Math.max(step, Math.round(middle / step) * step);
   return { unit: UNIT[key], parts, start, step };
 }
 
@@ -290,13 +306,13 @@ export const usualWords = (key: PhysicalKey, n: number): string => (key === 'hei
 
 /**
  * What the player typed (or an older character kept as free text), read as a whole number in the key's unit; null when
- * it doesn't read as one. Age: "40", "40 years". Weight: "150", "150 lb". Height, in inches: "67", "67 in", "5 7",
+ * it doesn't read as one. Age and lifespan: "40", "40 years". Weight: "150", "150 lb". Height, in inches: "67", "67 in", "5 7",
  * "5'7", "5′7″", "5 ft 7 in", "5 ft".
  */
 export function readUsual(key: PhysicalKey, typed: string): number | null {
   const t = typed.trim().toLowerCase();
   if (!t) return null;
-  if (key === 'age') {
+  if (UNIT[key] === 'years') {
     const m = /^(\d{1,5})\s*(?:years?|yrs?)?$/.exec(t);
     return m ? Number(m[1]) : null;
   }
@@ -315,9 +331,9 @@ export function readUsual(key: PhysicalKey, typed: string): number | null {
 /**
  * A Body card's dice line (final drafts D, ⚑ 2 of the plan): built from the pack's `usual`, never from its words:
  * "1d6 + 18", "5 ft + 2d6 in", "2d6 × 5 + 120" (the unit beside the stepper, D4); a variant leads with its label ("Tall: …"). A part
- * with a base and no dice says nothing (its label alone in a variant).
+ * with a base and no dice says nothing (its label alone in a variant). One line for each way the pack gives.
  */
-export function usualDiceLine(key: PhysicalKey, usual: Usual): string {
+export function usualDiceLines(key: PhysicalKey, usual: Usual): string[] {
   const one = (p: UsualPart) => {
     const lead = p.label ? `${p.label}: ` : '';
     // The unit is said once, beside the stepper (D4, cs-8): the line names the dice alone.
@@ -326,7 +342,7 @@ export function usualDiceLine(key: PhysicalKey, usual: Usual): string {
     if (p.base === 0) return `${lead}${dice}`;
     return key === 'height' ? `${lead}${feetAndInches(p.base)} + ${dice} in` : `${lead}${dice} + ${p.base}`;
   };
-  return usual.parts.map(one).filter(Boolean).join('; ');
+  return usual.parts.map(one).filter(Boolean);
 }
 
 /** A usual's formula in words, for a kindred whose pack has no words of its own: "15 + 2d10 years", "Tall 5 ft 4 in + 2d6 in". */
@@ -340,7 +356,7 @@ export function usualFormula(key: PhysicalKey, usual: Usual): string {
   return usual.parts.map(one).join('; ');
 }
 
-/** One of age, height and weight on the Details step: the pack's words (the caption) and its usual when it has one. */
+/** One of `PHYSICAL` on the Details step: the pack's words (the caption) and its usual when it has one. */
 export interface PhysicalField {
   key: PhysicalKey;
   label: string;
@@ -349,6 +365,14 @@ export interface PhysicalField {
   /** Where the stepper starts and how it steps (Design, 2026-11-06); absent: the typed field, as before. */
   usual?: Usual;
 }
+
+const DICE = /\d*d\d+/i;
+
+/** Whether the step asks for it: a lifespan without dice ("Immortal") is only a word to read, nothing to fill in (lrs-3). */
+export const asksRoll = (field: Pick<PhysicalField, 'key' | 'dice' | 'usual'>): boolean => field.key !== 'lifespan' || !!field.usual || DICE.test(field.dice);
+
+/** The line under a typed age, height or weight: the dice to roll at the table, or the book's words alone when they hold none (#564). */
+export const typedHint = (field: Pick<PhysicalField, 'dice'>): string => (DICE.test(field.dice) ? `${field.dice} at the table` : field.dice);
 
 export function physicalOf(race: { data: Record<string, unknown> } | null | undefined): PhysicalField[] {
   if (!race) return [];
@@ -480,59 +504,65 @@ export function joinName(parts: readonly string[], join: string): string {
   return parts.map((part, i) => part.slice(i > 0 && part.startsWith('-') ? 1 : 0, i < parts.length - 1 && part.endsWith('-') ? -1 : undefined)).join('');
 }
 
-/** A part's heading as words for "still to roll": "House names" → "house name". */
-const partLeft = (heading: string) => heading.trim().toLowerCase().replace(/names$/, 'name');
+/**
+ * A tap on a cell of a name table: it marks the cell, or takes the mark off when it was marked. In a table with `oneOf`
+ * a pick in one of those columns takes away the pick in the others. One entry per column.
+ */
+export function tapName(table: CreationTable, tapped: readonly (string | undefined)[], column: number, cell: string): (string | undefined)[] {
+  const group = table.oneOf?.includes(column) ? table.oneOf : [];
+  return nameColumns(table).map((_, i) => {
+    if (i === column) return tapped[i] === cell ? undefined : cell;
+    return group.includes(i) ? undefined : tapped[i];
+  });
+}
 
 /**
  * What Use this name writes (R3-1): the parts tapped, in the pack's part order, joined by the table's `join`; the rolls
- * they sit on ("3", "14") and the parts not tapped ("house name"), for the line under the field. Never a dangling
+ * they sit on ("3", "14"), for the line under the field. A part not tapped is not owed. Never a dangling
  * hyphen (Design on #564): a printed half ("Reed-") with its other half unpicked loses its seam's hyphen, "Reed".
  * '' and [] when nothing is tapped.
  */
-export function rolledName(table: CreationTable, tapped: readonly (string | undefined)[]): { name: string; rolled: string[]; left: string[] } {
+export function rolledName(table: CreationTable, tapped: readonly (string | undefined)[]): { name: string; rolled: string[] } {
   const parts = nameColumns(table);
   const rolled = parts.flatMap((part, i) => {
     const cell = tapped[i] ? part.cells.find((c) => c.text === tapped[i]) : undefined;
     return cell ? [rangeOf(table.rows[cell.row]!)] : [];
   });
-  const left = parts.flatMap((p, i) => (tapped[i] ? [] : [partLeft(p.heading)]));
   const joined = nameFrom(parts.map((_, i) => tapped[i]), table.join);
-  return { name: table.join === '' ? joined.replace(/^-+|-+$/g, '') : joined, rolled, left };
+  return { name: table.join === '' ? joined.replace(/^-+|-+$/g, '') : joined, rolled };
 }
 
 /**
  * The line under the Name field once a table filled it (R3-1, mockup creation/final/10): "From Fen names, rolled 3 and
- * 14. Edit the field to change it."; with a part not rolled, "From Fen names, rolled 3, house name still to roll. …".
+ * 14. Edit the field to change it."
  */
-export const nameFromLine = (tableName: string, rolled: readonly string[], left: readonly string[] = []): string =>
-  `From ${tableName}${rolled.length > 0 ? `, rolled ${andList(rolled)}` : ''}${left.length > 0 ? `, ${andList(left)} still to roll` : ''}. Edit the field to change it.`;
+export const nameFromLine = (tableName: string, rolled: readonly string[]): string =>
+  `From ${tableName}${rolled.length > 0 ? `, rolled ${andList(rolled)}` : ''}. Edit the field to change it.`;
 
 /**
- * The sheet's foot line (mockup creation/final/10): what's tapped and what's still to roll, "Picked: Caradoc, house
- * name still to roll."; nothing tapped, "Nothing picked yet."
+ * The sheet's foot line (mockup creation/final/10): what's tapped, "Picked: Caradoc, Reedwhistle."; nothing tapped,
+ * "Nothing picked yet."
  */
 export function pickedNameLine(table: CreationTable, tapped: readonly (string | undefined)[]): string {
-  const parts = nameColumns(table);
-  const picked = parts.flatMap((_, i) => (tapped[i] ? [tapped[i]!] : []));
-  if (picked.length === 0) return 'Nothing picked yet.';
-  const left = parts.flatMap((p, i) => (tapped[i] ? [] : [partLeft(p.heading)]));
-  return `Picked: ${picked.join(', ')}${left.length > 0 ? `, ${andList(left)} still to roll` : ''}.`;
+  const picked = nameColumns(table).flatMap((_, i) => (tapped[i] ? [tapped[i]!] : []));
+  return picked.length === 0 ? 'Nothing picked yet.' : `Picked: ${picked.join(', ')}.`;
 }
 
 /** The key the details are kept under on the character's fields: no campaign field uses it. */
 export const DETAILS_KEY = '_details';
 
-/** The character's details (cs-1): each detail table's row, age, height and weight as typed, the growths picked. */
+/** The character's details (cs-1): each detail table's row, age, lifespan, height and weight as typed, the growths picked. */
 export interface CharacterDetails {
   /** By table id: the row's words. */
   tables: Record<string, string>;
   age?: string;
+  lifespan?: string;
   height?: string;
   weight?: string;
   /** Growths in order (one at Level 1; more at later levels, M7). */
   growth?: string[];
   /**
-   * Age, height or weight left at the kindred's average, never stepped or typed (final drafts D, the average stepper's
+   * Age, lifespan, height or weight left at the kindred's average, never stepped or typed (final drafts D, the average stepper's
    * touched flag): kept, but the review and the sheet don't show it (F-076, FB-2; before, they said "the average, not
    * rolled").
    */
@@ -573,16 +603,17 @@ export function cleanDetails(details: CharacterDetails): CharacterDetails {
 export const detailsEmpty = (details: CharacterDetails) => Object.keys(cleanDetails(details).tables).length === 0 && PHYSICAL.every((p) => !details[p.key]?.trim()) && !(details.growth ?? []).some((g) => g.trim());
 
 /** How many of the step's things are filled in, for its hint: "2 of 7 filled in". */
-export function detailsCount(details: CharacterDetails, tables: KindredTables, physical: readonly { key: PhysicalKey }[]): { filled: number; of: number } {
+export function detailsCount(details: CharacterDetails, tables: KindredTables, physical: readonly Pick<PhysicalField, 'key' | 'dice' | 'usual'>[]): { filled: number; of: number } {
   const clean = cleanDetails(details);
-  const filled = tables.details.filter((t) => clean.tables[t.id]).length + physical.filter((p) => clean[p.key]).length + (tables.growth && (clean.growth ?? []).length > 0 ? 1 : 0);
-  return { filled, of: tables.details.length + physical.length + (tables.growth ? 1 : 0) };
+  const asked = physical.filter(asksRoll);
+  const filled = tables.details.filter((t) => clean.tables[t.id]).length + asked.filter((p) => clean[p.key]).length + (tables.growth && (clean.growth ?? []).length > 0 ? 1 : 0);
+  return { filled, of: tables.details.length + asked.length + (tables.growth ? 1 : 0) };
 }
 
 /**
  * The details as lines for the review and the sheet ("Head: Ears notched from old fights"), in the step's order: the
- * kindred's detail tables, age, height, weight, then the growth. A table the kindred no longer has isn't shown (its
- * words stay saved). An age, height or weight left at the average, never rolled or typed, isn't shown either (F-076,
+ * kindred's detail tables, age, lifespan, height, weight, then the growth. A table the kindred no longer has isn't shown (its
+ * words stay saved). An age, lifespan, height or weight left at the average, never rolled or typed, isn't shown either (F-076,
  * FB-2: "if left blank (not rolled) do not display"); it stays saved. Only the sheet's edit form keeps its row
  * (`keepAveraged`), so the player can type what they rolled.
  */

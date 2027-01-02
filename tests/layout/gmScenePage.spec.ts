@@ -5,18 +5,19 @@
 //   * wide, the card at the left and at the right, one under another, the top row, the map, the marching order and the
 //     bottom row; upright, the map the top row's fourth tile, then the card, the marching order, the bottom row; on a
 //     phone the two rows of tiles, the marching order, the card, the map;
-//   * the tiles' words are whole, never cut; in a dungeon Light takes the weather's place;
+//   * the tiles' words are whole, never cut; in a dungeon Caller and Encounter alone fill the row (#2357);
 //   * one tile glows at a time: Encounter when a check is due, none while the encounter's own card stands;
-//   * Rules (97-G67, #1742) and Move on open their small tiles, one row at a time;
+//   * Rules, the step and Move on are one row of one size (#2357): Rules opens its small tiles (97-G67, #1742), Move on
+//     the ways on at once;
 //   * a split party shows one group; a settlement and downtime keep their parts and their time under the card;
-//   * outside a dungeon, "Hidden here" stands on the card where the pack hides a way, and nowhere else;
+//   * Move on alone names a way that the pack hides, as hidden from players (#2364);
 //   * a day's travel keeps the header's day on one line, however long the place's name (#1063, #1670);
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
 // Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { stepTile } from './gmTiles.ts';
+import { stepTile, travelOn } from './gmTiles.ts';
 
 const DAY = '&placePage=spot&map=added&party=six&caller=1&outdoors=1&daylight=1&scene=messy';
 const DUNGEON = '&placePage=spot&map=added&party=six&caller=1&check=none&dungeon=1&scene=messy';
@@ -81,7 +82,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await openScene(page, DAY);
         await expect(area(page, 'map').locator('.map-tile img')).toBeVisible();
         await expect(words(page, 'top')).toHaveText(['Bartholomew Underhill', 'Freezing fog', 'Encounter']);
-        await expect(words(page, 'bottom')).toHaveText(['Rules', 'Move on']);
+        await expect(words(page, 'bottom')).toHaveText(['Rules', 'Next day', 'Move on']);
         await expect(page.locator('.scene-bar__date')).toContainText('Day 999');
         if (wide) {
           const boxes = await oneUnderAnother(page, ['top', 'map', 'marching', 'bottom']);
@@ -108,33 +109,55 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await clean(page);
       });
 
-      // Purpose (SB6; 97-G2): in a dungeon Light takes the weather's place, and the turn's own parts stand under the card.
+      // Purpose (SB6; 97-G2; #2357; tsr-55, #2454): in a dungeon the top row is Caller and Encounter, the header says the
+      // turn, and no turn tile stands under the card.
       test('a dungeon at turn 148', async ({ page }) => {
         await openScene(page, DUNGEON);
-        await expect(words(page, 'top')).toHaveText(['Bartholomew Underhill', 'Light', 'Encounter']);
+        await expect(words(page, 'top')).toHaveText(['Bartholomew Underhill', 'Encounter']);
         await expect(page.locator('.scene-bar__session')).toHaveText('Session 12, turn 148');
-        const card = (await page.locator('.place-page__card').boundingBox())!;
-        const turn = (await page.getByRole('group', { name: 'The turn' }).boundingBox())!;
-        expect(turn.y).toBeGreaterThanOrEqual(card.y + card.height);
+        await expect(page.locator('.place-page__card')).toBeVisible();
+        await expect(page.getByText(/ft left|ft a turn|Familiar ground/)).toHaveCount(0);
         await shot(page, `dungeon-${width}-${scheme}`);
         await clean(page);
       });
 
-      // Purpose (97-G67, 97-G25): Rules and Move on open their small tiles under the row, one row at a time, and a second
-      // tap hides them. (The three places under Rules, their sheets and pictures: gmRulesTiles.spec.ts.)
-      test('Rules and Move on open their small tiles', async ({ page }) => {
+      // Purpose (97-G67, #2357): Rules opens its small tiles under the row, and a second tap hides them; Move on opens the
+      // ways on at once, with no small tile, and puts Rules' away. (Their sheets and pictures: gmRulesTiles.spec.ts.)
+      test('Rules opens its small tiles, Move on the ways on', async ({ page }) => {
         await openScene(page, DAY);
         const small = area(page, 'bottom').locator('.raised-tiles').nth(1).locator('.raised-tile__word');
         await tile(page, 'Rules').click();
         await expect(small).toHaveText(['Region', 'Adventure']);
+        await shot(page, `rules-open-${width}-${scheme}`);
         await clean(page);
-        await tile(page, 'Move on').click();
-        await expect(small).toHaveText(['Next day', 'Travel']);
-        await expect(tile(page, 'Rules')).toHaveAttribute('aria-expanded', 'false');
-        await shot(page, `move-on-${width}-${scheme}`);
-        await clean(page);
-        await tile(page, 'Move on').click();
+        await tile(page, 'Rules').click();
         await expect(small).toHaveCount(0);
+        await tile(page, 'Rules').click();
+        await tile(page, 'Move on').click();
+        await expect(page.getByRole('dialog', { name: 'Move on', exact: true })).toBeVisible();
+        await expect(small).toHaveCount(0);
+      });
+
+      // Purpose (#2357, F5): the bottom row's three tiles are of one size on one line, and the longest step word stands
+      // whole on one line, smaller rather than broken.
+      test('the bottom row: three of one size, the step word on one line', async ({ page }) => {
+        await openScene(page, `${DAY}&hour=16&hours=4`);
+        await expect(words(page, 'bottom')).toHaveText(['Rules', 'Next 4 hours', 'Move on']);
+        await shot(page, `long-step-${width}-${scheme}`);
+        const row = await area(page, 'bottom').locator('.raised-tile').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as { y: number; width: number }));
+        expect(row).toHaveLength(3);
+        for (const b of row) {
+          expect(Math.abs(b.y - row[0]!.y)).toBeLessThanOrEqual(1);
+          expect(Math.abs(b.width - row[0]!.width)).toBeLessThanOrEqual(1);
+        }
+        const lines = await words(page, 'bottom').evaluateAll((els) =>
+          els.map((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el.firstChild!);
+            return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+          }),
+        );
+        expect(lines).toEqual([1, 1, 1]);
       });
 
       // Purpose (SB2, "Only one tile glows at a time"; SB7): with a check due the Encounter tile glows, and it alone; the
@@ -142,12 +165,11 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       test('a check due: the Encounter tile glows alone', async ({ page }) => {
         await openScene(page, DUNGEON);
         const encounter = tile(page, /^Encounter/);
-        // A turn on from 148, the setting's wandering check comes due; Move on is folded again for the picture.
+        // A turn on from 148, the setting's wandering check comes due.
         // Scrolled down (an upright tablet) the header is folded to its strip, which has a Next turn too: the tile's is last.
         // Folded, the strip says the turn; whole, the header's words do.
         await (await stepTile(page)).last().click();
         await expect(page.locator('.scene-bar__session, .top-row__fold-turn').first()).toContainText('turn 149', { ignoreCase: true });
-        if ((await tile(page, 'Move on').getAttribute('aria-expanded')) === 'true') await tile(page, 'Move on').click();
         await expect(page.locator('.raised-tile--glowing')).toHaveCount(1);
         await expect(encounter).toHaveClass(/raised-tile--glowing/);
         await expect(encounter).toHaveAccessibleName('Encounter: a check is due');
@@ -186,35 +208,31 @@ test.describe("the GM's Scene, its other states (1180 px)", () => {
     await clean(page);
   });
 
-  // Purpose (SB2; scn-5): in a settlement, during an expedition and between them, today's town parts and what moves the
-  // town's time on stand under the card, in its column.
+  // Purpose (#2246): in a settlement, during an expedition and between them, the town's own page stands in place of the
+  // Scene's, its tiles to the right of the card (its own checks: townPageGm.spec.ts).
   for (const when of ['under', 'between'] as const)
     test(`a settlement, ${when === 'under' ? 'during an expedition' : 'in downtime'}`, async ({ page }) => {
-      await openScene(page, `&gmTown=${when}`);
-      const town = page.getByRole('region', { name: 'In town' });
-      await expect(town).toBeVisible();
-      const [card, parts, top] = [(await page.locator('.place-page__card').boundingBox())!, (await town.boundingBox())!, (await areas(page)).top];
-      expect(parts.y).toBeGreaterThanOrEqual(card.y + card.height);
-      expect(parts.x + parts.width).toBeLessThan(top.x);
+      await page.goto(`/layout.html?as=gm&session=running&gmTown=${when}`);
+      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+      await expect(page.locator('.town-page')).toBeVisible();
+      await expect(page.locator('.scene-page')).toHaveCount(0);
+      const [card, shops] = [(await page.locator('.place-page__card').boundingBox())!, (await page.getByRole('button', { name: 'Shops' }).boundingBox())!];
+      expect(shops.x).toBeGreaterThanOrEqual(card.x + card.width);
       await shot(page, `town-${when}-1180`);
       await clean(page);
     });
 
-  // Purpose (#1669, added 22 Dec; 82-3): outside a dungeon the card offers "Hidden here" where the pack hides a way, its
-  // pop-up lists the way, and the eye shows it; at a place that hides nothing there is no button and no gap.
-  test('Hidden here outside a dungeon, only where the pack hides something', async ({ page }) => {
+  // Purpose (#2364): the card says nothing of a way the pack hides. Move on names it, "hidden from players".
+  test('a hidden way is named by Move on alone', async ({ page }) => {
     await openScene(page, '&placePage=spot&map=added&party=six&caller=1&outdoors=1&daylight=1&ways=1');
-    const hidden = page.locator('.place-page__card').getByRole('button', { name: 'Hidden here' });
-    await expect(hidden).toBeVisible();
+    await expect(page.locator('.place-page__card .book-rows')).toBeVisible();
+    await expect(page.locator('.place-page__card')).not.toContainText('The sea cave');
     await shot(page, 'hidden-way-1180');
     await clean(page);
-    await hidden.click();
-    const popUp = page.getByRole('dialog', { name: 'Hidden here' });
-    await expect(popUp).toContainText('A hidden way, to 5. The sea cave');
+    await travelOn(page);
+    const list = page.getByRole('dialog', { name: 'Move on', exact: true });
+    await expect(list.getByRole('button', { name: /5\. The sea cave.*hidden from players/ }).first()).toBeVisible();
     await page.screenshot({ path: 'test-results/layout-screens/gm-scene-hidden-way-open-1180.png' });
-    await openScene(page, DAY);
-    await expect(page.locator('.place-page__card .book-rows')).toBeVisible();
-    await expect(hidden).toHaveCount(0);
   });
 
   // Purpose (SB5): a map the pack names and the campaign has not added is asked for in the map's place.

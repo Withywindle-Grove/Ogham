@@ -1,0 +1,77 @@
+/* The lists of shops and services of a town (#2256; M85 to M87), on the rows of TownMap.css and PlaceRows.css. Tokens only. */
+
+/* The tap of a common one is its whole row, under the arrow too; the GM's eye stands over it. */
+/* One height for every row, with Move on or an arrow. */
+.town-list .place-row {
+  position: relative;
+  min-block-size: calc(var(--tap) + var(--space-4));
+}
+
+.town-list .place-row__tap::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.town-list .place-row__tap ~ .icon {
+  pointer-events: none;
+}
+
+.town-list .place-row__tap ~ .town-eye,
+.town-list .place-row__tap ~ button {
+  position: relative;
+}
+
+.town-list .place-row__icon {
+  color: var(--accent);
+}
+
+/* The small size, as `button-secondary--small`: a list has one in each row. */
+.town-list .place-row .town-list__move {
+  flex: none;
+  inline-size: auto;
+  min-block-size: var(--tap);
+  padding-inline: var(--space-4);
+  font-size: var(--text-16);
+}
+
+/* On a phone who is there stands under the name, so that the name keeps its room. */
+@media (max-width: 599px) {
+  .town-list .place-row {
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+    font-size: var(--text-16);
+  }
+
+  /* The names stand in one line down the list, after a number or an icon. */
+  .town-list .place-row__tap {
+    gap: var(--space-2);
+  }
+
+  /* With the GM's eye beside it, a name still has room for its longest word. */
+  .town-list .place-row .town-list__move {
+    padding-inline: var(--space-3);
+  }
+
+  .town-list .place-row .town-circles {
+    flex: 1 0 100%;
+    order: 1;
+    justify-content: flex-start;
+    max-inline-size: none;
+    padding-inline-start: var(--space-6);
+  }
+}
+
+/* Room for five who are there in one line, beside Move on. */
+@media (min-width: 600px) {
+  .town-list .place-row .town-circles {
+    max-inline-size: calc(5 * var(--tap));
+  }
+}
+
+/* The pop-up keeps one width whatever its names are, also while they are read (M85 to M87), as the place strip's does. */
+@media (min-width: 700px) {
+  .dialog--centred:has(.town-list) {
+    inline-size: min(var(--popup-width-max), 100%);
+  }
+}

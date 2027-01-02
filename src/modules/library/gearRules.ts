@@ -78,7 +78,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /** A GM reference panel as the pack carries it: its key, its data, and the rules set it sits on ('' at the top level). */
-interface Panel {
+export interface Panel {
   key: string;
   data: Record<string, unknown>;
   /** A top-level panel (its own entry), not one in a rules set's `gmReference`. */
@@ -99,7 +99,7 @@ export const inCampaign = ({ optionOff, offLabel }: MarkedEntry): 'on' | 'off' |
  * `provenance` there), so the panel is open and only a mark that is no list closes it (delta review of PR 1053, 3). A list
  * that names `entries` keeps all its words from players, so that panel is closed too (second delta review, nit 4).
  */
-const panelClosed = (panel: Panel) =>
+export const panelClosed = (panel: Panel) =>
   !panelOpenToPlayers(panel.data) &&
   !(panel.top && Array.isArray(panel.data.gmOnly) && !panel.data.gmOnly.includes('entries'));
 
@@ -109,7 +109,7 @@ const panelClosed = (panel: Panel) =>
  * rule is read, marked `off` (#1840). A panel is known by its id, else by its title; by its place only where
  * another before it has the same title.
  */
-function panelsOf(entries: readonly MarkedEntry[], mark: RulesFor): Panel[] {
+export function panelsOf(entries: readonly MarkedEntry[], mark: RulesFor): Panel[] {
   const character = mark === 'character';
   const off = (entry: MarkedEntry) => (character && inCampaign(entry) === 'off' ? { off: true as const } : {});
   const onRules = entries
@@ -125,16 +125,35 @@ function panelsOf(entries: readonly MarkedEntry[], mark: RulesFor): Panel[] {
   return [...onRules, ...top];
 }
 
-const panelEntries = (panel: Panel): Record<string, unknown>[] => (Array.isArray(panel.data.entries) ? panel.data.entries.filter(isRecord) : []);
+export const panelEntries = (panel: Panel): Record<string, unknown>[] => (Array.isArray(panel.data.entries) ? panel.data.entries.filter(isRecord) : []);
 
 /** The words of one entry, or null where nothing in it can be read. */
-function entryOf(key: string, heading: string | null, raw: unknown, source: unknown, table?: unknown): ChapterEntry | null {
+export function entryOf(key: string, heading: string | null, raw: unknown, source: unknown, table?: unknown): ChapterEntry | null {
   const { value } = readRuleText(raw);
   if (value === null || (typeof value === 'string' && value.trim() === '')) return null;
   const tableId = words(table);
   const draws = (blocks: readonly RuleBlock[]): boolean => blocks.some((b) => (b.kind === 'tableRef' ? b.tableId === tableId : b.kind === 'box' && draws(b.blocks)));
   const beside = tableId !== '' && (typeof value === 'string' || !draws(value.blocks));
   return { key, heading, text: value, ...(beside ? { tableId } : {}), source: words(source) };
+}
+
+/** A panel's words, its entries in order; one with nothing to read is left out. */
+const panelWords = (panel: Panel): ChapterEntry[] =>
+  panelEntries(panel).flatMap((e, i) => entryOf(`${panel.key}:${i}`, words(e.heading) || null, e.text, e.source, e.tableId) ?? []);
+
+/**
+ * One pack's panel of this id, as a section (what a link to a rule names, #2373): a rules set's `gmReference` before a
+ * panel of its own, one in force before one an option switches off (`off`). Null when `entries`, the pack's own as the
+ * campaign plays them, hold none with words to read, or only one the campaign does not have.
+ */
+export function panelNamed(entries: readonly MarkedEntry[], id: string): ChapterSection | null {
+  const read = panelsOf(entries, 'character').flatMap((panel): ChapterSection[] => {
+    if ((panel.top ? panel.key : words(panel.data.id)) !== id) return [];
+    const said = panelWords(panel);
+    const title = words(panel.data.title) || words(panel.data.name);
+    return said.length > 0 && title ? [{ key: panel.key, title, chapter: null, gmOnly: panelClosed(panel), ...(panel.off ? { off: true } : {}), entries: said }] : [];
+  });
+  return read.find((s) => !s.off) ?? read[0] ?? null;
 }
 
 /** The actions these pieces of a pack carry, as a section holds them. */
@@ -203,7 +222,7 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
   const panelSection = (panel: Panel) => {
     if (used.has(panel.key) || !partOpen(words(panel.data.part))) return;
     used.add(panel.key);
-    const list = panelEntries(panel).flatMap((e, i) => entryOf(`${panel.key}:${i}`, words(e.heading) || null, e.text, e.source, e.tableId) ?? []);
+    const list = panelWords(panel);
     if (list.length > 0) sections.push({ key: panel.key, title: words(panel.data.title) || words(panel.data.name), chapter: chapterOf(words(panel.data.part)), gmOnly: panelClosed(panel), ...(panel.off ? { off: true } : {}), ...stands(words(panel.data.part), panel.data), entries: list, ...actionsOf(panel.data, ...panelEntries(panel)) });
   };
 
@@ -328,15 +347,16 @@ const FIGURES = ['Cost', 'Value', 'Weight'];
 
 /**
  * The equipment lists (85-G2): `packs` top of the stack first (the campaign's order, as the GM reference takes them),
- * `entries` every item and rules set of theirs in play. A type with no item is left out.
+ * `entries` every item and rules set of theirs in play. A type with no item is left out. `acStyle`: the campaign's
+ * choice of armour class style.
  */
-export function equipmentLists(packs: readonly { packId: string; shortName: string; kind?: PackKind }[], entries: readonly (PackEntry & { packId: string })[]): ListType[] {
+export function equipmentLists(packs: readonly { packId: string; shortName: string; kind?: PackKind }[], entries: readonly (PackEntry & { packId: string })[], acStyle: string | null = null): ListType[] {
   const rulesSets = rulesSetsLowestFirst(packs, entries);
   const packName = new Map(packs.map((p) => [p.packId, p.shortName]));
   const items = entries.filter((e) => e.kind === 'item' && packName.has(e.packId));
   return byItemCategory(items, itemCategoriesOf(packs, entries)).map((type) => {
     const read = type.items.map((entry) => {
-      const fields = itemFields(entry, { rulesSets });
+      const fields = itemFields(entry, { rulesSets, acStyle });
       const hidden = hiddenFields(entry.data);
       const own = ownFigures(entry.data, hidden);
       const apart = new Set([...own, ...ownPowers(entry.data, hidden)].map((l) => l.label));

@@ -115,6 +115,16 @@ describe('expeditions, downtime and the town: the sentences no test read', () =>
     expect(say(event('expedition.start', 'expeditions', 'expedition-2', null, { who_went: [] }))).toBe('You started an expedition.');
   });
 
+  // Purpose: Fast travel is one line, with the place and the time on the road, and no time when there was none (#2255).
+  it('a fast travel, with its time on the road and with none', () => {
+    const start = [
+      event('expedition.fastTravel', 'expeditions', 'expedition-1', null, { who_went: ['actor-wren'] }),
+      event('expedition.fastTravel', 'expedition_places', 'expedition-place-1', null, { name: 'Old mill' }),
+    ];
+    expect(say(...start, event('expedition.fastTravel', 'campaign_clocks', 'clock-1', { seconds: 0 }, { seconds: 86_400 }))).toBe('You started an expedition at Old mill (1 character went), after 1 day on the road.');
+    expect(say(...start)).toBe('You started an expedition at Old mill (1 character went).');
+  });
+
   // Purpose: Start downtime counts more than one character getting abilities back.
   it('downtime started with two characters getting abilities back', () => {
     expect(
@@ -142,6 +152,15 @@ describe('expeditions, downtime and the town: the sentences no test read', () =>
     const method = event('exploration.choose', 'expeditions', 'expedition-1', { mode: 'app:point-to-point' }, { mode: 'mode-unknown' });
     expect(say(method, event('exploration.choose', 'exploration_choices', 'choice-1', null, { place_id: 'place-unknown', way: 'wilderness', over_mark: false }))).toBe('You set the way of exploring a place to Wilderness.');
     expect(say(method)).toBe('You changed the exploration method.');
+  });
+
+  // Purpose (#2432): the GM's mark says outdoors or indoors, also when it changes a row that is there; ended, it says that
+  // the mark is gone, not that the place is indoors.
+  it('a place marked outdoors or indoors by hand, and the mark ended', () => {
+    const mark = (before: Record<string, unknown> | null, after: Record<string, unknown>) => say(event('exploration.outdoors', 'exploration_choices', 'choice-1', before, after));
+    expect(mark(null, { place_id: 'place-unknown', way: null, outdoors: true })).toBe('You marked a place as outdoors.');
+    expect(mark({ outdoors: true }, { place_id: 'place-unknown', outdoors: false })).toBe('You marked a place as indoors.');
+    expect(mark({ outdoors: false }, { place_id: 'place-unknown', outdoors: null })).toBe('You took the mark outdoors or indoors off a place.');
   });
 
   // Purpose: the answer to In a safe place? taken back.

@@ -8,7 +8,7 @@
 //   * a file over the limit is refused in the approved words, nothing is added, and the row stays as it was;
 //   * (B14 review, 2026-11-24) after the GM undoes the pack map's tie, the place isn't tied again on its own and "+ Map"
 //     takes the pack's picture with one tap; a tie that hangs or throws gives way to "+ Map".
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -270,12 +270,13 @@ describe("a place whose pack brought its map's picture (B14, p2p-27)", () => {
   });
 
   // Purpose (FX3-6, fx3-6; frame 77-C1): the GM's map pop-up carries the key of the map's own place, as the page gives
-  // it, number then name.
-  it("the GM's map pop-up lists the key of the map's place", async () => {
-    const keyOf = vi.fn((entryId: string) => (entryId === 'harbour' ? [{ number: '1', name: 'The jetty' }, { number: '2', name: 'The wreck' }] : []));
+  // it, number then name. A row's tap closes the map and says its place (#2387; mbm-1).
+  it("the GM's map pop-up lists the key of the map's place, and a row's tap closes it and says the row's place", async () => {
+    const onKey = vi.fn();
+    const keyOf = vi.fn((entryId: string) => (entryId === 'harbour' ? [{ entryId: 'jetty', number: '1', name: 'The jetty' }, { entryId: 'wreck', number: '2', name: 'The wreck' }] : []));
     render(
       <ToastHost>
-        <PlaceMapPart db={world.db} user={gm} campaignId={campaign} place={place} keyOf={keyOf} />
+        <PlaceMapPart db={world.db} user={gm} campaignId={campaign} place={place} keyOf={keyOf} onKey={onKey} />
       </ToastHost>,
     );
     // The tile takes the tap before its picture has come (#1669): a button marked busy would take none (busyGuard.ts).
@@ -283,6 +284,73 @@ describe("a place whose pack brought its map's picture (B14, p2p-27)", () => {
     const key = screen.getByRole('region', { name: 'Key' });
     expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1 The jetty', '2 The wreck']);
     expect(keyOf).toHaveBeenCalledWith('harbour');
+    await userEvent.click(within(key).getByRole('button', { name: '2 The wreck' }));
+    expect(onKey.mock.calls).toEqual([['wreck']]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Purpose (#2389; mbm-1): a tap on a number of the pack's own map closes it and says the place, as the key's row does. A
+  // number of a place the page can't name is no tap.
+  it('a tap on a number of the map closes it and says its place', async () => {
+    world.tables.library_entries.find((e) => e.id === 'entry-chart')!.data = { ...map, pins: [{ locationId: 'wreck', x: 50, y: 50 }, { locationId: 'gone', x: 10, y: 10 }] };
+    const onKey = vi.fn();
+    render(
+      <ToastHost>
+        <PlaceMapPart db={world.db} user={gm} campaignId={campaign} place={place} onKey={onKey} nameOf={(id) => (id === 'gone' ? null : id)} />
+      </ToastHost>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'A silted harbour: show the map whole' }));
+    await waitFor(() => expect(document.querySelector('img.map-picture__img')).not.toBeNull());
+    const img = document.querySelector<HTMLImageElement>('img.map-picture__img')!;
+    const frame = document.querySelector<HTMLElement>('.map-picture')!;
+    // The picture and its frame are of one size, so a point of the one is a point of the other.
+    for (const [el, width, height] of [[img, 'naturalWidth', 'naturalHeight'], [frame, 'clientWidth', 'clientHeight']] as const) {
+      Object.defineProperty(el, width, { configurable: true, value: 300 });
+      Object.defineProperty(el, height, { configurable: true, value: 200 });
+    }
+    fireEvent(window, new Event('resize'));
+    fireEvent.load(img);
+    const tap = (x: number, y: number) => {
+      fireEvent.pointerDown(frame, { pointerId: 1, clientX: x, clientY: y, button: 0 });
+      fireEvent.pointerUp(frame, { pointerId: 1, clientX: x, clientY: y });
+    };
+    tap(30, 20);
+    expect(onKey).not.toHaveBeenCalled();
+    tap(150, 100);
+    expect(onKey.mock.calls).toEqual([['wreck']]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Purpose (#2389; mbm-1): a tap on a number of the pack's own map closes it and says the place, as the key's row does. A
+  // number of a place the page can't name is no tap.
+  it('a tap on a number of the map closes it and says its place', async () => {
+    world.tables.library_entries.find((e) => e.id === 'entry-chart')!.data = { ...map, pins: [{ locationId: 'wreck', x: 50, y: 50 }, { locationId: 'gone', x: 10, y: 10 }] };
+    const onKey = vi.fn();
+    render(
+      <ToastHost>
+        <PlaceMapPart db={world.db} user={gm} campaignId={campaign} place={place} onKey={onKey} nameOf={(id) => (id === 'gone' ? null : id)} />
+      </ToastHost>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'A silted harbour: show the map whole' }));
+    await waitFor(() => expect(document.querySelector('img.map-picture__img')).not.toBeNull());
+    const img = document.querySelector<HTMLImageElement>('img.map-picture__img')!;
+    const frame = document.querySelector<HTMLElement>('.map-picture')!;
+    // The picture and its frame are of one size, so a point of the one is a point of the other.
+    for (const [el, width, height] of [[img, 'naturalWidth', 'naturalHeight'], [frame, 'clientWidth', 'clientHeight']] as const) {
+      Object.defineProperty(el, width, { configurable: true, value: 300 });
+      Object.defineProperty(el, height, { configurable: true, value: 200 });
+    }
+    fireEvent(window, new Event('resize'));
+    fireEvent.load(img);
+    const tap = (x: number, y: number) => {
+      fireEvent.pointerDown(frame, { pointerId: 1, clientX: x, clientY: y, button: 0 });
+      fireEvent.pointerUp(frame, { pointerId: 1, clientX: x, clientY: y });
+    };
+    tap(30, 20);
+    expect(onKey).not.toHaveBeenCalled();
+    tap(150, 100);
+    expect(onKey.mock.calls).toEqual([['wreck']]);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   // Purpose (#2345): the page learns that the place's map is read once, with the map drawn, so the room the last map

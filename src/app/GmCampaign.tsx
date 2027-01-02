@@ -6,7 +6,7 @@ import { APP_KEY } from './waitingPopUpState.ts';
 import { GmNoticesDoor, GmUrgentDoor, WaitingPopUps } from './WaitingPopUps.tsx';
 import { SheetChangeCard, type WaitingChange } from './SheetChangeCards.tsx';
 import { loadSheetChanges, type SheetChange } from '../modules/characters/sheetChanges.ts';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import {
@@ -38,6 +38,7 @@ import { GmNotesList } from './GmNotes.tsx';
 import { WhosePack } from './packPage/WhosePack.tsx';
 import { Portrait } from './Portrait.tsx';
 import { RemoveCharacter } from './RemoveCharacter.tsx';
+import { RemovePlayer } from './RemovePlayer.tsx';
 import { GiveCharacter } from './GiveCharacter.tsx';
 import { RetireCampaign, RetiredBanner, RetiredRailMark } from './Retired.tsx';
 import { SettingRules } from './SettingRules.tsx';
@@ -62,7 +63,10 @@ import { BookFaces } from '../ui/BookFaces.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
+import { useFieldsFromPacks } from './packFields.ts';
 import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { printedSheetOf } from './printedCharacter.ts';
+import { PrintSheet } from './PrintSheet.tsx';
 import { traitListsOf } from '../modules/characters/traitLists.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { pickedSpellListName, reviewDetails } from './reviewDetails.ts';
@@ -83,6 +87,7 @@ import { ViewBand } from '../ui/ViewBand.tsx';
 import { loadCharacter, type MyCharacter } from '../core/myCharacters.ts';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
 import { characterFigures } from './fromSetting.ts';
+import { kindredGives, runesHeld } from './listLevelGroup.ts';
 import { hasSpells } from './MagicTab.tsx';
 import type { PlayerTab } from './navTabs.ts';
 import { PlayerScreen } from './PlayerScreen.tsx';
@@ -90,16 +95,22 @@ import { PlayerViewContext, type PlayerView, type WaitingTarget } from './player
 import { PartyGroups } from './PartyGroups.tsx';
 import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
+import { useWayToScene } from './arrivalEnd.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
-import { SceneLightProvider } from './sceneLight.tsx';
 import { Exploration } from './Exploration.tsx';
 import { GmScenePageProvider } from './gmScenePageNow.tsx';
-import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
+import { CardHost, SceneWaitingProvider, useWaitingPopUps, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
+import { PlayerPageHeader, type HeaderData } from './playerPage/PlayerPageHeader.tsx';
+import { QuietGuard, TabGuard } from './TabGuard.tsx';
 import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
 import { GmTimers } from './gmTimers.tsx';
 import { GmAddedNotes } from './GmAddedNotes.tsx';
+import { GmStoredCoins } from './GmStoredCoins.tsx';
+import { GmSceneInnNotices } from './InnNotices.tsx';
+import { GmServiceAskNotices } from './GmServiceAskNotices.tsx';
+import { GmShopAskNotices } from './GmShopAskNotices.tsx';
 import { GmSwitchNotes } from './GmSwitchNotes.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
@@ -107,6 +118,7 @@ import { useGmSceneStates } from './gmSceneStates.tsx';
 import { CatchingUpSay, PlayerStateLine } from './player/PlayerStates.tsx';
 import { BookType } from '../ui/creation.tsx';
 import { possessive } from '../core/nameWords.ts';
+import { campaignUnits } from '../modules/expedition/play.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { SwitchedOffLines, useSwitchedOffFlags, type SwitchedOffFlags } from './SwitchedOffFlag.tsx';
 
@@ -172,17 +184,31 @@ export function GmCampaign({
   // "Companies: On / Off" (ruled 2026-10-24): off hides the Companies section (nothing is deleted).
   // The setting: its classes, so a row offers Magic only to a character with a Magic tab (tfg-2, pg32-1).
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
+  const [settingFailed, setSettingFailed] = useState(false);
+  const [settingTries, setSettingTries] = useState(0);
   // Bumped when the GM's flag turns a piece back on (or that is undone): the setting and the flags read again (#329).
   const [flagsVersion, setFlagsVersion] = useState(0);
   const settings = useGmSettings(db, campaign.id, true, flagsVersion)?.value ?? null;
   const withCompanies = settings === null || companiesOn(settings);
   useEffect(() => {
     let current = true;
-    void loadCampaignSetting(db, user.id, campaign.id).then((found) => current && setSetting(found));
+    // A read that fails keeps the last good one.
+    const answer = (found: CampaignSetting | null) => {
+      if (!current) return;
+      setSettingFailed(found === null);
+      if (found) setSetting(found);
+    };
+    void loadCampaignSetting(db, user.id, campaign.id).then(answer, () => answer(null));
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, logVersion, flagsVersion]);
+  }, [db, user.id, campaign.id, logVersion, flagsVersion, settingTries]);
+  const settingUnread = settingFailed
+    ? () => {
+        setSettingFailed(false);
+        setSettingTries((n) => n + 1);
+      }
+    : null;
   const [inviting, setInviting] = useState(startInviting);
   // The link shown in the open invite panel: its own row waits until the panel goes (#2378).
   const [shownInvite, setShownInvite] = useState<string | null>(null);
@@ -217,6 +243,8 @@ export function GmCampaign({
   // The Scene's header (scene-build SB2, #1670): the top row leaves its places while Scene is open, and SceneTime fills them.
   const sceneHeader = useSceneHeaderHost();
   const scene = section === 'scene' ? sceneHeader : undefined;
+  // What the top row says while the Scene is broken (#2694): the Scene fills it otherwise.
+  const faultHeader: HeaderData = { db, campaignId: campaign.id, header: sceneHeader, stored: undefined, setting, units: campaignUnits(settings, setting?.rulesSets ?? []), settings, inMore: null };
   // Players → Party stash, opened like a character's pack.
   const [stashOpen, setStashOpen] = useState(false);
   // Bumped when setting rules add character fields, so the list below shows them.
@@ -233,8 +261,13 @@ export function GmCampaign({
   const [waitingAt, setWaitingAt] = useState<{ at: WaitingTarget; n: number } | null>(null);
   // Edit in a row's ⋯ (pg32-1): the same Edit screen the player's Edit opens (⚑ 44, the driver's call).
   const [editFor, setEditFor] = useState<string | null>(null);
-  // Give to a player… or Remove… chosen in a row's ⋯ (pg32-1): their own sheet and panel, as before.
+  // Give to a player or Remove character chosen in a row's ⋯ (pg32-1): their own sheet and panel, as before.
   const [rowAct, setRowAct] = useState<{ id: string; act: 'give' | 'remove' } | null>(null);
+  // Remove player in a row's ⋯ (#2453): its pop-up, over the page.
+  const [removing, setRemoving] = useState<Player | null>(null);
+  // Print in the ⋯ of a character's row (#1980; Francis, 30 Dec): only where the campaign has a sheet to print on.
+  const [printing, setPrinting] = useState<{ character: PlayerCharacter | GmCharacter; player: string | null } | null>(null);
+  const prints = useMemo(() => setting !== null && printedSheetOf(setting) !== null, [setting]);
   // Who has a spell prepared: with the class's casting, what gives a Magic tab (tfg-2).
   const [prepared, setPrepared] = useState<ReadonlySet<string>>(new Set());
   // A screen over Players (a sheet, a view, the stash) closes an open "Invite a player", as leaving Players does: the
@@ -277,6 +310,11 @@ export function GmCampaign({
   // (the Conductor's ruling, 2026-11-13: Approve never skips a check).
   const [fieldsLoaded, setFieldsLoaded] = useState(false);
   const reload = () => setVersion((v) => v + 1);
+  // The fields a new or updated pack brings, taken with no step for the GM (#2572).
+  useFieldsFromPacks(db, user, campaign, { setting, fields: fieldsLoaded ? fieldDefs : null, settings }, () => {
+    reload();
+    setFieldsVersion((v) => v + 1);
+  });
   // The GM's flag (#329; sp-15, 56-4): the switched-off pieces the characters use, read with a supplement attached.
   const flags = useSwitchedOffFlags(db, campaign.id, setting, version + flagsVersion);
   const flagged = () => setFlagsVersion((n) => n + 1);
@@ -304,8 +342,12 @@ export function GmCampaign({
   // of it (the players, the waiting counts, the sheet changes) is in; while one loads or after one failed, "nothing
   // waits" is unknown and Notices's pop-up says "Still reading what waits." (review of PR 1262 and its automatic review).
   const playersCount = { total: waitingTotal(gmWaiting), read: Array.isArray(players) && waitingList.read && changesRead, asks: waitingList.asks };
-  const archived = Array.isArray(players)
-    ? players.flatMap((player) => player.characters.filter((c) => c.archived).map((character) => ({ player, character })))
+  // The GM's own too: a removed player's archived characters are the GM's (#2453), and can be restored only here.
+  const archived: { whose: string; character: PlayerCharacter | GmCharacter }[] = Array.isArray(players)
+    ? [
+        ...players.flatMap((player) => player.characters.filter((c) => c.archived).map((character) => ({ whose: player.name, character }))),
+        ...gmCharacters.filter((c) => c.archived).map((character) => ({ whose: 'Yours', character })),
+      ]
     : [];
   const done = (message: string | null) => {
     if (message) setReviewed(message);
@@ -313,16 +355,38 @@ export function GmCampaign({
   };
 
   /** Whether a character has a Magic tab (tfg-2), as its Player screen decides it (`hasSpells`). */
-  const hasMagicTab = (character: PlayerCharacter | GmCharacter) =>
-    !!setting && (prepared.has(character.id) || hasSpells(characterFigures(setting, character, fieldsInPlay(fieldDefs, fieldsOffFor(setting, character))), null, character.level, settledChoices(setting)));
+  const hasMagicTab = (character: PlayerCharacter | GmCharacter) => {
+    if (!setting) return false;
+    if (prepared.has(character.id)) return true;
+    const figures = characterFigures(setting, character, fieldsInPlay(fieldDefs, fieldsOffFor(setting, character)));
+    return hasSpells(figures, null, character.level, settledChoices(setting), runesHeld(setting, figures, character), kindredGives(setting, figures, character));
+  };
+
+  /** "Remove player" in the ⋯ of each of a player's rows (#2453); not in a retired campaign. */
+  const removeItem = (player: Player | null) =>
+    player && !retired ? (
+      <MenuItem icon="exit-door" onClick={() => setRemoving(player)}>
+        Remove player
+      </MenuItem>
+    ) : null;
+  /** The ⋯ of a row with nothing else in it: no character yet, or one that is sent back. */
+  const playerMenu = (player: Player | null, name: string) =>
+    removeItem(player) && (
+      <span className="gm__last-door">
+        <MoreMenu label={`More for ${name}`}>
+          <MenuItems>{removeItem(player)}</MenuItems>
+        </MoreMenu>
+      </span>
+    );
 
   /**
    * One character's row on the Players page: a player's ("Sam, joined 12 Oct") or the GM's own ("Yours"). An approved
    * one (page 32, M3a, M3b; pg32-1): View sheet, Pack, Magic (only with a Magic tab) and Scene, each opening the GM's
-   * view as the player on that tab, then ⋯ with Edit, Give to a player… and Remove…, ⋯ beside the last door. One with
-   * no Player tab yet keeps today's row: View sheet opens the full sheet (d5-22), and Remove… (⚑ 43, not answered).
+   * view as the player on that tab, then ⋯ with Edit, Print (#1980), Give to a player, Remove character and, on a player's, Remove player
+   * (#2453), ⋯ beside the last door. One with no Player tab yet keeps today's row: View sheet opens the full sheet (d5-22),
+   * and Remove… (⚑ 43, not answered), then ⋯ with Remove player.
    */
-  const characterRow = (character: PlayerCharacter | GmCharacter, meta: string, everyone: readonly Player[]) => {
+  const characterRow = (character: PlayerCharacter | GmCharacter, meta: string, everyone: readonly Player[], player: Player | null = null) => {
     const open = character.approval === 'approved' && !character.archived;
     const acting = open && rowAct?.id === character.id ? rowAct.act : null;
     const door = (tab: ViewTab, words: string, label: string) => (
@@ -362,12 +426,18 @@ export function GmCampaign({
                   <MenuItem icon="quill-ink" onClick={() => setEditFor(character.id)}>
                     Edit
                   </MenuItem>
+                  {prints && (
+                    <MenuItem icon="print" onClick={() => setPrinting({ character, player: player?.name ?? null })}>
+                      Print
+                    </MenuItem>
+                  )}
                   <MenuItem icon="open-palm" onClick={() => setRowAct({ id: character.id, act: 'give' })}>
                     Give to a player
                   </MenuItem>
                   <MenuItem icon="cancel" onClick={() => setRowAct({ id: character.id, act: 'remove' })}>
-                    Remove
+                    Remove character
                   </MenuItem>
+                  {removeItem(player)}
                 </MenuItems>
               </MoreMenu>
             </span>
@@ -378,6 +448,7 @@ export function GmCampaign({
               View sheet
             </button>
             {character.approval !== 'pending' && <RemoveCharacter db={db} user={user} character={character} campaignName={campaign.name} onDone={done} />}
+            {playerMenu(player, character.name)}
           </span>
         )}
         {/* The GM's flag (#329; 56-4): "Uses Ash-kin, off in this campaign", its own row under a dotted rule. */}
@@ -487,22 +558,29 @@ export function GmCampaign({
   const onScene = section === 'scene' && !stashOpen && !sheetFor && !editFor;
   // Page 71's pill and Error line on the GM's Scene, from his Scene's slice (ST3a, #1200), as on a player's.
   const sceneStates = useGmSceneStates(db, onScene && !viewing ? user.id : null, campaign.id);
+  const toScene = () => {
+    setStashOpen(false);
+    setSheetFor(null);
+    setEditFor(null);
+    setViewing(null);
+    setSection('scene');
+  };
+  // End expedition on the arrival in a town, from any tab (#2252): the end is the Scene's.
+  useWayToScene(toScene);
   // Outside the provider of what waits, as it always was: its cards stand where it draws them.
   const compactStrip = onScene ? null : (
+    // A broken Scene leaves this strip out, and never takes the other sections with it (#2694); each section tries it.
+    <QuietGuard key={section}>
     <WithoutWaiting>
     <SceneTime
       db={db}
       user={user}
       campaign={campaign}
       compact
-      onOpenScene={() => {
-        setStashOpen(false);
-        setSheetFor(null);
-        setEditFor(null);
-        setSection('scene');
-      }}
+      onOpenScene={toScene}
     />
     </WithoutWaiting>
+    </QuietGuard>
   );
 
   if (stashOpen) {
@@ -621,8 +699,11 @@ export function GmCampaign({
   // urgent "!" and Messages at the right (92-1). The drawer's Log and Reference are the Menu bar's own (MenuBarStart).
   // Page 71's pill on the GM's Scene (ST3a, #1200), on either top row.
   const pill = section === 'scene' ? sceneStates.pill : undefined;
+  // The sections in the standard look: the top row and the phone's tab bar take their typeface too (#2461, #2509).
+  const newLook = section === 'players' || section === 'rules';
   const top = bar ? (
     <TopRow
+      newLook={newLook}
       onBack={onBack}
       drawer={heading.name}
       menuBar={{
@@ -641,6 +722,7 @@ export function GmCampaign({
   ) : (
     // A phone and a phone on its side (#1336; 92-P5, 92-P5s): ≡, Notices, the name, the "!" and ✉; Reference in the drawer.
     <TopRow
+      newLook={newLook}
       back="Your campaigns"
       backShort="Campaigns"
       onBack={onBack}
@@ -690,10 +772,18 @@ export function GmCampaign({
       <GmTimers db={db} user={user} campaignId={campaign.id} active={onScene && !viewing}>
       {/* What a player added, whatever group the Scene shows (#1843). */}
       <GmAddedNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} setting={setting} />
+      {/* A player who takes out stored coins while a fee is due (#2268). */}
+      <GmStoredCoins db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} rulesSets={setting?.rulesSets ?? null} />
       {/* A player who asks to play another character, whatever group the Scene shows (#1847). */}
       <GmSwitchNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} />
+      {/* What a player asks at a town's shop, whatever group the Scene shows (#2261 to #2263). */}
+      <GmShopAskNotices db={db} user={user} campaign={campaign} active={onScene && !viewing} setting={setting} unread={settingUnread} />
+      {/* What a player asks at a town's services (#2680). */}
+      <GmServiceAskNotices db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} setting={setting} unread={settingUnread} />
+      {/* A room at an inn or a day of living that waits, whatever group the Scene shows (#2271, #2272, #2275). */}
+      <GmSceneInnNotices db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} setting={setting} />
       <BelowTopRowProvider below={compactStrip}>
-    <section className={`gm${bar ? ' gm--bar' : ''}${section === 'players' ? ' book-faces' : ''}`}>
+    <section className={`gm${bar ? ' gm--bar' : ''}${newLook ? ' book-faces' : ''}`}>
       {top}
       {renaming && (
         <EditCampaignDialog
@@ -730,6 +820,8 @@ export function GmCampaign({
         </div>
       )}
       <div className="gm__main">
+        {/* A fault in a section stays in it (#2694); leaving it lets the fault go. */}
+        <TabGuard key={section} header={section === 'scene' ? <PlayerPageHeader data={faultHeader} /> : undefined}>
         {section === 'scene' ? (
           <>
             {/* The pill's sentence on a phone, the page's first line (pst-12); the Error line over the last content (pst-4). */}
@@ -746,7 +838,6 @@ export function GmCampaign({
             <ScenePopUpScope.Provider value>
             <SceneCardProvider>
               <SceneMoveProvider>
-                <SceneLightProvider>
                 <GmScenePageProvider>
                 <PartyGroups
                   db={db}
@@ -770,7 +861,6 @@ export function GmCampaign({
                 />
                 <Exploration db={db} user={user} campaignId={campaign.id} />
                 </GmScenePageProvider>
-                </SceneLightProvider>
               </SceneMoveProvider>
             </SceneCardProvider>
             </ScenePopUpScope.Provider>
@@ -790,7 +880,6 @@ export function GmCampaign({
               foot={!retired && onRetiredChange && <RetireCampaign db={db} user={user} campaign={campaign} onRetired={onRetiredChange} />}
             />
             <SettingRules
-              heading={<h2 className="gm__section-title">Setting rules</h2>}
               db={db}
               user={user}
               campaign={campaign}
@@ -853,7 +942,7 @@ export function GmCampaign({
             {/* What lit the Players tab leads it (plan m5b-sheet-revised PR 2, step 10): Waiting for you above, then
                 Waiting for approval, before the invites not used yet. */}
             {(waiting.length > 0 || waitingChanges.length > 0) && (
-              <>
+              <WhileCardsHere>
                 <SectionHeading level={3} id="gm-waiting-approval">
                   Waiting for approval
                 </SectionHeading>
@@ -866,7 +955,7 @@ export function GmCampaign({
                   <CardHost key={character.id} id={`character:${character.id}`} />
                 ))}
                 </div>
-              </>
+              </WhileCardsHere>
             )}
 
             {openInvites.length > 0 && (
@@ -884,7 +973,7 @@ export function GmCampaign({
                     </button>
                   </>
                 )}
-                {(players.length > 0 || gmCharacters.length > 0) && (
+                {(players.length > 0 || gmCharacters.some((c) => !c.archived)) && (
                   <ul className="gm__list tile-surface">
                     {/* One line per character, naming its player; no player column (ruled 2026-10-26). A player
                         without a character still gets a line, so the GM sees who has joined. */}
@@ -894,17 +983,20 @@ export function GmCampaign({
                       const joined = `${player.name}, joined ${shortDate(player.joinedAt)}`;
                       if (shown.length === 0)
                         return (
-                          <li key={player.userId} className="gm__row">
+                          <li key={player.userId} className="gm__row gm__character-row">
                             <span className="gm__row-main">
-                              <span className="gm__row-name">No character yet</span>
+                              <span>
+                                <span className="gm__row-name">No character yet</span>
+                              </span>
                               <span className="gm__meta">{joined}</span>
                             </span>
+                            {!retired && <span className="gm__character-actions">{playerMenu(player, player.name)}</span>}
                           </li>
                         );
-                      return shown.map((character) => characterRow(character, joined, players));
+                      return shown.map((character) => characterRow(character, joined, players, player));
                     })}
                     {/* The GM's own characters, after the players' rows (the lead's ruling on #768): "Yours". */}
-                    {gmCharacters.filter((c) => c.approval !== 'pending').map((character) => characterRow(character, 'Yours', players))}
+                    {gmCharacters.filter((c) => !c.archived && c.approval !== 'pending').map((character) => characterRow(character, 'Yours', players))}
                   </ul>
                 )}
               </>
@@ -914,12 +1006,12 @@ export function GmCampaign({
               <>
                 <SectionHeading level={3}>Archived characters</SectionHeading>
                 <ul className="gm__list tile-surface">
-                  {archived.map(({ player, character }) => (
+                  {archived.map(({ whose, character }) => (
                     <li key={character.id} className="gm__row gm-players__line">
                       <span className="gm__row-main">
                         <span className="gm__row-name">{character.name}</span>
                         <span className="gm__meta">
-                          {player.name}, level {character.level}
+                          {whose}, level {character.level}
                         </span>
                       </span>
                       <span className="gm__actions gm-players__uneven">
@@ -930,6 +1022,20 @@ export function GmCampaign({
                   ))}
                 </ul>
               </>
+            )}
+            {removing && (
+              <RemovePlayer
+                db={db}
+                user={user}
+                campaignId={campaign.id}
+                player={removing}
+                linkOpen={!Array.isArray(invites) || invites.length > 0}
+                onChanged={reload}
+                onClose={() => setRemoving(null)}
+              />
+            )}
+            {printing && (
+              <PrintSheet db={db} userId={user.id} character={printing.character} {...(printing.player ? { shownTo: printing.player } : {})} onClose={() => setPrinting(null)} />
             )}
             {withCompanies && (
               <div id="gm-companies">
@@ -944,6 +1050,7 @@ export function GmCampaign({
           </div>
           </BookFaces>
         )}
+        </TabGuard>
       </div>
     </section>
           </BelowTopRowProvider>
@@ -982,6 +1089,15 @@ function AppUpdateWaiting() {
       ]
     : [];
   return <>{useWaitingSource(APP_KEY, items, { inPlace: false })}</>;
+}
+
+/** Waiting for approval, heading and cards: hidden while the open Notices holds the cards, so no heading stands alone (#2484). */
+function WhileCardsHere({ children }: { children: ReactNode }) {
+  return (
+    <div className="gm-players__waiting" hidden={useWaitingPopUps()?.popup === 'notices'}>
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -1184,7 +1300,7 @@ function RestoreButton({
 }: {
   db: Db;
   user: CurrentUser;
-  character: PlayerCharacter;
+  character: PlayerCharacter | GmCharacter;
   onDone: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -1195,7 +1311,7 @@ function RestoreButton({
     setBusy(true);
     const result = await runCommand(registry, db, user, restoreCharacter, { character });
     setBusy(false);
-    if (result.ok) onDone(`${character.name} is back in the campaign (not active; their player can make them active).`);
+    if (result.ok) onDone(`${character.name} is back in the campaign${character.ownerType === 'gm' ? '' : ' (not active; their player can make them active)'}.`);
     else failed(result.message, button);
   }
 
@@ -1515,7 +1631,7 @@ function ApprovalRow({
             <Icon name="delete" size={20} />
             Delete
           </button>
-          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setAskingLevel(character.level)}>
+          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setAskingLevel(character.level < 20 ? character.level + 1 : character.level - 1)}>
             <Icon name="edit" size={20} />
             Ask for a different level
           </button>

@@ -9,7 +9,7 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
 import { setCharges } from '../../src/modules/inventory/charges.ts';
-import { addItem, declineItem, emptyContainer, giveAway, removeItem, type CarrierRef, type ItemCopy } from '../../src/modules/inventory/inventory.ts';
+import { addItem, declineItem, emptyContainer, giveAway, removeItem, takeBackItem, type CarrierRef, type ItemCopy } from '../../src/modules/inventory/inventory.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -63,6 +63,16 @@ describe('undoing a drop', () => {
       expect(await line(ropes.id)).toEqual([]);
       expect(await undo(world.playerA, await eventFor(world.playerA, 'inventory.remove', ropes.id), world.playerA)).toMatchObject({ ok: true });
       expect(await line(ropes.id)).toEqual([{ id: ropes.id, qty: 2, container_line_id: null, name: 'Marsh rope' }]);
+    }
+  });
+
+  // Purpose: what a player took back (#2690) comes back from the log as a drop does, whole or in part.
+  it('what was taken back from Add item comes back', async () => {
+    const ropes = await add(world.gm, rope, 2);
+    for (const [qty, left] of [[1, 1], [2, 0]] as const) {
+      expect(await as(world.playerA, takeBackItem, { line: ropes, qty, of: 2 })).toMatchObject({ ok: true, value: left });
+      expect(await undo(world.playerA, await eventFor(world.playerA, 'inventory.takeBack', ropes.id), world.playerA)).toMatchObject({ ok: true });
+      expect((await line(ropes.id))[0]).toMatchObject({ qty: 2 });
     }
   });
 

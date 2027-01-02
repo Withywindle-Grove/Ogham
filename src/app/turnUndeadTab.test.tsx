@@ -39,10 +39,12 @@ afterEach(() => {
 });
 
 const SEND = 'Send back the restless';
+const BANDS_TEXT = { blocks: [{ p: 'Hold up the lantern.' }, { lead: 'The roll:', text: 'Roll 3d8.' }, { list: ['8 or lower: Nothing.', '9–24: They go home: all of them.'] }, { lead: 'How often:', text: 'Once in a turn.' }] };
 
 /**
  * Brother Aldo, a level 3 Lantern Warden who sends back the restless (two uses a day, `uses` null: no limit); `spells`
- * false: the class casts nothing; `fromLevel`: the level the turning starts; `pins` already stored; `spent` uses spent.
+ * false: the class casts nothing; `fromLevel`: the level the turning starts; `pins` already stored; `spent` uses spent;
+ * `bands`: the turning's table gives what 3d8 does, with no numbers by Hit Dice, and its text says so in a list.
  */
 async function aldo({
   spells = true,
@@ -52,6 +54,7 @@ async function aldo({
   spent = 0,
   tab = 'Magic',
   tableOpen = true,
+  bands = false,
 } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   me = world.addPerson('sam@lantern.example', 'Sam');
@@ -69,7 +72,7 @@ async function aldo({
     abilities: [
       {
         name: SEND,
-        note: { blocks: [{ p: 'Hold up the lantern and roll.' }, { lead: 'Barrow kings', text: 'No warden can turn them.' }] },
+        note: bands ? BANDS_TEXT : { blocks: [{ p: 'Hold up the lantern and roll.' }, { lead: 'Barrow kings', text: 'No warden can turn them.' }] },
         source: 'p. 19',
         fromLevel,
         ...(uses ? { uses } : {}),
@@ -83,13 +86,17 @@ async function aldo({
   // players'" is ruled, not built): RC-9's ⚑ 1.
   entry('table', 'fen-sending', 'Sending back the restless', {
     ...(tableOpen ? { gmOnly: false } : {}),
-    kind: 'matrix',
-    description: 'Roll d20 and reach the number for the restless one’s Hit Dice.',
-    columns: ['1 HD', '2 HD', '3 HD', '4 HD', '5 HD'],
-    rows: [
-      { level: '1-2', results: ['7', '10', '13', '16', '—'] },
-      { level: '3+', results: ['S', '5', '9', '13', '—'] },
-    ],
+    ...(bands
+      ? { die: '3d8', rows: [{ min: 3, max: 8, result: 'Nothing' }, { min: 9, max: 24, result: 'Sent back' }] }
+      : {
+          kind: 'matrix',
+          description: 'Roll d20 and reach the number for the restless one’s Hit Dice.',
+          columns: ['1 HD', '2 HD', '3 HD', '4 HD', '5 HD'],
+          rows: [
+            { level: '1-2', results: ['7', '10', '13', '16', '—'] },
+            { level: '3+', results: ['S', '5', '9', '13', '—'] },
+          ],
+        }),
   });
   entry('hook', 'fill-level', 'fill-level', { kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['hitDice', 'attack', 'saves', 'spellSlots'] });
   entry('spell', 'mend-wounds', 'Mend wounds', { range: 'Touch' });
@@ -237,11 +244,24 @@ describe('Turn the undead on the Magic tab, from Divinity (MGT11)', () => {
     }
     expect((await undoInLog()).ok).toBe(true);
   });
+
+  // Purpose: a turning allowed once a turn (`per: "turn"`) is never refused: the app does not see a round or a turn pass
+  // for one ability, and a rule may allow a second roll in the next round. One already spent does not refuse it either,
+  // and each Turn writes its own line in the Log.
+  it('a turning once a turn is never refused, one already spent or not', async () => {
+    const user = await aldo({ uses: { count: 1, per: 'turn' }, spent: 1 });
+    for (const n of [1, 2]) {
+      await user.click(divinity());
+      await user.click(await turnIn());
+      await waitFor(() => expect(turnings()).toHaveLength(n));
+      expect(screen.queryByText("Can't turn now")).toBeNull();
+    }
+  });
 });
 
 describe('Turn the undead pinned to the Player tab (RC-9; 84-I1; PLT3)', () => {
-  // Purpose: the pinned row shows the targets, and its name and its Turn open the same pop-up, whose count is in
-  // words on the Player tab (question 6 of the spec); Turn there spends one use, with no roll and no toast.
+  // Purpose: the pinned row shows the targets, and its name and its Turn open the same pop-up, whose count is
+  // marks beside the name, as on the Magic tab (#2689); Turn there spends one use, with no roll and no toast.
   it('shows its targets, and its name and Turn open the same pop-up', async () => {
     const user = await aldo({ pins: [{ kind: 'trait', key: SEND }], tab: 'Player' });
     const block = within(await screen.findByRole('list', { name: 'Pinned abilities' }));
@@ -250,13 +270,63 @@ describe('Turn the undead pinned to the Player tab (RC-9; 84-I1; PLT3)', () => {
     expect(kindsIn(await popUp())).toHaveLength(5);
     await user.click(within(await popUp()).getByRole('button', { name: 'Close' }));
     await user.click(block.getByRole('button', { name: `Turn ${SEND}` }));
-    expect(within(await popUp()).getByText('2 of 2 left today')).toBeTruthy();
+    const again = await popUp();
+    expect(again.getAttribute('aria-label')).toBe(`${SEND}, 2 of 2 left today`);
+    expect(again.querySelectorAll('.dialog__title .embers__ember')).toHaveLength(2);
+    expect(within(again).queryByText('2 of 2 left today')).toBeNull();
     const random = noRandom();
     await user.click(await turnIn());
     await waitFor(() => expect(spentNow()).toEqual({ [SEND]: 1 }));
     expect(random).not.toHaveBeenCalled();
     expect(turnings()).toHaveLength(1);
     noToast();
+  });
+
+  // Purpose: a turning with no numbers by Hit Dice shows its die and its limit on the row, never its whole text or a mark
+  // (#2536); a tap opens the whole text with the limit in words, and the die on the same line, with no box.
+  it('with no numbers, the row has the die and the limit, and the whole text is behind the tap', async () => {
+    const user = await aldo({ bands: true, uses: { count: 1, per: 'turn' }, pins: [{ kind: 'trait', key: SEND }], tab: 'Player' });
+    const list = await screen.findByRole('list', { name: 'Pinned abilities' });
+    const line = list.querySelector('.hand-row__line')!;
+    expect(line.textContent).toBe('3d8, once a turn');
+    expect(line.querySelector('.die-glyph--d8')).not.toBeNull();
+    expect(list.querySelector('.embers')).toBeNull();
+    expect(list.textContent).not.toContain('Hold up the lantern.');
+    await user.click(within(list).getByText(SEND));
+    const dialog = await popUp();
+    expect(dialog.querySelector('.thing-popup__left')!.textContent).toBe('Once a turn');
+    expect(dialog.querySelector('.thing-popup__now .turn-die')!.textContent).toBe('3d8');
+    expect(dialog.querySelector('.turn-roll')).toBeNull();
+    for (const words of ['Hold up the lantern.', 'The roll: Roll 3d8.', '8 or lower: Nothing.', '9–24: They go home: all of them.', 'How often: Once in a turn.']) expect(dialog.textContent).toContain(words);
+  });
+
+  // Purpose: a use that comes back each day keeps its mark, and the row says when it comes back.
+  it('with no numbers and a use a day, the row says when it comes back and keeps its mark', async () => {
+    await aldo({ bands: true, uses: { count: 1, per: 'day' }, pins: [{ kind: 'trait', key: SEND }], tab: 'Player' });
+    const list = await screen.findByRole('list', { name: 'Pinned abilities' });
+    expect(list.querySelector('.hand-row__line')!.textContent).toBe('3d8, back each day');
+    expect(list.querySelector('.embers')).not.toBeNull();
+  });
+
+  // Purpose: with no die to show (the GM keeps the table to themselves), the row says when the use comes back, and no more.
+  it('with no die, the row says only when the use comes back', async () => {
+    await aldo({ tableOpen: false, uses: { count: 1, per: 'day' }, pins: [{ kind: 'trait', key: SEND }], tab: 'Player' });
+    const list = await screen.findByRole('list', { name: 'Pinned abilities' });
+    expect(list.querySelector('.hand-row__line')!.textContent).toBe('Back each day');
+  });
+
+  // Purpose: a use that comes back after a rest says so under the pop-up's name, not "today", and its marks are beside the
+  // name as on the Magic tab (#2689); a turning by Hit Dice allowed once a turn says that over its numbers, with no mark.
+  it.each([
+    ['rest', 'Back each rest', 2],
+    ['turn', 'Twice a turn', 0],
+  ])('by Hit Dice with two uses each %s: "%s"', async (per, words, marks) => {
+    const user = await aldo({ uses: { count: 2, per }, pins: [{ kind: 'trait', key: SEND }], tab: 'Player' });
+    await user.click(within(await screen.findByRole('list', { name: 'Pinned abilities' })).getByText(SEND));
+    const sheet = await popUp();
+    expect(sheet.querySelector('.thing-popup__left')!.textContent!.trim()).toBe(words);
+    expect(sheet.querySelectorAll('.dialog__title .embers__ember')).toHaveLength(marks);
+    expect(sheet.querySelectorAll('.embers__ember')).toHaveLength(marks);
   });
 
   it('is not on the Player tab while unpinned', async () => {

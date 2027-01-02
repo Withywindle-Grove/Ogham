@@ -13,12 +13,14 @@
 //   &pinned=1    what stands at the right, pinned (#1837; 99-P4): two skills, an ability, a detail and a section of the
 //                rules on characters; and an ability with uses and a section kept for the GM, which never show there;
 //   &pinned=long the same, with long names and long words. Best with &p1=skills, which has the skills.
-//   &load=slots  the campaign counts load in slots, with two levels; `bands`, in two bands, worn and stowed; `over`, slots,
+//   &pinned=details a skill, then six details, some long, and a section of the rules. For &p1=details.
+//   &pinned=checks four skills, each checked in its own way (#2532). For &p1=skillbook.
+//   &load=slots the campaign counts load in slots, with two levels; `bands`, in two bands, worn and stowed; `over`, slots,
 //                with more carried than fits.
 import type { Pin } from '../modules/characters/playState.ts';
 import type { FakeWorld } from './fakeDb.ts';
 
-const PINNED_FLAGS = ['1', 'long'] as const;
+const PINNED_FLAGS = ['1', 'long', 'checks', 'details'] as const;
 export type PinnedFlag = (typeof PINNED_FLAGS)[number];
 export const isPinnedFlag = (flag: string | null): flag is PinnedFlag => PINNED_FLAGS.some((f) => f === flag);
 
@@ -38,7 +40,11 @@ export function addPinned(world: FakeWorld, { actor, flag }: { actor: string; fl
   const pins: Pin[] =
     flag === '1'
       ? [{ kind: 'skill', key: 'climb' }, { kind: 'trait', key: 'Steady flame' }, { kind: 'skill', key: 'hark' }, { kind: 'trait', key: 'Oath of light' }, rule('drowned'), { kind: 'detail', key: 'languages' }, rule('winters')]
-      : [{ kind: 'skill', key: 'eel-runs' }, { kind: 'skill', key: 'fen-way' }, { kind: 'detail', key: 'backstory' }, rule('long-winter'), { kind: 'detail', key: 'motto' }];
+      : flag === 'checks'
+        ? ['hark', 'climb', 'sound', 'forage'].map((key) => ({ kind: 'skill', key }))
+        : flag === 'details'
+          ? [{ kind: 'skill', key: 'climb' }, ...['race', 'class', 'background', 'languages', 'motto', 'backstory'].map((key): Pin => ({ kind: 'detail', key })), rule('winters')]
+          : [{ kind: 'skill', key: 'eel-runs' }, { kind: 'skill', key: 'fen-way' }, { kind: 'detail', key: 'backstory' }, rule('long-winter'), { kind: 'detail', key: 'motto' }];
   world.tables.character_play.find((p) => p.actor_id === actor)!.pins = pins;
   if (flag === 'long') Object.assign(world.tables.actors.find((a) => a.id === actor)!, { backstory: 'Brannoch kept the Seven Drowned Cairns beacon for nine winters, until the winter the oil boats did not come up the channel. He has not said what he found at the last cairn.' });
 }
@@ -130,7 +136,7 @@ export function addParts(world: FakeWorld, { character, fenPack, flag }: { chara
     : 'Webbed fingers';
   Object.assign(actor, {
     race_ref: 'stone-kin',
-    edited_fields: [...((actor.edited_fields as string[] | undefined) ?? []), 'saveMire', 'hark', 'title'],
+    edited_fields: [...((actor.edited_fields as string[] | undefined) ?? []), 'saveMire', 'hark', 'title', ...(messy ? ['attack'] : [])],
     ...(messy ? { hp_current: 0, hp_max: 999 } : {}),
     backstory: messy ? 'Kept the beacon for nine winters, until the oil boats did not come up the channel. '.repeat(12) : 'Kept the beacon for nine winters, until the oil boats did not come.',
     fields: {

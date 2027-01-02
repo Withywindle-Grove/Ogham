@@ -11,8 +11,8 @@ import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { lightable, loadLights, secondsLeft, type CharacterLight, type LightOption } from '../modules/expedition/lightPlay.ts';
 import { FALLBACK_MODES, modeById, readExploration } from '../modules/expedition/modes.ts';
 import { loadScene, type SceneState } from '../modules/expedition/play.ts';
-import { loadGroupWays, type GroupWays } from '../modules/expedition/exploration.ts';
-import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { loadGroupSkies, loadGroupWays, type GroupWays } from '../modules/expedition/exploration.ts';
+import { wayInTheOpen, wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { CharacterLightView } from './LightSection.tsx';
 import './Darkness.css';
@@ -25,8 +25,9 @@ export interface StoredDark {
   scene: SceneState;
   lights: readonly CharacterLight[];
   members: GroupOf;
-  /** Each of the player's groups' way of exploring, as the database worked it out. */
+  /** Each of the player's groups' way of exploring, and the way as the weather goes by it, as the database worked them out. */
   exploring?: GroupWays;
+  skies?: GroupWays;
 }
 
 /**
@@ -44,8 +45,9 @@ function useInDarkness(db: Db, campaignId: string, characterId: string, setting:
       stored ? stored.lights : loadLights(db, campaignId),
       stored ? stored.members : loadGroupMembers(db, campaignId),
       stored ? stored.exploring : loadGroupWays(db, campaignId),
+      stored ? stored.skies : loadGroupSkies(db, campaignId),
     ]).then(
-      ([scene, lights, members, ways]) => {
+      ([scene, lights, members, ways, skies]) => {
         if (!current) return;
         // Anything unreadable: no darkness (never remind on a guess).
         if (!scene || !lights || !members) return setDark(false);
@@ -59,7 +61,7 @@ function useInDarkness(db: Db, campaignId: string, characterId: string, setting:
         const next = groupInDark({
           underWay: expedition !== null,
           // A player's device can't read its place's mark or Area (they are the GM's): the database gives the way.
-          way: mode && wayOfExploring({ chain: [], known: ways?.get(mine), method: mode }),
+          way: mode && wayOfExploring({ chain: [], known: wayInTheOpen(ways?.get(mine) ?? null, skies?.get(mine) ?? null), method: mode }),
           group,
           litBy,
         });

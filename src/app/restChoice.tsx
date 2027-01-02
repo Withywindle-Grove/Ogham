@@ -32,6 +32,14 @@ export const duplicateTitle = (spell: string) => `${spell} is chosen`;
 /** `verb`: the sheet's own word, "memorise" or "pray for". */
 export const duplicateWhy = (who: string, spell: string, verb = 'memorise') => `${who} can ${verb} ${spell} only once.`;
 
+const preparedGroup = ({ cantrips }: ReturnType<typeof prepareSource>) => (cantrips?.group.ready === 'prepared' ? cantrips.group : null);
+function roomOf(source: ReturnType<typeof prepareSource>) {
+  const group = preparedGroup(source);
+  return group && { level: group.level, size: group.size, title: source.facts.levelTitle(group.level) };
+}
+/** The room of the group of small spells that is prepared as the levels are, as `character.chooseSpells` takes it; null: none. */
+export const glimmersOf = (setting: CampaignSetting, figures: Figures, character: MyCharacter) => roomOf(prepareSource(setting, figures, character));
+
 export function useRestChoice({
   db,
   user,
@@ -70,12 +78,14 @@ export function useRestChoice({
   const slots = slotsOf(figures.filled);
   const facts = spellFacts(setting, figures, character);
   const source = prepareSource(setting, figures, character);
-  const group = source.cantrips?.group.ready === 'prepared' ? source.cantrips.group : null;
-  const glimmers = group ? { level: group.level, size: group.size, title: facts.levelTitle(group.level) } : null;
+  const group = preparedGroup(source);
+  const glimmers = roomOf(source);
   const spells = setting.all.filter((e) => e.kind === 'spell');
   const casting = figures.klass?.spellcasting && typeof figures.klass.spellcasting === 'object' ? (figures.klass.spellcasting as Record<string, unknown>) : {};
   const listId = typeof casting.listId === 'string' ? casting.listId : '';
   const books = casting.type === 'book' ? lostBooksOf(character.spellBooks ?? character.spellBook, spells) : null;
+  // Out of the next rest's reach: a spell of a lost book, and one the patron replaced (pcp-6).
+  const gone = (spell: string) => !!books?.lost(spell) || source.replaced.has(spell);
   const nameOf = (spell: string, level: number) => facts.choiceOf(spell, level, facts.packSpells.has(spell)).name;
   const view = spellSheetView({
     klass: figures.klass,
@@ -84,7 +94,7 @@ export function useRestChoice({
     candidates: source.candidates,
     packSpells: facts.packSpells,
     cantrips: group,
-    ...(books ? { lost: books.lost } : {}),
+    lost: gone,
     nameOf,
     spellData: (spell) => entryByRef(spells, 'spell', spell)?.data ?? null,
     classKeys: [character.classRef ?? '', listId].filter(Boolean),
@@ -92,8 +102,8 @@ export function useRestChoice({
   });
   const withheldLevels = new Set(view.levels.filter((l) => l.withheld).map((l) => l.level));
   // What a tap builds on and saves: what the next rest would bring, without what is out of the caster's reach (a spell
-  // of a lost book, and any at a level the patron withholds, which the rest would cut).
-  const choice = nextReady(play).filter((p) => !books?.lost(p.spell) && !withheldLevels.has(p.level));
+  // of a lost book, one the patron replaced, and any at a level the patron withholds, which the rest would cut).
+  const choice = nextReady(play).filter((p) => !gone(p.spell) && !withheldLevels.has(p.level));
   const who = character.name.trim() || 'This character';
   const key = (spell: string, level: number) => `${level}:${spell}`;
 

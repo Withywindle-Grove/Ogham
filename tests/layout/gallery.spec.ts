@@ -4,7 +4,7 @@
 //   * no serious accessibility problems, colour contrast included (axe, WCAG 2 AA);
 //   * nothing in the gallery moves under reduced motion (skeletons hold still; the toast bar only fades, tr-10);
 // and saves a screenshot of each in test-results/gallery for review (compared pixel by pixel once approved).
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
@@ -23,6 +23,18 @@ const INTO_HELD_STACK = !!process.env.PR_BASE && process.env.PR_BASE !== 'main';
 // The gallery's pictures show the default look, lit tab's moving glow included; the configs turn motion off elsewhere.
 test.use({ reducedMotion: 'no-preference' });
 
+/** Where a section stands on the whole page, for a picture cut from it. Read in one step, and nothing is scrolled: a
+ *  picture of the section itself is scrolled into view first, and Safari's engine moved the page back and forth by 55 px
+ *  between such pictures, so some showed a section too low (#2770). */
+async function cutOf(section: Locator): Promise<{ fullPage: true; clip: { x: number; y: number; width: number; height: number } }> {
+  const clip = await section.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const [x, y] = [Math.floor(box.left + window.scrollX), Math.floor(box.top + window.scrollY)];
+    return { x, y, width: Math.ceil(box.right + window.scrollX) - x, height: Math.ceil(box.bottom + window.scrollY) - y };
+  });
+  return { fullPage: true, clip };
+}
+
 for (const size of WIDTHS) {
   for (const theme of THEMES) {
     test.describe(`${size.name} ${theme}`, () => {
@@ -33,8 +45,9 @@ for (const size of WIDTHS) {
         // on main): a longer budget, not a fault. 300 s since 2026-11-21: on GitHub's machines the tablet-dark run ran out
         // at 120 s on #11, #12 and #13, while every other check of theirs passed (the PC took a fraction of that). 600 s
         // since 2026-12-26: with the Magic tab's two sections more, tablet dark ran out at 300 s, twice in one run; in
-        // Chromium the same check took 3.1 minutes, and 2.6 on main without them.
-        test.setTimeout(600_000);
+        // Chromium the same check took 3.1 minutes, and 2.6 on main without them. 900 s since 2026-12-31: 6.6 minutes on
+        // an ordinary machine, and a slow one takes half as long again.
+        test.setTimeout(900_000);
         await page.goto(`/gallery.html?theme=${theme}`);
         await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
         // The whole page while it fits a browser's picture limit (32,767 device pixels: on a high-density screen the
@@ -47,7 +60,7 @@ for (const size of WIDTHS) {
           const id = await section.getAttribute('id');
           // Animations stopped, as toHaveScreenshot stops them, so two runs of the same code draw the same picture
           // (scripts/gallery-changed.mjs compares these; retro of the creation entry format loop, finding 4).
-          await section.screenshot({ path: `test-results/gallery/${size.name}-${theme}-${id}.png`, animations: 'disabled' });
+          await page.screenshot({ path: `test-results/gallery/${size.name}-${theme}-${id}.png`, animations: 'disabled', ...(await cutOf(section)) });
         }
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -59,7 +72,8 @@ for (const size of WIDTHS) {
         test.skip(INTO_HELD_STACK, 'not compared on a pull request into a held stack: the stack is compared on its way to main');
         // One picture per section; the gallery outgrew 30 s on a tablet (#567), then 120 s in WebKit (night run 19 Dec). 600 s
         // since 2026-12-29: a changed section is shot twice, not once, and PR 2319 changes 48 of a view's 69.
-        test.setTimeout(600_000);
+        // 900 s since 2026-12-31: at 600 s a slow machine stopped before the last sections, so they were not compared.
+        test.setTimeout(900_000);
         await page.goto(`/gallery.html?theme=${theme}`);
         await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
@@ -69,17 +83,42 @@ for (const size of WIDTHS) {
           const id = await section.getAttribute('id');
           // 15 s, not the 5 s default (PR 1439, the driver's ruling): a tall section that changed is retaken until two
           // shots match, and one shot of the tablet's long tables takes seconds in CI WebKit. Nothing compared changes.
-          await expect.soft(section).toHaveScreenshot(`${size.name}-${theme}-${id}.png`, { maxDiffPixelRatio: 0.002, timeout: 15_000 });
+          await expect.soft(page).toHaveScreenshot(`${size.name}-${theme}-${id}.png`, { maxDiffPixelRatio: 0.002, timeout: 15_000, ...(await cutOf(section)) });
         }
       });
     });
   }
 }
 
+// Purpose: a section taller than the window gives the same picture each time, and taking it does not move the page (the
+// phone's dark picture of "− and +" stood 55 px too low in some shots, #2770).
+test.describe('A tall section, pictured again and again', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+  test('every picture is the same, and the page stays where it is', async ({ page }) => {
+    // Each picture of this long page takes seconds on GitHub's machines.
+    test.setTimeout(300_000);
+    await page.goto('/gallery.html?theme=dark');
+    await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const section = page.locator('#minus-plus');
+    const pictures: string[] = [];
+    const places: number[] = [];
+    for (let shot = 0; shot < 10; shot++) {
+      pictures.push((await page.screenshot({ animations: 'disabled', ...(await cutOf(section)) })).toString('base64'));
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      places.push(await page.evaluate(() => window.scrollY));
+    }
+    expect(places).toEqual(pictures.map(() => 0));
+    expect(pictures.map((picture) => pictures.indexOf(picture)), 'each picture, by the first one it equals').toEqual(pictures.map(() => 0));
+  });
+});
+
 // The gallery pictures' "1 px offsets" (fix-gallery-flake): a part added in one section moved every later section by
 // a fraction of a pixel, so their pictures changed though nothing in them did. Each section now starts on a whole
 // pixel and is a whole number of pixels tall, so one section's change can't reach another section's picture.
 test('every gallery section starts on a whole pixel and is a whole number of pixels tall, phone and tablet', async ({ page }) => {
+  // It opens the whole gallery twice: 28.9 s on an ordinary CI machine (31 Dec), too near the default 30 s.
+  test.slow();
   const off: string[] = [];
   for (const size of WIDTHS) {
     await page.setViewportSize({ width: size.width, height: size.height });
@@ -448,7 +487,7 @@ test.describe('score tiles with long names on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
   test('a short name beside the stepper; a long one on its own line, never broken inside a word', async ({ page }) => {
     await page.goto('/gallery.html?theme=light');
-    const SCORES = 'Scores (B, final draft 1): untouched tiles at the average with the line; three touched; a long name, 0 and 999';
+    const SCORES = 'Scores (B, final draft 1): untouched tiles at the average; three touched; a long name, 0 and 999';
     const ADJUST = 'Adjust scores (B, final draft 1): the lead; the prime tagged with + only; others with − only; at the floor no −; under it the sign; a traded tile says what it was (Design on #555)';
     const TWO = "Adjust scores (B), two primes: the pack's line in the lead; both primes with +; neither says which sets the experience (the pack's line does); 999";
     const tile = (specimen: string, name: string) =>

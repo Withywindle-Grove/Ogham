@@ -1,6 +1,6 @@
 // Today's weather, as the campaign keeps it (M5b; ruled 2026-10-30: D1, S2-1, A8–A12; docs/03 "Weather roll", 05
 // "Seasons, weather and the calendar"; supabase/migrations/…_m5b_weather_roll.sql). One weather per `rollEvery` step
-// of an expedition: the first entry counts. Any member enters the roll while "Weather rolled by" is Players (the
+// of an expedition or, with none, of a town (#2421): the first entry counts, and a day has one weather, whoever made it. Any member enters the roll while "Weather rolled by" is Players (the
 // default), and the GM can always enter it instead; the database reads the row from the weather table (the table
 // never reaches a player's device) and keeps its result and tags. The entrant can undo it from the toast; after
 // that only the GM changes it (weather.correct, a correction with the fiat seal). Also the plain words each tag
@@ -8,7 +8,8 @@
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { plainLinks } from '../library/linkMarks.ts';
-import type { WeatherIcon, WeatherTag } from './modes.ts';
+import type { WeatherNow } from './procedure.ts';
+import { weatherIconWord, type WeatherIcon, type WeatherTag } from './modes.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const num = (value: unknown, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -21,17 +22,33 @@ export function weatherRolledByOf(settings: unknown): WeatherRolledBy {
   return isRecord(settings) && settings.weatherRolledBy === 'gm' ? 'gm' : 'players';
 }
 
-/** One step's weather: the table and roll, the row's result and tags, who entered it and when, who changed it since. */
+/**
+ * The special season the GM has put on (#2432), by its id in the pack: it stays until the GM picks the calendar or
+ * another. The app starts and ends none. Null: the calendar's season.
+ */
+export const specialSeasonOf = (settings: unknown): string | null => (isRecord(settings) ? str(settings.specialSeason) : null);
+
+/** The settings with that special season on, or with none (the calendar's season again). */
+export function withSpecialSeason(settings: object, id: string | null): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...settings };
+  delete next.specialSeason;
+  return id ? { ...next, specialSeason: id } : next;
+}
+
+/** One step's weather: the table and roll, the row's result, tags and own icon, who entered it and when, who changed it since. */
 export interface WeatherRoll {
   id: string;
   campaignId: string;
-  expeditionId: string;
+  /** Null: entered in a town. */
+  expeditionId: string | null;
   period: number;
   startsAt: number;
   tableId: string;
   roll: string;
   result: string;
   tags: string[];
+  /** The rolled row's own icon; null when it names none, and on a roll from before #2459. */
+  icon: WeatherIcon | null;
   enteredBy: string | null;
   enteredAt: string;
   correctedBy: string | null;
@@ -44,7 +61,7 @@ export function toWeatherRoll(row: Record<string, unknown>): WeatherRoll {
   return {
     id: String(row.id),
     campaignId: String(row.campaign_id),
-    expeditionId: String(row.expedition_id),
+    expeditionId: str(row.expedition_id),
     period: num(row.period),
     startsAt: num(row.starts_at),
     tableId: String(row.table_id ?? ''),
@@ -52,6 +69,7 @@ export function toWeatherRoll(row: Record<string, unknown>): WeatherRoll {
     // The database keeps the row's words as the pack wrote them, link marks too (#2072): shown as their labels.
     result: plainLinks(String(row.result ?? '')),
     tags: Array.isArray(row.tags) ? row.tags.filter((t): t is string => typeof t === 'string') : [],
+    icon: weatherIconWord(row.icon),
     enteredBy: str(row.entered_by),
     enteredAt: String(row.entered_at ?? ''),
     correctedBy: str(row.corrected_by),
@@ -60,18 +78,18 @@ export function toWeatherRoll(row: Record<string, unknown>): WeatherRoll {
   };
 }
 
-/**
- * Whether the session running asks for the weather again (SB6: "at the start of each day and each session unless the pack
- * says otherwise"): the day's weather is in, but from before this session began. The weather in stays in force until the
- * roll, which goes in as a change of it (`correctWeather`), the same row or another. Pure.
- */
-export function sessionRollDue(now: { daily: boolean }, weather: Pick<WeatherRoll, 'rolledAt'> | null, session: { startedAt: string } | null): boolean {
-  return now.daily && !!weather && !!session && Date.parse(weather.rolledAt) < Date.parse(session.startedAt);
+/** A weather step's bounds on the clock (`WeatherNow`): a weather belongs to the step in which it starts. */
+export type WeatherSpan = Pick<WeatherNow, 'from' | 'endsAt'>;
+
+/** The weather that is in for a step, of the live ones read: the newest that starts in it (null: none is in yet). */
+export function weatherOfStep(weather: readonly WeatherRoll[], { from, endsAt }: WeatherSpan): WeatherRoll | null {
+  const inStep = weather.filter((w) => w.startsAt >= from && w.startsAt < endsAt);
+  return inStep.reduce<WeatherRoll | null>((newest, w) => (newest && Date.parse(newest.enteredAt) >= Date.parse(w.enteredAt) ? newest : w), null);
 }
 
-/** The live weather of an expedition's step, or null when none is in yet (undefined when it can't be read). */
-export async function loadWeather(db: Db, expeditionId: string, period: number): Promise<WeatherRoll | null | undefined> {
-  const { data, error } = await db.from('weather_rolls').select('*').eq('expedition_id', expeditionId).eq('period', period).eq('undone', false).maybeSingle();
+/** The same, read here (undefined when it can't be read). */
+export async function loadWeather(db: Db, campaignId: string, { from, endsAt }: WeatherSpan): Promise<WeatherRoll | null | undefined> {
+  const { data, error } = await db.from('weather_rolls').select('*').eq('campaign_id', campaignId).gte('starts_at', from).lt('starts_at', endsAt).eq('undone', false).order('entered_at', { ascending: false }).limit(1).maybeSingle();
   if (error) return undefined;
   return data ? toWeatherRoll(data as Record<string, unknown>) : null;
 }
@@ -120,11 +138,12 @@ export function weatherTagParts(tags: readonly string[], known: Readonly<Record<
 }
 
 /**
- * The icon for today's weather (DT2: the weather tile shows it before the state's name): the first of today's tags, in
- * the row's order, whose pack entry names one; null when none does (the tile shows the built cloud).
+ * The icon for today's weather (std-29, #2459): the rolled row's own; without it, the first of today's tags, in the row's
+ * order, whose pack entry names one (DT2); null when none does (the tile shows the cloud). Never guessed from the words.
  */
-export function weatherIconOf(tags: readonly string[], known: Readonly<Record<string, WeatherTag>>): WeatherIcon | null {
-  for (const id of tags) {
+export function weatherIconOf(weather: Pick<WeatherRoll, 'icon' | 'tags'>, known: Readonly<Record<string, WeatherTag>>): WeatherIcon | null {
+  if (weather.icon) return weather.icon;
+  for (const id of weather.tags) {
     const icon = known[id]?.icon;
     if (icon) return icon;
   }
@@ -154,7 +173,8 @@ async function rpcRow(call: PromiseLike<{ data: unknown; error: { code?: string;
 
 export interface WeatherEntry {
   campaignId: string;
-  expeditionId: string;
+  /** Null: in a town, with no expedition's weather due. */
+  expeditionId: string | null;
   period: number;
   startsAt: number;
   tableId: string;
@@ -163,7 +183,10 @@ export interface WeatherEntry {
   rolledBy: WeatherRolledBy;
 }
 
-/** The app's copy of the rule: the GM always; any member while players roll it. */
+/**
+ * The app's copy of the rule: the GM always; any member while players roll it. In a town the database also asks a player
+ * for a character of their own in one (#2421).
+ */
 export function mayEnterWeather(user: CurrentUser, target: { campaignId: string; rolledBy: WeatherRolledBy }): boolean {
   return isGm(user, target.campaignId) || (isMember(user, target.campaignId) && target.rolledBy === 'players');
 }
@@ -181,7 +204,8 @@ export const enterWeather = defineCommand({
     rpcRow(
       db.rpc('enter_weather', {
         campaign: input.campaignId,
-        expedition: input.expeditionId,
+        // Null: in a town. The generated type of an argument never has it.
+        expedition: input.expeditionId as string,
         period: input.period,
         starts_at: input.startsAt,
         table_id: input.tableId,

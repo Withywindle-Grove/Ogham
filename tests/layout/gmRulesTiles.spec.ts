@@ -2,7 +2,7 @@
 // approved 2026-12-22 17:10 UTC, 97-G69 and 97-P12, approved 2026-12-22 14:02 UTC, the phone's by Claude), in a real browser
 // on the layout page's invented harbour with `&region=1` (`&region=messy`: 45-letter names, 999, a long list, a wide
 // table), at 1180, 1024, 820, 1440 and 375 px, light and dark. What it checks, in plain words:
-//   * Rules opens three places of one width: the hat with no word and no button, Region, Adventure, their words whole;
+//   * Rules opens two tiles of one width that fill the row (#2357, F59): Region and Adventure, their words whole;
 //   * Region has no title: its two tabs stand on the ✕'s line, the chosen one filled; it opens on Knowledge, the harbour's
 //     before the island's; on Rules the harbour's encounter rule shows and the island's does not;
 //   * the harbour's short facts stand under its name, and each heading has its eye at the right, on one line with it
@@ -55,19 +55,20 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       test.use({ viewport: { width, height: width === 820 ? 1180 : width === 375 ? 812 : 820 }, colorScheme: scheme, reducedMotion: 'reduce' });
       const phone = width < 700;
 
-      // Purpose (97-G67): the row Rules opens is three places of one width; the first is a picture, not a button.
-      test('Rules opens three places of one width', async ({ page }) => {
+      // Purpose (97-G67; #2357, F59): the row Rules opens is Region and Adventure alone, of one width, the row full.
+      test('Rules opens two tiles of one width', async ({ page }) => {
         await openScene(page);
         await rulesTile(page, 'Region');
-        const places = page.getByRole('group', { name: 'Rules', exact: true }).locator('.raised-tile');
-        await expect(places).toHaveCount(3);
-        await expect(places).toHaveText(['', 'Region', 'Adventure']);
-        const boxes = await places.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as { width: number; y: number }));
+        const row = page.getByRole('group', { name: 'Rules', exact: true });
+        const places = row.locator('.raised-tile');
+        await expect(places).toHaveText(['Region', 'Adventure']);
+        const boxes = await places.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as { width: number; y: number; right: number }));
+        const whole = await box(row);
+        expect(Math.abs(boxes[1]!.right - (whole.x + whole.width))).toBeLessThanOrEqual(1);
         for (const b of boxes) {
           expect(Math.abs(b.width - boxes[0]!.width)).toBeLessThanOrEqual(1);
           expect(Math.abs(b.y - boxes[0]!.y)).toBeLessThanOrEqual(1);
         }
-        expect(await places.evaluateAll((els) => els.map((el) => el.tagName))).toEqual(['DIV', 'BUTTON', 'BUTTON']);
         expect(await page.locator('.raised-tile__word').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))).toEqual([]);
         await settled(page);
         await page.screenshot({ path: `test-results/layout-screens/gm-rules-tiles-${width}-${scheme}.png`, fullPage: true });
@@ -102,7 +103,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       });
 
       // Purpose (97-G24; #1680): Encounters and Resting stand over the first level, two boxes of one size, side by side but
-      // on a phone, where they stand one under the other; neither name breaks; a tap turns one off and moves nothing.
+      // on a phone, where they stand one under the other, 8 px or more and a thin line between (#2452); neither name breaks; a tap turns one off and moves nothing.
       test('Region: the Encounters and Resting switches', async ({ page }) => {
         await openScene(page);
         const sheet = await openRegion(page, 'Rules');
@@ -110,8 +111,11 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(encounters).toHaveAttribute('aria-checked', 'true');
         const [a, b, name] = [await box(encounters), await box(resting), await box(sheet.getByRole('heading', { name: 'The Drowned Harbour' }))];
         expect([Math.round(b.width), Math.round(b.height)]).toEqual([Math.round(a.width), Math.round(a.height)]);
-        if (phone) expect(b.y).toBeGreaterThanOrEqual(a.y + a.height + 8);
-        else expect([Math.round(b.y), b.x >= a.x + a.width + 8]).toEqual([Math.round(a.y), true]);
+        if (phone) {
+          expect(b.y).toBeGreaterThanOrEqual(a.y + a.height + 8);
+          for (const row of [a, b]) expect(row.height).toBeGreaterThanOrEqual(44);
+          expect(await resting.evaluate((el) => getComputedStyle(el.closest('.region-sheet__switch')!).borderTopStyle)).toBe('solid');
+        } else expect([Math.round(b.y), b.x >= a.x + a.width + 8]).toEqual([Math.round(a.y), true]);
         expect(name.y).toBeGreaterThanOrEqual(b.y + b.height);
         for (const word of [encounters, resting]) expect(await word.locator('.switch__name').evaluate((el) => el.getClientRects()[0]!.height < 1.9 * parseFloat(getComputedStyle(el).fontSize))).toBe(true);
         await resting.click();
@@ -166,6 +170,44 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         expect(await ways.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/exploration-point-to-point-${width}-${scheme}.png` });
         await clean(page);
+      });
+
+      // Purpose (#2432; drawing B, Francis 2026-12-29): with weather rules, under the four ways stands the switch Outdoors: a
+      // thin line over it from the row's left edge, the same room over the line, over the switch and under it. A tap turns it
+      // with the pop-up open and moves nothing; the page's Weather tile goes and comes with it.
+      test('⋯: the switch Outdoors under the ways', async ({ page }) => {
+        await openScene(page, '&explored=dungeon&open=1&daylight=1&sky=in');
+        await expect(page.getByRole('button', { name: /^Weather: Drizzle/ })).toBeVisible();
+        await page.getByRole('button', { name: 'Time options' }).click();
+        await page.getByRole('button', { name: /^Exploration(?! method)/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Exploration', exact: true });
+        const outdoors = sheet.getByRole('switch', { name: 'Outdoors' });
+        const track = outdoors.locator('.switch__track');
+        await expect(outdoors).toBeChecked();
+        await settled(page);
+        const card = await box(sheet);
+        const line = await box(sheet.locator('.exploration-sheet__sky'));
+        const on = await box(track);
+        const over = on.y - line.y;
+        expect(Math.abs(over - (card.y + card.height - on.y - on.height)), 'the room over and under').toBeLessThanOrEqual(2);
+        expect((await box(outdoors)).height).toBeGreaterThanOrEqual(44);
+        const ways = await box(sheet.getByRole('group', { name: 'Way of exploring' }));
+        expect(Math.abs(line.y - ways.y - ways.height - over), 'the room between the ways and the line').toBeLessThanOrEqual(2);
+        expect(Math.abs(line.x - ways.x)).toBeLessThanOrEqual(1);
+        const face = (l: Locator) => l.evaluate((el) => getComputedStyle(el).fontFamily);
+        await expect(outdoors.locator('.switch__name')).toHaveCSS('font-size', '20px');
+        expect(await face(outdoors.locator('.switch__name'))).toBe(await face(sheet.getByRole('button', { name: 'Dungeon' })));
+        await page.screenshot({ path: `test-results/layout-screens/exploration-outdoors-on-${width}-${scheme}.png` });
+        await clean(page);
+        await outdoors.click();
+        await expect(outdoors).not.toBeChecked();
+        await expect(page.getByRole('button', { name: /^Weather/, includeHidden: true })).toHaveCount(0);
+        await settled(page);
+        expect([await box(sheet), await box(track)]).toEqual([card, on]);
+        await page.screenshot({ path: `test-results/layout-screens/exploration-outdoors-off-${width}-${scheme}.png` });
+        await clean(page);
+        await outdoors.click();
+        await expect(page.getByRole('button', { name: /^Weather: Drizzle/, includeHidden: true })).toHaveCount(1);
       });
 
       // Purpose (rgs-1, rgs-2): the short facts stand under the place's name, before the first heading, at the reading size;

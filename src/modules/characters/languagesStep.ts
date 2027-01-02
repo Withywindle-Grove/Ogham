@@ -7,6 +7,7 @@
 // is whatever the ability table gives as a number (none: pick freely).
 import { extraLanguages, findLanguage, languagesRule } from './creationRules.ts';
 import { languageList } from './creationGuide.ts';
+import { isLiteracyFill } from './literacy.ts';
 
 const names = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v.trim() !== '').map((v) => v.trim()) : []);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -30,7 +31,7 @@ export interface LanguageChoice {
   source: string;
   /** Its range on the extra-languages die ("2–3"; cs-6 `roll`): rolled at the table, or chosen; '' when it isn't rolled. */
   range: string;
-  /** Why it needs the GM's leave (cs-6 `learnableBy`, soft): "Usually fairies only"; '' when it doesn't. */
+  /** Why it needs the GM's leave (cs-6 `learnableBy`, soft or `leave`): "Usually fairies only"; '' when it doesn't. */
   leave: string;
 }
 
@@ -95,7 +96,8 @@ export function languagesPlan(input: {
   if (tongue && input.alignment?.trim()) give({ id: input.alignment.trim(), name: input.alignment.trim(), blurb: 'The tongue of your alignment; it changes if your alignment does.', note: '', source: '', from: 'alignment' });
   for (const entry of own) for (const language of names(entry.data.languages)) if (!isField(language)) give(named(language, entry.name));
   // Who may learn each (cs-6, rc-5): a hard limit leaves it out for other kinds; a soft one offers it with the GM's leave.
-  // A kindred with no creature type isn't limited (a pack that doesn't say shouldn't empty the list).
+  // A kindred with no creature type isn't limited (a pack that doesn't say shouldn't empty the list). A third form asks the
+  // GM's leave of the kinds it names too (#2659); a kindred with no creature type then needs that leave as well.
   const kind = (input.creatureType ?? '').trim();
   const fits = (types: readonly string[]) => types.some((t) => same(t, kind));
   let closed = 0;
@@ -111,7 +113,7 @@ export function languagesPlan(input: {
           closedRows.push({ id: l.id, name: l.name, range: rangeWords(l.roll), min: l.roll?.min ?? 0, reason: kindName ? `Not open to ${kindName}` : 'Not open to your kind' });
           return [];
         }
-        const leave = open || !by ? '' : by.types.length === 0 ? 'Only with the GM’s leave' : `Usually learnt only by ${by.types.join(' or ')} kinds`;
+        const leave = !by || (open && !by.leave) ? '' : by.leave || by.types.length === 0 ? 'Only with the GM’s leave' : `Usually learnt only by ${by.types.join(' or ')} kinds`;
         const range = rangeWords(l.roll);
         return [{ id: l.id, name: l.name, blurb: l.blurb, note: l.note, source: l.source, range, leave }];
       })
@@ -136,17 +138,14 @@ export function languagesPlan(input: {
 /** A language row's name (cs-6): the range first when it's rolled ("2–3 · Reedspeak"), as kit rolls read. */
 export const languageRowName = (language: LanguageChoice): string => (language.range ? `${language.range}: ${language.name}` : language.name);
 
-/** A range in words for a numbered row (final drafts D): "2 to 3", "4". */
-export const rangeInWords = (range: string): string => range.replace('–', ' to ');
-
 /**
- * A rolled language's line (final drafts D, mockup creation/final/04): the die's number first, then its blurb ("2 to 3.
+ * A rolled language's line (final drafts D, mockup creation/final/04): the die's number first, then its blurb ("2–3.
  * The common speech of the folk"); a chosen-only one is its blurb alone.
  */
-export const numberedBlurb = (range: string, blurb: string): string => (range ? `${rangeInWords(range)}.${blurb ? ` ${blurb}` : ''}` : blurb);
+export const numberedBlurb = (range: string, blurb: string): string => (range ? `${range}.${blurb ? ` ${blurb}` : ''}` : blurb);
 
 /**
- * The picks the GM approves specially (cs-6, rc-5: a soft `learnableBy`, "with the GM's leave"): one per such language
+ * The picks the GM approves specially (cs-6, rc-5, #2659: a soft `learnableBy` or its `leave`, "with the GM's leave"): one per such language
  * picked, kept on the creation record beside the race's and class's (step `languages`).
  */
 export function languageApprovals(plan: LanguagesPlan, picks: LanguagePicks): { step: 'languages'; entryId: string; name: string; requirement: string }[] {
@@ -226,11 +225,12 @@ export function picksFromSaved(plan: LanguagesPlan, saved: unknown): LanguagePic
 /**
  * The derived line under the step (mockup creation/07: "Literacy: Reads · from WIT 12"): the layout's fields filled
  * from the same score's row as the extra languages (their `fill` reaches into `abilityModifiers.<ability>`), never a
- * list of the app's own.
+ * list of the app's own. `literacyFrom` names the class where it gives its own literacy (#2594): that row then says
+ * the class (`from`), as the score has no say in it.
  */
-export function languageDerived(fields: readonly { key: string; label: string; fill: string | null; hidden: boolean }[], rows: readonly { key: string; label: string; value: string }[], ability: string): { label: string; value: string }[] {
+export function languageDerived(fields: readonly { key: string; label: string; fill: string | null; hidden: boolean }[], rows: readonly { key: string; label: string; value: string }[], ability: string, literacyFrom: string | null = null): { label: string; value: string; from?: string }[] {
   const prefix = `abilityModifiers.${ability}.`;
-  return fields.filter((f) => !f.hidden && f.fill?.startsWith(prefix) && !f.fill.endsWith('.extraLanguages')).flatMap((f) => rows.filter((r) => r.key === f.key && r.value !== '').map((r) => ({ label: r.label, value: r.value })));
+  return fields.filter((f) => !f.hidden && f.fill?.startsWith(prefix) && !f.fill.endsWith('.extraLanguages')).flatMap((f) => rows.filter((r) => r.key === f.key && r.value !== '').map((r) => ({ label: r.label, value: r.value, ...(literacyFrom && isLiteracyFill(f.fill) ? { from: literacyFrom } : {}) })));
 }
 
 /** The entry pop-up's headings for a language (its blurb, note and where it comes from). */

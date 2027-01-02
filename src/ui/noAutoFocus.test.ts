@@ -22,7 +22,11 @@ function tagAt(source: string, at: number): string {
  * on open, then add it.
  */
 const FOCUS_CALLS: Record<string, number> = {
-  '/src/app/campaignLog.tsx': 5,
+  '/src/app/campaignLog.tsx': 1,
+  '/src/app/LogPanel.tsx': 4,
+  // A broken tab (#2694): Try again goes with its line when the fault comes back, so the place moves to Reload, a
+  // button, only after the tap and only when focus has fallen to the page.
+  '/src/app/TabGuard.tsx': 1,
   // The GM's view's heading, the character's name (a span, tabindex -1), as the view opens from a door (audit fix 3b
   // on #85): never a field. (Back to ≡ as the drawer closes is the Dialog's own rule now.)
   '/src/app/TopRow.tsx': 1,
@@ -34,6 +38,8 @@ const FOCUS_CALLS: Record<string, number> = {
   // The emptied screen's line, "You can no longer see this." (pst-11, perf P8): a paragraph (tabindex -1), the one
   // announcement; never a field.
   '/src/app/player/PlayerStates.tsx': 1,
+  // The Print pop-up's Try again goes away with its tap (#1979): the pop-up's own card, never a field.
+  '/src/app/PrintSheet.tsx': 1,
   // Back to the GM's Log tab when the log closes (Design on #549): a button.
   '/src/app/GmCampaign.tsx': 1,
   // Back to the Reference button on close; a phone's panel heading on open (never the search field).
@@ -87,7 +93,8 @@ const FOCUS_CALLS: Record<string, number> = {
   // to the page; never on open and never a field.
   '/src/app/PlayersSceneTiles.tsx': 1,
   // After a notice is put away (#1689): the next tile's "Got it" or ✕, else the bar's Notices; buttons, never a field.
-  '/src/app/PlayersNotices.tsx': 1,
+  // And after a row of the menu is put away (#2372): the first row left, else the menu's words; never on open.
+  '/src/app/PlayersNotices.tsx': 2,
   // The same for a GM's notice (#1670): the next one's ✕, else the page's first tile; buttons, never a field.
   '/src/app/gmNotices.tsx': 1,
   // After Quiet night asks who failed (#1805): the first sleeper's circle, a button, only after the tap (the button tapped
@@ -106,12 +113,15 @@ const FOCUS_CALLS: Record<string, number> = {
   // After the find card's "Got it" in the prompt slot (K18d), where focus fell to the page: the first notice tile's "Got
   // it" (#1689), a button, never a field.
   '/src/app/CallCard.tsx': 1,
-  // A step into a place inside, or Back (town-rest piece G): the wide sheet's card itself, never a field, only after
-  // the tap (the row tapped has gone).
-  '/src/app/TownPlaceSheet.tsx': 1,
+  // After a pick is added or removed, or Add one opens the list (#2571), where the tapped button goes: Add one, a
+  // button, or the list to choose from; never a text field, and only after a tap.
+  '/src/app/CampaignFields.tsx': 1,
   // The marching order's list (97-P4, #1656): the arrow just tapped keeps the focus as its row moves, a button, only
   // after the tap, never on open and never a field.
   '/src/app/MarchingOrderList.tsx': 1,
+  // An inn's rooms (#2269): the row's Taken, a button, as the button that took the room has gone; only after the tap,
+  // never on open and never a field (the pop-up holds none).
+  '/src/app/InnPopUp.tsx': 1,
   // The rule reader on a phone (#1742): the pop-up's card itself as the list turns to a page or back, since the button
   // tapped has gone; only after the tap, never on open and never a field (the reader holds none).
   '/src/app/RuleReader.tsx': 1,
@@ -133,6 +143,9 @@ const FOCUS_CALLS: Record<string, number> = {
   '/src/ui/DoorPopUp.tsx': 1,
   // The question from the button (#1876): its card as it opens, and Tab's wraps round its buttons; it holds no field.
   '/src/ui/ButtonAsk.tsx': 2,
+  // The pop-up from the button where a screen hands it the focus (#2547): its card once it is placed, and the tapped
+  // button again when it closes; it holds no field.
+  '/src/ui/ButtonTip.tsx': 2,
   // After the GM marks a spell book (#1000): the book's name, a button, since the mark tapped goes with the change; only
   // after the tap, never on open and never a field (the pop-up holds none).
   '/src/app/SpellBookSheet.tsx': 1,
@@ -141,6 +154,19 @@ const FOCUS_CALLS: Record<string, number> = {
   // Memorise and Pray (#2138): the row's plus, as the minus that took the last copy out goes; a button, only after the
   // tap, never on open and never the search.
   '/src/app/SpellLevelsSheet.tsx': 1,
+  // The arrival in a town (#2252): itself (a dialog, tabindex -1) as it comes, and again when something under it takes the
+  // focus; Tab's step between its buttons; and its End button, as the pop-up that asks (twn-87) closes. It holds no field.
+  '/src/app/TownArrival.tsx': 4,
+  // The tree of places (#2496): the level that a tapped name or row opened (a section, tabindex -1), as what was tapped
+  // has gone; never on open.
+  '/src/app/PlaceTree.tsx': 1,
+  // The one field here: End expedition's New place (#2496), only as the GM's own tap turns that button into the field
+  // (06, "a field takes focus on a tap"); never on open, also where the pop-up opens with the field
+  // (`endExpeditionPlaces.test.tsx` checks both).
+  '/src/app/EndExpedition.tsx': 1,
+  // A request's note tapped (#2417): its link, so that the pop-up gives the focus back there; only after the tap, never on
+  // open and never a field.
+  '/src/ui/RequestNotes.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

@@ -5,7 +5,7 @@
 //     character has the XP for its next level (a given level raises the XP to it), so a tap on the Player tab of a
 //     character who isn't ready sends no request for it (scripts/perf-count.mjs).
 //   LevelPopUp: the notice's book pop-up. Ready (75-C2): one line and Level up. Held (75-C1): a row a need, ticked or
-//     empty, with Rules › where the gate has words, the rule's own words and page; in downtime with the training
+//     empty, with the open book where the gate has words, the rule's own words and page; in downtime with the training
 //     still to plan, Plan training (75-C3). Given (75-G4): the GM's reason in italics, the XP line, Level up.
 // Level up opens the level-up preview (LU11, #833; `LevelUpPreview`) for the next level; its Confirm closes back here,
 // and the notice reads the gate again for the level after, if one waits (review of #1049, Important 1). Plan training opens the
@@ -26,11 +26,15 @@ import { packAndPage } from '../modules/library/sourceTitles.ts';
 import { levelsWaiting } from '../modules/characters/levelUpPreview.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { DiceWords } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { RuleBookButton } from '../ui/RuleBookButton.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { levelNoticeOf, waitingLevelOf, type LevelNotice, type NeedRow, type RunningTraining, type WaitingLevel } from './levelNotice.ts';
 import type { LevelUpCharacter } from './levelUpPickers.tsx';
 import { LevelUpPreview } from './LevelUpPreview.tsx';
+import type { SpellListBy } from './SpellListPick.tsx';
 import { TrainingPlanHost } from './TrainingPlan.tsx';
 import { LEVEL_NOTICE_KEY, type Notice } from './player/NoticesSheet.tsx';
 import type { LevelTile } from './playersNotices.ts';
@@ -65,11 +69,13 @@ export function useLevelNotice({
   character,
   setting,
   xpTable,
+  highest = null,
   weekSeconds,
   active,
   readKey,
   fieldDefs,
   experience,
+  listBy,
 }: {
   db: Db;
   /** Who asks, for Plan training's sheet (LU10); absent: Plan training says why it can't open. */
@@ -78,12 +84,16 @@ export function useLevelNotice({
   character: Pick<MyCharacter, 'id' | 'campaignId' | 'name' | 'level' | 'xp'> & Partial<Omit<LevelUpCharacter, 'name' | 'level'>> & Partial<Pick<MyCharacter, 'ownerUserId'>>;
   setting: CampaignSetting | null;
   xpTable: unknown;
+  /** The highest level (#2635): over it only a level the GM gave is waiting. */
+  highest?: number | null;
   weekSeconds: number | null;
   active: boolean;
   readKey: unknown;
   /** The campaign's sheet fields, for the level's trait-list pick (#1352); left out, the pick stays off the sheet. */
   fieldDefs?: readonly FieldDefinition[];
   experience?: ExperienceOf | undefined;
+  /** Who picks a missing spell list on the level page (#2575). */
+  listBy?: SpellListBy;
 }): { notice: Notice | null; tile: LevelTile | null; waiting: (WaitingLevel & { open: () => void }) | null; popUp: ReactNode } {
   const xpLevels = useMemo(() => xpLevelsOf(xpTable), [xpTable]);
   const nextXp = xpLevels?.find((r) => r.level === character.level + 1)?.xp ?? null;
@@ -116,7 +126,7 @@ export function useLevelNotice({
   }, [db, character.campaignId, character.id, character.level, enough, readKey]);
   const gate = useMemo(() => {
     if (!enough || !facts || !setting) return null;
-    return levelGateOf({
+    const read = levelGateOf({
       level: character.level,
       xp,
       xpLevels,
@@ -129,21 +139,22 @@ export function useLevelNotice({
       now: facts.now,
       weekSeconds,
     });
-  }, [enough, facts, setting, character.level, xp, xpLevels, weekSeconds]);
+    return highest !== null && character.level >= highest && !read?.given ? null : read;
+  }, [enough, facts, setting, character.level, xp, xpLevels, weekSeconds, highest]);
   const view = useMemo(() => (gate ? levelNoticeOf(gate, character.name, facts?.running ?? null) : null), [gate, character.name, facts]);
   if (!view || !gate || taken === character.level + 1) return { notice: null, tile: null, waiting: null, popUp: null };
   const levelUp = () => {
     setOpen(false);
     setLevelling(true);
   };
-  const levels = levelsWaiting(character.level, xp, xpLevels ?? []);
+  const levels = levelsWaiting(character.level, xp, xpLevels ?? []).filter((l) => highest === null || l <= highest);
   const preview =
     levelling && setting ? (
       <LevelUpPreview
         setting={setting}
         character={levelUpCharacter}
         levels={levels.length > 0 ? levels : [character.level + 1]}
-        {...(user ? { taking: { db, user, who: { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId ?? null }, needsMet: gate.ready, onTaken: setTaken, ...(fieldDefs ? { fieldDefs } : {}) } } : {})}
+        {...(user ? { taking: { db, user, who: { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId ?? null }, needsMet: gate.ready, onTaken: setTaken, ...(listBy ? { listBy } : {}), ...(fieldDefs ? { fieldDefs } : {}) } } : {})}
         onClose={() => setLevelling(false)}
       />
     ) : null;
@@ -237,21 +248,23 @@ function LevelNoticeAction({ view, sourceOf, onLevelUp, trainingSheet, experienc
   );
 }
 
-/** One need (75-C1): ticked or empty, its words and where it stands, Rules › where the gate has words. */
+/** One need (75-C1): ticked or empty, its words and where it stands, the open book where the gate has words. */
 function NeedLine({ need, onRules }: { need: NeedRow; onRules: () => void }) {
   return (
-    <li className="level-need">
+    <li className="level-notice__need level-need">
       <span className={`level-need__mark${need.met ? ' level-need__mark--met' : ''}`} role="img" aria-label={need.met ? 'Done' : 'Still needed'}>
         {need.met && <Icon name="tick" size={16} />}
       </span>
       <span className="level-need__words">
-        <span>{need.words}</span>
-        {need.sub && <span className="level-need__sub">{need.sub}</span>}
+        <b className="level-need__name">{need.words}</b>
+        {need.sub && (
+          <span className="level-need__sub">
+            <DiceWords>{need.sub}</DiceWords>
+          </span>
+        )}
       </span>
       {need.rules ? (
-        <button type="button" className="button-quiet button-quiet--inline level-need__rules" aria-label={`Rules for ${need.rules.title.toLowerCase()}`} onClick={onRules}>
-          Rules ›
-        </button>
+        <RuleBookButton label={`Rules for ${need.rules.title.toLowerCase()}`} onOpen={onRules} />
       ) : (
         <span />
       )}
@@ -262,13 +275,13 @@ function NeedLine({ need, onRules }: { need: NeedRow; onRules: () => void }) {
 /** The experience's need where its tap opens the Experience pop-up (#1842; ptb-27): the same row, one button, a chevron last. */
 function ExperienceLine({ need, onOpen }: { need: NeedRow; onOpen: () => void }) {
   return (
-    <li>
+    <li className="level-notice__need">
       <button type="button" className="level-need level-need--opens" aria-label={`${need.words}, done, ${need.sub}: open Experience`} onClick={onOpen}>
         <span className="level-need__mark level-need__mark--met">
           <Icon name="tick" size={16} />
         </span>
         <span className="level-need__words">
-          <span>{need.words}</span>
+          <b className="level-need__name">{need.words}</b>
           <span className="level-need__sub">{need.sub}</span>
         </span>
         <span className="list-row__chevron" aria-hidden="true">
@@ -304,6 +317,9 @@ export function LevelPopUp({
   const needs = view.needs.length === 0 && experience && view.experience ? [view.experience] : view.needs;
   const blocked = useBlockedSheet();
   const source = view.rule ? sourceOf(view.rule.source) : null;
+  // The source line behind ⓘ (page 75's redraw, 75-C1 to C3, D6; #1330), after the rule's last word; after the title
+  // where the rule has no words (std-21, #2456).
+  const sourceInfo = source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} />;
   const accent =
     view.accent === 'level-up' ? (
       <button type="button" className="button-primary" onClick={onLevelUp}>
@@ -318,7 +334,7 @@ export function LevelPopUp({
   // Plan training (LU10): the sheet in the pop-up's place; its ✕ comes back here, its ask closes both.
   if (planning && trainingSheet) return <>{trainingSheet(() => setPlanning(false), onClose)}</>;
   return (
-    <Dialog label={view.popTitle} onClose={onClose} preview={preview} reading={accent === null}>
+    <Dialog label={view.popTitle} titleInfo={view.rule?.note ? null : sourceInfo} onClose={onClose} preview={preview} reading={accent === null}>
       <div className="level-notice">
         {view.quote && <p className="reading level-notice__quote">{view.quote}</p>}
         <p className="reading">{view.lead}</p>
@@ -331,7 +347,7 @@ export function LevelPopUp({
         )}
         {view.after && <p className="reading">{view.after}</p>}
         {needs.length > 0 && (
-          <ul className="level-notice__needs" aria-label="What the level needs">
+          <ul className="level-notice__needs tile-surface" aria-label="What the level needs">
             {needs.map((need) =>
               need.key === 'xp' && experience ? (
                 <ExperienceLine key={need.key} need={need} onOpen={() => setExperienceOpen(true)} />
@@ -341,9 +357,11 @@ export function LevelPopUp({
             )}
           </ul>
         )}
-        {view.rule && <p className="reading level-notice__quote">{view.rule.note}</p>}
-        {/* The source line behind ⓘ (page 75's redraw, 75-C1 to C3, D6; #1330). */}
-        {source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} end />}
+        {view.rule?.note && (
+          <p className="reading level-notice__quote">
+            <WithInfo info={sourceInfo}>{view.rule.note}</WithInfo>
+          </p>
+        )}
       </div>
       {accent && <div className="dialog__actions">{accent}</div>}
       {/* Pop-ups opened from inside keep their own form (CLAUDE.md; #864, #877). */}
@@ -352,8 +370,9 @@ export function LevelPopUp({
         {experienceOpen && experience?.(() => setExperienceOpen(false))}
         {rules && (
           <Dialog label={rules.title} onClose={() => setRules(null)} reading>
-            <p className="reading level-notice__quote">{rules.note}</p>
-            {rulesSource && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${rulesSource}`} end />}
+            <p className="reading level-notice__quote">
+              <WithInfo info={rulesSource && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${rulesSource}`} />}>{rules.note}</WithInfo>
+            </p>
           </Dialog>
         )}
       </SheetScope.Provider>

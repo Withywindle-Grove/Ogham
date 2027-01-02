@@ -8,20 +8,23 @@
 //   Abilities and traits: the class's and the kindred's abilities that come at the new level (New), those whose uses or
 //     own table change (Changed), and a patron's garb tier reached with the new spell level (New, given free; lu-27).
 //   Choices: a trait list whose `atLevels` holds the new level, for the class (G-263, lu-23); Learn a spell from
-//     `learnByLevel` (none for a book-only caster, lu-24); new level-0 spells (`known.byLevel`); new expertise points.
+//     `learnByLevel` (none for a book-only caster, lu-24); new level-0 spells (`known.byLevel`); the class's roll at each
+//     level (`runeRoll`, #2569); new expertise points; a language (`languagesAtLevels`, #2569); the kindred's growth (`tables.growth`, #2569). In the book's order: the
+//     spells and the skills, then the other traits.
 // The figures come in worked out at each level by the caller (the sheet's own `characterFigures`), so the preview reads
 // exactly what the sheet will. Pure.
 import { plainLinks, plainTrimmed as text } from '../library/linkMarks.ts';
 import { rowAtLevel } from '../library/byLevel.ts';
 import { showFilled, type Filled } from '../library/fills.ts';
-import { abilityLevelsOf, hpGainOf, traitListLevelsOf } from '../library/levelUpRules.ts';
+import { abilityLevelsOf, hpGainOf, languageLevelsOf, traitListLevelsOf } from '../library/levelUpRules.ts';
 import { diceAverage } from './creationRules.ts';
 import { pointsAllowed, pointsRule } from './expertise.ts';
 import { conModifierApplies, hpModifierOf } from './guidance.ts';
 import { topSpellLevel, type Patron } from './patrons.ts';
+import { runeRollOf } from './levelRoll.ts';
 import { optionSpecOn } from './traitLists.ts';
 import { possessive } from '../../core/nameWords.ts';
-import type { HpRoll } from './whoTheyAre.ts';
+import { rollsTwice, type HpRoll } from './whoTheyAre.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isRecord) : []);
@@ -32,6 +35,8 @@ export interface LevelUpPreviewInput {
   to: number;
   /** The class and the kindred as the character plays them (`characterFigures`' `klass` and `race`). */
   klass: Record<string, unknown> | null;
+  /** Every id the class goes by (`idsOfRef`): a list may name one from before a rename. Left out, the entry's own. */
+  classIds?: readonly string[];
   race: Record<string, unknown> | null;
   /** The maximum hit points now; null when the sheet has none. */
   hpMax: number | null;
@@ -77,7 +82,7 @@ export interface PreviewAbility {
   note: string;
   /** Its uses at the new level, for the pips; null without. */
   uses: { count: number; per: string } | null;
-  /** What changes, "6+ on d6 → 5+ on d6"; null for New. */
+  /** What changes, "6+ on 1d6 → 5+ on 1d6"; null for New. */
   change: string | null;
   /** The garb's items, given free into the pack (lu-27). */
   itemIds?: string[];
@@ -92,8 +97,15 @@ export type PreviewChoice =
   | { kind: 'trait'; key: string; listId: string; name: string; count: number; sub: string }
   | { kind: 'spell'; key: string; name: string; count: number; sub: string }
   /** New level-0 spells (`known.byLevel`): named "Level 0" here; the sheet names them in the pack's own word (lv-1). */
-  | { kind: 'known'; key: string; name: string; count: number; sub: string }
-  | { kind: 'expertise'; key: string; name: string; count: number; sub: string };
+  /** `rolled`: its powers are on the class's roll table, so it says "Roll", never "Pick" or "Choose" (#2404; tsr-48). */
+  | { kind: 'known'; key: string; name: string; count: number; sub: string; rolled?: true }
+  /** The class's roll at each level after the first (`runeRoll`, #2569); the sheet names it by the class's list. */
+  | { kind: 'roll'; key: string; name: string; count: number; sub: string }
+  | { kind: 'expertise'; key: string; name: string; count: number; sub: string }
+  /** One more language (`languagesAtLevels`, #2569). */
+  | { kind: 'language'; key: string; name: string; count: number; sub: string }
+  /** The kindred's growth, one roll at each level (`tables.growth`, #2569); the sheet names it by its table. */
+  | { kind: 'growth'; key: string; name: string; count: number; sub: string };
 
 export interface LevelUpPreview {
   from: number;
@@ -107,6 +119,11 @@ export interface LevelUpPreview {
 }
 
 const andList = (words: readonly string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : (words[0] ?? ''));
+/** "levels 4, 8 and 12"; a long run without a gap is said short: "each level from 3 to 14". */
+export const levelsInWords = (levels: readonly number[]) =>
+  levels.length > 3 && levels.every((level, at) => level === levels[0]! + at) ? `each level from ${levels[0]} to ${levels[levels.length - 1]}` : `${levels.length === 1 ? 'level' : 'levels'} ${andList(levels.map(String))}`;
+/** What a roll made at every level says of itself, where the pack has no word for one of what it gives. */
+export const ROLL_EACH_LEVEL = 'A roll, as at every level';
 const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
 
 /** The progression row in force at a level: the highest at or below it. */
@@ -132,7 +149,8 @@ function hpOf(input: LevelUpPreviewInput): PreviewHp {
   const average = die ? diceAverage(die) : null;
   if (!die || average === null) return { kind: 'none' };
   const modifier = mod && modifierCounts(input.klass, input.to) ? { value: mod.value, ability: input.abilityName(mod.ability) } : null;
-  return { kind: 'roll', rule: { dice: die, modifier, minimum: null }, average, before: input.hpMax };
+  const twice = rollsTwice(input.race, input.to);
+  return { kind: 'roll', rule: { dice: die, modifier, minimum: null, ...(twice ? { twice } : {}) }, average, before: input.hpMax };
 }
 
 /** The figures that differ, old → new, in the new level's order; each spell level's spells a day its own row. */
@@ -173,7 +191,7 @@ function usesAt(ability: Record<string, unknown>, level: number): { count: numbe
   return typeof count === 'number' && Number.isInteger(count) && count > 0 ? { count, per } : null;
 }
 
-/** What an ability's own table changes between two levels: "6+ on d6 → 5+ on d6"; null when nothing does. */
+/** What an ability's own table changes between two levels: "6+ on 1d6 → 5+ on 1d6"; null when nothing does. */
 function tableChange(rows: unknown, from: number, to: number): string | null {
   const a = rowAtLevel(rows, from);
   const b = rowAtLevel(rows, to);
@@ -234,26 +252,29 @@ function garbOf(input: LevelUpPreviewInput): PreviewAbility[] {
     });
 }
 
+const learnChoice = (count: number): PreviewChoice => ({ kind: 'spell', key: 'spell', name: count === 1 ? 'Learn a spell' : `Learn ${count} spells`, count, sub: `Pick ${count} for your book` });
+const knownSub = (count: number) => `Pick ${count} more`;
+
+/**
+ * A choice of spells or known powers asking for no more than are left to pick, as creation's do (#2607; of-2, bq3-15);
+ * null with none left: the level has no such choice.
+ */
+export function choiceFrom(choice: PreviewChoice, left: number): PreviewChoice | null {
+  if (left >= choice.count) return choice;
+  if (left === 0) return null;
+  return choice.kind === 'spell' ? learnChoice(left) : { ...choice, count: left, sub: knownSub(left) };
+}
+
 function choicesOf(input: LevelUpPreviewInput): PreviewChoice[] {
   const { klass, from, to } = input;
-  const classId = text(klass?.id);
+  const classIds = input.classIds ?? [text(klass?.id)];
   const out: PreviewChoice[] = [];
-  // A trait list's pick at this level, for this class (G-263, lu-23): one pick.
-  for (const list of input.traitLists) {
-    const at = traitListLevelsOf(list.data);
-    if (!at || !at.atLevels.includes(to)) continue;
-    if (at.forClasses.length > 0 && !at.forClasses.includes(classId)) continue;
-    const option = text(list.data.option);
-    if (option && !optionSpecOn(option, input.choices)) continue;
-    const size = records(list.data.entries).length;
-    out.push({ kind: 'trait', key: `trait:${list.packEntryId}`, listId: list.packEntryId, name: list.name, count: 1, sub: `Pick 1 of ${size}. You pick at levels ${andList(at.atLevels.map(String))}` });
-  }
   const casting = isRecord(klass?.spellcasting) ? klass.spellcasting : null;
   // Learn a spell (E43): the class's `learnByLevel` row at this level; none for a book-only caster (lu-24).
   const learn = records(casting?.learnByLevel ?? casting?.knownByLevel)
     .filter((r) => r.level === to && typeof r.count === 'number' && Number.isInteger(r.count) && r.count > 0)
     .reduce((n, r) => n + (r.count as number), 0);
-  if (learn > 0) out.push({ kind: 'spell', key: 'spell', name: learn === 1 ? 'Learn a spell' : `Learn ${learn} spells`, count: learn, sub: `Pick ${learn} for your book` });
+  if (learn > 0) out.push(learnChoice(learn));
   // New cantrips (mg-3, mg-11): the known count's rise.
   const known = isRecord(casting?.known) ? casting.known : null;
   if (known && (known.option === undefined || optionSpecOn(text(known.option), input.choices))) {
@@ -263,14 +284,31 @@ function choicesOf(input: LevelUpPreviewInput): PreviewChoice[] {
     };
     const more = count(to) - count(from);
     const at = typeof known.listLevel === 'number' && Number.isInteger(known.listLevel) && known.listLevel >= 0 ? known.listLevel : 0;
-    if (more > 0) out.push({ kind: 'known', key: 'known', name: `Level ${at}`, count: more, sub: `Pick ${more} more` });
+    if (more > 0) out.push({ kind: 'known', key: 'known', name: `Level ${at}`, count: more, sub: knownSub(more) });
   }
+  // The class's roll at each level after the first (#2569), from the level it casts at.
+  if (runeRollOf(klass) && !(typeof casting?.fromLevel === 'number' && casting.fromLevel > to)) out.push({ kind: 'roll', key: 'roll', name: 'Magic', count: 1, sub: ROLL_EACH_LEVEL });
   // Expertise points (G-208).
   const rule = pointsRule(klass);
   if (rule) {
     const more = pointsAllowed(rule, to) - pointsAllowed(rule, from);
     if (more > 0) out.push({ kind: 'expertise', key: 'expertise', name: rule.name, count: more, sub: `Spend ${more} more ${plural(more, 'point')}` });
   }
+  // A trait list's pick at this level, for this class (G-263, lu-23): one pick.
+  for (const list of input.traitLists) {
+    const at = traitListLevelsOf(list.data);
+    if (!at || !at.atLevels.includes(to)) continue;
+    if (at.forClasses.length > 0 && !at.forClasses.some((id) => classIds.includes(id))) continue;
+    const option = text(list.data.option);
+    if (option && !optionSpecOn(option, input.choices)) continue;
+    const size = records(list.data.entries).length;
+    out.push({ kind: 'trait', key: `trait:${list.packEntryId}`, listId: list.packEntryId, name: list.name, count: 1, sub: `Pick 1 of ${size}. You pick at ${levelsInWords(at.atLevels)}` });
+  }
+  // One more language at the class's levels (#2569).
+  const tongues = languageLevelsOf(klass);
+  if (tongues?.levels.includes(to)) out.push({ kind: 'language', key: 'language', name: 'Languages', count: 1, sub: `Pick 1 more. You pick at ${levelsInWords(tongues.levels)}` });
+  // The kindred's growth at each level, whatever the class (#2569).
+  if (isRecord(input.race?.tables) && text(input.race.tables.growth)) out.push({ kind: 'growth', key: 'growth', name: 'Growth', count: 1, sub: ROLL_EACH_LEVEL });
   return out;
 }
 

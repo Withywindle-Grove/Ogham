@@ -11,26 +11,35 @@
 .rule-text__p,
 .rule-text__list {
   margin: 0;
+  white-space: pre-line;
   font-size: var(--rule-text-size, var(--text-16));
   line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
 
-.rule-text__p strong {
+:is(.rule-text__p, .rule-text__list--pointers) strong {
   font-weight: var(--weight-heading);
 }
 
+/* An ability's list has the pointer in place of a bullet (#2536), as the open book's. */
+.rule-text__list--pointers {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-5);
+  list-style: none;
+}
+
 /* The book's red pointer: a special case in a spell's or a power's pop-up (104-B2, E2), and one or a list's item in the
-   open book (104-G1). */
+   open book (104-G1) and in the book's words on a creation step (#2500). */
 .rule-text--marked .rule-text__p--lead {
   margin-inline-start: var(--space-5);
 }
 
-:is(.rule-text--marked .rule-text__p--lead, .open-book__words .book-line--case, .open-book__words ul.book-list > li) {
+:is(.rule-text--marked .rule-text__p--lead, .rule-text__list--pointers > li, .open-book__words .book-line--case, .open-book__words ul.book-list > li, .step-words ul.book-list > li) {
   position: relative;
 }
 
-:is(.rule-text--marked .rule-text__p--lead, .open-book__words .book-line--case, .open-book__words ul.book-list > li)::before {
+:is(.rule-text--marked .rule-text__p--lead, .rule-text__list--pointers > li, .open-book__words .book-line--case, .open-book__words ul.book-list > li, .step-words ul.book-list > li)::before {
   content: '';
   position: absolute;
   inset-block-start: calc((1lh - var(--space-2)) / 2);
@@ -46,7 +55,7 @@
   font-family: var(--font-heading);
   font-size: var(--text-20);
   line-height: var(--line-heading);
-  color: var(--accent);
+  color: var(--book-label);
 }
 
 /* A boxed aside (pf-18 `box`; frame 7b): a bordered box inside the text, its words in the text face. */
@@ -72,6 +81,11 @@
   margin: 0;
   font-size: var(--text-14);
   color: var(--muted);
+}
+
+/* The source under the whole rule in its pop-up (RuleBook, #2463). */
+.rule-text__source--below {
+  margin-top: var(--space-3);
 }
 
 .rule-text__table-wrap {
@@ -113,6 +127,20 @@
 
 .rule-text__table thead th {
   border-block-end: var(--line-selected) solid var(--ink);
+}
+
+/* No line under the last row (look.md, Line between rows; #2530). */
+.rule-text__table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.rule-text__table td {
+  white-space: pre-line;
+}
+
+/* The row of the character's own level (#2530), bold as the book table's (`.book-table__marked`). */
+.rule-text__own td {
+  font-weight: var(--weight-heading);
 }
 
 /* A trait's note in blocks inside an entry in the book format (tfb-5; `EntryPanel`'s `BookBody`): the gap a book

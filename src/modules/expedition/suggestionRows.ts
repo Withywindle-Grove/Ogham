@@ -112,15 +112,17 @@ function placeInSentence(ways: readonly WayOn[], way: SuggestedWay, group: numbe
   return numbered && link.number ? `Location ${link.number}` : 'a place not yet explored';
 }
 
-type Said = Pick<SceneSuggestion, 'group' | 'rest' | 'wait' | 'way'>;
+type Said = Pick<SceneSuggestion, 'group' | 'rest' | 'wait' | 'way' | 'place'>;
 
-const REST = { due: 'rest', morning: 'rest until morning' } as const;
+const REST = { due: 'rest', morning: 'sleep' } as const;
 const WAIT = { turn: 'wait a turn', hour: 'wait an hour', dusk: 'wait until dusk', dawn: 'wait until dawn' } as const;
 
 /** What it says: "rest", "wait until dusk", or `go` with where; with only a line on the map, or a way not listed, `on`. */
 function doing(said: Said, ways: readonly WayOn[], go: string, on: string, numbered: boolean): string {
   if (said.rest) return REST[said.rest];
   if (said.wait) return WAIT[said.wait];
+  // A place of its own, no way to it (#2255): from a town.
+  if (said.place) return `${go} ${inSentence(said.place.name)}`;
   const place = said.way && placeInSentence(ways, said.way, said.group, numbered);
   return place ? `${go} ${place}` : on;
 }

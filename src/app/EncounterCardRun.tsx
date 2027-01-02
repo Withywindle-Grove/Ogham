@@ -18,7 +18,7 @@ import { abilityNames } from '../modules/characters/creation.ts';
 import { loadEncounterXp } from '../modules/characters/partyXp.ts';
 import { loadRestActors } from '../modules/characters/restLoad.ts';
 import type { MetCard, WaitingCard } from '../modules/expedition/encounterPlay.ts';
-import { modifierTablesOf } from '../modules/expedition/encounterModifiers.ts';
+import { modifierTablesOf, rollsInitiativeForEach } from '../modules/expedition/encounterModifiers.ts';
 import { loadEncounterAnswers, nextRun, resultsList } from '../modules/expedition/encounterResults.ts';
 import { chainAreaOf, chainInSettlement } from '../modules/expedition/areas.ts';
 import { distanceModeOf, encounterSequence, otherSideName, type EncounterPiece, type EncounterStep, type EncounterTable } from '../modules/expedition/encounterSequence.ts';
@@ -59,16 +59,15 @@ export function encounterTablesOf(setting: CampaignSetting | null): EncounterTab
 const answerOrder = (steps: readonly EncounterStep[]): EncounterStepKind[] =>
   steps.flatMap((s): EncounterStepKind[] => (s.kind === 'actions' ? ['reaction'] : s.kind === 'other' ? [] : [s.kind]));
 
-/** The characters in an encounter with their filled values, and the caller (SB-6); null when they can't be read. */
-async function loadReactionParty(db: Db, setting: CampaignSetting | null, ids: readonly string[], settings: unknown): Promise<Pick<ReactionParty, 'characters' | 'caller'> | null> {
+/** The characters in an encounter with their filled values and bonuses, and the caller (SB-6, #2599); null when they can't be read. */
+async function loadReactionParty(db: Db, setting: CampaignSetting | null, ids: readonly string[], settings: unknown): Promise<Pick<ReactionParty, 'characters' | 'caller' | 'initiativeForEach'> | null> {
   const actors = await loadRestActors(db, ids);
   if (!actors) return null;
-  const characters = actors.map((a) => ({
-    id: a.ref.id,
-    name: a.name,
-    filled: characterFigures(setting, { level: a.level, fields: a.fields, creation: a.creation, classRef: a.classRef, raceRef: a.raceRef }, []).filled,
-  }));
-  return { characters, caller: callerOf(settings, ids) };
+  const characters = actors.map((a) => {
+    const { filled, bonuses } = characterFigures(setting, { level: a.level, fields: a.fields, creation: a.creation, classRef: a.classRef, raceRef: a.raceRef }, []);
+    return { id: a.ref.id, name: a.name, filled, bonuses };
+  });
+  return { characters, caller: callerOf(settings, ids), initiativeForEach: rollsInitiativeForEach(setting?.rulesSets ?? []) };
 }
 
 interface Open {
@@ -117,7 +116,7 @@ export function EncounterLoop({
   tables: ReadonlyMap<string, ReadTable>;
   statBlock: (id: string) => StatBlockRef | null;
   setting: CampaignSetting | null;
-  /** The mode in play; null outside an expedition. */
+  /** The mode in play, in a town between expeditions too; null with none. */
   mode: Mode | null;
   /** The campaign's settings (the caller). */
   settings: unknown;
@@ -142,7 +141,8 @@ export function EncounterLoop({
   const [answers, setAnswers] = useState<EncounterAnswer[]>([]);
   const [read, setRead] = useState(0);
   const [open, setOpen] = useState<Open | null>(null);
-  const [party, setParty] = useState<ReactionParty | null>(null);
+  const [party, setParty] = useState<ReactionParty | null | 'unread'>(null);
+  const [partyAgain, setPartyAgain] = useState(0);
   // How many runs of an encounter ended here: a new one brings its panel's results into view (97-G81).
   const [runs, setRuns] = useState<ReadonlyMap<string, number>>(new Map());
   const [resolving, setResolving] = useState<string | null>(null);
@@ -180,26 +180,39 @@ export function EncounterLoop({
   }, [db, campaignId, expeditionId, placeKey]);
   const placeHeld = expeditionId !== null && placeRead.key !== placeKey;
   const { chain, way: known } = placeRead;
-  const steps = useMemo(() => {
-    if (!mode) return [];
+  const { steps, townSteps } = useMemo(() => {
+    if (!mode) return { steps: [], townSteps: [] };
     const rulesSets = setting?.rulesSets ?? [];
-    const way = wayOfExploring({ chain, known, method: mode });
-    const distanceMode = distanceModeOf(mode, way, chainAreaOf(chain), readExploration(rulesSets).modes, chainInSettlement(chain));
-    return encounterSequence({ rulesSets, mode: distanceMode, way, tables: encounterTablesOf(setting) });
+    const { modes } = readExploration(rulesSets);
+    const stepsIn = (way: WayOfExploring, area: ReturnType<typeof chainAreaOf>, inTown: boolean) =>
+      encounterSequence({ rulesSets, mode: distanceModeOf(mode, way, area, modes, inTown), way, tables: encounterTablesOf(setting) });
+    return { steps: stepsIn(wayOfExploring({ chain, known, method: mode }), chainAreaOf(chain), chainInSettlement(chain)), townSteps: stepsIn('wilderness', null, true) };
   }, [setting, mode, chain, known]);
-  const order = useMemo(() => answerOrder(steps), [steps]);
+  // Characters are picked in a town alone (#2278), wherever the party is: its own distances, and no read of the party's place.
+  const stepsOf = (card: WaitingCard) => (card.encounter.who ? townSteps : steps);
 
   const openRun = (card: WaitingCard, otherName: string) => {
     const mine = answers.filter((a) => a.encounterId === card.encounter.id);
     setParty(null);
-    setOpen({ card, run: nextRun(mine), otherName, steps });
-    void loadReactionParty(db, setting, partyOf(card), settings).then((found) => {
-      const rulesSets = setting?.rulesSets ?? [];
-      const column = steps.flatMap((s) => (s.kind === 'actions' && s.modifierColumn ? [s.modifierColumn] : []))[0];
-      const nameOf = abilityNames(rulesSets);
-      setParty(found && { ...found, tables: column ? modifierTablesOf(rulesSets, column) : [], abilityName: (key) => nameOf(key).long });
-    });
+    setOpen({ card, run: nextRun(mine), otherName, steps: stepsOf(card) });
   };
+  // The party of the run that is open, read as it opens and at Try again; a late answer for an earlier run is dropped.
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    void loadReactionParty(db, setting, partyOf(open.card), settings).then((found) => {
+      if (!current) return;
+      const rulesSets = setting?.rulesSets ?? [];
+      const column = open.steps.flatMap((s) => (s.kind === 'actions' && s.modifierColumn ? [s.modifierColumn] : []))[0];
+      const nameOf = abilityNames(rulesSets);
+      setParty(found ? { ...found, tables: column ? modifierTablesOf(rulesSets, column) : [], abilityName: (key) => nameOf(key).long } : 'unread');
+    });
+    return () => {
+      current = false;
+    };
+    // Once a run and once a Try again: the setting and the settings are read as they stand then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, partyAgain]);
 
   const piecesOf = (card: WaitingCard): EncounterPiece[] => (card.hit === null ? (metPieces?.(card) ?? []) : encounterPiecesOf(card, tables, statBlock));
   const loopFor = (card: WaitingCard): EncounterPanelLoop | null => {
@@ -207,7 +220,7 @@ export function EncounterLoop({
     if (pieces.length === 0 || !mode) return null;
     const otherName = otherSideName(pieces);
     const start = () => openRun(card, otherName);
-    const results = resultsList(answers.filter((a) => a.encounterId === card.encounter.id), order);
+    const results = resultsList(answers.filter((a) => a.encounterId === card.encounter.id), answerOrder(stepsOf(card)));
     return { results, onStart: start, onAgain: start, onResolve: () => setResolving(card.encounter.id), ended: runs.get(card.encounter.id) ?? 0 };
   };
 
@@ -216,7 +229,7 @@ export function EncounterLoop({
   const asked = useAskedRun();
   const ask = useAskRun();
   const askedCard = asked ? (cards ?? []).find((c) => c.encounter.id === asked) : undefined;
-  const askedLoop = askedCard && !placeHeld ? loopFor(askedCard) : null;
+  const askedLoop = askedCard && (!placeHeld || askedCard.encounter.who) ? loopFor(askedCard) : null;
   // The ask is kept until the card's loop is read (who they meet, the mode, the place), so the sheet opens then, not never.
   const askedReady = askedLoop !== null;
   useEffect(() => {
@@ -244,6 +257,10 @@ export function EncounterLoop({
       steps={open.steps}
       otherName={open.otherName}
       party={party}
+      onReadParty={() => {
+        setParty(null);
+        setPartyAgain((n) => n + 1);
+      }}
       onEnd={ended}
       onChanged={changed}
     />

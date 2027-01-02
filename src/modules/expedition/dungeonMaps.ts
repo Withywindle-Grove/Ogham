@@ -13,6 +13,7 @@ import { FILES_BUCKET, assetPath, storageRefused } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { LogEntry } from '../../core/events.ts';
 import { groupName } from '../../core/partyGroups.ts';
+import type { LevelDrawing, PlayersCopy } from './levelDrawing.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
@@ -46,7 +47,7 @@ export interface LevelGridInput {
   assetId: string;
   width: number;
   height: number;
-  /** A square's size in feet (the pack's, else 5). */
+  /** A square's size in feet (the pack's, else what the GM typed). */
   feet: number;
   /** The picture's pixels a square. */
   pixels: number;
@@ -337,7 +338,10 @@ export interface PlayersLevel {
   /** A copy is tied but held back after a take-back (HO-1) until the GM's device sends it again. */
   held: boolean;
   /** Each of the reader's groups' own copy (HO-2): the group, its copy (null while held back) and whether it is held. */
-  views: { group: number; viewAssetId: string | null; held: boolean }[];
+  views: PlayersCopy[];
+  /** The app draws this level (#1863): `squares` and `walls` are empty and `found` is false, for the drawing in `views`
+   *  holds all that is known. True too while the drawing is held back. */
+  drawn?: true;
   /** Shown whole, a found map (#1816): `squares` and `walls` are empty, and nothing says that a part is left out. */
   found: boolean;
   /** When the reader last saw new ground here: the copy's link is made again with it. Null with no ground seen. */
@@ -370,7 +374,8 @@ export function readPlayersLevel(data: unknown): PlayersLevel | null {
     pixels: Number(data.pixels),
     viewAssetId: typeof data.view === 'string' ? data.view : null,
     held: data.held === true,
-    views: pieces(data.views).map((v) => ({ group: Number(v.group), viewAssetId: typeof v.view === 'string' ? v.view : null, held: v.held === true })),
+    views: pieces(data.views).map((v) => ({ group: Number(v.group), viewAssetId: typeof v.view === 'string' ? v.view : null, held: v.held === true, ...('drawing' in v ? { drawing: isRecord(v.drawing) ? (v.drawing as unknown as LevelDrawing) : null } : {}) })),
+    ...(data.drawn === true ? { drawn: true as const } : {}),
     found: data.found === true,
     fresh: typeof data.fresh === 'string' ? data.fresh : null,
     squares: squaresOf(data.squares),

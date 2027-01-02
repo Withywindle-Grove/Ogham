@@ -270,7 +270,16 @@ export { oneUpVerb, USED_WORDS, type UseVerb } from '../../core/useWords.ts';
 /** A weapon (its `weapon` block, 07, or a weapon category): with nothing to count its At hand action is Attack. */
 export const isWeapon = (line: Pick<InventoryLine, 'category' | 'details'>) =>
   !isAmmunition(line.category) &&
-  ((typeof line.details.weapon === 'object' && line.details.weapon !== null) || isWeaponCategory(line.category || ''));
+  ((typeof line.details.weapon === 'object' && line.details.weapon !== null && !Array.isArray(line.details.weapon)) || isWeaponCategory(line.category || ''));
+
+/**
+ * A weapon by its kind (Francis, 30 Dec 2026: "it is not a weapon even if it can be thrown"): gear that can be used as
+ * one (a flask of oil, holy water, a torch) has a `weapon` block and another category, so it keeps the look of gear.
+ * It can still be taken in hand, and its rolls stay on its pop-up (`isWeapon`). Where the category can't tell, the block
+ * does: a thing with none, a twin made on a base (pp-6), and a magic item, whose category may say only "magic".
+ */
+export const isWeaponByKind = (line: Pick<InventoryLine, 'category' | 'details'>) =>
+  isWeapon(line) && (!line.category || isWeaponCategory(line.category) || /(^|-)magic(-|$)/i.test(line.category) || typeof line.details.baseId === 'string');
 
 /**
  * What an At hand row's button does (Francis, 2026-11-07, on #552), in this order: Use a charge (a charged item), Light

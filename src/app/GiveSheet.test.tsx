@@ -26,7 +26,7 @@ function draw(props: Partial<Parameters<typeof GiveSheet>[0]> = {}) {
   );
   return calls;
 }
-/** The next tap closes a reason's pop-up and does nothing else (92-8). */
+/** A tap on empty space closes a reason's pop-up and does nothing else (92-8, #2755). */
 const closeReason = () => userEvent.click(screen.getByRole('dialog'));
 const tapGive = () => userEvent.click(screen.getByRole('button', { name: 'Give' }));
 const said = async () => (await screen.findByRole('status')).textContent;
@@ -145,6 +145,15 @@ describe('how many', () => {
     expect(screen.getByRole('dialog', { name: 'Give 11 storm flasks' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Send to party stash' }));
     expect(onStash).toHaveBeenCalledWith(11);
+  });
+
+  // Purpose (#2384): the sheet can begin at the number picked on the thing's own sheet, and it can still be changed.
+  it('begins at the number it was given', async () => {
+    const { onStash } = draw({ of: 12, startAt: 3 });
+    expect(count().value).toBe('3');
+    await userEvent.click(screen.getByRole('button', { name: 'Raise How many' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send to party stash' }));
+    expect(onStash).toHaveBeenCalledWith(4);
   });
 
   // Purpose: a heap can be typed (20 of 240), not only stepped 220 times.

@@ -1,8 +1,8 @@
-/* The Experience pop-up (#1842; page 99, 99-P34, 99-Q20). Tokens only (hard rule 7). */
+/* The Experience pop-up (#1842; page 99, 99-P34, 99-Q20; the standard look, #2515). Tokens only (hard rule 7). */
 .experience {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .experience p {
@@ -14,8 +14,11 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-.experience__heading {
-  margin: 0 0 var(--space-1);
-  font-size: var(--text-20);
-  font-weight: var(--weight-book-name);
+.experience .source-line {
+  font-size: var(--text-16);
+}
+
+/* The line at the highest level (124-2c). */
+.experience .experience__highest {
+  color: var(--muted);
 }

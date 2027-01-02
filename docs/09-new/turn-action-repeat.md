@@ -1,0 +1,1 @@
+- 2026-12-30 — [perm] A repeated request for a turn's action gets the same access check as the first too, in `public.set_turn_action` (after #2487, technical, Claude's) — `scripts/repeat-answer-check.mjs` no longer takes whose character it is, alone, for a check.

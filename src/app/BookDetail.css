@@ -94,6 +94,11 @@
   gap: var(--space-2);
 }
 
+/* Over the foot with Give (#2356): the drawing's space between the words and the button. */
+.book-detail__body:not(:last-child) {
+  padding-block-end: var(--space-2);
+}
+
 /* The block a named character uses, under its own name (EN3 B). */
 .book-detail__uses {
   margin: var(--space-2) 0 0;
@@ -101,4 +106,16 @@
   font-weight: var(--weight-book-name);
   font-size: var(--text-20);
   color: var(--book-label);
+}
+
+/* Where the last one went (#2385), quiet, over the foot. */
+.book-detail__given {
+  margin: var(--space-4) 0 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+  overflow-wrap: anywhere;
+}
+
+.book-detail__given > .icon {
+  vertical-align: text-bottom;
 }

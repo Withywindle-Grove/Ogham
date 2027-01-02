@@ -330,6 +330,23 @@
   border-radius: var(--radius);
 }
 
+/* The skyline of a town with no picture (#2253), in the drawing's own shape; alone, as large as the screen. */
+.gallery__skyline {
+  inline-size: 100%;
+  aspect-ratio: 1180 / 820;
+}
+
+.gallery__skyline-page {
+  block-size: 100dvh;
+}
+
+/* A shop's column of buttons that pay (#2259): one width, the widest one's, within the screen. */
+.gallery__price-buttons {
+  display: inline-grid;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+}
+
 /* The layout page's stand-in for the place's page under Moving on's parts (layout.html?moveOn=…; dec-7 piece 4a). */
 .gallery__move-page {
   display: flex;
@@ -343,6 +360,18 @@
 .gallery__move-page h2,
 .gallery__move-page > p {
   margin: 0;
+}
+
+/* The door states page (layout.html?door=states; 97-H51): on a phone its still cards take the whole width, as the
+   app's pop-up does, so the button row is the pop-up's row. */
+@media (max-width: 599px) {
+  .gallery__move-page--doors {
+    padding-inline: 0;
+  }
+
+  .gallery__move-page--doors > h1 {
+    padding-inline: var(--gutter);
+  }
 }
 
 /* lv-1's section shows the trait step's "What you rolled" field, which the app sizes from SignIn.css and
@@ -378,7 +407,7 @@
 }
 
 /* The Menu bar (mpd-1, ticket 1167) at the stage's whole width. The gallery also holds creation's app bar, which
-   hides every top row on its page (creation.css, cw-11), so the specimens bring theirs back here. */
+   hides every top row on its page (creationStep.css, cw-11), so the specimens bring theirs back here. */
 .gallery .gallery__stage > .top-row.top-row--menu-bar {
   display: grid;
   align-self: stretch;

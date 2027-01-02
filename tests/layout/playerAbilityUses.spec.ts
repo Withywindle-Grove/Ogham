@@ -15,7 +15,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { LONG_QUELL, QUELL } from '../../src/testing/layoutP1Ability.ts';
 import { test } from '../fails.ts';
-import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './checks.ts';
+import { accessibilityProblems, allOf, contrast, layoutProblems, waitForSettled } from './checks.ts';
 import { SCHEMES, SIZES, sound } from './openBookScreen.ts';
 
 async function openAt(page: Page, head: string, name: string, extra = ''): Promise<Locator> {
@@ -100,9 +100,9 @@ for (const scheme of SCHEMES) {
           const book = await openAt(page, 'abilitybookmessy', LONG_QUELL);
           await expect(book.locator('.use-dots')).toHaveText('×1×998');
           await targets(page, book, 2);
-          // The marks alone: above them this page's long table ends in a link on a striped row, 4.35:1 in dark where
-          // axe asks 4.5:1. That fault is every book table's, reported in #2210's status, and not this line's.
-          await clean(page, book, '.use-dots');
+          await clean(page, book);
+          // The long table's link on a striped row can be read: axe leaves its contrast open in this book (#2216).
+          expect(await contrast(book.locator('.book-table tbody tr:nth-child(even) .link-in-text'))).toBeGreaterThanOrEqual(4.5);
           await save(page, `ability-uses-999${larger ? '-larger' : ''}-${at}`);
           await book.getByRole('button', { name: `Give back a use of ${LONG_QUELL}, ×998 used`, exact: true }).click();
           await expect(book.locator('.use-dots')).toHaveText('×2×997');

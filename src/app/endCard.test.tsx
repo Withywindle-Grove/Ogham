@@ -58,7 +58,7 @@ describe('the end card (S19)', () => {
   it('just ended: the row of choices with neither side lit, Full rest the accent, Done plain, no rows yet', () => {
     render(<Card rested={false} />);
     const question = within(card()).getByRole('group', { name: 'In a safe place?' });
-    expect(question.className).toBe('button-row');
+    expect(question.className).toBe('button-row button-row--choice');
     for (const side of within(question).getAllByRole('button')) expect(side.getAttribute('aria-pressed')).toBe('false');
     expect(within(card()).getByRole('button', { name: 'Full rest' }).className).toContain('button-primary');
     expect(within(card()).getByRole('button', { name: 'Done' }).className).not.toContain('button-primary');
@@ -104,9 +104,9 @@ describe('the end card (S19)', () => {
     expect(hp.at(-1)!.querySelector('.hp-bar')).toBeNull();
   });
 
-  // Purpose (#716, FX2-13; 72-E2): a character with bonus hit points now shows "+4 bonus" under the hit points, and one
-  // without shows nothing there; "+999 bonus" fits the same place.
-  it('shows the bonus under the hit points for a character with one, and not otherwise', () => {
+  // Purpose (#716, FX2-13; 72-E2): a character with temporary hit points now shows "+4 temporary" under the hit points, and
+  // one without shows nothing there; "+999 temporary" fits the same place.
+  it('shows the temporary ones under the hit points for a character with one, and not otherwise', () => {
     const bonus = (amount: number) => ({ bonus_hp: amount, bonus_hp_source: { name: 'Bark hide' }, bonus_hp_until_rest: true, bonus_hp_ends_at: null });
     const rows = endCardRows([
       { ref: { id: 'wren' }, name: 'Wren', hpCurrent: 6, hpMax: 8, bonusHp: bonus(4) },
@@ -115,7 +115,7 @@ describe('the end card (S19)', () => {
     ]).rows;
     render(<RestLines line={restLine([])} healing={null} rows={rows} everyoneFull={false} none="No characters went." onHeal={() => {}} />);
     const hp = [...document.querySelectorAll('.end-card__hp')];
-    expect(hp.map((h) => h.querySelector('.end-card__hp-bonus')?.textContent ?? null)).toEqual(['+4 bonus', '+999 bonus', null]);
+    expect(hp.map((h) => h.querySelector('.end-card__hp-bonus')?.textContent ?? null)).toEqual(['+4 temporary', '+999 temporary', null]);
     // Under the hit points: after the words and the bar, inside the same block.
     expect(hp[0]!.lastElementChild?.className).toBe('end-card__hp-bonus');
   });

@@ -1,0 +1,96 @@
+/* Start expedition in a town (#2254, #2255; mockups M70 to M73 and M137, approved 2026-12-28), and a player's
+   suggestion there (M74). Tokens only. */
+
+/* The places alone scroll; who goes and the foot stay. The parts are the pop-up's own (as End expedition's). */
+.town-start {
+  display: contents;
+}
+
+.town-start > * {
+  flex: none;
+}
+
+.town-start > .town-start__list {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+  gap: var(--space-4);
+  /* The space round it is where its tiles' shadows fall. */
+  margin: calc(0px - var(--space-1)) calc(0px - var(--space-2)) 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Longer than its space: a hair line stands under it. */
+.town-start > .town-start__list--long {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.town-start__list > * {
+  flex: none;
+}
+
+/* World's name stands in the pop-up's first row, level with the ✕. */
+.dialog__head:has(+ .town-start) .section-heading {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  margin: 0;
+}
+
+.town-start__list--world > .place-tree > .section-heading {
+  display: none;
+}
+
+.town-start__who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  /* The circles are drawn inside their buttons: this puts their edge in line with the tiles. */
+  margin-inline: calc(0px - var(--space-1));
+}
+
+.town-start__person {
+  display: flex;
+}
+
+.town-start__time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.town-start__name {
+  font-size: var(--text-16);
+  font-weight: var(--weight-bold);
+}
+
+.town-start__fast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+@media (min-width: 600px) {
+  .dialog:has(> .town-start) {
+    inline-size: min(var(--popup-width-max), 100%);
+  }
+}
+
+@media (max-width: 599px) {
+  /* The foot stands clear of the keyboard (`useKeyboardCover`). */
+  .dialog--sheet:has(> .town-start) {
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom) + var(--keyboard-cover, 0px));
+  }
+}
+
+.town-start__none {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+}

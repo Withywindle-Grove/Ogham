@@ -2,11 +2,14 @@
 // attack figure, the hit-point bar's segments, the class's skills in the pack's own style with their odds both
 // ways (CS-5a), and the saves with the pack's short names. Pure; every name and number comes from the pack.
 import { conSaveBonus, saveKeyOf, type BestFill, type Filled } from '../library/fills.ts';
-import { classSkillScale, successChance, type SkillChance } from '../library/skillChance.ts';
+import { situationScale, targetAdds, type TargetAtTimes } from '../library/skillTargets.ts';
+import { successChance, type SkillChance } from '../library/skillChance.ts';
 import type { FieldDefinition } from './fields.ts';
 import { AC_KEY, signed } from './explain.ts';
-import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus, type ClassUnarmouredAc } from './bonuses.ts';
+import { acBonusCounts, armourStateOf, type AcBonus, type ClassUnarmouredAc, type PickedBonuses } from './bonuses.ts';
+import { saveBonusesOn, saveBonusLead } from './saveBonuses.ts';
 import { ruleDieFor } from './weaponDamage.ts';
+import { alwaysOn, atTimesOn, type BonusesOnWeapon, type RollAtTimes } from './attackBonuses.ts';
 import { adjustDice } from '../library/patches.ts';
 import { readWordsOrBlocks, type RuleTextBlocks } from '../library/ruleText.ts';
 import { skillOdds } from './skillOdds.ts';
@@ -153,6 +156,11 @@ export const NO_MAGIC: WeaponMagic = { parts: [], hitNotes: [], damageNotes: [] 
 /** The words a figure's part or note carries when only the GM sees it (`weaponMagic`, a worn item's magic). */
 export const HIDDEN_FROM_PLAYER = ' (hidden from the player)';
 
+const sumOf = (parts: readonly { value: number }[]) => parts.reduce((n, p) => n + p.value, 0);
+
+/** What is done to the whole damage, in words: a bonus's "doubled", then the conditions' "halved, at least 1"; null for nothing. */
+const limitsWith = (times: readonly { value: string }[], limits: string | null) => [...times.map((t) => t.value), limits].filter(Boolean).join(', ') || null;
+
 /** The magic's notes for a line under At hand's figure (mw-1): each once, the GM's ammunition note not repeated. */
 export const magicNoteLines = (magic: WeaponMagic): string[] => [...new Set([...magic.hitNotes, ...magic.damageNotes])];
 
@@ -271,7 +279,7 @@ export function weaponFigures(
   klass: Record<string, unknown> | null,
   level: number,
   rulesSets: readonly Record<string, unknown>[] = [],
-  options: { direction?: AcDirection; targetLabel?: string; damageReason?: string | null; damageDelta?: number; attack?: AttackPart | null; magic?: WeaponMagic; skill?: SkillOption; conditions?: readonly NamedEffects[] } = {},
+  options: { direction?: AcDirection; targetLabel?: string; damageReason?: string | null; damageDelta?: number; attack?: AttackPart | null; magic?: WeaponMagic; skill?: SkillOption; conditions?: readonly NamedEffects[] } & BonusesOnWeapon = {},
 ): string | null {
   const { damageReason = null, damageDelta = 0 } = options;
   // The weapon's magic (mw-1, mw-3) adds to both rolls; its notes (bonusVs) follow the figure, never applied.
@@ -291,7 +299,6 @@ export function weaponFigures(
   // (`damageDelta`, lineInPlay: "d6" with Bone −1 → "d6−1"); the reason follows the damage when given.
   const ruleDie = ruleDieFor(item, rulesSets);
   const damage = ruleDamage(rulesSets, damageDelta, item) ?? text(item.weapon.damage);
-  const reason = ruleDie ? damageReason : null;
   const row = progressionRow(klass, level);
   // With descending AC the figure is the target number (`thac0`), which a score's modifier lowers (A4, bq3-13).
   const descending = options.direction === 'descending';
@@ -299,18 +306,23 @@ export function weaponFigures(
   const classBonus = descending ? target : typeof row?.attackBonus === 'number' ? row.attackBonus : typeof row?.attack === 'number' && row.thac0 === undefined ? row.attack : null;
   const tags = [...(Array.isArray(item.weaponTags) ? item.weaponTags : []), ...(Array.isArray(item.weapon.qualities) ? item.weapon.qualities : [])].map((t) => String(t).toLowerCase());
   const kinds = (['melee', 'missile'] as const).filter((k) => tags.includes(k));
-  const scoreBonus = (kind: string) =>
-    Object.entries(filled).reduce((sum, [name, value]) => (name.startsWith('abilityModifiers.') && isRecord(value) && typeof value[kind] === 'number' ? sum + (value[kind] as number) : sum), 0);
+  // The rule's reason goes with the rule's die: not beside a class's or a kindred's own dice (#2598).
+  const reason = ruleDie && (kinds.length > 0 ? kinds : [null]).some((k) => !alwaysOn(options, k).dice) ? damageReason : null;
+  const scoreBonus = (kind: 'melee' | 'missile' | null) =>
+    sumOf(alwaysOn(options, kind).hit) +
+    Object.entries(filled).reduce((sum, [name, value]) => (name.startsWith('abilityModifiers.') && kind !== null && isRecord(value) && typeof value[kind] === 'number' ? sum + (value[kind] as number) : sum), 0);
   const attack = merged(rulesSets).attack;
   const damageScore = isRecord(attack) ? text(attack.damageScore) : '';
   const damageRow = damageScore ? filled[`abilityModifiers.${damageScore}`] : undefined;
-  const damageFor = (kind: string | null) => {
-    const mod = (kind && isRecord(damageRow) && typeof damageRow[kind] === 'number' ? (damageRow[kind] as number) : 0) + skillDamage + magicSum + markedDamage;
-    const sum = damage && mod !== 0 ? `${damage}${signed(mod)}` : damage;
-    return sum && marked.limits ? `${sum} (${marked.limits})` : sum;
+  const damageFor = (kind: 'melee' | 'missile' | null) => {
+    const always = alwaysOn(options, kind);
+    const mod = (kind && isRecord(damageRow) && typeof damageRow[kind] === 'number' ? (damageRow[kind] as number) : 0) + skillDamage + magicSum + markedDamage + sumOf(always.damage);
+    const die = damage && always.dice ? always.dice.dice : damage;
+    const sum = die && mod !== 0 ? `${die}${signed(mod)}` : die;
+    const limits = limitsWith(always.times, marked.limits);
+    return sum && limits ? `${sum} (${limits})` : sum;
   };
-  const bonusFor = (kind: string | null) =>
-    classBonus === null ? null : descending ? acNumber(classBonus - (kind ? scoreBonus(kind) : 0) - delta) : signed(classBonus + (kind ? scoreBonus(kind) : 0) + delta);
+  const bonusFor = (kind: 'melee' | 'missile' | null) => (classBonus === null ? null : descending ? acNumber(classBonus - scoreBonus(kind) - delta) : signed(classBonus + scoreBonus(kind) + delta));
   if (kinds.length < 2) {
     const kind = kinds[0] ?? null;
     const bonus = bonusFor(kind);
@@ -362,14 +374,13 @@ export function weaponBreakdown(
     skill?: SkillOption;
     /** What the conditions on it do (PKT6; `effectsOnThing`). */
     conditions?: readonly NamedEffects[];
-  } = {},
+  } & BonusesOnWeapon = {},
 ): { label: string; value: string }[] {
   const { damageReason = null, damageDelta = 0, shortName = (a: string) => a } = options;
   const magic = options.magic ?? NO_MAGIC;
   const marked = conditionParts(options.conditions);
   if (!item || !isRecord(item.weapon) || isAmmunition(item.category)) return [];
   const ruleDie = ruleDieFor(item, rulesSets);
-  const damage = ruleDamage(rulesSets, damageDelta, item) ?? text(item.weapon.damage);
   const row = progressionRow(klass, level);
   const descending = options.direction === 'descending';
   const target = typeof row?.thac0 === 'number' ? row.thac0 : typeof row?.attack === 'number' && row.attackBonus === undefined ? row.attack : null;
@@ -380,6 +391,11 @@ export function weaponBreakdown(
     Object.entries(filled).flatMap(([name, value]) => (name.startsWith('abilityModifiers.') && isRecord(value) && typeof value[kind] === 'number' ? [{ ability: name.slice('abilityModifiers.'.length), value: value[kind] as number }] : []));
   const show = (n: number) => (descending ? acNumber(n) : signed(n));
   const kindName = (k: string) => `${k.charAt(0).toUpperCase()}${k.slice(1)}`;
+  // What always holds (#2598): in the running rows of a weapon of one kind; by its own amount on one of two kinds.
+  const two = kinds.length === 2;
+  const always = alwaysOn(options, ...(kinds.length > 0 ? kinds : [null]));
+  const ownDice = two ? null : always.dice;
+  const damage = ownDice?.dice ?? ruleDamage(rulesSets, damageDelta, item) ?? text(item.weapon.damage);
   const rows: { label: string; value: string }[] = [];
   if (classBonus !== null) {
     rows.push({ label: options.klassName ? `${options.klassName} at level ${level}` : `Class at level ${level}`, value: show(classBonus) });
@@ -397,14 +413,15 @@ export function weaponBreakdown(
     }
     // The weapon skill (as-4), then the weapon's magic (mw-1, mw-3): each part adds on, as the figure's line counts it.
     let running = (kinds.length === 1 ? mods(kinds[0]!).reduce((n, m) => n + m.value, 0) : 0) + (part?.value ?? 0);
-    for (const m of [...skillParts(options.skill).hit, ...magic.parts, ...marked.hit]) {
+    for (const m of [...(two ? [] : always.hit), ...skillParts(options.skill).hit, ...magic.parts, ...marked.hit]) {
       running += m.value;
       rows.push({ label: `${m.label} ${signed(m.value)}`, value: show(descending ? classBonus - running : classBonus + running) });
     }
+    if (two) for (const m of always.hit) rows.push({ label: m.label, value: signed(m.value) });
     for (const note of magic.hitNotes) rows.push({ label: note, value: 'not counted' });
   }
   if (damage) {
-    rows.push({ label: ruleDie && damageReason ? `Damage, ${damageReason}` : !ruleDie && options.damageSource ? `Damage, ${options.damageSource}` : 'Damage', value: damage });
+    rows.push({ label: ownDice ? `Damage, ${ownDice.label}` : ruleDie && damageReason ? `Damage, ${damageReason}` : !ruleDie && options.damageSource ? `Damage, ${options.damageSource}` : 'Damage', value: damage });
     const attack = merged(rulesSets).attack;
     const damageScore = isRecord(attack) ? text(attack.damageScore) : '';
     const damageRow = damageScore ? filled[`abilityModifiers.${damageScore}`] : undefined;
@@ -415,10 +432,13 @@ export function weaponBreakdown(
     }
     // The skill (as-4) and the magic (mw-1) add to the damage too, after the score's modifier for a weapon of one kind.
     let running = kinds.length === 1 && isRecord(damageRow) && typeof damageRow[kinds[0]!] === 'number' ? (damageRow[kinds[0]!] as number) : 0;
-    for (const m of [...skillParts(options.skill).damage, ...magic.parts, ...marked.damage]) {
+    for (const m of [...(two ? [] : always.damage), ...skillParts(options.skill).damage, ...magic.parts, ...marked.damage]) {
       running += m.value;
       rows.push({ label: `Damage, ${m.label} ${signed(m.value)}`, value: running === 0 ? damage : `${damage}${signed(running)}` });
     }
+    if (two) for (const m of always.damage) rows.push({ label: `Damage, ${m.label}`, value: signed(m.value) });
+    if (two && always.dice) rows.push({ label: `Damage, ${always.dice.label}`, value: always.dice.dice });
+    rows.push(...always.times.map((t) => ({ ...t, label: `Damage, ${t.label}` })));
     rows.push(...marked.limitRows.map((r) => ({ ...r, label: `Damage, ${r.label}` })));
     for (const note of magic.damageNotes) rows.push({ label: note, value: 'not counted' });
   }
@@ -453,6 +473,8 @@ export interface AttackRoll {
    * one (as-1: never roll-high-and-add). False for damage and for a to-hit that adds to a bonus.
    */
   againstTarget: boolean;
+  /** The damage of a light's fuel is its fire's, once lit, not the flask's ("d8 fire damage, if lit"; Francis, 30 Dec 2026). */
+  burning?: true;
   /** What a condition on the weapon does to the whole damage, in words ("halved, at least 1"; PKT6); null for nothing, and to hit. */
   limits: string | null;
   /**
@@ -463,6 +485,8 @@ export interface AttackRoll {
   /** Lines in words under the parts, never added: a bonus against a kind of foe, the GM's ammunition note (mw-1, mw-4). */
   notes: string[];
   parts: RollPart[];
+  /** The same roll in each situation that a bonus of the character names (#2598): in no figure above. */
+  atTimes: RollAtTimes[];
 }
 
 /** What a roll's line adds: nothing for a zero (as-1: "Roll 1d20 to hit"), " + 2", or " − 1" for a negative. */
@@ -504,13 +528,15 @@ export function weaponRolls(
     attack?: AttackPart | null;
     /** Where the die comes from when it isn't the weapon's own (a mode's die: "Ember arrows"). */
     damageSource?: string | null;
+    /** It is what a light burns (`fuelIds`), so its damage is from the fire. */
+    burning?: boolean;
     /** The weapon's magic as the viewer may see it (weaponMagic). */
     magic?: WeaponMagic;
     /** The character's weapon skill for it (as-4, as-7; weaponPenalty): a row "Specialised" in both rolls, a penalty to hit, or both. */
     skill?: SkillOption;
     /** What the conditions on it do (PKT6; `effectsOnThing`): each a row by its name ("Bent −1"). */
     conditions?: readonly NamedEffects[];
-  } = {},
+  } & BonusesOnWeapon = {},
 ): AttackRoll[] {
   const magic = options.magic ?? NO_MAGIC;
   const skill = skillParts(options.skill);
@@ -530,7 +556,7 @@ export function weaponRolls(
     const score = options.scoreOf?.(ability) ?? null;
     return score === null ? longName(ability) : `${longName(ability)} ${score}`;
   };
-  const toHitMods = (kind: string | null) =>
+  const toHitMods = (kind: 'melee' | 'missile' | null) =>
     kind === null
       ? []
       : Object.entries(filled).flatMap(([name, value]) =>
@@ -542,7 +568,7 @@ export function weaponRolls(
     const klassRow = options.klassName ? `${options.klassName}, level ${level}` : `Class, level ${level}`;
     for (const kind of each) {
       // The figures that add to the roll, each its own row; the line carries their sum.
-      const adds: AttackPart[] = [...(descending ? [] : [{ label: klassRow, value: classFigure }]), ...toHitMods(kind), ...(options.attack ? [options.attack] : []), ...skill.hit, ...magic.parts, ...marked.hit];
+      const adds: AttackPart[] = [...(descending ? [] : [{ label: klassRow, value: classFigure }]), ...toHitMods(kind), ...alwaysOn(options, kind).hit, ...(options.attack ? [options.attack] : []), ...skill.hit, ...magic.parts, ...marked.hit];
       const sum = adds.reduce((n, p) => n + p.value, 0);
       const parts: RollPart[] = [...(descending ? [{ label: klassRow, value: `hits armour 0 on ${acNumber(classFigure)}` }] : []), ...adds.map((p) => ({ label: p.label, value: signed(p.value) }))];
       rolls.push({
@@ -556,6 +582,7 @@ export function weaponRolls(
         lineNote: null,
         notes: magic.hitNotes,
         parts,
+        atTimes: atTimesOn(options, kind, { roll: 'hit', dice: '1d20', adds: sum, limits: null }),
       });
     }
   }
@@ -563,24 +590,29 @@ export function weaponRolls(
     const attack = merged(rulesSets).attack;
     const damageScore = isRecord(attack) ? text(attack.damageScore) : '';
     const damageRow = damageScore ? filled[`abilityModifiers.${damageScore}`] : undefined;
-    const dieRow = ruleDie ? (damageReason ?? 'Every weapon') : (options.damageSource ?? (text(item.name) || 'Weapon'));
+    const dieRow = ruleDie ? (damageReason ?? 'Every weapon') : (options.damageSource ?? (options.burning ? 'Fire' : text(item.name) || 'Weapon'));
     const damage = kinds.length > 0 ? kinds : [null];
     const built = damage.map((kind): AttackRoll => {
+      const always = alwaysOn(options, kind);
+      const dice = always.dice?.dice ?? die;
+      const limits = limitsWith(always.times, marked.limits);
       const adds: AttackPart[] = [];
-      const parts: RollPart[] = [{ label: dieRow, value: die }];
-      if (ruleDie && damageDelta !== 0) adds.push({ label: 'Changed by your rules', value: damageDelta });
+      const parts: RollPart[] = [{ label: always.dice?.label ?? dieRow, value: dice }];
+      const withDie = ruleDie && !always.dice ? damageDelta : 0;
+      if (withDie !== 0) adds.push({ label: 'Changed by your rules', value: withDie });
       if (isRecord(damageRow)) {
         const mod = kind ? damageRow[kind] : undefined;
         if (typeof mod === 'number') adds.push({ label: scoreName(damageScore), value: mod });
         else if (kind && Object.values(damageRow).some((v) => typeof v === 'number')) parts.push({ label: longName(damageScore), value: kind === 'missile' ? 'not added to a missile' : 'not added in melee' });
       }
-      adds.push(...skill.damage, ...magic.parts);
-      parts.push(...adds.map((p) => ({ label: p.label, value: signed(p.value) })), ...marked.damageRows);
+      adds.push(...always.damage, ...skill.damage, ...magic.parts);
+      parts.push(...adds.map((p) => ({ label: p.label, value: signed(p.value) })), ...always.times, ...marked.damageRows);
       const sum = [...adds, ...marked.damage].reduce((n, p) => n + p.value, 0);
-      return { roll: 'damage', dice: die, line: `Roll ${die}${rollAdds(sum)} for damage${suffix(kind)}`, adds: sum, which: kinds.length < 2 ? null : kind, againstTarget: false, limits: marked.limits, lineNote: null, notes: [...marked.notes, ...magic.damageNotes], parts };
+      return { roll: 'damage', dice, line: `Roll ${dice}${rollAdds(sum)} for ${options.burning ? 'fire damage, if lit' : 'damage'}${suffix(kind)}`, ...(options.burning ? { burning: true as const } : {}), adds: sum, which: kinds.length < 2 ? null : kind, againstTarget: false, limits, lineNote: null, notes: [...marked.notes, ...magic.damageNotes], parts, atTimes: atTimesOn(options, kind, { roll: 'damage', dice, adds: sum, withDie, limits }) };
     });
     // Both kinds alike: one damage roll, without "in melee" or "as a missile".
-    const alike = built.length === 2 && JSON.stringify(built[0]!.parts) === JSON.stringify(built[1]!.parts);
+    const same = (of: (roll: AttackRoll) => unknown) => built.length === 2 && JSON.stringify(of(built[0]!)) === JSON.stringify(of(built[1]!));
+    const alike = same((r) => r.parts) && same((r) => r.atTimes);
     const shown = alike ? [{ ...built[0]!, line: built[0]!.line.replace(/, in melee$/, ''), which: null }] : built;
     rolls.push(...shown.map((r) => (r.limits ? { ...r, line: `${r.line}, ${r.limits}` } : r)));
   }
@@ -598,8 +630,13 @@ interface SkillRow {
   chance: SkillChance | null;
   /** The GM rolls it secretly (the class's gmRolls, or the rules set skill's). */
   gmRolls: boolean;
-  /** What the race says beside it ("5 when foraging"; fills.ts raceNotes); absent when it says nothing. */
-  raceNote?: string;
+  /** Targets that hold only in a situation (#2532; fills.ts skillTargetsAtTimes), in the skill's own style: "5+", "foraging". */
+  atTimes?: readonly { shown: string; when: string }[];
+  /**
+   * The picked traits that give it a chance (#2662), each by its name with the chance in the skill's own style: the one
+   * its figure is, with no `when`, and those that hold only in a situation. Absent without.
+   */
+  fromTraits?: readonly { name: string; shown: string; when?: string }[];
   /** The race's number is the one that counts (sr-2: a kindred's change shows as a tag). */
   byRace?: boolean;
   /** Present when its figure is typed in Edit (#1846): the setting's own; null when it gives none. */
@@ -646,8 +683,9 @@ export { skillOdds };
 /**
  * A character's skills at this level in two groups (sr-2): **everyone's** (the rules set's `skills`, in its order and
  * by its names) and then **the class's own** (the rest, in the order the class names them). Each in the pack's
- * notation (skillOdds) and named as the pack names it, capitals and all, the Player screen too; `notes` what the race
- * says beside each; `byRace` when the race's number is the one that counts.
+ * notation (skillOdds) and named as the pack names it, capitals and all, the Player screen too; `targets` those that
+ * hold only in a situation (one no better than the skill's own figure says nothing); `byRace` when the race's number is the one that counts.
+ * `refs.traits` names the picked trait whose number a skill has (fills.ts skillTraits, #2662).
  * One row for two skills that are one (plf-1 to plf-3): a class skill an everyone's skill names in `fill.best`
  * (`refs.bests`, fills.ts skillBests) has no row while its value is comparable; the everyone's row carries it in
  * `hides`, is a GM roll when either is, and says `fromClass` when the class's chance is the one used. Otherwise both
@@ -658,9 +696,9 @@ export { skillOdds };
 export function skillsOf(
   filled: Filled,
   klass: Record<string, unknown> | null,
-  notes: Readonly<Record<string, string>> = {},
+  targets: Readonly<Record<string, readonly TargetAtTimes[]>> = {},
   rulesSets: readonly Record<string, unknown>[] = [],
-  refs: { race?: Record<string, unknown> | null; raceRef?: string | null; bests?: Readonly<Record<string, BestFill>>; typed?: TypedFigures } = {},
+  refs: { race?: Record<string, unknown> | null; raceRef?: string | null; bests?: Readonly<Record<string, BestFill>>; typed?: TypedFigures; traits?: Readonly<Record<string, string>> } = {},
 ): Skill[] {
   const skills = klass && isRecord(klass.skills) ? klass.skills : {};
   const names = isRecord(skills.names) ? skills.names : {};
@@ -686,10 +724,12 @@ export function skillsOf(
     const def = ofEveryone.get(code);
     const value = figures[`skills.${code}`]!;
     // Everyone's skill reads its own die and roll; the class's own, the class's (or its own die in `skills.dice`, F11).
-    const scale = def ? { die: def.die ?? skills.die, rollMode: def.rollMode ?? skills.rollMode } : classSkillScale(skills, code);
+    const scale = situationScale(rulesSets, klass)(code);
     const { shown, odds } = skillOdds(value, scale.die, scale.rollMode);
     const given = givenOf(code, scale, shown);
-    const raceNote = notes[`skills.${code}`];
+    const atTimes = (Object.hasOwn(targets, code) ? targets[code]! : []).filter((t) => targetAdds(t, value, scale)).map((t) => ({ shown: skillOdds(t.value, scale.die, scale.rollMode).shown, when: t.when, trait: t.trait })).filter((t) => t.shown !== shown);
+    const trait = given === undefined && refs.traits && Object.hasOwn(refs.traits, code) ? refs.traits[code] : undefined;
+    const fromTraits = [...(trait !== undefined ? [{ name: trait, shown }] : []), ...atTimes.flatMap((t) => (t.trait !== undefined ? [{ name: t.trait, shown: t.shown, when: t.when }] : []))];
     const fill = def && isRecord(def.fill) ? def.fill : {};
     const raceValue = num(raceTargets[code]) ?? (isRecord(fill.races) && refs.raceRef ? num(fill.races[refs.raceRef]) : null);
     const byRace = def !== undefined && given === undefined && raceValue !== null && raceValue === num(value) && raceValue !== num(def.default);
@@ -704,7 +744,8 @@ export function skillsOf(
       gmRolls: gm.includes(code) || def?.gmRolls === true,
       group,
       ...(given === undefined ? {} : { given }),
-      ...(raceNote ? { raceNote } : {}),
+      ...(atTimes.length > 0 ? { atTimes: atTimes.map((t) => ({ shown: t.shown, when: t.when })) } : {}),
+      ...(fromTraits.length > 0 ? { fromTraits } : {}),
       ...(byRace ? { byRace } : {}),
       ...(words ? { text: words } : {}),
       ...(words && blocks ? { textBlocks: blocks } : {}),
@@ -794,8 +835,10 @@ export interface SaveModifierInput {
   scores: Record<string, number>;
   /** A score's long name ("Lore"). */
   label: (key: string) => string;
-  /** The picked trait-list entries' `saveBonus`, each named by its entry (pp-14; bonuses.ts PickedBonuses). */
-  traits?: readonly { name: string; saveBonus?: unknown }[];
+  /** The picked trait-list entries' bonuses to saves, each named by its entry (pp-14, #2600; bonuses.ts PickedBonuses). */
+  traits?: readonly Pick<PickedBonuses, 'name' | 'saveBonus' | 'bonuses' | 'abilities'>[];
+  /** The character's level, for a bonus by level and an ability that comes at one. */
+  level: number;
 }
 
 const whole = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) ? value : null);
@@ -879,9 +922,8 @@ export function saveModifierLines(saveKey: string, input: SaveModifierInput): st
       if (key === saveKey) lines.push(`${saveBonusLead(against)}: ${signed(byCon)} from ${kindred}.`);
     }
   }
-  for (const b of saveBonusesOn(input.race, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${kindred}.`);
-  for (const b of saveBonusesOn(input.klass, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${klass}.`);
-  for (const t of input.traits ?? []) for (const b of saveBonusesOn({ saveBonus: t.saveBonus }, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${t.name}.`);
+  const owners = [[input.race, kindred], [input.klass, klass], ...(input.traits ?? []).map((t) => [t, t.name] as const)] as const;
+  for (const [owner, from] of owners) for (const b of saveBonusesOn(owner, saveKey, input.level)) lines.push(`${saveBonusLead(b.against, b.when)}: ${signed(b.bonus)} from ${from}.`);
   return lines;
 }
 
@@ -941,6 +983,15 @@ export interface WornGear {
   patched?: { before: unknown; lines: string[] };
   /** What the conditions on it do (PKT6; `effectsOnThing`): their `ac` counts while it is worn. */
   conditions?: readonly NamedEffects[];
+  /** The line's own details and its entry's id, for the equip check's test of it (#2643). */
+  details?: Record<string, unknown>;
+  entryId?: string | null;
+}
+
+/** What gear the class does not allow costs while the setting's option opens it (07 `disallowedGear`, #2643): 0 or less, worse by so much. */
+export interface AcPenalty {
+  label: string;
+  value: number;
 }
 
 /** AC worked out from the setting (ruled 2026-10-29, B9): the number, or null when the setting can't say. */
@@ -1053,6 +1104,8 @@ export function workOutAc(input: {
   bonuses?: readonly AcBonus[];
   /** The class's armour class by level (pp-8; bonuses.ts classUnarmouredAcOf): the base with no armour worn. */
   classAc?: ClassUnarmouredAc | null;
+  /** The penalty for armour or a shield that the class does not allow (#2643), a line of its own; counted once. */
+  penalty?: AcPenalty | null;
 }): AcWorkedOut {
   if (input.worn === null) return { value: null, lines: [], known: false };
   const direction = acDirection(input.rulesSets, input.chosenStyle);
@@ -1111,6 +1164,10 @@ export function workOutAc(input: {
       lines.push(`${item.name}, ${condition.name}: ${signed(better(condition.ac))}`);
       if (total !== null) total += better(condition.ac);
     }
+  }
+  if (input.penalty && input.penalty.value !== 0) {
+    lines.push(`${input.penalty.label}: ${signed(better(input.penalty.value))}`);
+    if (total !== null) total += better(input.penalty.value);
   }
   for (const [name, row] of Object.entries(input.filled)) {
     if (!name.startsWith('abilityModifiers.') || !isRecord(row)) continue;

@@ -57,7 +57,7 @@ export function CreationFinalSpecimens({ Specimen }: { Specimen: SpecimenPart })
         <RollRow die={100}>Roll d100 for the keepsake your character carries from the drowned abbey of the long-gone marsh wardens, then tap the row.</RollRow>
         <RollRow die={null}>Roll for each at the table, or type them.</RollRow>
       </Specimen>
-      <Specimen name="Average stepper (A5): untouched at the average with its line; touched, full weight and the caption; the coin's 100 stepping by 10; 0 and 999">
+      <Specimen name="Average stepper (A5): untouched at the average, which nothing shows; touched, with its caption; the coin's 100 stepping by 10; 0 and 999">
         <div className="gallery__row">
           <Average id="avg-might" label="Might" average={10} caption="+1 to hit and damage up close" />
           <Average id="avg-grit" label="Grit" average={10} touched text="13" caption="+1 hit point a level" />
@@ -66,7 +66,7 @@ export function CreationFinalSpecimens({ Specimen }: { Specimen: SpecimenPart })
           <Average id="avg-big" label="Age" average={21} touched text="999" caption="years" wide />
         </div>
       </Specimen>
-      <Specimen name="Scores (B, final draft 1): untouched tiles at the average with the line; three touched; a long name, 0 and 999">
+      <Specimen name="Scores (B, final draft 1): untouched tiles at the average; three touched; a long name, 0 and 999">
         <GuidedInstruction>Six numbers say what your character is naturally good at.</GuidedInstruction>
         <RollRow die={6}>Roll 3d6 at the table for each score, then enter what you rolled.</RollRow>
         <ScoreTiles>
@@ -82,7 +82,7 @@ export function CreationFinalSpecimens({ Specimen }: { Specimen: SpecimenPart })
         <GuidedInstruction>
           <b>Your prime is Might</b>, the Lantern Warden’s main score. Lower another score by 2 to raise your prime by 1. Nothing may go under 9.
         </GuidedInstruction>
-        <ScoreTiles adjust>
+        <ScoreTiles>
           <AdjustTile label="Might" long="Might" value={13} prime words="+5% experience now, +10% at 16" raise={control('Raise', 'Might', '+1')} onExplain={none} />
           <AdjustTile label="Wits" long="Wits" value={12} was={14} prime={false} words="+0 now, −1 at 8" lower={control('Lower', 'Wits', '−2')} onExplain={none} />
           <AdjustTile label="Charm" long="Charm" value={9} prime={false} words="+0 now. At the floor: can't go lower" onExplain={none} />
@@ -93,7 +93,7 @@ export function CreationFinalSpecimens({ Specimen }: { Specimen: SpecimenPart })
         <GuidedInstruction>
           <b>Your primes are Might and Wits</b>, the Marsh Chaplain’s main scores. Each prime counts toward experience by this class’s own steps. Lower another score by 2 to raise a prime by 1. Nothing may go under 9.
         </GuidedInstruction>
-        <ScoreTiles adjust>
+        <ScoreTiles>
           <AdjustTile label="Might" long="Might" value={14} was={13} prime words="+5% experience now, +10% at 16" raise={control('Raise', 'Might', '+1')} onExplain={none} />
           <AdjustTile label="Wits" long="Wits" value={11} prime words="+0% experience now, +5% at 13" raise={control('Raise', 'Wits', '+1')} onExplain={none} />
           <AdjustTile label="Lore of the drowned abbey" long="Lore of the drowned abbey" value={999} prime={false} words="+3 now, +2 at 998" lower={control('Lower', 'Lore of the drowned abbey', '−2')} onExplain={none} />

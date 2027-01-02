@@ -1,18 +1,27 @@
 // What the GM's Scene page takes from the time strip, and the place it gives the strip back (scene-build SB2, #1669).
 // The strip (SceneTime) says the weather, the step's words and the checks that are due; the page's tiles draw them and
 // act through the strip's mover (sceneMove.tsx). While the page stands, the strip draws no button a tile has, and what
-// moves a town's time on goes into the page's slot under the place's card. As sceneLight.tsx: without the provider (a
+// moves a town's time on goes into the page's slot under the place's card. As sceneMove.tsx: without the provider (a
 // test with the strip or the page alone) nothing is shared, and the strip keeps its own row.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { DayTime, SettlementCheck } from '../modules/expedition/betweenAdventures.ts';
+import type { TimeUnits } from '../modules/expedition/clock.ts';
+import type { DawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
+import type { RuleSwitch } from '../modules/expedition/placeRules.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import type { TerrainKey } from '../modules/expedition/tables.ts';
+import type { TownRoll } from '../modules/expedition/townChecks.ts';
 import type { WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { urgencyOf } from '../modules/expedition/waitingModel.ts';
 import { useWaitingPopUps, useWaitingState } from './sceneWaiting.tsx';
 
 export interface GmSceneNow {
-  /** The Weather fact; null where the setting has none, or before a session has run. */
+  /** The Weather fact; null in a campaign with no weather rules, else `NO_WEATHER` where there is none to say. */
   weather: Fact | null;
+  /** The groups in darkness: their circles in the marching order are said with "no light" (#2357). */
+  dark: readonly number[];
+  /** After Next turn, the groups whose lit lights wait for the move's read: their marching order says "waiting" (#2357). */
+  lightsWait: readonly number[];
   /** The expedition's next step in its mode's words ("Next turn"); null with none for the Move on tile to take. */
   step: string | null;
   /** The keys of the encounter checks due, none while encounters are off where the party is. */
@@ -23,6 +32,23 @@ export interface GmSceneNow {
   encounter: EncounterNow;
   /** The groups whose night is open (SB26, #1805): what moves such a group, or changes who is in it, waits. */
   nights: readonly number[];
+  /** Start expedition can open now: the ⋯ menu has its row, and a town's page its ways in (#2254). */
+  depart: boolean;
+  /** What a town's page works its encounter checks out from (#2277; TownEncounter.tsx); null while no such page stands. */
+  town: TownNow | null;
+}
+
+/** The setting's checks of a town, the rolls that stand, and the clock with the GM's own hours. */
+export interface TownNow {
+  /** The campaign's place of the town each group is in. */
+  here: readonly (readonly [group: number, townId: string])[];
+  checks: readonly SettlementCheck[];
+  time: DayTime;
+  rolls: readonly TownRoll[];
+  switches: readonly RuleSwitch[];
+  now: number;
+  hours: DawnAndDusk;
+  units: TimeUnits;
 }
 
 /** The Encounter tile's Table tab, as the strip works it out (#1678; page 97, frame 97-G11). */
@@ -31,6 +57,12 @@ export interface EncounterNow {
   tables: readonly string[];
   /** Those the setting rules don't have, by id. */
   missing: readonly string[];
+  /** The place lies in two regions and no table leads (#2434): the GM picks one before any row shows. */
+  tie: boolean;
+  /** Of `missing`, those a place in two regions names: said under the tables that are here (#2434). */
+  missingRegion: readonly string[];
+  /** Whether the place names another region's table (#2434): still being read, or couldn't be read; null: known. */
+  regions: 'reading' | 'unread' | null;
   /** The column picked to start; null for the first. */
   column: string | null;
   /** Where the party is, for a row that opens a table by terrain. */
@@ -45,6 +77,8 @@ export interface ExploringNow {
   placeId: string | null;
   /** Null with no expedition under way. */
   way: WayOfExploring | null;
+  /** The group's place has the open sky now, by the GM's mark, the pack's or its way (#2432); null where the way is. */
+  outdoors: boolean | null;
   /** "Group 2" when the party is split, else null. */
   groupLabel: string | null;
   /** The expedition under way; null with none. */

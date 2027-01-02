@@ -9,7 +9,10 @@
 //     variant icon, the sack); picking Party XP clears the people, and a person clears Party XP. Done goes back.
 //   A level (LU9, #831; 75-G3; lu-28 to lu-30): no amount; each character picked gets their next level at once, with no
 //     gate, the XP below the level's start raised to it (`giveLevelInputs`); one level.give a character, each logged
-//     with the reason; one toast whose Undo takes each back.
+//     with the reason; one toast whose Undo takes each back. Somebody at their highest level is asked about first
+//     (124-2a, 2b, approved 2027-01-01; clw-3, clw-4; #2635): the pop-up takes this one's place, says each one's highest,
+//     and leaves them out; over a kindred's limit the GM may give it anyway.
+// The standard look (#2515, approved 2026-12-29): the labels in Bitter, To a raised tile.
 // Give to takes the pop-up's place while it is open, so a phone shows one sheet at a time (75-P5). The pop-ups opened
 // from inside keep their own form (SheetScope.Provider value={false}).
 import { useEffect, useState } from 'react';
@@ -22,11 +25,13 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { ButtonRow, SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { giveLevel } from '../modules/characters/levelUpData.ts';
-import { circleWords, giveInput, giveLevelInputs, giveLevelWords, givenLevelWords, givenWords, giveWords, startChosen, toWords, type GiveTo as GiveToWho } from './giveXp.ts';
+import { atHighest, atHighestTitle, circleWords, giveInput, giveLevelInputs, giveLevelWords, givenLevelWords, givenWords, giveWords, startChosen, toWords, type GiveTo as GiveToWho } from './giveXp.ts';
 import { PartyCircle } from './PartyCircle.tsx';
 import { circleInitials } from './partyCircles.ts';
 import { Portrait } from './Portrait.tsx';
@@ -81,6 +86,8 @@ export function GiveXp({
   const [amount, setAmount] = useState('');
   const [why, setWhy] = useState('');
   const [missing, setMissing] = useState<string | null>(null);
+  // Those at their highest level, asked about before a level is given (124-2a, 2b).
+  const [stopped, setStopped] = useState<ReturnType<typeof atHighest>>(null);
   const show = useToast();
   const people = Array.isArray(folk) ? folk : [];
   const chosenIds = picked ?? startChosen(people);
@@ -88,16 +95,20 @@ export function GiveXp({
   const n = /^\d{1,8}$/.test(amount.trim()) ? Number(amount.trim()) : null;
   const initials = circleInitials(people);
 
-  async function giveALevel() {
-    if (to === 'party') return setMissing('A level goes to characters, not to party XP. Pick who gets it.');
-    if (to.length === 0) return setMissing('Pick who gets the level.');
+  /** `who`: those left once the ones at their highest level are left out; `anyway`: over a kindred's limit too. */
+  async function giveALevel(who: GiveToWho = to, anyway = false) {
+    if (who === 'party') return setMissing('A level goes to characters, not to party XP. Pick who gets it.');
+    if (who.length === 0) return setMissing('Pick who gets the level.');
     if (!why.trim()) return setMissing('Say why. The log keeps it.');
+    const top = atHighest(who);
+    setStopped(anyway && top?.by === 'kindred' ? null : top);
+    if (top && !(anyway && top.by === 'kindred')) return;
     // One request a character (each its own log line with the reason); a refusal stops the rest and says why.
-    const given: { who: (typeof to)[number]; on: ChangeTarget | null }[] = [];
-    for (const input of giveLevelInputs({ campaignId, why: why.trim(), to })) {
+    const given: { who: ShareFolk; on: ChangeTarget | null }[] = [];
+    for (const input of giveLevelInputs({ campaignId, why: why.trim(), to: who })) {
       const done = await run(giveLevel, input, why.trim());
       if (!done) break;
-      given.push({ who: to.find((p) => p.id === input.character.id)!, on: done.on });
+      given.push({ who: who.find((p) => p.id === input.character.id)!, on: done.on });
     }
     if (given.length === 0) return;
     onClose();
@@ -114,6 +125,41 @@ export function GiveXp({
     if (!done) return;
     onClose();
     show({ text: givenWords(n, to), onUndo: () => undo(giveXp.name, done.on) });
+  }
+
+  if (stopped && to !== 'party') {
+    const { by, people: out } = stopped;
+    const rest = to.filter((p) => !out.includes(p));
+    return (
+      <Dialog label={atHighestTitle(out)} onClose={() => setStopped(null)} preview={preview}>
+        <div className="give-xp__highest">
+          {out.map((p) => (
+            <p key={p.id} className="reading">
+              {out.length > 1 && `${p.name}: `}
+              {p.highest?.words}
+            </p>
+          ))}
+        </div>
+        <div className="dialog__actions">
+          {by === 'kindred' && (
+            <button type="button" className="button-secondary" onClick={() => void giveALevel(to, true)}>
+              Give it anyway
+            </button>
+          )}
+          <button
+            type="button"
+            className="button-primary"
+            onClick={() => {
+              setPicked(rest.map((p) => p.id));
+              setStopped(null);
+              if (rest.length > 0) void giveALevel(rest);
+            }}
+          >
+            {out.length === 1 ? `Leave ${out[0]!.name} out` : 'Leave them out'}
+          </button>
+        </div>
+      </Dialog>
+    );
   }
 
   if (picking) {
@@ -168,10 +214,25 @@ export function GiveXp({
     >
       <div className="give-xp">
         <div className="field">
-          <span className="label" id="give-xp-to">
-            To
-          </span>
-          <button type="button" className="give-xp__to" aria-labelledby="give-xp-to give-xp-to-words" onClick={() => setPicking(true)}>
+          {/* What happens, behind the ⓘ after To (page 75's redraw, 75-G1, G3, D6; #1330; std-21, #2456). */}
+          <WithInfo
+            className="give-xp__label"
+            info={
+              <InfoWords
+                title="What happens"
+                words={
+                  kind === 'level'
+                    ? 'Each can level up at once, with no gate. XP below the level’s start rises to it.'
+                    : party
+                      ? 'Goes into party XP and waits for safety. The log says why.'
+                      : 'Taken at once, with no wait for safety. The log says why.'
+                }
+              />
+            }
+          >
+            <span id="give-xp-to">To</span>
+          </WithInfo>
+          <button type="button" className="give-xp__to tile-surface" aria-labelledby="give-xp-to give-xp-to-words" onClick={() => setPicking(true)}>
             {to === 'party' ? (
               <span className="give-xp__faces" aria-hidden="true">
                 <span className="portrait portrait--small give-xp__sack">
@@ -195,7 +256,7 @@ export function GiveXp({
         </div>
         {kind === 'xp' && (
         <div className="field">
-          <label className="label" htmlFor="give-xp-amount">
+          <label className="give-xp__label" htmlFor="give-xp-amount">
             How much each
           </label>
           <input
@@ -211,28 +272,12 @@ export function GiveXp({
         </div>
         )}
         <div className="field">
-          <label className="label" htmlFor="give-xp-why">
+          <label className="give-xp__label" htmlFor="give-xp-why">
             Why
           </label>
           <input id="give-xp-why" className="field__input" type="text" autoComplete="off" maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} />
         </div>
-        {/* What happens, behind ⓘ (page 75's redraw, 75-G1, G3, D6; #1330). */}
-        <InfoWords
-          title="What happens"
-          words={
-            kind === 'level'
-              ? 'Each can level up at once, with no gate. XP below the level’s start rises to it.'
-              : party
-                ? 'Goes into party XP and waits for safety. The log says why.'
-                : 'Taken at once, with no wait for safety. The log says why.'
-          }
-          end
-        />
-        {missing && (
-          <p className="reading give-xp__missing" role="alert">
-            {missing}
-          </p>
-        )}
+        {missing && <ErrorLine>{missing}</ErrorLine>}
       </div>
       <div className="dialog__actions">
         <button type="button" className="button-primary" onClick={() => void give()}>
@@ -275,8 +320,8 @@ function GiveTo({
       {folk === null ? (
         <SkeletonRows rows={2} label="Reading the party" />
       ) : folk === 'failed' ? (
-        <div className="give-xp__failed" role="alert">
-          <p className="reading">Couldn’t read the party. Check your connection and try again.</p>
+        <div className="give-xp__failed">
+          <ErrorLine>Couldn’t read the party. Check your connection and try again.</ErrorLine>
           <button type="button" className="button-secondary button-secondary--small" onClick={onTryAgain}>
             Try again
           </button>

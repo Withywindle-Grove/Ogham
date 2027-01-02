@@ -29,9 +29,13 @@ export interface PlaceCreatures {
   ownId: string | null;
   /** The line's `id`: a group that stands apart, never joined to another line (#2096); null for a line with no mark. */
   group: string | null;
+  /** Met only by chance, at some time or when something sets it free (#2446): an encounter reads the line as any other, but the creature is not there now. */
+  ifMet: boolean;
   /** The count, or the lines' counts summed; null when the one line gives none. */
   count: string | null;
   hp?: (number | null)[];
+  /** The one line's `note`, the GM's words that tell it from another group (#2693); left out with none, and for lines met as one. */
+  note?: string;
   /** Where its lines stand in `contents`. */
   lines: number[];
 }
@@ -39,9 +43,10 @@ export interface PlaceCreatures {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const words = (value: unknown): string | null => (typeof value === 'string' ? value.trim() || null : typeof value === 'number' && Number.isFinite(value) ? String(value) : null);
 
-interface Line extends Omit<PlaceCreatures, 'lines' | 'hp'> {
+interface Line extends Omit<PlaceCreatures, 'lines' | 'hp' | 'note'> {
   at: number;
   hp: number | null;
+  note: string | null;
 }
 
 /** How many a line adds to a sum: a whole number, or one with no count; null for dice, 0 and any other words (chp-4). */
@@ -59,8 +64,10 @@ function together(lines: readonly Line[]): PlaceCreatures {
     pack: first.pack,
     ownId: first.ownId,
     group: first.group,
+    ifMet: first.ifMet,
     count: lines.length === 1 ? first.count : String(sum),
     ...(hp.some((n) => n !== null) ? { hp } : {}),
+    ...(lines.length === 1 && first.note !== null && { note: first.note }),
     lines: lines.map((line) => line.at),
   };
 }
@@ -69,7 +76,8 @@ function together(lines: readonly Line[]): PlaceCreatures {
  * The creatures of a place's `contents`, in the pack's order: the lines that name one creature are met as one, with
  * their counts summed (chp-1), but for a line whose count can't be summed, which stands alone (chp-4), and one the pack
  * marks with an `id`, which is a group of its own (#2096). An `id` that is badly written, or an earlier line's, marks
- * nothing.
+ * nothing. A line marked `ifMet: true` (#2446) is met as one only with others that are marked so: a count met by chance is
+ * never summed with one that is there.
  */
 export function creaturesOf(contents: unknown): PlaceCreatures[] {
   const found: Line[][] = [];
@@ -81,8 +89,8 @@ export function creaturesOf(contents: unknown): PlaceCreatures[] {
     const mark = typeof raw.id === 'string' ? raw.id.trim() : '';
     const group = MARK_ID.test(mark) && !groups.has(mark) ? mark : null;
     if (group !== null) groups.add(group);
-    const line: Line = { at, id: ref.id, pack: ref.pack, ownId: words(raw.statBlockId), group, count: words(raw.count), hp: contentsHpOf(raw) };
-    const key = JSON.stringify([line.pack, line.id, line.ownId]);
+    const line: Line = { at, id: ref.id, pack: ref.pack, ownId: words(raw.statBlockId), group, ifMet: raw.ifMet === true, count: words(raw.count), hp: contentsHpOf(raw), note: words(raw.note) };
+    const key = JSON.stringify([line.pack, line.id, line.ownId, line.ifMet]);
     const joins = group === null && addsUp(line.count) !== null;
     const beside = joins ? summed.get(key) : undefined;
     if (beside) return void beside.push(line);

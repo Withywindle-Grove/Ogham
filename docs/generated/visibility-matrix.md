@@ -27,6 +27,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `character_lights` | read like the character | — | the owner or the GM | — |
 | `character_play` | read like the character | the owner or the GM | the owner or the GM, again | — |
 | `character_rests` | read like the character | — | the owner or the GM | — |
+| `character_settlements` | the GM, and each player their own | — | an undo | — |
 | `character_statuses` | read like the character | the owner or the GM | a cast's Undo, by its caster; the owner or the GM, again | — |
 | `character_switches` | who asked and the GM read | — | an undo by who asked | — |
 | `check_dismissals` | the GM reads | — | an undo by the GM | — |
@@ -35,8 +36,9 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `companies` | members read | GM creates | GM updates | GM deletes empty |
 | `company_invitations` | campaign members read | — | — | — |
 | `door_states` | the GM reads | — | an undo by the GM | — |
+| `earlier_rolls` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
 | `encounter_answers` | the GM reads | — | an undo by the GM | — |
-| `events` | only if: a sprung trap waits for its row; read what you may see | — | — | — |
+| `events` | only if: a sprung trap waits for its row; only if: a town's trade follows the name of its item; read what you may see | — | — | — |
 | `expedition_places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `expeditions` | members read | the GM starts one | the GM changes one | — |
 | `exploration_choices` | the GM reads | — | an undo by the GM | — |
@@ -62,11 +64,14 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `knowledge_shares` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `known_items` | campaign members read | — | — | — |
 | `level_door_ties` | the GM reads | — | — | — |
+| `level_drawings` | the GM reads | — | — | — |
 | `level_grid_views` | the GM, and a group's players | — | an undo by the GM | — |
 | `level_grids` | the GM reads | — | an undo by the GM | — |
 | `level_ups` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
 | `library_entries` | owner or campaigns using the pack read | owner adds | owner changes | owner deletes |
 | `library_entry_secrets` | owner or the campaign's GM read | — | the homebrew's GM changes | — |
+| `lifestyle_days` | the GM, and each player their own | — | an undo | — |
+| `lifestyle_picks` | the GM, and each player their own | — | an undo | — |
 | `locations` | members read | — | — | — |
 | `logged_commands` | everyone signed in reads | — | — | — |
 | `magic_items` | the GM reads | — | — | — |
@@ -90,6 +95,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `place_notes` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_pieces` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_row_shows` | the GM reads | — | an undo by the GM | — |
+| `place_rows_ahead` | the GM reads | — | — | — |
 | `place_rule_switches` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_units_gone` | the GM reads | — | — | — |
 | `places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
@@ -98,6 +104,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `profiles` | read own and fellow members | — | edit own | — |
 | `purses` | owner and GM, all for the stash and the Down or dead | — | — | — |
 | `reminders` | the GM reads, members the public ones | the GM makes one | the GM changes one | — |
+| `removed_players` | members read | — | — | — |
 | `requests` | the GM, the requester, and everyone for the party's | a player sends their own, the GM asks | the GM answers, the requester withdraws or enters | — |
 | `rolls` | read, GM-only ones by the GM | members enter their own; GM-only ones the GM | — | — |
 | `rule_hits` | the GM reads | — | an undo by the GM | — |
@@ -110,12 +117,24 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `shop_stock` | the GM reads | — | an undo by the GM | — |
 | `spell_books` | the GM and the character's player read | — | a copy's Undo, by who made it | — |
 | `spell_failures` | read while a copy's Undo marks it; the GM and the character's player read | — | a copy's Undo, by who made it | — |
+| `spell_risks` | the GM and the character's player read | — | — | — |
 | `status_hidden_parts` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `status_secrets` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `table_pins` | the GM reads | the GM pins | the GM unpins | — |
 | `table_reads` | the GM reads | the GM records one | the GM undoes one | — |
+| `town_coin_asks` | the GM, and each player their own | — | an undo | — |
+| `town_deposits` | the GM, and each player their own | — | an undo | — |
+| `town_leavings` | the GM, and each player their own | — | an undo | — |
+| `town_left_answers` | — | — | — | — |
+| `town_left_items` | — | — | — | — |
+| `town_nights` | the GM, and each player their own | — | an undo | — |
 | `town_piece_resets` | the GM reads | — | — | — |
 | `town_piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
+| `town_rest_gains` | the GM, and each player their own | — | an undo | — |
+| `town_rests` | the GM, and each player their own | — | an undo | — |
+| `town_room_shares` | the GM, who shares and who pays | — | an undo | — |
+| `town_rooms` | the GM, and each player their own | — | an undo | — |
+| `town_shop_marks` | the GM reads | — | an undo by the GM | — |
 | `trainings` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
 | `trap_alerts` | the GM reads | — | — | — |
 | `trap_answer_rows` | the GM reads | — | — | — |

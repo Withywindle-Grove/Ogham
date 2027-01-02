@@ -14,6 +14,8 @@
   border-radius: var(--radius-card);
   background: var(--popup);
   color: var(--ink);
+  /* Named here: the pop-up hangs on the page's body, outside any screen's `.book-faces` (#2544; look.md, Typeface). */
+  font-family: var(--font-book-text);
   box-shadow: var(--shadow-popup);
 }
 
@@ -70,4 +72,9 @@
   .button-tip {
     inline-size: calc(100% - 2 * var(--gutter));
   }
+}
+
+/* The pop-up that takes the focus (`takeFocus`) is no control: its card is enough to see. */
+.button-tip:focus {
+  outline: none;
 }

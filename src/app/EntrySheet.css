@@ -108,3 +108,58 @@
     font-size: var(--text-20);
   }
 }
+
+/* A person's sheet in a town (#2246; M36): the name is the title, the picture stands beside the words; on a phone over
+   them. The words need no box: the pop-up is theirs. */
+.dialog:has(> .entry-sheet--titled):not(.dialog--preview) > .dialog__head {
+  justify-content: space-between;
+  block-size: auto;
+  margin-block-end: 0;
+  background: var(--dialog-ground);
+}
+
+.dialog:has(> .entry-sheet--titled) .dialog__title {
+  color: var(--accent);
+  font-size: var(--text-24);
+}
+
+.entry-sheet__person {
+  display: flex;
+  color: var(--sky-plum);
+}
+
+.entry-sheet__eye {
+  display: flex;
+  flex: none;
+}
+
+.entry-sheet__words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.entry-sheet--titled > .entry-sheet__beside {
+  margin-inline-end: 0;
+}
+
+.entry-picture--none {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.entry-box--titled {
+  padding: 0;
+  border: 0;
+}
+
+@media (min-width: 700px) {
+  .entry-sheet--titled {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+}

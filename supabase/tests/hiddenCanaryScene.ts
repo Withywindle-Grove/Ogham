@@ -6,7 +6,8 @@
 //   * a value of a fixed list (a door's state, a region's switch, a way of exploring), or a row with no words: its id;
 //   * the squares of a suggested path: squares of one column that nobody walks (SUGGESTED);
 //   * how many of a treasure there are, a creature's hit points and how often a place's check falls due: a number of nine
-//     digits, 99000 and the secret's own number (`numberMark`).
+//     digits, 99000 and the secret's own number (`numberMark`);
+//   * what a drawn level hides (#1863): squares far from the edge that nothing else uses (hiddenCanaryDeep.ts).
 // A level's read tells doors by where they stand, so S3 compares that answer as a whole. It tells no room (#2045): the
 // number of a room entered is a mark of the fen's places ("Q7Y0015", hidden-canary.test.ts).
 // Every name is invented.
@@ -42,6 +43,8 @@ import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { CISTERN_DOOR, HALL_AND_STORE, SIZE, STORE_DOOR, WALLS } from '../../src/testing/scenarios/gullTower.ts';
+import { CREATION_SECRETS } from './hiddenCanaryCreation.ts';
+import { DEEP_FIND, DEEP_SECRETS } from './hiddenCanaryDeep.ts';
 import { checkEvery, LATER_SECRETS, numberMark } from './hiddenCanaryLater.ts';
 import { must, type Person, type World } from './world.ts';
 
@@ -100,6 +103,7 @@ export const SCENE_SECRETS: Record<number, SceneSecret> = {
       ...['visited_place_names', 'place_card_for_players'].flatMap((read) => [`function ${read}`, `function scene_for_players, part ${read}`]),
       'function scene_now_for_players, part place_card_for_players', // The players' two small reads (#2318, #2336).
       'function scene_ways_for_players, part visited_place_names',
+      'function places_to_suggest', // The same list, for a player's Suggest in a town (#2255).
     ],
     gm: 'table places, column players_name',
   },
@@ -126,8 +130,10 @@ export const SCENE_SECRETS: Record<number, SceneSecret> = {
     gm: 'table magic_row_shows, column words',
   },
   40: { what: 'the hit points of a creature met at a place (#2010)', told: [], gm: 'table waiting_encounters, column pieces' },
-  // 41 to 78: the last tickets' secrets, with the steps that keep them (hiddenCanaryLater.ts).
+  // 41 and up: the last tickets' secrets, with the steps that keep them (hiddenCanaryLater.ts).
   ...LATER_SECRETS,
+  // 180 to 182: a character's coin, shopping and first spell book at creation (hiddenCanaryCreation.ts).
+  ...CREATION_SECRETS,
 };
 /** How many feathers lie in the mill: nine digits, as a number can hold no mark (secret 37). */
 const FEATHERS = numberMark(37);
@@ -142,8 +148,9 @@ export const mayReadScene = (index: number, reader: string, where: string): bool
 
 /** The squares of the two suggested paths: from the party's square on the plan's map, one up its column and one down. */
 export const SUGGESTED: Record<'A' | 'B', Square[]> = { A: [[472, 305], [472, 304], [472, 303]], B: [[472, 307], [472, 308], [472, 309]] };
-/** What finds a mark, a square of a suggested path, or a number mark; rows found by their id are in `SceneRun.rows`. */
-const FIND = new RegExp(`Q7Z(\\d{4})|\\[472,30(?:([345])|([789]))\\]|(?<!\\d)99000(\\d{4})(?!\\d)`, 'gi');
+/** What finds a mark, a square of a suggested path, a number mark, or what is hidden on the drawn level (its secrets'
+ *  numbers follow in `DEEP_SECRETS`); rows found by their id are in `SceneRun.rows`. */
+const FIND = new RegExp(`Q7Z(\\d{4})|\\[472,30(?:([345])|([789]))\\]|(?<!\\d)99000(\\d{4})(?!\\d)|${DEEP_FIND}`, 'gi');
 
 export interface SceneRun {
   /** The row ids that stand for a value of a fixed list, or for a whole row, each with its secret's number. */
@@ -155,9 +162,13 @@ export interface SceneRun {
   /** The later secrets' pack and level, and the visit of their town ('' until then: hiddenCanaryLater.ts). */
   laterPackId: string;
   laterGridId: string;
+  /** The level that the app draws ('' until then: hiddenCanaryDeep.ts). */
+  deepGridId: string;
   town: string;
   /** Wren's thing with a table of its own ('' until then: hiddenCanaryLater.ts). */
   deck: string;
+  /** The later secrets' town with a merchant in it (#2257; '' until then: hiddenCanaryLater.ts). */
+  shopTown: string;
 }
 
 /** A whole row id, 8-4-4-4-12. */
@@ -171,7 +182,7 @@ export function sceneSecretsIn(text: string, run: Pick<SceneRun, 'rows'>): { ind
   const marks = [...text.matchAll(FIND)];
   const ids = marks.some((m) => m[4]) ? [...text.matchAll(ROW_ID)].map((id) => ({ from: id.index, to: id.index + id[0].length })) : [];
   const byChance = (m: RegExpExecArray) => !!m[4] && ids.some(({ from, to }) => from <= m.index && m.index + m[0].length <= to);
-  const found = marks.filter((m) => !byChance(m)).map((m) => ({ index: m[1] ? Number(m[1]) : m[2] ? 23 : m[3] ? 24 : Number(m[4]), at: m.index }));
+  const found = marks.filter((m) => !byChance(m)).map((m) => ({ index: m[1] ? Number(m[1]) : m[2] ? 23 : m[3] ? 24 : m[4] ? Number(m[4]) : DEEP_SECRETS[m.slice(5).findIndex(Boolean)]!, at: m.index }));
   for (const [id, index] of run.rows) if (text.includes(id)) found.push({ index, at: text.indexOf(id) });
   return found;
 }

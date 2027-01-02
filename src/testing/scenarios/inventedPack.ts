@@ -6,6 +6,7 @@
 //     "Tarnished band", what they notice and its look; its true name is "Ring of the stilled heron".
 //   - "ring-08", a second ring in "magic-ring" with no face of its own: players see it named "Ring" (SC-2).
 //   - "arrows-01", arrows that start unidentified and stack: players see "Grey-fletched arrows" (SC-5).
+//   - "darts-01", darts of the same sort with a power: players see "Slim darts" (#1992).
 //   - "ring-09", a third ring in "magic-ring" with charges of its own: their dice and unit are secret (#1995).
 //   - "ring-10", a fourth ring in "magic-ring" with parts its face leaves out: what it does in a line, how it recharges, and
 //     a part the app has no word for are secret (#2047).
@@ -47,6 +48,17 @@ export const REED_WARBLER_RING = { id: 'ring-08', name: 'Ring of the reed warble
 
 /** Arrows that start unidentified and stack: two lines of them join into one (SC-5). */
 export const BITTERN_ARROWS = { id: 'arrows-01', name: 'Arrows of the grey bittern', category: 'ammunition', stack: 20, appearsAs: 'Grey-fletched arrows', startsUnidentified: true };
+/** Darts that start unidentified, stack and hold a power: more may be told of a stack than its name (#1992). */
+export const CURLEW_DARTS = {
+  id: 'darts-01',
+  name: 'Darts of the dusk curlew',
+  category: 'ammunition',
+  stack: 20,
+  appearsAs: 'Slim darts',
+  startsUnidentified: true,
+  abilities: [{ name: 'Curlew call', note: 'The dart cries as it flies.' }],
+};
+
 /** A ring with charges that starts unidentified: players learn its dice and its count's unit only with its name (#1995). */
 export const TURNING_EEL_RING = { id: 'ring-09', name: 'Ring of the turning eel', category: 'magic-ring', appearsAs: 'Slick band', charges: { initial: '7d9+2', unit: 'swell', units: 'swells' } };
 
@@ -90,7 +102,7 @@ export const INVENTED_PACK = {
   meta: { name: 'Heronmere Oddments', version: '1.0.0' },
   rulesSets: [{ id: 'heronmere-rules', name: 'Heronmere rules', itemCategories: [MAGIC_RING] }],
   conditions: [HERON_FEVER, SOAKED],
-  items: [STILLED_HERON_RING, REED_WARBLER_RING, BITTERN_ARROWS, TURNING_EEL_RING, SLEEPING_BITTERN_RING, WADING_CRAKE_RING, HUSHED_MIRE_SCROLL, HOODED_LANTERN],
+  items: [STILLED_HERON_RING, REED_WARBLER_RING, BITTERN_ARROWS, CURLEW_DARTS, TURNING_EEL_RING, SLEEPING_BITTERN_RING, WADING_CRAKE_RING, HUSHED_MIRE_SCROLL, HOODED_LANTERN],
 };
 
 /** The invented pack read as the app reads a file; throws if the app would refuse it. */

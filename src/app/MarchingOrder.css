@@ -1,6 +1,7 @@
 /* Marching order on Scene (SB12, #1656; page 97, 97-G1, 97-P1, 97-H1): one file of party circles on an arrow, the front
    at the right; and its list, "Edit marching order" (97-P4). Tokens only. */
 .marching {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -9,6 +10,22 @@
   border: var(--line-hair) solid var(--rule);
   border-radius: var(--radius-card);
   background: var(--sheet);
+}
+
+/* The waiting tag's own place: a tab in the card's top corner, flush with its edges, in the room the card keeps clear over
+   the circles, so it touches none of them at any width (#2357). It takes no room: nothing under the card moves when it
+   comes and goes (#2345). */
+.marching > .sync-tag {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  padding-inline: var(--space-2);
+  border-block-start: 0;
+  border-inline-end: 0;
+  border-radius: 0 var(--radius-card) 0 var(--radius);
+  background: none;
+  line-height: 1;
+  pointer-events: none;
 }
 
 .marching__note {
@@ -69,7 +86,12 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--sky-plum) 62%, var(--tile-fill)),
+    color-mix(in srgb, var(--sky-rose) 58%, var(--tile-fill)) 55%,
+    color-mix(in srgb, var(--sky-coral) 55%, var(--tile-fill))
+  );
   mask:
     linear-gradient(transparent 19.5%, var(--ink) 19.5% 80.5%, transparent 80.5%) 0 0 / 100% var(--line) repeat-y intersect,
     conic-gradient(from 237deg at 100% 50%, var(--ink) 66deg, transparent 66deg) 100% 0 / var(--point) var(--line) repeat-y,
@@ -107,6 +129,11 @@
 
 .marching .party-circle__disc .portrait {
   background: var(--sheet);
+}
+
+/* People are plum (std-24); a lit or low light, and a player's own circle, keep their own ring. */
+.marching .party-circle:not(.party-circle--lit, .party-circle--low, .party-circle--you) .party-circle__disc .portrait {
+  border: var(--line-selected) solid var(--sky-plum);
 }
 
 /* The keyboard's and a screen reader's way in: out of sight until it has the focus (97-G1 draws no button here).

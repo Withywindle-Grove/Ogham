@@ -3,10 +3,13 @@
 // what a table's rows and a row's eye are called. The words stay the pack's. Pure.
 import { plainLinks } from '../library/linkMarks.ts';
 import type { BookRow, BookRowPicture } from './bookRows.ts';
-import { tableBlock, type TableEntry } from './placeRules.ts';
-import { readTable } from './tables.ts';
+import type { TableEntry } from './placeRules.ts';
+import { readTable, wholeTable } from './tables.ts';
 
-/** One part of the card: a row, and the lists that stand under it. */
+/** Whether a row has the book's small arrow (#2415), and so stands under the row before it; read-aloud words have none. */
+const isSmall = ({ block, aloud }: BookRow<unknown>): boolean => (block.kind === 'lead' || block.kind === 'p') && block.sub === true && !aloud;
+
+/** One part of the card: a row, and the lists and the small-arrow rows that stand under it. */
 export interface BookCardPart<E> {
   /** The row's place in the book's text: a key for the screen. */
   at: number;
@@ -54,7 +57,7 @@ function rankOf(row: BookRow<unknown>): number {
 
 /**
  * The card of a place's rows. A heading starts a part of the text of its own, so nothing leaves its heading; within one,
- * the rows stand in SB3's order, those of a kind in the book's. A list stands with what comes before it. The `pictures`
+ * the rows stand in SB3's order, those of a kind in the book's. A list and a small-arrow row stand with what comes before them. The `pictures`
  * of a part of the text stand above its words (sfm-1).
  */
 export function bookCardOf<E>(rows: readonly BookRow<E>[], pictures: readonly BookRowPicture[] = []): BookCard<E> {
@@ -67,8 +70,10 @@ export function bookCardOf<E>(rows: readonly BookRow<E>[], pictures: readonly Bo
     if (row.block.kind === 'h') return void headed.push({ heading: { at, row, under: [] }, section: [] });
     const section = headed[headed.length - 1]?.section ?? top;
     const last = section[section.length - 1];
-    if (row.block.kind === 'list' && last) {
-      if (last.part.row.block.kind === 'lead' || last.part.row.block.kind === 'p') last.part.under.push({ at, row });
+    const small = isSmall(row);
+    if ((row.block.kind === 'list' || small) && last) {
+      const over = last.part.row;
+      if ((over.block.kind === 'lead' || over.block.kind === 'p') && !(small && isSmall(over))) last.part.under.push({ at, row });
       else section.push({ rank: last.rank, part: { at, row, under: [] } });
       return;
     }
@@ -100,6 +105,7 @@ export interface BookCardTable {
   title: string;
   die: string | null;
   columns: string[];
+  /** Its cells keep the pack's link marks: a screen draws them as links or as their words, never raw. */
   rows: { at: number; cells: string[] }[];
   /** The first cell is the roll. */
   byRoll: boolean;
@@ -114,20 +120,20 @@ export function bookCardTable(block: BookRow<unknown>['block'], entryOf: (tableI
       title: plainLinks(block.title),
       die: block.die,
       columns: block.columns.map(plainLinks),
-      rows: block.rows.map((cells, at) => ({ at, cells: cells.map(plainLinks) })),
+      rows: block.rows.map((cells, at) => ({ at, cells })),
       byRoll: block.die !== null || /^(roll|\d*d\d+%?)$/i.test(head.trim()),
     };
   }
   if (block.kind !== 'tableRef') return null;
   const entry = entryOf(block.tableId);
   const table = entry ? readTable(entry.packEntryId, entry.name, entry.data) : null;
-  const drawn = table ? tableBlock(table) : null;
-  if (!entry || !table || drawn?.kind !== 'table') return null;
+  if (!entry || !table) return null;
+  const drawn = wholeTable(table);
   const raw = Array.isArray(entry.data.rows) ? entry.data.rows : [];
   // The reader leaves out a row it can't use; the pack's list counts it.
   const kept = raw.flatMap((row: unknown, at) => (readTable(entry.packEntryId, entry.name, { ...entry.data, rows: [row] }) ? [at] : []));
   const [, ...columns] = drawn.columns;
-  return { title: drawn.title, die: table.die, columns: ['', ...columns], rows: drawn.rows.map((cells, i) => ({ at: kept[i] ?? i, cells })), byRoll: true };
+  return { title: plainLinks(table.name).trim(), die: table.die, columns: ['', ...columns.map(plainLinks)], rows: drawn.rows.map((cells, i) => ({ at: kept[i] ?? i, cells })), byRoll: true };
 }
 
 /** A row's own name in its eye's label: its term or title, else its first words. */

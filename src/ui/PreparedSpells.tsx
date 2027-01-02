@@ -18,6 +18,18 @@ export interface PreparedSpell {
   power?: SetIconName;
 }
 
+/** Something still to pick: a kindred's power, a spell list. */
+export interface OwedRow {
+  key: string;
+  title: string;
+  line: string;
+  /** Pick's spoken name. */
+  label: string;
+  /** For one who may not pick it: Pick is no main button. */
+  quiet?: boolean;
+  onPick: () => void;
+}
+
 /**
  * **Prepared spells** (specs/magic-tab.md, MGT6, #2141; mgt-22, mgt-44; page 104, 104-A1 to A7 and Q1 to Q5, approved
  * 2026-12-24): every prepared spell in one list, two cards side by side from a landscape tablet's width, the left one
@@ -31,6 +43,7 @@ export function PreparedSpells({
   star,
   onOpen,
   onCast,
+  owed = [],
 }: {
   spells: readonly PreparedSpell[];
   /** The caster's kind, the embers' colour (mt-25). */
@@ -38,16 +51,33 @@ export function PreparedSpells({
   star: (key: string) => ReactNode;
   onOpen: (key: string) => void;
   onCast: (key: string) => void;
+  /** What is still to pick: the last rows, each with its words and Pick in Cast's place and size. */
+  owed?: readonly OwedRow[];
 }) {
   const half = Math.ceil(spells.length / 2);
   const columns = [spells.slice(0, half), spells.slice(half)].filter((column) => column.length > 0);
+  if (owed.length > 0 && columns.length === 0) columns.push([]);
+  // One main button on a screen: the first Pick that the reader may use.
+  const main = owed.findIndex((row) => !row.quiet);
   return (
     <div className="tile-surface prepared-spells">
-      {columns.map((column) => (
-        <ul key={column[0]!.key} className="tile-surface prepared-spells__column">
+      {columns.map((column, at) => (
+        <ul key={column[0]?.key ?? 'owed'} className="tile-surface prepared-spells__column">
           {column.map((spell) => (
             <Row key={spell.key} spell={spell} kind={kind} star={star(spell.key)} onOpen={() => onOpen(spell.key)} onCast={() => onCast(spell.key)} />
           ))}
+          {at === columns.length - 1 &&
+            owed.map((row, i) => (
+              <li key={row.key} className="prepared-spell prepared-spell--owed">
+                <span className="prepared-spell__words">
+                  <span className="prepared-spell__name">{row.title}</span>
+                  <span className="prepared-spell__line">{row.line}</span>
+                </span>
+                <button type="button" className={row.quiet || i !== main ? 'button-secondary' : 'button-primary'} aria-label={row.label} onClick={row.onPick}>
+                  Pick
+                </button>
+              </li>
+            ))}
         </ul>
       ))}
     </div>

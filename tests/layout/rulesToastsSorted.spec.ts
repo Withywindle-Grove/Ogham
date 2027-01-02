@@ -37,25 +37,24 @@ for (const size of [
         const items = page.getByRole('button', { name: /^Items and treasure/ });
         await items.scrollIntoViewIfNeeded();
         if ((await items.getAttribute('aria-expanded')) !== 'true') await items.click();
-        const rule = page.getByRole('group', { name: 'Charged items can be recharged' });
-        const yes = rule.getByRole('button', { name: 'Yes' });
-        const choice = (await yes.getAttribute('aria-pressed')) === 'true' ? rule.getByRole('button', { name: 'No' }) : yes;
-        await choice.click();
-        await expect(choice).toHaveAttribute('aria-pressed', 'true');
-        // Rules for this campaign's heading (an h3); Setting rules has its own beside its h2 (⚑ 11).
-        const saved = page.locator('.quiet-saved__head:has(> h3) .quiet-saved');
+        const toggle = page.getByRole('switch', { name: 'Charged items can be recharged' });
+        const before = await toggle.getAttribute('aria-checked');
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-checked', before === 'true' ? 'false' : 'true');
+        // Rules for this campaign's own heading; Setting rules has another beside its heading (⚑ 11).
+        const saved = page.locator('.campaign-rules__screen .quiet-saved');
         await expect(saved).toHaveText('Saved');
         await expect(page.locator('.toast')).toHaveCount(0);
         const m = await saved.evaluate((el) => {
           const own = el.getBoundingClientRect();
-          const heading = el.closest('.quiet-saved__head')!.querySelector('h3')!.getBoundingClientRect();
+          const heading = el.closest('.quiet-saved__head')!.querySelector('h2')!.getBoundingClientRect();
           return { right: own.right, sameLine: own.left >= heading.right && own.top < heading.bottom };
         });
         expect(m.right).toBeLessThanOrEqual(size.width);
         if (size.name === 'tablet') expect(m.sameLine, 'Saved on the heading\'s line').toBe(true);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        const head = page.locator('.quiet-saved__head:has(> h3)');
+        const head = page.locator('.campaign-rules__screen .quiet-saved__head');
         await head.scrollIntoViewIfNeeded();
         await page.locator('.campaign-rules__screen').screenshot({ path: `test-results/layout-screens/1341-rules-saved-${size.width}-${scheme}.png` });
       });

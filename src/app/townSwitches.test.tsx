@@ -20,7 +20,7 @@ import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
-import { startExpedition } from '../testing/depart.ts';
+import { openTimeOptions, startExpedition } from '../testing/depart.ts';
 import { undoClockInLog } from '../testing/stepScene.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -226,6 +226,26 @@ describe('the town switches (sw-1 … sw-4)', () => {
     await screen.findByRole('heading', { name: /Under the quay, turn 2/ });
     await menuItem(user, 'Active tonight: On');
     await waitFor(() => expect(row().active_night).toBe(false));
+  });
+
+  // Purpose (#1670; #2246; #2277): on the town's own page the switch Encounter checks takes this one's place, so ⋯ has it
+  // only while it is still on, for its way off; a tap turns it off, and the row goes. (From townScreen.test.tsx, #2279.)
+  it('⋯ has Out and about today on the town’s own page only while it is on', async () => {
+    const { gm, row } = table();
+    const user = await openGm(gm);
+    await startExpedition(user, 'Quay Gate', 'Wilderness');
+    row().out_day = true;
+    const place = world.tables.places.find((p) => p.name === 'Quay Gate' && !p.undone)!;
+    await world.db.from('places').update({ safety: 'safe', version: Number(place.version) }).eq('id', String(place.id));
+    await screen.findByRole('region', { name: 'Quay Gate' });
+    const menu = () => within(document.querySelector<HTMLElement>('.more-menu__panel')!);
+    await openTimeOptions(user);
+    await user.click(await menu().findByRole('button', { name: 'Out and about today: On' }));
+    await waitFor(() => expect(row().out_day).toBe(false));
+    await waitFor(() => expect(strip().queryByText('Out and about today')).toBeNull());
+    await openTimeOptions(user);
+    await menu().findByRole('button', { name: 'Advance time' });
+    expect(menu().queryByRole('button', { name: /^Out and about today/ })).toBeNull();
   });
 
   it("a player's Scene shows the quiet line while a switch is on, and nothing about the checks", async () => {

@@ -110,7 +110,7 @@ describe('a suggestion’s words', () => {
   // hold map numbers, as the GM's read does and a device's older copy may: only the GM's line says one (#2045).
   it.each([
     [{ ...said, rest: 'due' as const }, '“Let’s rest.”', 'Party will rest.'],
-    [{ ...said, rest: 'morning' as const }, '“Let’s rest until morning.”', 'Party will rest until morning.'],
+    [{ ...said, rest: 'morning' as const }, '“Let’s sleep.”', 'Party will sleep.'],
     [{ ...said, wait: 'turn' as const }, '“Let’s wait a turn.”', 'Party will wait a turn.'],
     [{ ...said, wait: 'dusk' as const }, '“Let’s wait until dusk.”', 'Party will wait until dusk.'],
     [{ ...said, way: { routeId: 'market', by: '' } }, '“Let’s go to the fish market.”', 'Party will travel to the fish market.'],
@@ -119,6 +119,8 @@ describe('a suggestion’s words', () => {
     // A way the reader's list no longer holds, and a line on the map alone.
     [{ ...said, way: { routeId: 'gone', by: '' } }, '“Let’s move on.”', 'Party will move on.'],
     [said, '“Let’s move on.”', 'Party will move on.'],
+    // A place of its own, from a town (#2255).
+    [{ ...said, place: { id: 'hut', name: 'The Heron Hut' } }, '“Let’s go to the Heron Hut.”', 'Party will travel to the Heron Hut.'],
   ])('%o', (what, quote, line) => {
     expect(suggestionQuote(what, ways)).toBe(quote);
     expect(suggestionLine(what, ways)).toBe(line);

@@ -158,6 +158,22 @@ describe('the derived line', () => {
     ];
     expect(languageDerived(layout, rows, 'WIT')).toEqual([{ label: 'Literacy', value: 'Reads' }]);
   });
+
+  // Purpose (#2594): where the class gives its own literacy, that row names the class, and no other row does.
+  it('names the class on the literacy row where the class gives it', () => {
+    const layout = [
+      { key: 'literacy', label: 'Literacy', fill: 'abilityModifiers.WIT.literacy', hidden: false },
+      { key: 'riddles', label: 'Riddles', fill: 'abilityModifiers.WIT.riddles', hidden: false },
+    ];
+    const rows = [
+      { key: 'literacy', label: 'Literacy', value: 'Cannot read' },
+      { key: 'riddles', label: 'Riddles', value: '2' },
+    ];
+    expect(languageDerived(layout, rows, 'WIT', 'Mire Reaver')).toEqual([
+      { label: 'Literacy', value: 'Cannot read', from: 'Mire Reaver' },
+      { label: 'Riddles', value: '2' },
+    ]);
+  });
 });
 
 // Creation survey PR 4 (cs-6, G-90, G-93; rc-5). Purposes:
@@ -215,14 +231,28 @@ describe('rolled, limited and overlay languages (cs-6)', () => {
   });
 
   // Purpose (final drafts D, P30): a number of the die is never silently missing; the left-out language keeps its
-  // place, with why, and a rolled row's line starts with its number in words.
+  // place, with why, and a rolled row's line starts with its number.
   it('a language the kind cannot learn keeps its number and its reason; a rolled line starts with its number', () => {
     const fae = plan({ rulesSets: [rolledRules()], race: { name: 'Moth kin', data: {} }, klass: plain, creatureType: 'fae' });
     expect(fae.closedRows).toEqual([{ id: 'deep-croak', name: 'Deep croak', range: '2–3', min: 2, reason: 'Not open to Moth kin' }]);
     expect(plan({ rulesSets: [rolledRules()], race: null, klass: plain, creatureType: 'fae' }).closedRows[0]?.reason).toBe('Not open to your kind');
-    expect(numberedBlurb('2–3', 'The common speech')).toBe('2 to 3. The common speech');
+    expect(numberedBlurb('2–3', 'The common speech')).toBe('2–3. The common speech');
     expect(numberedBlurb('4', '')).toBe('4.');
     expect(numberedBlurb('', 'Coded talk')).toBe('Coded talk');
+  });
+
+  // Purpose (#2659): the third form: the kinds it names are offered the language with the GM's leave and the pick is
+  // flagged; every other kind reads it as closed; a kindred with no creature type is offered it with that leave.
+  it('a language only some kinds may learn, and they with the GM’s leave', () => {
+    const r = rolledRules();
+    (r.languages as { list: Record<string, unknown>[] }).list.push({ id: 'moon-lisp', name: 'Moon lisp', learnableBy: { types: ['fae'], leave: true } });
+    const of = (creatureType?: string) => plan({ rulesSets: [r], race: null, klass: plain, ...(creatureType ? { creatureType } : {}) });
+    const leaveOf = (p: ReturnType<typeof of>) => p.offered.find((o) => o.id === 'moon-lisp')?.leave;
+    expect(leaveOf(of('fae'))).toBe('Only with the GM’s leave');
+    expect(languageApprovals(of('fae'), tapped(of('fae'), NO_LANGUAGE_PICKS, 'moon-lisp'))).toEqual([{ step: 'languages', entryId: 'moon-lisp', name: 'Moon lisp', requirement: 'Only with the GM’s leave' }]);
+    expect(leaveOf(of('mortal'))).toBeUndefined();
+    expect(of('mortal').closedRows.map((c) => c.id)).toEqual(['moon-lisp']);
+    expect(leaveOf(of())).toBe('Only with the GM’s leave');
   });
 
   // Purpose (review of #386): a hard limit naming no type would hide a language from everyone; it limits nothing instead.

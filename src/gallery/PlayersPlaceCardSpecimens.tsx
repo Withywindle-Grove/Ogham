@@ -9,6 +9,7 @@ import type { ShownBookPlace, ShownBookRow } from '../modules/expedition/bookRow
 import type { VisitedPlace } from '../modules/expedition/exploration.ts';
 import { readSharedKnowledge } from '../modules/expedition/placeKnowledge.ts';
 import type { PlayersRule } from '../modules/expedition/placeRules.ts';
+import { MARKED_WORDS } from '../testing/bookPlaces.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
@@ -55,6 +56,22 @@ const SHOWN: PlayersPlaceCardProps = { here: HERE, bookRows: [JETTY, WRECK], vis
 /** On arrival: the trail and the name. */
 const BARE: PlayersPlaceCardProps = { here: HERE, bookRows: [], visited: VISITED, knowledge: [], rules: [] };
 const WITH_NAMELESS: PlayersPlaceCardProps = { ...SHOWN, rules: [], knowledge: [KNOWN[1]!, ...NAMELESS] };
+/** The book's bold, italic and underlined words (#2366), as the players' read is to send them (#2367), and an open rule's. */
+const MARKED: PlayersPlaceCardProps = {
+  ...BARE,
+  bookRows: [
+    {
+      ...JETTY,
+      rows: [
+        row('hall', { kind: 'p', text: MARKED_WORDS.aloud }, true),
+        row('net', { kind: 'lead', lead: 'Net', text: MARKED_WORDS.net }),
+        row('wants', { kind: 'list', items: [...MARKED_WORDS.list], numbered: false }),
+        { ...row('dagger', { kind: 'box', title: 'Glass dagger', blocks: [{ kind: 'p', text: MARKED_WORDS.box }] }), named: true },
+      ],
+    },
+  ],
+  rules: [{ ...rule('Black water'), blocks: [{ kind: 'p', lead: '', text: '[[mark:b|Each turn]] in the water, a [[mark:u|save]] or [[mark:i|the cold]] takes hold.' }] }],
+};
 /** Long names, a long trail, a long word. */
 const MESSY: PlayersPlaceCardProps = {
   here: { placeId: 'stair', name: LONG_NAME },
@@ -90,6 +107,9 @@ export function PlayersPlaceCardSpecimens({ Specimen }: { Specimen: SpecimenPart
       <Specimen name="Messy: long names, 999, a table with a long word">
         <PlayersPlaceCard {...MESSY} />
       </Specimen>
+      <Specimen name="The book's bold, italic and underlined words (#2366): no tap, and no line that looks like a link's">
+        <PlayersPlaceCard {...MARKED} />
+      </Specimen>
       <Specimen name="At no place the reads name: Somewhere new">
         <PlayersPlaceCard {...BARE} here={null} />
       </Specimen>
@@ -99,11 +119,11 @@ export function PlayersPlaceCardSpecimens({ Specimen }: { Specimen: SpecimenPart
 
 /**
  * The layout page's players' card (`?placeCard=1`; `bare` nothing shown, `nameless` a section of a place not known, `messy`
- * long names and 999): the card's area as the players' page sets it, for the layout
+ * long names and 999, `marks` the book's bold, italic and underlined words): the card's area as the players' page sets it, for the layout
  * checks and the pictures of the built part.
  */
 export function PlayersPlaceCardLayoutPage({ state }: { state: string }) {
-  const card = state === 'bare' ? BARE : state === 'nameless' ? WITH_NAMELESS : state === 'messy' ? MESSY : state === 'new' ? { ...BARE, here: null, knowledge: KNOWN } : SHOWN;
+  const card = state === 'bare' ? BARE : state === 'nameless' ? WITH_NAMELESS : state === 'messy' ? MESSY : state === 'marks' ? MARKED : state === 'new' ? { ...BARE, here: null, knowledge: KNOWN } : SHOWN;
   return (
     <main className="gallery__map-page">
       <PlayersScenePage card={<PlayersPlaceCard {...card} />} />

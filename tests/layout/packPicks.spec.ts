@@ -1,6 +1,6 @@
 // The Pack tab's two picks (LR-5, #1026; page 85, approved 2026-12-10), in a real browser on the gallery's `pack-picks`
 // section, at 1180 and 375 px, light and dark. What it checks, in plain words:
-//   * the types are the row of choices (#2322): a tap moves the wash;
+//   * the types are the row of choices (#2322): a tap moves the raised pill;
 //   * long words and a big count are never cut (they make the list);
 //   * K1 Rose, the leaving fill (pt-39; 85-K): Give, Use and Drop take its fill and edge; a plain button keeps the
 //     button fill;
@@ -49,12 +49,19 @@ for (const size of [
         await page.evaluate(() => document.fonts.ready);
       });
 
-      // Purpose: a tap chooses another type; the wash moves to it. (The row's own look: choiceRow.spec.ts.)
+      // Purpose: a tap chooses another type; the pill moves to it. (The row's own look: choiceRow.spec.ts.)
       test('the types: a tap moves the chosen one', async ({ page }) => {
-        expect((await style(page, ONE, 'All')).background).toBe(await token(page, '--selected'));
+        const pill = (name: string) =>
+          specimen(page, ONE)
+            .getByRole('button', { name, exact: true })
+            .evaluate((b) => {
+              const s = getComputedStyle(b, '::before');
+              return s.content === 'none' ? null : s.backgroundColor;
+            });
+        const drawn = await token(page, '--choice-pill');
+        expect([await pill('All'), await pill('Weapons')]).toEqual([drawn, null]);
         await specimen(page, ONE).getByRole('button', { name: 'Weapons', exact: true }).click();
-        expect((await style(page, ONE, 'Weapons')).background).toBe(await token(page, '--selected'));
-        expect((await style(page, ONE, 'All')).background).toBe(await token(page, '--popup'));
+        expect([await pill('All'), await pill('Weapons')]).toEqual([null, drawn]);
       });
 
       // Purpose: no button's words are cut; words too long for two rows make the list on a phone.
@@ -92,6 +99,8 @@ for (const size of [
 
       // Purpose: the pieces as named pictures per width and theme, for sitting C; the leaving fill beside 85-K.
       test('the pictures', async ({ page }) => {
+        // Three pictures of the whole gallery's page: on a slow CI machine they pass 30 s (31 Dec).
+        test.slow();
         for (const [caption, name] of [
           [ONE, 'pack-types'],
           [LONG, 'pack-types-long'],

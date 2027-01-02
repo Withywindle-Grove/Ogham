@@ -13,6 +13,7 @@ import { openTab } from '../testing/playerTabs.ts';
 import { nextStep } from '../testing/nextStep.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { openWaiting } from '../testing/openWaiting.ts';
+import { endAtSettlement, openEndCard } from '../testing/endExpedition.ts';
 import { askEscapeRolls } from '../testing/askEscapeRolls.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -225,7 +226,8 @@ describe('Leaving a dungeon', () => {
     await startExpedition(t.gm, t.campaign);
     await open(t.gm, true);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    expect(await screen.findByRole('button', { name: 'Move on' })).toBeTruthy();
+    // At no place, Move on's tile is Set place (#2357).
+    expect(await screen.findByRole('button', { name: 'Set place' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Leave the dungeon' })).toBeNull();
   });
 
@@ -252,6 +254,9 @@ describe('Leaving a dungeon', () => {
 
     const user = await open(t.sam, false);
     const roll = within(await screen.findByRole('article', { name: 'Leave the dungeon: your escape roll' }));
+    // On the page it glows until the roll is in (#2452; std-28).
+    const glows = () => screen.getByRole('article', { name: 'Leave the dungeon: your escape roll' }).classList.contains('raised-tile--glowing');
+    expect(glows()).toBe(true);
     expect(roll.getByText('1 level below the first: −1')).toBeTruthy();
     await user.click(roll.getByRole('switch', { name: 'Has a map (+2)' }));
     await user.type(roll.getByLabelText('What did you roll?'), '14');
@@ -260,6 +265,7 @@ describe('Leaving a dungeon', () => {
     iconFirst(roll.getByRole('button', { name: 'Enter roll' }));
     await user.click(roll.getByRole('button', { name: 'Enter roll' }));
     expect(await screen.findByText(/Sent to the GM, rolled 14/)).toBeTruthy();
+    expect(glows()).toBe(false);
     iconFirst(roll.getByRole('button', { name: 'Change roll' }));
 
     const gm2 = await switchTo(t.gm, true, 'Players');
@@ -345,15 +351,16 @@ describe('Leaving a dungeon', () => {
     expect(await within(ashs).findByText('Rolled 12 −1 (1 level below the first) = 11')).toBeTruthy();
   });
 
-  // Purpose (pts-21, #1669): End expedition with the leaving rule on ends at once: no sheet asks for escape rolls first.
-  it('End expedition with the rule on ends at once', async () => {
+  // Purpose (pts-21, #1669): End expedition with the leaving rule on asks for no escape rolls first, only where the party is (#2251).
+  it('End expedition with the rule on asks for no escape rolls', async () => {
     const t = table();
     withSetting(t.campaign, t.gm);
     await startExpedition(t.gm, t.campaign);
     const user = await open(t.gm, true);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await menuItem(user, 'End expedition');
-    expect(await screen.findByText('Expedition ended')).toBeTruthy();
+    await endAtSettlement(user);
+    expect(await openEndCard(user)).toBeTruthy();
     expect(world.tables.expeditions[0]!.ended_at).not.toBeNull();
     expect(screen.queryByRole('dialog', { name: /Leave the dungeon$/ })).toBeNull();
   });

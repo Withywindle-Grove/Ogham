@@ -32,6 +32,21 @@
   border-block-end: var(--line-hair) solid var(--rule);
 }
 
+/* A row still to pick: its words start where a row's star does, and its Pick is as large as Cast. */
+.prepared-spell--owed {
+  gap: var(--space-3);
+  padding-inline-start: var(--space-2);
+}
+
+.prepared-spell--owed > :is(.button-primary, .button-secondary) {
+  flex: none;
+  inline-size: auto;
+  min-inline-size: calc(var(--tap) * 2);
+  min-block-size: var(--tap);
+  padding-block: 0;
+  font-size: var(--text-16);
+}
+
 /* The row's tap: from the icon to the embers. */
 .prepared-spell__open {
   display: flex;
@@ -122,6 +137,10 @@
 }
 
 @media (min-width: 600px) {
+  .prepared-spell--owed > :is(.button-primary, .button-secondary) {
+    inline-size: var(--prepared-cast-width);
+  }
+
   .prepared-spell__icon {
     display: flex;
   }

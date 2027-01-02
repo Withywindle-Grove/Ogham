@@ -1,0 +1,225 @@
+/* An entry's parts in the book format: its heading, lines, lists and tables. Loaded by creation.css, in its order. Tokens only. */
+/* An entry's name in the book format (dec-10 S3; cs-4; cef-2, page 70 frames A1, D1 to D4, F1 to F5): Bitter 700 in its
+   own case, in the book label's red, 24 px; the one red heading in the card. */
+.book-heading {
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
+  color: var(--book-label);
+}
+
+.book-tagline {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+  font-size: var(--text-16);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.book-paragraph {
+  margin: 0 0 var(--space-2);
+}
+
+/* A line break in a pack's words is a new line on the screen, as the book has it (#570); `.rule-text` does the same. */
+.book-paragraph,
+.book-line,
+.book-list li,
+.book-table td {
+  white-space: pre-line;
+}
+
+/* `.book-line`, `.book-line--sub` and `.book-subhead` live in bookFaces.css, shared with the Scene's pop-ups (P10). */
+
+.book-list {
+  margin: 0 0 var(--space-2);
+  padding-inline-start: var(--space-4);
+}
+
+.book-list li + li {
+  margin-block-start: var(--space-1);
+}
+
+.book-source {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-14);
+  color: var(--muted);
+}
+
+.book-foot {
+  justify-content: flex-end;
+}
+
+/* A read-only entry's way back, at its top (C3): fl-1's back link (`button-quiet`), placed at the entry's start. */
+.book-back {
+  align-self: flex-start;
+  margin: 0 0 var(--space-2);
+}
+
+/* "3-in-6" is one word in a labelled line. */
+.book-line__odds {
+  white-space: nowrap;
+}
+
+/* A table in the book's style (ds-8): the filled title bar, the head row over its rule, the rows banded. */
+/* It never shrinks in a pop-up's column: a box that scrolls sideways would otherwise give up its height when the entry
+   is taller than the sheet (a long name on a phone), leaving a sliver; the card scrolls instead. */
+.book-table__box {
+  flex-shrink: 0;
+  max-inline-size: 100%;
+  margin: var(--space-2) 0;
+  overflow-x: auto;
+}
+
+.book-table {
+  inline-size: 100%;
+  margin: 0;
+  border-collapse: collapse;
+}
+
+/* The title bar, shared by a book table's caption and a tapped table's head (19-D2). */
+.book-table caption,
+.book-tap-head__bar {
+  padding: var(--space-1) var(--space-3);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+  font-size: var(--text-16);
+  letter-spacing: var(--tracking-book-bar);
+  text-transform: uppercase;
+}
+
+.book-table th,
+.book-table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--line-hair) solid var(--rule);
+  text-align: start;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* An ⓘ in the title bar or in a head (std-21, #2456): in the bar it takes the bar's color, and the box, which clips,
+   keeps the room its 44 px need above. */
+.book-table caption .info-button {
+  color: inherit;
+}
+
+.book-table__box:has(:is(caption, th) .info-button) {
+  margin-block-start: 0;
+  padding-block-start: var(--space-2);
+}
+
+/* Variant "title at the start" (`titleStart`; frame M2h, the Burden pop-up, Francis's fix of 2026-11-20): the title
+   bar's words left-aligned. Creation's tables keep theirs centred. */
+.book-table--title-start caption {
+  text-align: start;
+}
+
+/* The head row, shared likewise: bold, over a strong rule. */
+.book-table th,
+.book-tap-head__row {
+  border-bottom: var(--line-control) solid var(--ink);
+  font-size: var(--text-14);
+  font-weight: 700;
+}
+
+/* In a table of figures with one column of words, the figures stay on one line; only the words wrap (16-A2b). */
+.book-table th.book-table__figure,
+.book-table td.book-table__figure {
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+}
+
+/* The character's own row (B4): bold, never colour alone; "you" is said, not shown. */
+.book-table__marked td {
+  font-weight: var(--weight-book-name);
+}
+
+.book-table tbody tr:nth-child(even) td {
+  background: var(--book-band);
+}
+
+/* No line under the last row (look.md, Line between rows; #2530). */
+.book-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Variant "tile" (the standard look, std-15; #2515): on a raised white tile, thin lines and none under the last row, no
+   shaded rows, the last column at the right edge. */
+.book-table__box--tile {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+}
+
+.book-table__box--tile .book-table {
+  font-size: var(--text-weather-line);
+  line-height: var(--line-heading);
+}
+
+.book-table__box--tile :is(th, td),
+.book-table__box--tile :is(th, td).book-table__figure {
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.book-table__box--tile th {
+  font-size: var(--text-16);
+}
+
+.book-table__box--tile :is(th, td):last-child {
+  padding-inline-end: 0;
+  text-align: end;
+}
+
+.book-table__box--tile tbody tr:nth-child(even) td {
+  background: none;
+}
+
+.book-table__box--tile tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+/* Variant "stacked" (TW8k, ap-13; the stock table's): in a narrow box (measured in its own text size, so Larger text
+   stacks sooner) each row becomes a grid, the first cell on its own line and the others on the line under it; the
+   heads stack the same way; the band and the rule take the whole row. The caller's columns place the second line. */
+.book-table__box--stack {
+  container-type: inline-size;
+}
+
+@container (max-width: 34em) {
+  .book-table--stack,
+  .book-table--stack :is(caption, thead, tbody) {
+    display: block;
+  }
+
+  .book-table--stack tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
+    align-items: center;
+    border-bottom: var(--line-hair) solid var(--rule);
+  }
+
+  .book-table--stack tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .book-table--stack thead tr {
+    border-bottom: var(--line-control) solid var(--ink);
+  }
+
+  .book-table--stack :is(th, td) {
+    border-bottom: 0;
+    background: none;
+  }
+
+  .book-table--stack tbody tr:nth-child(even),
+  .book-table--stack tbody tr:nth-child(even) td {
+    background: var(--book-band);
+  }
+
+  .book-table--stack :is(th, td):first-child {
+    grid-column: 1 / -1;
+  }
+}

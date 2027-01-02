@@ -3,9 +3,9 @@
 // have no frame and are approved from these pictures at sitting C). At 1180 × 820, 1440 × 900 and 375 × 812, light and
 // dark, each screen as the layout page opens it with invented data. Purposes, in plain words:
 //   1. Every book sub-heading on the screen (`.book-subhead`, and the screens' own headings that read its tokens) is
-//      700, in ink in light and in the muted colour in dark; every book label is in the book label's colour.
+//      700; every one of them, and every book label, is in the book label's red, in light and in dark (std-23, #2455).
 //   2. Labelled lines that follow each other sit 8 px apart.
-//   3. The stock table's title bar keeps its letter-spacing (the token holding its old value).
+//   (3 was the old stock table's title bar, gone with it in #2279.)
 //   4. The page's own checks (44 px targets 8 px apart, no sideways scroll, nothing under 14 px) and axe find nothing.
 // It saves a picture of each in test-results/layout-screens/cef10-<screen>-<size>-<scheme>.png for sitting C. Every
 // name is invented (hard rule 2).
@@ -84,24 +84,6 @@ const SCREENS: Screen[] = [
       await open(page, '/layout.html?knowledge=1', size, scheme);
       const sheet = page.getByRole('dialog', { name: 'Region' });
       await expect(sheet.getByRole('heading', { name: 'What everyone knows', exact: true })).toBeVisible();
-      await settle(page, sheet);
-      return sheet;
-    },
-  },
-  {
-    // The GM's stock table in a shop's sheet: its headings and lines; its title bar's spacing unchanged (3, below).
-    id: 'stock-table',
-    heads: 1,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=gm&gmTown=under&townPlaces=8&stock=3', size, scheme);
-      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
-      await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
-      const all = places.getByRole('button', { name: 'Show all 8' });
-      if (await all.isVisible()) await all.click();
-      await places.getByRole('button', { name: 'Open 3. The Reed Market' }).click();
-      const sheet = page.getByRole('dialog').last();
-      await expect(sheet.getByRole('table', { name: 'Market goods' })).toBeVisible();
       await settle(page, sheet);
       return sheet;
     },
@@ -205,25 +187,12 @@ for (const size of SIZES) {
       // Purposes 1, 2 and 4 on one screen.
       test(`${screen.id}: the book's look, and the page's checks (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
         const scope = await screen.open(page, size, scheme);
-        const found = await lookProblems(scope, scheme, SUBHEADS);
+        const found = await lookProblems(scope, SUBHEADS);
         await page.screenshot({ path: `test-results/layout-screens/cef10-${screen.id}-${size.name}-${scheme}.png` });
         expect(found.faults).toEqual([]);
         expect(found.heads, 'sub-headings checked').toBeGreaterThanOrEqual(screen.heads ?? 0);
         expect(found.pairs, 'pairs of lines checked').toBeGreaterThanOrEqual(screen.pairs ?? 0);
         expect(found.labels, 'labels checked').toBeGreaterThanOrEqual(screen.labels ?? 0);
-        if (screen.id === 'stock-table') {
-          // Purpose 3: the title bar's letter-spacing is the token that holds its old value (0.06em), unchanged.
-          const bar = await scope.locator('.stock-table caption').first().evaluate((el) => {
-            const probe = document.createElement('span');
-            probe.style.letterSpacing = 'var(--tracking-book-bar)';
-            el.appendChild(probe);
-            const want = getComputedStyle(probe).letterSpacing;
-            probe.remove();
-            return { got: getComputedStyle(el).letterSpacing, want, em: parseFloat(getComputedStyle(el).fontSize) * 0.06 };
-          });
-          expect(bar.got).toBe(bar.want);
-          expect(parseFloat(bar.got)).toBeCloseTo(bar.em, 1);
-        }
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

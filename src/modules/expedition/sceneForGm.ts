@@ -9,6 +9,10 @@
 // Outside the store, each on its own path (pa-9): the campaign's settings and the setting rules.
 import type { Db } from '../../core/supabase.ts';
 import { toRequest, type Request } from '../requests/requests.ts';
+import { isTownRequest } from '../requests/townRequestKinds.ts';
+import { waitingShopAsks, type ShopAskNotice } from '../requests/townOrders.ts';
+import { waitingServiceAsks, type ServiceAskNotice } from '../requests/townServiceAsks.ts';
+import { waitingSaleAsks, type SaleAskNotice } from '../requests/townSell.ts';
 import type { TimeUnits } from './clock.ts';
 import { encounterCardsOf, metCardsOf, type EncounterCard, type MetCard } from './encounterPlay.ts';
 import type { MoveOnFrom } from './wayStates.ts';
@@ -21,6 +25,9 @@ import { playersTimeOf, type PlayersTime } from './sceneForPlayers.ts';
 import { toStatusSecret, type StatusSecret } from './statusPlay.ts';
 import { toTablePin, type TablePin } from './tablePins.ts';
 import type { TownSwitches } from './townSwitches.ts';
+import { readGmArrival, type GmArrival } from './townArrival.ts';
+import { readWhereabouts, type Whereabouts } from './townWhere.ts';
+import { readTownRolls, type TownRoll } from './townChecks.ts';
 import { trapStatesOf, type TrapStates } from './trapState.ts';
 import { weatherPeopleOf } from './weatherPlay.ts';
 
@@ -42,6 +49,8 @@ export interface GmScene {
   card: GmCard;
   /** The place, the travel, the rest and the camp (ST3c, #1203). */
   place: GmPlace;
+  /** What the page of a town reads (#2246). Null: an answer from before the read had it, kept on the device. */
+  town: GmTown | null;
   /** Every part as sent. */
   parts: Record<string, unknown>;
 }
@@ -86,6 +95,21 @@ export interface GmPlace {
   trapStates: TrapStates;
 }
 
+/**
+ * The `town` part: one key for each subject (private.gm_scene_part_town). Its shops, orders and rooms are sent
+ * empty until their tickets fill them; each is read here then. A shop itself is read when its pop-up opens.
+ */
+export interface GmTown {
+  /** loadWhereabouts: where each character in a town is. */
+  where: Map<string, Whereabouts>;
+  /** The town each group's place is or stands in, by group: its place's id. A group in none is not in the map. */
+  here: Map<number, string>;
+  /** The arrival that waits for the GM's answer (#2252), the oldest one; null: none. */
+  arrival: GmArrival | null;
+  /** The rolls of the towns' encounter checks that stand (#2277), the newest first. */
+  encounters: TownRoll[];
+}
+
 /** Where the first group stands in an expedition: its place's pack entry (readPlaceRulesNow's first two reads). */
 export interface PlaceHere {
   expeditionId: string;
@@ -103,6 +127,12 @@ export interface GmCard {
   ruleSwitches: RuleSwitch[];
   /** loadRequests: the requests, newest first. */
   requests: Request[];
+  /** What players ask for at a town's shop, waiting for an answer (#2261), the first asked first. */
+  shopAsks: ShopAskNotice[];
+  /** What players ask a town's shop to buy, waiting for a price (#2263), the first asked first. */
+  saleAsks: SaleAskNotice[];
+  /** The services that players ask for, waiting for a price (#2680), the first asked first. */
+  serviceAsks: ServiceAskNotice[];
   /** loadTablePins: the tables pinned now. */
   tablePins: TablePin[];
   /** loadWaitingEncounters: the hits' cards waiting on the expedition under way, newest first. */
@@ -163,7 +193,10 @@ export function gmCardOf(parts: Record<string, unknown>): GmCard {
     undoneDismissals: Array.isArray(parts.undone_dismissals) ? parts.undone_dismissals.map(String) : [],
     placeHere: placeHereOf(rowsOf(parts.group_places), rowsOf(parts.places_here)),
     ruleSwitches: rowsOf(parts.rule_switches).map(toRuleSwitch),
-    requests: rowsOf(parts.requests).map(toRequest),
+    requests: rowsOf(parts.requests).filter((r) => !isTownRequest(r.kind)).map(toRequest),
+    shopAsks: waitingShopAsks(rowsOf(parts.requests)),
+    saleAsks: waitingSaleAsks(rowsOf(parts.requests)),
+    serviceAsks: waitingServiceAsks(rowsOf(parts.requests)),
     tablePins: rowsOf(parts.table_pins).map(toTablePin),
     waiting: encounterCardsOf(waitingRows, rowsOf(parts.encounter_hits)),
     met: metCardsOf(waitingRows, rowsOf(parts.met_places)),
@@ -183,6 +216,7 @@ export function gmSceneOf(answer: { parts?: unknown; campaign?: unknown }): GmSc
     clockMoves: { expedition: moves.expedition === true, move: moves.move === true },
     card: gmCardOf(parts),
     place: gmPlaceOf(parts, campaign),
+    town: isObject(parts.town) ? { where: readWhereabouts(rowsOf(parts.town.where)), here: new Map(rowsOf(parts.town.here).map((row) => [Number(row.group_number), String(row.town_id)])), arrival: readGmArrival(parts.town.arrival), encounters: readTownRolls(parts.town.encounters) } : null,
     parts,
   };
 }

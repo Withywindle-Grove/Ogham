@@ -3,12 +3,11 @@
 // from the dungeon map, as from the place picker. The groups' own screen (`PartyGroups`) is drawn, so the setting's
 // regional tables go the whole way down to the tap. On the stand-in database; every place and table is invented. In plain
 // words:
-//   * a pack's shop shown to players from the town's list is made with the region of its encounter check;
-//   * a place in town made by the eye on one of its parts is too;
+//   * a place in town made by the eye on one of its paragraphs is made with the region of its encounter check;
 //   * a room the party is put down in on the dungeon map is too;
 //   * a place whose check names no region's table has none.
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { FILES_BUCKET } from '../core/files.ts';
@@ -71,10 +70,10 @@ beforeEach(async () => {
     exploration: { modes: [{ id: 'delve', name: 'Dungeon', pace: 'turn', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], movement: { kind: 'perStep', formula: '60', unit: 'ft' } }] },
   });
   entry('location', 'reedmouth', 'Reedmouth', { type: 'area', settlement: { size: 'small town' }, playerView: { text: 'Smoke over reed roofs.' } });
-  entry('location', 'market', 'The Reed Market', { type: 'location', parentId: 'reedmouth', key: '1', identity: 'Open stalls.', ...LOW_FEN });
+  entry('location', 'market', 'The Reed Market', { type: 'location', parentId: 'reedmouth', key: '1', gm: { text: { blocks: [{ id: 'stalls', p: 'Open stalls.' }] } }, ...LOW_FEN });
   entry('shop', 'reed-market', 'The Reed Market', { locationId: 'market' });
   entry('location', 'chapel', 'The Lantern Chapel', { type: 'location', parentId: 'reedmouth', key: '2', playerView: { text: 'A squat stone chapel.' }, ...LOW_FEN });
-  entry('location', 'barge', 'The Old Barge', { type: 'location', parentId: 'reedmouth', key: '3', identity: 'It leaks.', ...NO_REGION });
+  entry('location', 'barge', 'The Old Barge', { type: 'location', parentId: 'reedmouth', key: '3', gm: { text: { blocks: [{ id: 'leak', p: 'It leaks.' }] } }, ...NO_REGION });
   entry('shop', 'barge-shop', 'The Old Barge', { locationId: 'barge' });
   entry('location', 'gt', 'The Gull Tower', { type: 'area' });
   entry('location', 'gt-ground', 'Ground floor', { type: 'floor', parentId: 'gt', exploration: 'dungeon', vtt: { file: 'maps/gull.uvtt', squareFeet: 5, rooms: [{ key: '1', squares: [[0, 0, 4, 4]] }] } });
@@ -103,31 +102,25 @@ const draw = () =>
 
 /** The region kept on the campaign's place for a pack place: null for none, undefined while the place is not made. */
 const regionOf = (id: string) => world.tables.places.find((p) => p.pack_entry_id === id && !p.undone)?.region_id;
-const eyeOf = async (name: string) => within(await screen.findByRole('group', { name: 'Places in town' })).findByRole('switch', { name: `Shown to players: ${name}` });
+/** Reads a place of the town from the list named (the town's page, #2246), and opens the eye of its paragraph there. */
+async function showFrom(user: UserEvent, list: string, name: RegExp, words: string) {
+  await user.click(await screen.findByRole('button', { name: list }));
+  await user.click(await screen.findByRole('button', { name }));
+  await user.click(await screen.findByRole('switch', { name: `Show players: ${words}` }));
+}
 
 describe('the region of a place made on the GM’s Scene (#2085)', () => {
-  // Purpose: showing a pack's shop from the town's list makes its place, with the region its check names; a shop whose
-  // check names no region's table has none.
-  it('is kept on a shop made by its eye in the town’s list', async () => {
+  // Purpose: the eye on a paragraph of a place in town, never made before, makes the place with the region its check
+  // names; a place whose check names no region's table has none.
+  it.each([
+    ['market', /The Reed Market/, 'Open stalls.', 'low-fen'],
+    ['barge', /The Old Barge/, 'It leaks.', null],
+  ])('is kept on a place in town made by the eye on one of its parts: %s', async (id, name, words, region) => {
     await at('reedmouth');
     draw();
-    const user = userEvent.setup();
-    await user.click(await eyeOf('3. The Old Barge'));
-    await waitFor(() => expect(regionOf('barge')).toBeNull());
-    await user.click(await eyeOf('1. The Reed Market'));
-    await waitFor(() => expect(regionOf('market')).toBeDefined());
-    expect(regionOf('market')).toBe('low-fen');
-  });
-
-  // Purpose: the eye on a part of a place in town, never made before, makes the place with its region too.
-  it('is kept on a place in town made by the eye on one of its parts', async () => {
-    await at('reedmouth');
-    draw();
-    const user = userEvent.setup();
-    await user.click(await within(await screen.findByRole('group', { name: 'Places in town' })).findByRole('button', { name: 'Open 2. The Lantern Chapel' }));
-    await user.click(await screen.findByRole('switch', { name: 'Shown to players: the description' }));
-    await waitFor(() => expect(regionOf('chapel')).toBeDefined());
-    expect(regionOf('chapel')).toBe('low-fen');
+    await showFrom(userEvent.setup(), 'Places', name, words);
+    await waitFor(() => expect(regionOf(id)).not.toBeUndefined());
+    expect(regionOf(id)).toBe(region);
   });
 
   // Purpose: the party put down in a room on the dungeon map makes the room's place, with its region.

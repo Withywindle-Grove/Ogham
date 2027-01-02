@@ -20,14 +20,15 @@ import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { BookTable } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { GmMark } from '../ui/GmLine.tsx';
-import { forSale } from './itemCopy.ts';
+import { forSale } from '../modules/library/forSale.ts';
 import { PacksButton, PacksSheet, TypeGroup } from './EquipmentFilters.tsx';
+import { acStyleOf } from './fromSetting.ts';
 import { ItemEntry } from './ItemEntry.tsx';
 import { chapterFor, RuleEntries, sourceWords } from './RuleChapter.tsx';
 import { searchDone } from '../ui/searchDone.ts';
 import './EquipmentSheets.css';
 
-type Setting = Pick<CampaignSetting, 'packs' | 'all' | 'ownEntries' | 'ruleSources' | 'items' | 'rulesSets'>;
+type Setting = Pick<CampaignSetting, 'packs' | 'all' | 'ownEntries' | 'ruleSources' | 'items' | 'rulesSets' | 'ruleGroups'>;
 
 /**
  * The gear's rules this reader may read: the GM every section, "Only you" on one the pack keeps for the GM; anyone
@@ -107,7 +108,7 @@ export function EquipmentLists({ setting, gm, lines, onClose, onPick }: {
   const types = equipmentLists(packs, [...offered, ...rulesSets]).map((t) => ({ id: t.id, name: t.name }));
   const words = query.trim().toLocaleLowerCase();
   const matching = offered.filter((e) => (!words || e.name.toLocaleLowerCase().includes(words)) && (ticked === null || ticked.has(e.packId)));
-  const lists = equipmentLists(packs, [...matching, ...rulesSets]).filter((t) => type === null || t.id === type);
+  const lists = equipmentLists(packs, [...matching, ...rulesSets], acStyleOf(setting)).filter((t) => type === null || t.id === type);
   const manyPacks = choices.length > 1;
   const searched = query.trim();
 
@@ -186,7 +187,7 @@ export function EquipmentLists({ setting, gm, lines, onClose, onPick }: {
       {reading && (
         // Read only (spec, Equipment lists): the item's entry, no Move to. Opened from this sheet, so it keeps its own form.
         <SheetScope.Provider value={false}>
-          <ItemEntry item={reading.entry} rulesSets={setting.rulesSets} onClose={() => setReading(null)} />
+          <ItemEntry item={reading.entry} rulesSets={setting.rulesSets} acStyle={acStyleOf(setting)} onClose={() => setReading(null)} />
         </SheetScope.Provider>
       )}
     </Dialog>

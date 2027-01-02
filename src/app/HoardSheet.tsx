@@ -8,13 +8,13 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
 import { giveFind, goneUnits, liveSends, loadClockChanges, NOT_NAMED_WORDS, rowKey, sendOf, secondsAtSend, undoFind, type ClockChanges, type ReadFrom } from '../modules/expedition/findSend.ts';
-import { hoardRows, magicPieceOf, namedThings, rowTreasure, thingPieceHoard, type Hoard } from '../modules/expedition/hoard.ts';
+import { hoardRows, magicPieceOf, namedThings, namesTreasure, rowTreasure, thingPieceHoard, type Hoard, type HoardRow, type ThingRow } from '../modules/expedition/hoard.ts';
 import { destroyTreasure, giveOutside, leftOf, loadDestroyed, taken, type DestroyedUnits, type Take } from '../modules/expedition/hoardUnits.ts';
 import { loadRevealed } from '../modules/expedition/itemTruth.ts';
 import { magicOnSheet, sameRows } from '../modules/expedition/magicOnSheet.ts';
 import { sharedStep, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
-import { canGive, giveTitle, stacksLeft, stackWords, stackWorth, takeOf, theStack, treasureGone, type GivableStack, type ThingStack, type TreasureStack } from '../modules/expedition/treasureHere.ts';
+import { canGive, giveTitle, givingOf, stacksLeft, someWorth, stackWords, stackWorth, takeOf, theStack, treasureGone, type GivableStack, type Giving, type ThingStack, type TreasureStack } from '../modules/expedition/treasureHere.ts';
 import { CANNOT_SEND_COIN_WORDS } from '../modules/expedition/personGive.ts';
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
@@ -24,13 +24,16 @@ import { plainLinks } from '../modules/library/linkMarks.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
 import { withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
+import { isWeaponByKind } from '../modules/inventory/packView.ts';
 import { settingKeysOf, type SettingPack } from '../modules/expedition/settingEntries.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { isFlask } from './itemKindIcon.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
+import { loadAcStyle } from './campaignSetting.ts';
 import { useGiveToasts } from './giveToasts.tsx';
 import { GiveSheet, treasureTakers } from './GiveSheet.tsx';
 import { useMagicEyes } from './magicEyes.tsx';
@@ -58,6 +61,8 @@ interface Setting {
   entries: Map<string, CampaignEntry>;
   /** The setting's rules sets, for the item's fields. */
   rulesSets: Record<string, unknown>[];
+  /** The campaign's choice of armour class style (#2036). */
+  acStyle?: string | null;
   carriers: NamedCarrier[];
 }
 
@@ -92,14 +97,19 @@ export function hoardSettingOf(entries: readonly (CampaignEntry & { optionOff?: 
  * Treasure here, opened from a piece; over it a treasure's own sheet, the Give sheet, or a send's (Take it back). With no
  * `piece` the treasure's sheet stands alone, opened from the item's box in the book's words (#1674).
  */
-type Open = { piece: Piece | null; item?: string; give?: string; send?: string; /** An item opened from its box alone: the place it is at. */ at?: string | null } | null;
+type Open = { piece: Piece | null; item?: string; give?: string; /** How many the Give sheet begins with, picked on the item's own sheet (#2384). */ qty?: number | undefined; send?: string; /** An item opened from its box alone: the place it is at. */ at?: string | null } | null;
+
+const NOTHING: never[] = [];
 
 /** The icon before a treasure (97-G28): coin, a weapon, a light, a one-off, else a thing of the pack. */
 export function treasureIcon(stack: Pick<TreasureStack, 'kind'>, entry: CampaignEntry | undefined): TreasureInfo['icon'] {
   if (stack.kind !== 'thing') return 'two-coins';
   if (!entry) return 'gem';
   const category = String(entry.data.category ?? '');
-  if (entry.data.weapon || /weapon/i.test(category)) return 'broadsword';
+  if (isWeaponByKind({ category, details: entry.data })) return 'broadsword';
+  if (typeof entry.data.lightTypeId === 'string') return 'torch';
+  // Gear that can be thrown is no weapon; a flask of oil may be filed under light, and is no light.
+  if (entry.data.weapon && isFlask(entry.name)) return 'round-bottom-flask';
   if (entry.data.light || /light/i.test(category)) return 'torch';
   return 'knapsack';
 }
@@ -111,6 +121,19 @@ export const printedOf = (stack: TreasureStack): string => (stack.kind === 'coin
 export function treasureInfoOf(stack: TreasureStack, entry: CampaignEntry | undefined, magic: string | null, coins: readonly Denomination[]): TreasureInfo {
   const blurb = [entry?.data.blurb, entry?.data.description].find((t): t is string => typeof t === 'string' && t.trim() !== '');
   return { icon: treasureIcon(stack, entry), about: plainLinks(magic ?? blurb?.trim() ?? '') || printedOf(stack) || (stackWorth(stack, coins) ?? '') };
+}
+
+/** The treasure that an item's id names, by an old id too (arch2-7); each looked up once and kept. */
+function thingsNamedIn(all: readonly HoardRow[], entries: ReadonlyMap<string, CampaignEntry>): (itemId: string) => ThingRow[] {
+  const kept = new Map<string, ThingRow[]>();
+  return (itemId) => {
+    const known = kept.get(itemId);
+    if (known) return known;
+    const named = entryByRef([...entries.values()], 'item', itemId);
+    const rows = all.filter((r): r is ThingRow => r.kind === 'thing' && r.itemId !== null && (r.itemId === itemId || (named !== undefined && entries.get(r.itemId)?.packEntryId === named.packEntryId)));
+    kept.set(itemId, rows);
+    return rows;
+  };
 }
 
 /**
@@ -137,14 +160,18 @@ export function useHoards({
   from?: ReadFrom | null;
   /** The expedition's step on the clock, for "Sent to Wren, turn 3." (TR1); null: the line names no turn. */
   turns?: TurnClock | null;
-  onEdit: (piece: Piece) => void;
+  /** Opens Edit piece, on the line of the hoard that players see (#2673); false when it says why not, and the sheet stays. */
+  onEdit: (piece: Piece) => boolean;
   onChanged: () => void;
 }) {
   const show = useToast();
   const blocked = useBlockedSheet();
   const [setting, setSetting] = useState<Setting | null>(null);
-  const [events, setEvents] = useState<LogEvent[]>([]);
-  const [destroyed, setDestroyed] = useState<DestroyedUnits[]>([]);
+  // Null until each was read once.
+  const [sentLines, setEvents] = useState<LogEvent[] | null>(null);
+  const [unitsGone, setDestroyed] = useState<DestroyedUnits[] | null>(null);
+  const events = sentLines ?? NOTHING;
+  const destroyed = unitsGone ?? NOTHING;
   const [clock, setClock] = useState<ClockChanges | null>(null);
   const [tick, setTick] = useState(0);
   const [open, setOpen] = useState<Open>(null);
@@ -159,15 +186,15 @@ export function useHoards({
   useEffect(() => {
     if (!hasTreasure) return;
     let live = true;
-    void Promise.all([loadCampaignEntries(db, campaign.id), loadCarriers(db, campaign.id), loadCampaignPacks(db, campaign.id).catch(() => null)]).then(([entries, carriers, packs]) => {
+    void Promise.all([loadCampaignEntries(db, campaign.id), loadCarriers(db, campaign.id), loadCampaignPacks(db, campaign.id).catch(() => null), loadAcStyle(db, user.id, campaign.id)]).then(([entries, carriers, packs, acStyle]) => {
       if (!live) return;
       // With no packs read, nothing says which rules sets are switched off: all of them as read, until the next read.
-      setSetting(hoardSettingOf(packs ? withRulesSetsInForce(packs, entries ?? []) : (entries ?? []), carriers ?? [], packs ?? []));
+      setSetting({ ...hoardSettingOf(packs ? withRulesSetsInForce(packs, entries ?? []) : (entries ?? []), carriers ?? [], packs ?? []), acStyle });
     });
     return () => {
       live = false;
     };
-  }, [db, campaign.id, hasTreasure]);
+  }, [db, user.id, campaign.id, hasTreasure]);
 
   // The GM's send lines: what was sent from here, and where a found thing is now.
   useEffect(() => {
@@ -191,6 +218,8 @@ export function useHoards({
   const all = useMemo(() => (setting && place ? rowTreasure(place, setting.coins, setting.items, setting.bundles) : []), [setting, place]);
   const stacks = useMemo(() => stacksLeft(all, gone, setting?.coins ?? []), [all, gone, setting]);
   const went = useMemo(() => treasureGone(all, gone, setting?.coins ?? [], events, placeId ?? ''), [all, gone, setting, events, placeId]);
+  const log = useMemo(() => (hasTreasure && sentLines && unitsGone ? { events: sentLines, destroyed: unitsGone } : null), [hasTreasure, sentLines, unitsGone]);
+  const thingsNamed = useMemo(() => thingsNamedIn(all, setting?.entries ?? new Map()), [all, setting]);
   /** The turn a send was made in ("turn 3"), counted in the expedition under way; null when it can't be said. */
   const sentStep = (seq: number): string | null => {
     if (!clock) return null;
@@ -262,17 +291,24 @@ export function useHoards({
     toasts.gaveAway(result.target ?? null, to, words);
   }
 
-  /** A thing found here destroyed (#1674): all that is left of it, at once, with Undo in the toast and no question. */
-  async function destroy(stack: ThingStack) {
-    if (!placeId || busy) return;
-    const units = taken(stack.units, () => stack.left);
-    if (!units) return;
+  /**
+   * Some of a thing found here destroyed (#1674, #2384), at once, with Undo in the toast and no question; its sheet stays
+   * open on what is left. Answers whether they went.
+   */
+  async function destroy(stack: ThingStack, qty: number): Promise<boolean> {
+    const units = !placeId || busy ? null : taken(stack.units, () => qty);
+    if (!placeId || !units) return false;
     setBusy(true);
     const result = await runCommand(registry, db, user, destroyTreasure, { campaignId: campaign.id, placeId, units, name: stack.row.text.replace(/\.$/, '') });
     setBusy(false);
-    if (!result.ok) return show({ text: result.message, error: true });
-    given([{ stack, qty: stack.left }]);
-    toasts.destroyed(result.target ?? null, theStack(stack));
+    if (!result.ok) {
+      show({ text: result.message, error: true });
+      return false;
+    }
+    if (qty < stack.left) refresh();
+    else given([{ stack, qty }]);
+    toasts.destroyed(result.target ?? null, theStack(stack, qty));
+    return true;
   }
 
   /**
@@ -302,12 +338,12 @@ export function useHoards({
     return treasureInfoOf(stack, entryOf(stack), magicOf(stack), setting?.coins ?? []);
   };
   /** Give, from a row's hand or the item's sheet; coin the setting has no word for says why it can't go. */
-  const openGive = (stack: TreasureStack, button: Element) => (canGive(stack) ? setOpen((was) => was && { ...was, give: stack.id }) : blocked.explain(CANNOT_SEND_COIN_WORDS, '', button));
+  const openGive = (stack: TreasureStack, button: Element, qty?: number) => (canGive(stack) ? setOpen((was) => was && { ...was, give: stack.id, qty }) : blocked.explain(CANNOT_SEND_COIN_WORDS, '', button));
 
   const back = () => setOpen((was) => (was?.piece ? { piece: was.piece } : null));
   const item = open?.item && (open.piece || open.at === placeId) ? stacks.find((s) => s.id === open.item) : undefined;
   const itemEntry = item && entryOf(item);
-  const itemRead = itemEntry && itemFields(itemEntry, { rulesSets: setting?.rulesSets ?? [] });
+  const itemRead = itemEntry && itemFields(itemEntry, { rulesSets: setting?.rulesSets ?? [], acStyle: setting?.acStyle ?? null });
   const line = item ? magicLine(item) : null;
   const { rows: magicRows, words: itemWords } = (line && magicOnSheet(line)) ?? { rows: null, words: '' };
   const itemEyes = useMagicEyes({ db, user, campaignId: campaign.id, at: magicRows && item && placeId ? { placeId, itemKey: rowKey(item.row) } : null, explain: blocked.explain });
@@ -328,12 +364,11 @@ export function useHoards({
             sentLine={(s) => <SentLine text={sentPieceWords(s.to, nameOf, sentStep(s.seq))} tick />}
             busy={busy}
             onOpen={(stack) => setOpen({ piece, item: stack.id })}
-            onGive={openGive}
+            onGive={(stack, button) => openGive(stack, button)}
             onSendAll={givable.length > 0 ? () => void send(null, givable.map((stack) => ({ stack, qty: stack.left }))) : null}
             onSend={(s) => setOpen({ piece, send: s.eventId })}
             onEdit={() => {
-              setOpen(null);
-              onEdit(piece);
+              if (onEdit(piece)) setOpen(null);
             }}
             onClose={close}
           />
@@ -348,9 +383,10 @@ export function useHoards({
             home={itemEntry?.packId ?? null}
             fields={itemRead ?? null}
             worth={stackWorth(item, setting?.coins ?? [])}
+            worthOf={(n) => someWorth(item, n, setting?.coins ?? [])}
             magic={magicRows && { name: magicRows.rows[0]!.text, face: magicRows.face, rows: magicRows.rows, eyes: sameItem ? itemEyes.eyes : null, retry: itemEyes.failed || (itemEyes.eyes && !sameItem) ? itemEyes.retry : null }}
-            onGive={(button) => openGive(item, button)}
-            onDestroy={item.kind === 'thing' ? () => void destroy(item) : null}
+            onGive={(button, qty) => openGive(item, button, qty)}
+            onDestroy={item.kind === 'thing' ? (qty) => destroy(item, qty) : null}
             onClose={back}
           />
         )}
@@ -361,6 +397,7 @@ export function useHoards({
             campaignId={campaign.id}
             titleOf={(qty) => giveTitle(giving, qty)}
             of={giving.left}
+            startAt={open.qty}
             remember={giving.kind === 'coin' ? 'coin' : 'treasure'}
             people={treasureTakers(setting?.carriers ?? [], giving.kind === 'coin')}
             busy={busy}
@@ -374,19 +411,43 @@ export function useHoards({
       </>
     ) : null;
 
+  /** The hoard of this name, as the piece that hands it out has it (07 §2; #1671); null where no piece does. */
+  const hoardPiece = (name: string): { piece: Piece; rows: HoardRow[] } | null => {
+    for (const piece of row?.pieces ?? []) {
+      const hoard = hoardOf(piece);
+      if (hoard?.name === name) return { piece, rows: hoard.rows };
+    }
+    return null;
+  };
+
   return {
     /** What a box's `hoard` tap opens (07 §2; #1671): Treasure here, by the hoard's name; null where no piece has it. */
     hoardNamed: (name: string): (() => void) | null => {
-      const piece = (row?.pieces ?? []).find((p) => hoardOf(p)?.name === name);
-      return piece ? () => setOpen({ piece }) : null;
+      const found = hoardPiece(name);
+      return found && (() => setOpen({ piece: found.piece }));
     },
     /** What an item's box opens when it is treasure still here (#1674): its own sheet; null when it isn't. */
     itemNamed: (itemId: string): (() => void) | null => {
-      // Through the lookup, so a box that names the item by an old id still finds it (arch2-7).
-      const named = entryByRef([...(setting?.entries.values() ?? [])], 'item', itemId);
-      const stack = stacks.find((s) => s.kind === 'thing' && s.row.itemId !== null && (s.row.itemId === itemId || (named && entryOf(s)?.packEntryId === named.packEntryId)));
+      const rows = thingsNamed(itemId);
+      const stack = stacks.find((s) => s.kind === 'thing' && rows.includes(s.row));
       return stack ? () => setOpen({ piece: null, item: stack.id, at: placeId }) : null;
     },
+    /** What a tap on this hoard can give (#2383): its own rows, not the other treasure its sheet lists; null where it opens none. */
+    hoardGiving: (name: string): Giving | null => {
+      if (!setting || !log || !placeId) return namesTreasure(place, 'hoard', name) ? 'unread' : null;
+      const found = hoardPiece(name);
+      return found && givingOf(found.rows, stacks, went);
+    },
+    /** What a tap on this item can give of the place's treasure; null where none of it is that item. */
+    itemGiving: (itemId: string): Giving | null => {
+      if (!setting || !log || !placeId) return namesTreasure(place, 'item', itemId) ? 'unread' : null;
+      const rows = thingsNamed(itemId);
+      return rows.length > 0 ? givingOf(rows, stacks, went) : null;
+    },
+    /** What went from every place, once read: what a person here still holds is told by it too. */
+    log,
+    /** Reads again what went, after a give that is not this sheet's (#2385). */
+    reread: () => setTick((t) => t + 1),
     /** Whether Treasure here or a sheet from it is open, its own button the accent (Move on plain behind it; page 44, TR1). */
     isOpen: sheets !== null,
     // On a phone the Sheet variant, rising from the foot (HM5, pg30-5); on a tablet and the PC the centred card (fx3-7).

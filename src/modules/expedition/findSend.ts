@@ -16,10 +16,11 @@ import { ALL, destroyTreasure, giveOutside, storedName, taken, unitKey, type Des
 
 /**
  * One thing to send: an item of the setting rules by its library entry, or a one-off by its words. A magic item that is
- * one of the setting's goes with the plain name the book gives it (#2075), so it arrives under that name; the database
- * leaves the name out when the item starts unidentified.
+ * one of the setting's goes with the plain name the book gives it (#2075), so it arrives under that name; any other item
+ * with the book's words for it as found (`look`, #2285). One that starts unidentified takes either as its look, where the
+ * database finds that they tell nothing of its secret; else it goes by its general name.
  */
-export type FindThing = ({ libraryEntryId: string; name?: string; qty: number } | { name: string; qty: number }) & { from?: ReadFrom & { row: string } };
+export type FindThing = ({ libraryEntryId: string; name?: string; look?: string; qty: number } | { name: string; qty: number }) & { from?: ReadFrom & { row: string } };
 
 /**
  * The pack a sheet's rows were read from, and its version then (`packs.content_rev`). Each thing of a send says it with its
@@ -33,10 +34,13 @@ export interface ReadFrom {
 /** A thing with its row and where that was read; as it is when that isn't known. */
 export const readAt = (thing: FindThing, row: string, from: ReadFrom | null | undefined): FindThing => (from ? { ...thing, from: { row, pack: from.pack, rev: from.rev } } : thing);
 
-/** A thing of the setting as a send carries it; `bookName`: the book's plain name of a magic item, null for any other. */
-export function settingThing(libraryEntryId: string, bookName: string | null, qty: number): FindThing {
-  const name = bookName && storedName(bookName);
-  return name ? { libraryEntryId, name, qty } : { libraryEntryId, qty };
+/**
+ * A thing of the setting as a send carries it; `bookName`: the book's plain name of a magic item, null for any other,
+ * which says the line's own words as its `look`.
+ */
+export function settingThing(libraryEntryId: string, bookName: string | null, qty: number, look = ''): FindThing {
+  const [name, found] = [storedName(bookName ?? ''), storedName(look)];
+  return { libraryEntryId, ...(name ? { name } : found ? { look: found } : {}), qty };
 }
 
 /** A hoard row's key in the log ("2:thing", "0:coin"): where it sits in the place's treasure list, and which row. */
@@ -85,7 +89,7 @@ export function sendOf(rows: readonly HoardRow[], libraryIds: ReadonlyMap<string
       const of = thingPieces(row);
       const units = taken({ key: keyOf(row), qty: of, of }, take);
       if (!units) continue;
-      things.push(readAt(entry ? settingThing(entry, row.magic ? row.text : null, units.qty) : { name: row.text, qty: units.qty }, units.key, fromOf(row)));
+      things.push(readAt(entry ? settingThing(entry, row.magic ? row.text : null, units.qty, row.look ?? row.text) : { name: row.text, qty: units.qty }, units.key, fromOf(row)));
       sent.push(units);
     } else sent.push(...coinUnits(keyOf(row), row.coins, coins, take));
   }
@@ -118,6 +122,8 @@ export interface GiveFindInput {
    * takes everything back. Every such thing in the send, not only the first (the local review of #1101).
    */
   named?: readonly { piece: string; thing: number }[] | null;
+  /** The encounter it is given from, where the GM picked who is in it (#2278): the send's line is then the receiver's own. */
+  encounterId?: string | null;
 }
 
 /**
@@ -151,14 +157,15 @@ export const giveFind = defineCommand({
   run: async (db, _user, input, meta): Promise<CommandResult<GiveFindResult>> => {
     // Over the database's cap, said plainly and never asked for; any other refusal keeps the database's own words.
     if (input.things.some((thing) => thing.qty > MAX_SEND_PIECES)) return failed(TOO_MANY_WORDS);
-    const { data, error } = await db.rpc('give_find', {
+    const send = {
       campaign: input.campaignId,
       to_actor: input.to as string,
       place: input.placeId,
       things: input.things.map((thing) => (thing.name !== undefined ? { ...thing, name: storedName(thing.name) } : thing)) as unknown as Json,
       coins: input.coins as unknown as Json,
       rows: input.rows as unknown as Json,
-    });
+    };
+    const { data, error } = await (input.encounterId ? db.rpc('give_find_in_encounter', { ...send, encounter: input.encounterId }) : db.rpc('give_find', send));
     if (error) return fromError(error);
     if (typeof data !== 'string') return failed("Couldn't send it. Try again.");
     const toName = input.named ?? [];
@@ -288,6 +295,27 @@ export function liveSends(events: readonly LogEvent[]): LiveSend[] {
     out.push({ to: find.to, placeId: find.placeId, rows: find.rows, units: find.units, eventId: lines[0]!.id, seq: lines[0]!.seq });
   }
   return out;
+}
+
+/** An item as a new line names it: the pack it is in and its id there. */
+export const thingKey = (packId: string, entryId: string): string => `${packId}|${entryId}`;
+
+/**
+ * The sends that stand, oldest first, each with the items its new lines were made from (`thingKey`; #2385): what went of a
+ * thing, whichever way it was given. One that names no row gave a thing that nobody here held.
+ */
+export function thingsSent(events: readonly LogEvent[]): (LiveSend & { things: ReadonlySet<string> })[] {
+  const requestOf = (e: LogEvent) => e.requestId ?? e.id;
+  const things = new Map<string, Set<string>>();
+  const requests = new Map<string, string>();
+  for (const e of events) {
+    if (e.type !== 'find.give' || e.revertsEventId) continue;
+    const request = requestOf(e);
+    requests.set(e.id, request);
+    const { source_pack_id: pack, source_entry_id: entry } = (e.targetTable === 'inventory_lines' && e.after) || {};
+    if (typeof pack === 'string' && typeof entry === 'string') things.set(request, (things.get(request) ?? new Set()).add(thingKey(pack, entry)));
+  }
+  return liveSends(events).map((send) => ({ ...send, things: things.get(requests.get(send.eventId)!) ?? new Set() }));
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);

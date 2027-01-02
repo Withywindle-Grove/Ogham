@@ -19,9 +19,11 @@ import { percent } from '../modules/library/percent.ts';
 import { Icon } from '../ui/icons.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { StackedButton, StockToggle } from '../ui/parts.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { plainTrimmed } from '../modules/library/linkMarks.ts';
+import { useAccentTurn } from './accentTurn.tsx';
 
 /** What the GM's device reads from the pack for a buy or sell request (WaitingForYou, from the campaign's setting). */
 export interface TradeView {
@@ -39,13 +41,16 @@ export interface TradeView {
 
 type Answering = (answer: Answer, words: string, costText?: string) => void;
 
-function NoteField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** `about`: what happens with the note, behind the ⓘ after its label (#1133 rule 4, R4-51; #2456). */
+function NoteField({ value, onChange, about }: { value: string; onChange: (v: string) => void; about?: string }) {
   const id = useId();
   return (
     <div className="field">
-      <label htmlFor={id}>
-        <SmallName>A note for them</SmallName>
-      </label>
+      <WithInfo info={about && <InfoWords title="A note for them" words={about} />}>
+        <label htmlFor={id}>
+          <SmallName>A note for them</SmallName>
+        </label>
+      </WithInfo>
       <input id={id} className="field__input" value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
@@ -193,6 +198,7 @@ export function GmSellCard({ request, who, trade, onAnswer }: { request: Request
             onAnswer({ kind: 'offer', price: offer.trim(), note: note.trim() }, `Offered ${who} ${offer.trim()}`);
           }}
         >
+          <Icon name="two-coins" size={20} />
           Offer
         </button>
       </div>
@@ -243,9 +249,7 @@ export function GmTownActivityCard({ request, who, onAnswer }: { request: Reques
       <p className="pack__name">{`${who}: ${prompt?.name || request.text}${request.costText ? `, ${request.costText}` : ''}`}</p>
       {prompt?.townActivity === null && <p className="request__text">{`“${request.text}”`}</p>}
       {rule && <p className="request__note">{rule}</p>}
-      <NoteField value={note} onChange={setNote} />
-      {/* The note's how-to behind ⓘ beside the note field; "Money is in words until purses" removed (#1133 rule 4, R4-51). */}
-      <InfoWords title="A note for them" words={NOTE_GOES_WITH_ANSWER} end />
+      <NoteField value={note} onChange={setNote} about={NOTE_GOES_WITH_ANSWER} />
       <div className="pack__actions">
         <ButtonGroup>
           <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
@@ -277,12 +281,13 @@ export const waitsForReply = (r: Request): boolean =>
  */
 export function PricedAnswerCard({ request, words, onReply, accent = true }: { request: Request; words: string; onReply: (accept: boolean) => void; accent?: boolean }) {
   const sell = request.answer?.kind === 'offer';
+  const { turn, mine } = useAccentTurn(accent && !sell);
   const note = request.answer && 'note' in request.answer ? request.answer.note : '';
   if (!sell) {
     const prompt = readBuyPrompt(request.prompt);
     const price = request.answer && 'price' in request.answer ? request.answer.price : '';
     return (
-      <article className="request request--answered request--for-you" aria-label="The GM's answer">
+      <article ref={turn} className="request request--answered request--for-you" aria-label="The GM's answer">
         <p className="request__title">For you</p>
         <div className="request__offer">
           <span className="request__mark" aria-hidden="true">
@@ -296,7 +301,7 @@ export function PricedAnswerCard({ request, words, onReply, accent = true }: { r
           </div>
         </div>
         <div className="pack__actions request__reply">
-          <StackedButton icon="two-coins" label="Buy it" variant={accent ? 'primary' : 'secondary'} onClick={() => onReply(true)} />
+          <StackedButton icon="two-coins" label="Buy it" variant={mine ? 'primary' : 'secondary'} onClick={() => onReply(true)} />
           <StackedButton icon="cancel" label="Leave it" onClick={() => onReply(false)} />
         </div>
       </article>

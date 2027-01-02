@@ -42,6 +42,15 @@
   flex: none;
 }
 
+/* The land is coral, time amber (std-24). */
+.start-expedition__where > svg:first-child {
+  color: var(--sky-coral);
+}
+
+.start-expedition__where--time > svg:first-child {
+  color: var(--sky-amber);
+}
+
 .start-expedition__words {
   display: flex;
   flex: 1;

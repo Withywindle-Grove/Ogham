@@ -1,6 +1,7 @@
 // The stand-in's copy of a pack's limits (#1609): what public.import_pack asks before it writes anything. Only that part
-// of the function is copied here; the rest of the stand-in's import is `importPack` in fakeDb.ts.
-// mirrors: public.import_pack from 20261225150000_db_1966_update_speed.sql
+// of the function is copied here; the rest of the stand-in's import is `importPack` in fakeDb.ts. An import that arrives
+// twice (#2031) is not copied: only the database's test shows it (supabase/tests/db-2031-pack-and-find-once.test.ts).
+// mirrors: public.import_pack from 20270102001470_db_2206_update_once.sql
 
 type Row = Record<string, unknown>;
 

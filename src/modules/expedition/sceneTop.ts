@@ -2,16 +2,13 @@
 // mockups, approved 2026-11-14, st-1 to st-8). Pure: the band's session line, heading and date line (S1), the session's
 // three states (S9: none, paused, running; st-2), and the four facts with their due states (S4: Weather, Light, Rest,
 // Encounter check; st-1, st-5, mc-39b). A fact the setting has no rule for is absent (null). Also the town's top (S5:
-// `showsTownTop`, the part of the day; its mode, `departModeOf`), and Start expedition's Locations grouped under their
-// Area (p2p-5: `departLocationGroups`). Nothing here is the GM's
-// alone: what goes in is what the screen already holds, so the players' top (S15) can use the same words.
+// `showsTownTop`, the part of the day; its mode, `departModeOf`), and an Area's name and arrival place for
+// Start expedition (`departAreaName`, `arrivalOf`). Nothing here is the GM's alone: what goes in is what the screen already holds, so the players' top (S15) can use the same words.
 import type { SetIconName } from '../../ui/iconSet.ts';
 import type { Amount } from './clock.ts';
 import type { Chance, WeatherIcon } from './modes.ts';
-import type { Place } from './placePlay.ts';
 import { checkChanceWords, checkWhenWords, type ChainEntry } from './placeRules.ts';
-import { isCastLight, type CharacterLight } from './lightPlay.ts';
-import { ancestorsOf, childrenOf, inPlaceOrder, isArea, isLocation, packsWithPlaces, placeOf, rootsOf, searchPlaces, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, isArea, isLocation, type PackPlace } from './placeTree.ts';
 
 /** The session's state (S9): never played, played before with none running (paused), or running. */
 export type SessionState = 'none' | 'paused' | 'running';
@@ -126,11 +123,11 @@ export interface Fact {
   state: FactState;
   /** The warning sign before the value (no light). */
   warn: boolean;
-  /** The die named in the small line ("d6"), drawn as its glyph (ds-3). */
+  /** The die named in the small line ("d6"), drawn as its glyph (ds-3); the dice to roll while the weather is due. */
   die: string | null;
   /** What the tap does, said after the fact in its accessible name ("Advance time"); absent where it opens the fact's own rule. */
   tap?: string;
-  /** The weather's state as an icon (DT2: a weather tag's `icon`, weatherIconOf); absent: the built cloud. */
+  /** The weather's state as an icon (weatherIconOf: the rolled row's own, else a tag's); absent: the cloud. */
   icon?: WeatherIcon;
 }
 
@@ -138,15 +135,33 @@ const fact = (f: Pick<Fact, 'id' | 'label' | 'value'> & Partial<Fact>): Fact => 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const sentence = (words: string) => (/[.!?]$/.test(words) ? words : `${words}.`);
 
+/** What asks for the weather's roll, on the tile, the card and every sheet (#2452; Francis, 29 Dec 2026). */
+export const ROLL_FOR_WEATHER = 'Roll for weather';
+
 /**
- * Weather (st-1): "To roll" while due, with the table's name; today's weather and its first effect once in. `again`: the
- * weather is in, and the session just begun asks for its roll (SB6), so it reads as due.
+ * Weather (st-1): "Roll for weather" while due (#2452), with the table's name and its dice; today's weather and its first
+ * effect once in.
  */
-export function weatherFact(view: { kind: 'due' | 'in' | 'none'; again?: boolean; result?: string | null; line?: string | null; table?: string | null; icon?: WeatherIcon | null }): Fact | null {
+export function weatherFact(view: { kind: 'due' | 'in' | 'none'; result?: string | null; line?: string | null; table?: string | null; die?: string | null; icon?: WeatherIcon | null }): Fact | null {
   if (view.kind === 'none') return null;
-  if (view.kind === 'due' || view.again) return fact({ id: 'weather', label: 'Weather', value: 'To roll', sub: view.table ? sentence(view.table) : null, state: 'due' });
-  // Today's icon only once the weather is in (DT2): before it, the built cloud.
+  if (view.kind === 'due') return fact({ id: 'weather', label: 'Weather', value: ROLL_FOR_WEATHER, sub: view.table ? sentence(view.table) : null, state: 'due', die: view.die ?? null });
+  // Today's icon only once the weather is in (DT2): before it, the cloud.
   return fact({ id: 'weather', label: 'Weather', value: view.result?.trim() || 'Rolled', sub: view.line ? sentence(view.line) : null, ...(view.icon ? { icon: view.icon } : {}) });
+}
+
+/** The Weather tile where a campaign with weather rules has no weather to say (#2357): its word alone; its sheet says why. */
+export const NO_WEATHER: Fact = fact({ id: 'weather', label: 'Weather', value: 'Weather' });
+
+/**
+ * The facts of a player's top row on an expedition (#2357; Francis, 28 Dec 2026): outside a Dungeon Weather always stands
+ * in a campaign with weather rules, with Light beside it while one is lit; in a Dungeon no weather. With no weather
+ * rules nothing takes the weather's place.
+ */
+export function playersTopFacts(facts: readonly Fact[], where: { dungeon: boolean; weatherRules: boolean }): Fact[] {
+  const others = facts.filter((f) => f.id !== 'weather');
+  if (where.dungeon) return others;
+  const weather = facts.find((f) => f.id === 'weather') ?? (where.weatherRules ? NO_WEATHER : null);
+  return weather ? [weather, ...others] : others;
 }
 
 export interface LightGroup {
@@ -162,82 +177,7 @@ export interface LightGroup {
     name: string;
     stepsLeft: number | null;
     typeId?: string | null;
-    /** The GM's Light tile (GP5): the light's own name ("Torch"), its carrier ("Ash"), and the share of its burn left (null: no end, or unknown). */
-    light?: string;
-    carrier?: string;
-    fraction?: number | null;
   }[];
-  /** The GM's Light tile (GP5): the group's lights not lit now, each put out, burnt out, or (a spell's) ended. */
-  unlit?: { light: string; carrier: string; why: 'out' | 'burnt' | 'ended' }[];
-}
-
-/** One light as the GM's Light pop-up lists it (GP5; 93-21p): the ring's share left, and its words after the carrier. */
-export interface LightTileRow {
-  name: string;
-  carrier: string;
-  /** The share of the burn left (0 for a light not lit; null with no end). */
-  fraction: number | null;
-  endless: boolean;
-  /** "22 turns left", "Last turn", "burns on", "out", "burnt out" or "ended". */
-  words: string;
-  /** Its last turn: marked ▲ in the warning's colour. */
-  last: boolean;
-  lit: boolean;
-}
-
-/** The GM's Light tile and its pop-up for one group (GP5 #1389; pp93-1, frames 93-21 to 93-21pb). */
-export interface LightTile {
-  /**
-   * Lit: anyone in the group carries a lit light. Dark: nothing lit, and the group in the dark by the Scene's rule.
-   * Quiet: nothing lit in daylight (gpp-18): the plain look, no warning.
-   */
-  state: 'lit' | 'dark' | 'quiet';
-  /** The tile's spoken name: it has no words of its own. */
-  label: string;
-  /** The pop-up's title. */
-  title: string;
-  rows: LightTileRow[];
-  /** In the dark (the Scene's dark-group rule): what it means (the old Light pop-up's words); null otherwise. */
-  dark: string | null;
-}
-
-/**
- * The GM's Light tile for one group (GP5 #1389; seam 4): lit while anyone in it carries a lit light, else dark; its
- * spoken name, its pop-up's title, and one row per light, the lit ones first (as `lightGroups` gives them), then those
- * put out or burnt out. The group's `dark` is the Scene's own rule (`darkGroups`, inDarkness): it adds the darkness
- * words; a group with nothing lit in daylight reads as no light without them, in the quiet look (gpp-18).
- */
-export function lightTileOf(group: LightGroup, stepWord: string): LightTile {
-  const lit = group.dark ? [] : group.lights;
-  const rows: LightTileRow[] = [
-    ...lit.map((l) => {
-      const last = l.stepsLeft === 1;
-      const words = l.stepsLeft === null ? 'burns on' : last ? `Last ${stepWord}` : `${plural(l.stepsLeft, stepWord)} left`;
-      return { name: l.light ?? l.name, carrier: l.carrier ?? '', fraction: l.stepsLeft === null ? null : (l.fraction ?? null), endless: l.stepsLeft === null, words, last, lit: true };
-    }),
-    ...(group.unlit ?? []).map((l) => ({ name: l.light, carrier: l.carrier, fraction: 0, endless: false, words: l.why === 'burnt' ? 'burnt out' : l.why, last: false, lit: false })),
-  ];
-  if (lit.length > 0) {
-    return { state: 'lit', label: `Light: the party has ${plural(lit.length, 'lit light')}. Show them`, title: 'Lights in the party', rows, dark: null };
-  }
-  return { state: group.dark ? 'dark' : 'quiet', label: 'Light: no light in the party. Show why', title: 'No light in the party', rows, dark: group.dark ? NO_LIGHT_WORDS : null };
-}
-
-/** Why a light that is not lit now is listed on the GM's Light tile, or null for a row that is no light to list. */
-export type UnlitWhy = NonNullable<LightGroup['unlit']>[number]['why'];
-
-/**
- * Why a stored light row not lit now shows on the GM's Light tile (GP5 #1389; review of PR 1405, finding 6). The rules,
- * tried in this order:
- *   1. burnt out: the database marked it (`outAt`), or it still has `litAt` (its time ran out before the clock's next
- *      move reached the database); a spell's light "ended" rather than burnt out;
- *   2. put out: it keeps its time left (`leftSeconds`);
- *   3. otherwise (never lit, no time kept, never out): null, no light to list.
- */
-export function unlitWhy(row: Pick<CharacterLight, 'outAt' | 'litAt' | 'leftSeconds' | 'lineId' | 'spellId'>): UnlitWhy | null {
-  if (row.outAt !== null || row.litAt !== null) return isCastLight(row) ? 'ended' : 'burnt';
-  if (row.leftSeconds !== null) return 'out';
-  return null;
 }
 
 /** The light that runs out first (one that never runs out comes last). */
@@ -370,7 +310,7 @@ export interface FactLine {
   words: string;
 }
 
-/** A group in the dark (PL8; the GM's Light pop-up too): what it means and what to do, after "No light.". */
+/** A group in the dark (PL8): what it means and what to do, after "No light.". */
 export const NO_LIGHT_WORDS = 'Nobody in the group has a light lit, so they are in darkness. Light one from a pack.';
 
 /**
@@ -497,36 +437,6 @@ export function arrivalOf(places: readonly PackPlace[], area: PackPlace): PackPl
   return at && isLocation(at) ? at : null;
 }
 
-/** An Area found by a search of Where?, with the arrival place its row picks (EB2; 69-3 B: "Arrive at 0. Arrival"). */
-export interface ArrivalFound {
-  area: PackPlace;
-  arrival: PackPlace;
-}
-
-/**
- * The Areas a search of Where? finds by their own name (EB2, elb-1; 69-3 B), each with its arrival place: only an
- * Area that names one (`arrivalOf`). In the search's own order (`searchPlaces`: a name that starts with the words first).
- */
-export function arrivalAreasFound(places: readonly PackPlace[], query: string): ArrivalFound[] {
-  const arrivals = new Map<PackPlace, PackPlace>();
-  for (const area of places) {
-    const arrival = arrivalOf(places, area);
-    if (arrival) arrivals.set(area, arrival);
-  }
-  return searchPlaces([...arrivals.keys()], query, Infinity).map((area) => ({ area, arrival: arrivals.get(area)! }));
-}
-
-/** One group of Start expedition's Where (page 44, DP3): its Area's name over its Locations. */
-export interface LocationGroup {
-  /** "<packId>:<entryId>" of the Area, or "pack:<packId>" where a Location has no place above it. */
-  key: string;
-  /** The Area's name (the heading), else the nearest place above, else the pack's name. */
-  name: string;
-  /** The Area that heads the group (its Arrive, EB2); null where the nearest place above is no Area, or none is. */
-  area: PackPlace | null;
-  locations: PackPlace[];
-}
-
 /** The heading a Location is grouped under: its Area (the nearest Area above it), else the nearest place above it. */
 function areaOf(places: readonly PackPlace[], place: PackPlace): PackPlace | null {
   const above = ancestorsOf(places, place);
@@ -536,67 +446,4 @@ function areaOf(places: readonly PackPlace[], place: PackPlace): PackPlace | nul
 /** The Area's name under a picked Location's name in Start expedition's Where (97-G55: "The Anchorage", then "The Drowned Harbour"). */
 export function departAreaName(places: readonly PackPlace[], place: PackPlace): string | null {
   return isLocation(place) ? (areaOf(places, place)?.name ?? null) : null;
-}
-
-/**
- * The Locations Start expedition's Where lists (p2p-2, p2p-5; page 44, DP3): only Locations, each group headed by its
- * Area's name, never an Area or a Region as a row. Groups follow each pack's own tree, depth first, in the packs'
- * order, so a Location under another Location stays in its Area's group; a group's rows are in the order of places the
- * party can go to (`inPlaceOrder`, #821: by number, then by name, no number last). Empty where no attached pack gives a
- * Location (the sheet then offers today's picker, the plan's ⚑ 6).
- */
-export function departLocationGroups(places: readonly PackPlace[]): LocationGroup[] {
-  const groups = new Map<string, LocationGroup>();
-  const seen = new Set<PackPlace>();
-  const walk = (list: readonly PackPlace[]) => {
-    for (const place of list) {
-      // A loop in a pack's tree ends the walk there.
-      if (seen.has(place)) continue;
-      seen.add(place);
-      if (isLocation(place)) {
-        const area = areaOf(places, place);
-        const key = groupKeyOf(place, area);
-        const group = groups.get(key) ?? { key, name: area?.name ?? place.packName, area: area && isArea(area) ? area : null, locations: [] };
-        group.locations.push(place);
-        groups.set(key, group);
-      }
-      walk(childrenOf(places, place));
-    }
-  };
-  for (const pack of packsWithPlaces(places)) walk(rootsOf(places, pack.packId));
-  // Within a group, the Locations' own order (Q1): a Location under another one joins its Area's group in that order too.
-  return [...groups.values()].map((group) => ({ ...group, locations: inPlaceOrder(group.locations) }));
-}
-
-/** A group's key (`LocationGroup.key`): its Area's, else the pack's. */
-function groupKeyOf(place: PackPlace, area: PackPlace | null): string {
-  return area ? `${area.packId}:${area.entryId}` : `pack:${place.packId}`;
-}
-
-/**
- * The words at a row's right in the Depart list (sf-2; page 44, DP3 B): the place's Area (the nearest Area above
- * it), else the nearest place above it, else its pack's name.
- */
-export function departAreaOf(places: readonly PackPlace[], place: PackPlace): string {
-  return areaOf(places, place)?.name ?? place.packName;
-}
-
-/**
- * The group of the Depart list that starts open (sf-2, ⚑ 10 ruled 2026-11-26: "The Area last played"): the Area of
- * the place already ticked (`picked`), where a group lists it (the review of #124: reopened, the tick shows); else the
- * Area of the newest of the campaign's places (`recent`, newest first) that a pack's Location or Area gives, where it
- * heads a group; else the first group; null with no group. The others start folded.
- */
-export function departOpenGroup(groups: readonly LocationGroup[], places: readonly PackPlace[], recent: readonly Pick<Place, 'pack'>[], picked: PackPlace | null = null): string | null {
-  const keys = new Set(groups.map((g) => g.key));
-  // A Location opens its Area's group; an Area stood at before (from before p2p-2) opens its own.
-  const keyOf = (at: PackPlace) => (isLocation(at) ? groupKeyOf(at, areaOf(places, at)) : `${at.packId}:${at.entryId}`);
-  if (picked && isLocation(picked) && keys.has(keyOf(picked))) return keyOf(picked);
-  for (const visit of recent) {
-    const at = visit.pack ? placeOf(places, visit.pack.packId, visit.pack.entryId) : undefined;
-    if (!at) continue;
-    const key = keyOf(at);
-    if (keys.has(key)) return key;
-  }
-  return groups[0]?.key ?? null;
 }

@@ -32,6 +32,7 @@ describe('the Attack sheet’s rolls (as-1)', () => {
         { label: 'Fen warden, level 2', value: '+1' },
         { label: 'Might 16', value: '+1' },
       ],
+      atTimes: [],
     });
     expect(damage).toMatchObject({ roll: 'damage', dice: '1d6', line: 'Roll 1d6 + 1 for damage', parts: [{ label: 'Eel spear', value: '1d6' }, { label: 'Might 16', value: '+1' }] });
   });
@@ -41,6 +42,16 @@ describe('the Attack sheet’s rolls (as-1)', () => {
     const [hit] = weaponRolls(SPEAR, { 'abilityModifiers.MIG': { melee: -1 } }, WARDEN, 1, [], named);
     expect(hit!.line).toBe('Roll 1d20 to hit');
     expect(hit!.parts.map((p) => p.value)).toEqual(['+1', '−1']);
+  });
+
+  it('says that the damage of what a light burns is its fire’s, once lit', () => {
+    // Purpose: Francis, 30 Dec 2026: the d8 is from the fire, not from the flask; the to-hit is as any missile's.
+    const oil = { name: 'Lamp oil', weapon: { damage: '1d8', qualities: ['Missile'] } };
+    const [hit, damage] = weaponRolls(oil, strong, WARDEN, 2, BY_MIGHT, { ...named, burning: true });
+    expect(hit!.line).toBe('Roll 1d20 + 2 to hit');
+    expect(damage).toMatchObject({ line: 'Roll 1d8 for fire damage, if lit', burning: true });
+    expect(damage!.parts[0]).toEqual({ label: 'Fire', value: '1d8' });
+    expect(weaponRolls(oil, strong, WARDEN, 2, BY_MIGHT, named)[1]).not.toHaveProperty('burning');
   });
 
   it('reads a damage penalty as "− 1" on the line', () => {

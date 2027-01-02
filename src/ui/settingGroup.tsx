@@ -18,7 +18,8 @@ import type { PickMember, SupplementItem } from '../modules/library/supplementLi
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { Dialog } from './Dialog.tsx';
 import { InfoButton, Switch, WarningLine } from './parts.tsx';
-import { GroupToggle, PartRows, PickListRow, ROW_GLOW, useRowGlow, type PickChange } from './ruleRows.tsx';
+import { GroupToggle, PartRows, PickListRow, ROW_GLOW, RuleGroupTile, useRowGlow, type PickChange } from './ruleRows.tsx';
+import { SectionHeading } from './SectionHeading.tsx';
 import './settingGroup.css';
 
 /** What a toolkit's ⓘ says (57-1, C6). */
@@ -116,6 +117,7 @@ function ToolkitRow({ row, used, onAllow }: { row: Toolkit; used: number; onAllo
 export function SettingGroup({
   title,
   tree,
+  ownTile = false,
   startOpen = false,
   phone = false,
   ruleRow,
@@ -127,6 +129,8 @@ export function SettingGroup({
 }: {
   title: string;
   tree: SettingTree;
+  /** Its rows on a tile of its own under the heading (New campaign's step 3, #2525); without it the caller's tile holds both. */
+  ownTile?: boolean;
   /** The first chapter open from the start, and the Adventures: set-up (57-3, 62-3). */
   startOpen?: boolean;
   /** A chapter's line in its phone form, one line at 375 px ("3 off", Q-crit-2). */
@@ -172,15 +176,8 @@ export function SettingGroup({
       }
     }
   };
-  return (
-    <section className="rule-group supplement setting-group" aria-labelledby={id}>
-      <div className="supplement__head">
-        <h2 id={id} className="rule-group__heading rule-group__title">
-          {title}
-        </h2>
-        <p className="supplement__line">{tree.head}</p>
-      </div>
-      {top}
+  const body = (
+    <>
       {tree.noChoices && <p className="setting-group__none">{tree.noChoices}</p>}
       {tree.loose.map(drawn(''))}
       {tree.chapters.map((chapter) => (
@@ -194,6 +191,26 @@ export function SettingGroup({
           <GroupToggle name="Adventures" count={tree.adventures.count} open={open.includes(ADVENTURES)} onToggle={toggle(ADVENTURES)} />
           {open.includes(ADVENTURES) && <PartRows rows={tree.adventures.rows} onAllow={onAllowPart} users={partUsers} ruleRow={adventureRule} />}
         </div>
+      )}
+    </>
+  );
+  // Every rule of it asked elsewhere, and nothing else to set: its heading alone.
+  const empty = !tree.noChoices && !tree.adventures && tree.loose.length === 0 && tree.chapters.length === 0;
+  return (
+    <section className="rule-group supplement setting-group" aria-labelledby={id}>
+      <div className="supplement__head">
+        <SectionHeading level={2} id={id}>
+          {title}
+        </SectionHeading>
+        <p className="supplement__line">{tree.head}</p>
+      </div>
+      {top}
+      {empty ? null : ownTile ? (
+        <RuleGroupTile>
+          <div className="setting-group">{body}</div>
+        </RuleGroupTile>
+      ) : (
+        body
       )}
     </section>
   );

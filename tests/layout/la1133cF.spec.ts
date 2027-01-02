@@ -109,7 +109,7 @@ for (const size of SIZES) {
     // C-19: a way's Yes and No with the tick and the cross.
     test('Move on, a way with an obstacle: Yes and No with their icons', async ({ page }) => {
       await page.goto('/layout.html?moveOn=obstacle');
-      const step = page.getByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' });
+      const step = page.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
       await iconFirst(step.getByRole('button', { name: 'Yes' }));
       await iconFirst(step.getByRole('button', { name: 'No' }));
       await settled(page, 'move on obstacle');
@@ -134,7 +134,7 @@ for (const size of SIZES) {
     // C-20: the picker's typed place: Set place with the pin, Back to the list with the back arrow.
     test('a place that is not listed: Set place and Back with their icons', async ({ page }) => {
       const picker = await openDepartWhere(page, 'isle');
-      await picker.getByRole('button', { name: /^Other: a place/ }).click();
+      await picker.getByRole('button', { name: 'New place' }).click();
       await picker.getByRole('textbox', { name: "A place that isn't listed" }).fill('The old sluice');
       await iconFirst(picker.getByRole('button', { name: 'Set place' }));
       await iconFirst(picker.getByRole('button', { name: 'Back to the list' }));
@@ -298,8 +298,8 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
 
-    // C-28: bonus hit points: Back and Take {n}, one group with their icons.
-    test('bonus hit points: Back and Take, one group', async ({ page }) => {
+    // C-28: temporary hit points: Back in the first row (#2380) and Take {n} alone in the foot, each with its icon.
+    test('temporary hit points: Back in the first row, Take in the foot, with their icons', async ({ page }) => {
       await page.goto('/layout.html?as=player&new=player&p1=bonushp');
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
       await expect(page.getByText('Opening…')).toHaveCount(0);
@@ -308,11 +308,12 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'Abilities', exact: true }).click();
       const book = page.getByRole('dialog', { name: 'Abilities', exact: true });
       await book.getByRole('button', { name: 'Bark hide', exact: true }).click();
-      await book.getByRole('button', { name: 'Take bonus hit points' }).click();
-      const ask = page.getByRole('dialog', { name: 'Take bonus hit points' });
+      await book.getByRole('button', { name: 'Take temporary hit points' }).click();
+      const ask = page.getByRole('dialog', { name: 'Take temporary hit points' });
       await iconFirst(ask.getByRole('button', { name: 'Back', exact: true }));
-      await iconFirst(ask.getByRole('button', { name: /^Take \d+ bonus hit points?$/ }));
-      await oneGroup(ask.locator('.dialog__actions'));
+      await iconFirst(ask.getByRole('button', { name: /^Take \d+ temporary hit points?$/ }));
+      await expect(ask.locator('.dialog__actions button')).toHaveCount(1);
+      await expect(ask.locator('.dialog__head').getByRole('button', { name: 'Back', exact: true })).toBeVisible();
       await settled(page, 'bonus take');
       await page.screenshot({ path: shot('bonus-take', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
@@ -347,7 +348,7 @@ for (const size of SIZES) {
     test('the place picker with no places: the fact and its ⓘ', async ({ page }) => {
       const picker = await openDepartWhere(page, 'none');
       await expect(picker.getByText("None of this campaign's packs lists places.")).toBeVisible();
-      await expect(picker.locator('.place-pick__count').getByRole('button')).toBeVisible();
+      await expect(picker.locator('.place-list__none').getByRole('button')).toBeVisible();
       await settled(page, 'no places');
       await page.screenshot({ path: shot('picker-no-places', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
@@ -370,8 +371,8 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
     });
 
-    // C-60: Travel with no ways on from here: one sentence, and Somewhere else under it (#2177).
-    test('Travel with no ways on: one sentence and Somewhere else', async ({ page }) => {
+    // C-60: Move on with no ways on from here: one sentence, and Somewhere else under it (#2177).
+    test('Move on with no ways on: one sentence and Somewhere else', async ({ page }) => {
       await page.goto('/layout.html?la1133c=moveon-none');
       await expect(page.getByText('No ways on from here in your packs.')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Somewhere else – no time passes' })).toBeVisible();

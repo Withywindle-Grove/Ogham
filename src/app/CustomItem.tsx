@@ -4,7 +4,8 @@
 // item" and the accent, Add. Modifiers and Qualities (PKT13, #2229; 100-P33, Q33, approved 2026-12-26): the setting's
 // modifiers and one's own as chips, on or off; the thing's qualities as chips with an ✕; each row's plus opens OwnMark.tsx's
 // pop-ups. It counts at once (#1825) and lands by Add item's rules (`addPlaces`). What the GM makes
-// goes into the campaign's homebrew first. The checks are `checkMake`'s (src/modules/inventory/makeItem.ts).
+// goes into the campaign's homebrew first. The answer to what a player asked a shop for in their own words (#2262; M52) is
+// this form too: `asked` puts the words first, the price last, and Not available and Offer at the foot. The checks are `checkMake`'s (src/modules/inventory/makeItem.ts).
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
@@ -14,7 +15,7 @@ import { coinsOf } from '../modules/characters/startingGear.ts';
 import { addPlaces } from '../modules/inventory/addItemTable.ts';
 import { chargesOf } from '../modules/inventory/charges.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
-import { addItem, equipItem, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
+import { addItem, equipItem, type InventoryLine, type ItemCopy, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { blankMake, checkMake, copyFrom, MAKE_MOST, MAKE_TYPES, makeAsks, namedQualities, QUALITIES_MAX, valueCoinName, valueCoinOf, type MadeModifier, type MadeQuality, type MakeRules, type MakeType, type MakeValues } from '../modules/inventory/makeItem.ts';
 import { CONDITIONS_MAX, OWN_EFFECT_KEYS } from '../modules/inventory/thingConditions.ts';
 import { offeredQualities, TWO_HANDED } from '../modules/library/itemFields.ts';
@@ -84,11 +85,32 @@ function ChipRow({ name, add, onAdd, children }: { name: string; add: string; on
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const sameModifier = (a: MadeModifier, b: MadeModifier) => (a.kind === 'pack' ? b.kind === 'pack' && a.id === b.id : b.kind === 'custom' && same(a.name, b.name));
 
-export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, name = '', onClose, onAdded }: {
+type AddedTo =
+  | {
+      carrier: NamedCarrier;
+      /** The line added, and `made`: what its toast says and undoes, the GM's too (#2229). */
+      onAdded: (bought: boolean, added: InventoryLine, made: { qty: number; cost: string; joined: boolean; on: ChangeTarget | null; stopped?: { short: string; undo: () => void } }) => void;
+      onMake?: undefined;
+      asked?: undefined;
+    }
+  /** A shop's Add an item (#2260): the thing as made goes to the caller, one of it, and nobody gets it. The answer: why not, or null. */
+  | { carrier?: undefined; onAdded?: undefined; onMake: (item: ItemCopy) => Promise<string | null>; asked?: AskedItem };
+
+/** What an ask in words adds to the form (GmMakesAsked.tsx). */
+export interface AskedItem {
+  /** In the name's place, on the ✕'s line: who asks, and their words. */
+  head: ReactNode;
+  /** The player's words, first in the form, where they are too long for the head. */
+  words?: ReactNode;
+  /** After the words: the price, and when it is ready. */
+  answer: ReactNode;
+  onRefuse: () => void;
+}
+
+export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, name = '', onClose, onAdded, onMake, asked }: AddedTo & {
   db: Db;
   user: CurrentUser;
   campaign: Pick<OpenCampaign, 'id' | 'name'>;
-  carrier: NamedCarrier;
   setting: CampaignSetting;
   mode: EncumbranceMode;
   /** Everything the carrier has: where the thing goes, and "You have N" in the lists. */
@@ -96,8 +118,6 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
   /** The first name: the search's words, from "Make “eel hook”". */
   name?: string;
   onClose: () => void;
-  /** The line added, and `made`: what its toast says and undoes, the GM's too (#2229). */
-  onAdded: (bought: boolean, added: InventoryLine, made: { qty: number; cost: string; joined: boolean; on: ChangeTarget | null; stopped?: { short: string; undo: () => void } }) => void;
 }) {
   const id = useId();
   const gm = isGm(user, campaign.id);
@@ -148,6 +168,12 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
     if (!made.ok) return setProblem(made.problem);
     // Offline the accent stays a button and says why it waits (hard rule 10).
     if (!online) return blocked.explain('You’re offline', 'Making an item waits until you’re back.');
+    if (onMake) {
+      setBusy(true);
+      const problem = await onMake(made.item);
+      setBusy(false);
+      return setProblem(problem);
+    }
     const { qty } = made;
     let { item } = made;
     const placeOf = (mayUse: boolean) => addPlaces({ ...item, slot: '', qty, details: item.details ?? {} }, lines, mode, { character: carrier.actorId !== null, rules: setting.encumbrance, mayUse }).first;
@@ -212,14 +238,17 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
     );
   }
 
+  const nameBox = <input className="field__input custom-item__name" aria-label="Name" placeholder="Name" autoComplete="off" maxLength={120} value={values.name} onChange={(event) => set({ name: event.target.value })} />;
   return (
     <Dialog
       label="Custom item"
       wide
       onClose={onClose}
-      firstRow={<input className="field__input custom-item__name" aria-label="Name" placeholder="Name" autoComplete="off" maxLength={120} value={values.name} onChange={(event) => set({ name: event.target.value })} />}
+      firstRow={asked ? asked.head : nameBox}
     >
       <div className="custom-item">
+        {asked?.words}
+        {asked && nameBox}
         <div className="custom-item__types" role="group" aria-label="Type">
           {MAKE_TYPES.map((t) => (
             <RaisedTile key={t.id} icon={<Icon name={TYPE_ICON[t.id]} />} word={t.name} selected={values.type === t.id} onClick={() => set({ type: t.id })} />
@@ -263,7 +292,7 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
               </Chip>
               {/* Small has no weight: the number stays, muted, for a change of mind. */}
               <TypedStepper
-                average={values.small}
+                quiet={values.small}
                 id={`${id}-weight`}
                 label="Weight"
                 value={values.weight}
@@ -272,16 +301,20 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
               />
             </Row>
           )}
-          <Row id={`${id}-qty`} name="How many">
-            <TypedStepper id={`${id}-qty`} label="How many" value={values.qty} onChange={(qty) => set({ qty })} onStep={(by) => set({ qty: bump(values.qty, by, 1, MAKE_MOST) })} />
-          </Row>
-          {valueCoin && (
+          {!onMake && (
+            <Row id={`${id}-qty`} name="How many">
+              <TypedStepper id={`${id}-qty`} label="How many" value={values.qty} onChange={(qty) => set({ qty })} onStep={(by) => set({ qty: bump(values.qty, by, 1, MAKE_MOST) })} />
+            </Row>
+          )}
+          {/* An answer has its price below. */}
+          {valueCoin && !asked && (
             <Row id={`${id}-value`} name="Value" unit={`in ${valueCoinName(valueCoin)}`}>
               <input id={`${id}-value`} className="field__input custom-item__box" inputMode="numeric" autoComplete="off" placeholder="0" maxLength={9} value={values.value} onChange={(event) => set({ value: event.target.value })} />
             </Row>
           )}
         </div>
         <textarea className="field__input field__textarea" aria-label="What it is" placeholder="What it is" rows={3} maxLength={2000} value={values.words} onChange={(event) => set({ words: event.target.value })} />
+        {asked?.answer}
       </div>
       {/* Cards of their own over a phone's sheet. */}
       <SheetScope.Provider value={false}>
@@ -324,7 +357,8 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
       </SheetScope.Provider>
       <div className="dialog__actions">
         <StackedButton icon="scroll-unfurled" label="Copy a list item" aria-haspopup="dialog" onClick={() => setCopying(true)} />
-        <StackedButton variant="primary" icon="plus" label={busy ? 'Adding…' : 'Add'} busy={busy} onClick={() => void add()} />
+        {asked && <StackedButton icon="cancel" label="Not available" onClick={asked.onRefuse} />}
+        {asked ? <StackedButton variant="primary" icon="check-mark" label="Offer" busy={busy} onClick={() => void add()} /> : <StackedButton variant="primary" icon="plus" label={busy ? 'Adding…' : 'Add'} busy={busy} onClick={() => void add()} />}
       </div>
     </Dialog>
   );

@@ -1,13 +1,16 @@
 // Tap HP, AC, attack or Level on the sheet for how each is worked out (ruled 2026-10-26, extending CS-8), and an
 // ability's modifiers in plain words. Pure: built from what the setting fills in, the class, the race and the XP
 // table. Rules-agnostic: every name and number comes from the pack.
+import type { HighestLevel } from './highestLevel.ts';
 import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { raceClassLimit } from '../library/classLimits.ts';
 import { CantRun, evaluate, ExpressionError, parseExpression } from '../library/expression.ts';
 import { showFilled, wasRoundedDown, type Filled } from '../library/fills.ts';
 import { rollDie, type RollSides } from '../library/rolls.ts';
-import { chanceInN, classSkillScale, lowFaces } from '../library/skillChance.ts';
+import { chanceInN, lowFaces } from '../library/skillChance.ts';
+import { situationScale } from '../library/skillTargets.ts';
 import { conModifierApplies, hpModifierOf } from './guidance.ts';
+import { classLiteracyAt, isLiteracyFill, ownLiteracyWords } from './literacy.ts';
 import { skillOdds } from './skillOdds.ts';
 import { columnKinds, modifierCells, signedNumber, type ColumnKind } from './modifierColumns.ts';
 import { possessive } from '../../core/nameWords.ts';
@@ -83,8 +86,12 @@ export interface Explaining {
   klassName: string | null;
   race: Record<string, unknown> | null;
   raceName: string | null;
-  /** The class's XP table's pack data, when there is one. */
+  /** The class's XP table's pack data, when there is one, with no row over the highest level. */
   xpTable: Record<string, unknown> | null;
+  /** The same with the rows over the highest level: what the GM's Give a level, and a level given, read (#2635). */
+  wholeXpTable?: Record<string, unknown> | null;
+  /** The highest level, the class's or the kindred's in it, and its line; null when neither sets one. */
+  highest?: HighestLevel | null;
   /** An ability key's long name in the setting ("Strength"), else the key. */
   abilityLabel?: (key: string) => string;
 }
@@ -151,7 +158,7 @@ export interface FigureContext {
   raceRef: string | null;
   /** What the race says beside a figure, by fill name (fills.ts raceNotes): "+3 to the roll vs poison". */
   notes?: Readonly<Record<string, string>>;
-  /** What the class says beside a figure (its `saveBonus`, cs-7; bonuses.ts saveBonusNotes). */
+  /** What the class says beside a figure (its `saveBonus`, cs-7; saveBonuses.ts saveBonusNotes). */
   classNotes?: Readonly<Record<string, string>>;
   /** The figure's name in the setting's words ("Hark", "Save vs mire"). */
   label: (name: string) => string;
@@ -219,18 +226,9 @@ export function skillRoll(value: Value | undefined, die: unknown, rollMode?: unk
   return plus ? on(Number(plus[1]), sides) : null;
 }
 
-/** A skill's die and roll as the sheet reads them (play.ts skillsOf): everyone's skill its own, else the class's. */
-function skillScale(id: string, klass: Record<string, unknown> | null, rulesSets: readonly Record<string, unknown>[]): { die: unknown; rollMode: unknown } {
-  const rules = merged(rulesSets);
-  const found = (Array.isArray(rules.skills) ? rules.skills : []).find((s) => isRecord(s) && s.id === id);
-  const def = isRecord(found) ? found : {};
-  const classScale = classSkillScale(klass?.skills, id);
-  return { die: def.die ?? classScale.die, rollMode: def.rollMode ?? classScale.rollMode };
-}
-
 /** How a character's skill is rolled on one die, for its pop-up (tfs-1); null for any other kind. */
 export function skillRollOf(id: string, input: Explaining, rulesSets: readonly Record<string, unknown>[]): SkillRoll | null {
-  const { die, rollMode } = skillScale(id, input.klass, rulesSets);
+  const { die, rollMode } = situationScale(rulesSets, input.klass)(id);
   return skillRoll(input.filled[`skills.${id}`], die, rollMode);
 }
 
@@ -266,7 +264,7 @@ export function explainFigure(name: string, input: Explaining, ctx: FigureContex
   } else if (head === 'skills' && key) {
     // What succeeds and what to roll, and nothing else (tfs-1): not the rules set's, the class's or the kindred's
     // number, not which one counts, not the kindred's words beside it (they show under the skill's name on its row).
-    const { die, rollMode } = skillScale(key, input.klass, ctx.rulesSets);
+    const { die, rollMode } = situationScale(ctx.rulesSets, input.klass)(key);
     const { shown: inStyle, odds } = skillOdds(value ?? null, die, rollMode);
     return [skillTop({ shown: inStyle, odds }, skillRoll(value, die, rollMode))];
   } else if (head === 'saveModifiers' && key) {
@@ -307,7 +305,9 @@ export function explainFigure(name: string, input: Explaining, ctx: FigureContex
   } else if (head === 'abilityModifiers' && key) {
     const [ability = key] = key.split('.');
     const score = ctx.scores[ability];
-    lines.push(`From ${label(ability)}${score !== undefined ? ` ${score}` : ''}: ${key.includes('.') ? shown : abilityLines(value ?? null, columnKinds(ctx.rulesSets)).join(', ') || shown}.`);
+    // The class's own literacy (#2594): the score has no say in it at this level.
+    if (isLiteracyFill(name) && classLiteracyAt(input.klass, input.level) !== null) lines.push(`${shown}: ${ownLiteracyWords(input.klassName, input.level)}.`);
+    else lines.push(`From ${label(ability)}${score !== undefined ? ` ${score}` : ''}: ${key.includes('.') ? shown : abilityLines(value ?? null, columnKinds(ctx.rulesSets)).join(', ') || shown}.`);
   }
   if (lines.length === 0) lines.push(`${ctx.label(name)} ${shown}: your setting's rules give this${input.klassName ? ` for a ${input.klassName} at level ${input.level}` : ''}.`);
   const note = ctx.notes?.[name];

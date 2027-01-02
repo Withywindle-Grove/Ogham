@@ -2,7 +2,7 @@ import { moved, SortableList } from '../ui/SortableList.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { ruleSourcesOf } from '../modules/library/settingInPlay.ts';
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from 'react';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { changeCampaignSettings, SETTINGS_UNREAD_WORDS, type CampaignSettings } from '../core/campaignSettingsChange.ts';
 import { encumbranceModeOf, ENCUMBRANCE_WORDS, ruleGroupPicksOf, withRuleGroupPick } from '../core/campaignSettings.ts';
@@ -22,17 +22,24 @@ import {
 import { EDITABLE } from '../modules/library/editor.ts';
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../modules/library/homebrew.ts';
-import { importPack, loadLibrary, loadPackEntries, updateWithUndo, type LibraryPack } from '../modules/library/library.ts';
+import { importOnce, loadLibrary, loadPackEntries, updateWithUndo, type LibraryPack } from '../modules/library/library.ts';
 import { defaultChoices, readOptions, type Choices } from '../modules/library/options.ts';
+import { loadKeptPictures, packPictureName } from '../modules/library/packPictures.ts';
+import { inOptionOrder, storedOptionOrder } from '../modules/library/storedLists.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from '../modules/library/packFile.ts';
 import { missingFromCampaign, notAttachedWords, ruleClashes, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { metaIdOf } from './CampaignSetupSteps.tsx';
 import { entryKey, stackOrder } from '../modules/library/stack.ts';
-import { Dialog } from '../ui/Dialog.tsx';
+import { BookFaces } from '../ui/BookFaces.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { RuleClashCallout } from '../ui/ruleRows.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { EntryEditor } from './EntryEditor.tsx';
-import { readChosenPack, withReplacedNotes, updatePreview } from './packImport.ts';
+import { notInWords, savePackPictures, type SavedPack } from './importPictures.ts';
+import { leftPages, missingPagesWords, readChosenPack, withReplacedNotes, updatePreview, type ChosenBundle } from './packImport.ts';
+import { useNotInPictures } from './useNotInPictures.tsx';
 import { loadInUse } from './loadMethod.ts';
 import { loadQuestion, LoadQuestionDialog, type Adding, type LoadAnswer, type LoadQuestion } from './LoadQuestion.tsx';
 import { KIND_WORDS, PackPreview, type Preview } from './PackPreview.tsx';
@@ -49,6 +56,14 @@ import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 
+/** Said on the printed sheet's pages that a pack's .zip lacks. Update, not Import: imported again, the pack would be there twice. */
+const pagesWhere = (count: number, name: string) =>
+  `Characters can be printed when ${count === 1 ? 'it is' : 'they are'} there. Add the ${count === 1 ? 'page' : 'pages'} to the .zip, then update ${name} from it in the Rules library.`;
+
+/** Said on a toast where the GM left before the sheet could name what a .zip did not bring: how many, and where to mend it. */
+const leftWords = (name: string, out: number, pages: number) =>
+  [out > 0 && notInWords(out), pages > 0 && missingPagesWords(pages), `Update ${name} from its .zip in the Rules library.`].filter(Boolean).join(' ');
+
 /** A pack read from a file, whose add to the campaign the GM stopped. */
 const notAddedWords = (name: string) => `${name} was added to your library, not to this campaign.`;
 
@@ -57,6 +72,9 @@ const notAddedWords = (name: string) => `${name} was added to your library, not 
 // importing a file (SettingRulesAdd); browsing them and making homebrew. Updating shows what will change first;
 // the pack stays in your library when removed from a campaign. Adding rules that have optional rules opens them
 // first, every one open (even those locked once in the campaign).
+// In the standard look (#2510; pictures settings, optional and supplement of 2479/2-rules, approved by Francis
+// 2026-12-29): the list is one raised tile, and the page, its pop-ups and the step that adds rules are in the book's
+// faces. The entry editor, the rules browser and a file's preview keep their look until their own redraw.
 export function SettingRules({
   db,
   user,
@@ -64,7 +82,6 @@ export function SettingRules({
   onFieldsChanged,
   onChangeOptions,
   onEditFields,
-  heading,
 }: {
   db: Db;
   user: CurrentUser;
@@ -75,9 +92,6 @@ export function SettingRules({
   onChangeOptions?: () => void;
   /** The homebrew's "Edit character fields": opens Character fields in Rules for this campaign (N20). */
   onEditFields?: () => void;
-  /** The screen's heading: the quiet "Saved" stands beside it (⚑ 11; review Important 8). Without one (a test's bare
-   * screen), "Saved" stands alone at the top. */
-  heading?: ReactNode;
 }) {
   const [attached, setAttached] = useState<CampaignPack[] | null | 'error'>(null);
   // When the device's stored copy served offline (perf fix 2b): when it was saved; null online.
@@ -108,6 +122,16 @@ export function SettingRules({
   // Setting rules heading, no toast (page 92 part 2, ⚑ 11). What leaves the view or lands elsewhere keeps its toast.
   const quiet = useQuietSaved();
   const [preview, setPreview] = useState<Preview | null>(null);
+  // The .zip the previewed file came in, when it is one: its pictures are kept with the pack once that is saved (#2089).
+  const bundle = useRef<ChosenBundle | undefined>(undefined);
+  // The pictures of a .zip that did not go in: the Rules library's own sheet names them.
+  const notIn = useNotInPictures(db, user);
+  // The pack whose .zip lacks pages of its printed sheet, and how many.
+  const [pagesOut, setPagesOut] = useState<{ name: string; count: number } | null>(null);
+  // Whether this screen is still open: a .zip's pictures can take a while.
+  const here = useRef(true);
+  // What the last .zip did not bring, for a GM who leaves on a step of the pack's own, before it is shown.
+  const unsaid = useRef('');
   // Counts the GM's finished changes: a pack's open optional rules or remove confirm, and the library list, close.
   const [settled, setSettled] = useState(0);
   const [browsing, setBrowsing] = useState(false);
@@ -116,13 +140,21 @@ export function SettingRules({
   const [editing, setEditing] = useState<{ kind: EntryKind; entry?: PackEntry; fromBrowser: boolean } | null>(null);
   // After editing from the browser, the entry it shows again.
   const [reselect, setReselect] = useState<string | undefined>(undefined);
-  // "Use this sheet layout": offered right after adding setting rules that have one, from the pack's row, and
+  // "Use this sheet layout": offered from the pack's row and
   // from the homebrew's contents (which show the character fields; fieldsVersion reloads them once it's used).
   const [layoutFor, setLayoutFor] = useState<LayoutOffer | null>(null);
   const [fieldsVersion, setFieldsVersion] = useState(0);
   const [choosing, setChoosing] = useState<Choosing | null>(null);
   // A pack being added counts load in another way than the campaign (#2100): the GM is asked before anything is saved.
   const [askingLoad, setAskingLoad] = useState<LoadQuestion | null>(null);
+  const leave = useEffectEvent(() => {
+    here.current = false;
+    if ((choosing || askingLoad) && (notIn.open || pagesOut)) toast({ text: unsaid.current, error: true });
+  });
+  useEffect(() => {
+    here.current = true;
+    return () => leave();
+  }, []);
   // After "Edit as homebrew": the GM's edit must take effect (ruled 2026-10-24). When a higher homebrew pack has the
   // same entry, or an exception picks another pack for it, ask once.
   const [afterEdit, setAfterEdit] = useState<{ key: string; name: string; higher: CampaignPack | null; exception: CampaignPack | null } | null>(null);
@@ -211,13 +243,13 @@ export function SettingRules({
   }
 
   /** The add itself, once there is nothing (more) to ask. */
-  async function finishAdd({ packId, name, imported, entries: found, choices }: Adding, load?: LoadAnswer) {
+  async function finishAdd({ packId, name, imported, choices }: Adding, load?: LoadAnswer) {
     setAskingLoad(null);
     // Added to the campaign only: its row shows in the list (the quiet "Saved"); from a file, the library's copy is out
     // of sight, so the toast stays.
     const added = await run(attach(packId, choices, load), imported ? `${name} was added to your library and this campaign.` : null);
-    if (added) await offerLayout(packId, name, found);
-    else if (imported) keptInLibrary({ name, imported });
+    // Its character fields come by themselves (`useFieldsFromPacks`, #2572): nothing to offer.
+    if (!added && imported) keptInLibrary({ name, imported });
   }
 
   /** Not added to the campaign: a pack from a file is in the library all the same, so its list is read again and, with
@@ -295,7 +327,8 @@ export function SettingRules({
     setBusy(false);
     if (!found) return setProblem(`Couldn't open ${name}. Check your connection and try again.`);
     // An option extending another (of-1) has no choice of its own: it shows on its base's row in Rules for this campaign.
-    const options = readOptions(found).filter((o) => !o.extends);
+    const inOrder = inOptionOrder(found, storedOptionOrder(library.find((pack) => pack.id === packId)?.extraMeta));
+    const options = readOptions(inOrder).filter((o) => !o.extends);
     if (options.length > 0) {
       setProblem(null);
       setPreview(null);
@@ -309,6 +342,7 @@ export function SettingRules({
     if (!read) return null;
     setNotice(null);
     setProblem(read.ok ? null : read.message);
+    bundle.current = read.ok ? read.bundle : undefined;
     return read.ok ? withReplacedNotes(db, library, read.pack) : null;
   }
 
@@ -320,21 +354,60 @@ export function SettingRules({
     setPreview(made.preview);
   }
 
+  /**
+   * Keeps the .zip's pictures with the pack just saved, as the Rules library does. Those that did not go in are named by
+   * the library's sheet, and the pages of the printed sheet that the .zip lacks by a pop-up; both wait until the pack's
+   * own steps are over. Gives back whether the sheet opens (an Update's Undo, `onUndo`, is then on it, not on the toast),
+   * and, with this screen left meanwhile, the words that say what is out.
+   */
+  async function bringPictures(saved: SavedPack, pack: ReadPack, zip: ChosenBundle, onUndo?: () => void): Promise<{ sheet: boolean; left?: string }> {
+    const updated = onUndo !== undefined;
+    const { missingSheet, ...brought } = await savePackPictures(db, user, saved, pack, zip);
+    // A page that an Update finds kept from before is not missing; a read of those that fails warns of none.
+    const kept = updated && missingSheet ? await loadKeptPictures(db, saved.id) : new Set<string>();
+    const pages = kept ? leftPages(missingSheet).filter((page) => !kept.has(packPictureName(page))).length : 0;
+    const out = brought.out.length;
+    const words = out + pages > 0 ? leftWords(pack.meta.name, out, pages) : undefined;
+    if (!here.current) return { sheet: false, left: words };
+    unsaid.current = words ?? '';
+    if (pages > 0) setPagesOut({ name: pack.meta.name, count: pages });
+    notIn.keep({ ...brought, ...(pages > 0 ? { missingSheet } : {}), saved, pack, bundle: zip, updated, onUndo });
+    if (out > 0) notIn.see(saved.id);
+    return { sheet: out > 0 };
+  }
+
   async function saveImport() {
     if (!preview) return;
+    const zip = bundle.current;
     setBusy(true);
     if (preview.mode === 'import') {
-      const made = await runCommand(registry, db, user, importPack, { pack: preview.pack });
+      const made = await importOnce(registry, db, user, preview.pack);
+      const brought = made.ok && zip ? await bringPictures({ id: made.value, ownerUserId: user.id }, preview.pack, zip) : null;
+      if (brought?.left) toast({ text: brought.left, error: true });
       setBusy(false);
       if (!made.ok) return setProblem(made.message);
       return add(made.value, preview.pack.meta.name, preview.pack.meta.kind, true, preview.pack.entries);
     }
     // The Rules library's Update and its Undo (#317), from here too (#468; ruling 7 of supplement-import's sitting C).
-    const updated = await updateWithUndo(registry, db, user, preview.target, preview.pack);
+    const { target, pack } = preview;
+    const updated = await updateWithUndo(registry, db, user, target, pack);
+    const onUndo = () => {
+      if (!updated.ok) return;
+      const onDone = (result: CommandResult<string>) => {
+        // Undone, the pack may name other pictures: what this version's .zip lacks is said no more.
+        if (result.ok) {
+          notIn.forget(target.id);
+          setPagesOut(null);
+        }
+        undone(result);
+      };
+      void updated.value({ isBusy: () => busyNow.current, setBusy, onDone });
+    };
+    const brought = updated.ok && zip ? await bringPictures(target, pack, zip, onUndo) : null;
     setBusy(false);
     if (!updated.ok) return setProblem(updated.message);
     done(null);
-    toast({ text: `${preview.pack.meta.name} was updated.`, onUndo: () => void updated.value({ isBusy: () => busyNow.current, setBusy, onDone: undone }) });
+    if (!brought?.sheet) toast({ text: `${pack.meta.name} was updated.${brought?.left ? ` ${brought.left}` : ''}`, onUndo });
   }
 
   /** After an Update's Undo: the page reads again, and an open preview closes (it compared with the undone version). */
@@ -348,7 +421,7 @@ export function SettingRules({
 
   if (choosing) {
     return (
-      <>
+      <BookFaces>
         <ChooseOptions
           choosing={choosing}
           busy={busy}
@@ -358,7 +431,7 @@ export function SettingRules({
           onCancel={() => (choosing.imported ? done(notAddedWords(choosing.name)) : setChoosing(null))}
         />
         {loadPopUp}
-      </>
+      </BookFaces>
     );
   }
 
@@ -434,62 +507,64 @@ export function SettingRules({
   }
 
   const followUp = afterEdit && Array.isArray(attached) && (
-    <Dialog label="Make your edit count?" onClose={() => setAfterEdit(null)}>
-      {afterEdit.higher ? (
-        <>
-          <p>
-            {afterEdit.higher.name} also has <strong>{afterEdit.name}</strong> and sits higher, so its version is the one used. Put yours on top?
-          </p>
-          <div className="dialog__actions">
-            <button
-              type="button"
-              className="button-secondary"
-              aria-busy={busy}
-              onClick={() => {
-                const home = attached.find((pack) => pack.campaignHomebrew);
-                const order = stackOrder(attached);
-                if (home) void moveTo(home, order.indexOf(home), order.indexOf(afterEdit.higher!));
-                setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null);
-              }}
-            >
-              {/* #1133 C, R3-25 (Francis, 2026-12-19: "take your advice"): each word with its icon at the left. */}
-              <Icon name="chevron-up" size={20} />
-              Put yours on top
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null)}>
-              <Icon name="check-mark" size={20} />
-              Keep the order
-            </button>
-          </div>
-        </>
-      ) : afterEdit.exception ? (
-        <>
-          <p>
-            An exception uses {possessive(afterEdit.exception.name)} version of <strong>{afterEdit.name}</strong>. Use your edit instead?
-          </p>
-          <div className="dialog__actions">
-            <button
-              type="button"
-              className="button-secondary"
-              aria-busy={busy}
-              onClick={() => {
-                const home = attached.find((pack) => pack.campaignHomebrew);
-                void prefer({ key: afterEdit.key, name: afterEdit.name }, home?.id ?? null);
-                setAfterEdit(null);
-              }}
-            >
-              {/* #1133 C, R3-26. */}
-              <Icon name="edit" size={20} />
-              Use your edit
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(null)}>
-              <Icon name="check-mark" size={20} />
-              Keep the exception
-            </button>
-          </div>
-        </>
-      ) : null}
-    </Dialog>
+    <BookFaces>
+      <Dialog label="Make your edit count?" onClose={() => setAfterEdit(null)}>
+        {afterEdit.higher ? (
+          <>
+            <p>
+              {afterEdit.higher.name} also has <strong>{afterEdit.name}</strong> and sits higher, so its version is the one used. Put yours on top?
+            </p>
+            <div className="dialog__actions">
+              <button type="button" className="button-secondary" onClick={() => setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null)}>
+                <Icon name="check-mark" size={20} />
+                Keep the order
+              </button>
+              <button
+                type="button"
+                className="button-secondary"
+                aria-busy={busy}
+                onClick={() => {
+                  const home = attached.find((pack) => pack.campaignHomebrew);
+                  const order = stackOrder(attached);
+                  if (home) void moveTo(home, order.indexOf(home), order.indexOf(afterEdit.higher!));
+                  setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null);
+                }}
+              >
+                {/* #1133 C, R3-25 (Francis, 2026-12-19: "take your advice"): each word with its icon at the left. */}
+                <Icon name="chevron-up" size={20} />
+                Put yours on top
+              </button>
+            </div>
+          </>
+        ) : afterEdit.exception ? (
+          <>
+            <p>
+              An exception uses {possessive(afterEdit.exception.name)} version of <strong>{afterEdit.name}</strong>. Use your edit instead?
+            </p>
+            <div className="dialog__actions">
+              <button type="button" className="button-secondary" onClick={() => setAfterEdit(null)}>
+                <Icon name="check-mark" size={20} />
+                Keep the exception
+              </button>
+              <button
+                type="button"
+                className="button-secondary"
+                aria-busy={busy}
+                onClick={() => {
+                  const home = attached.find((pack) => pack.campaignHomebrew);
+                  void prefer({ key: afterEdit.key, name: afterEdit.name }, home?.id ?? null);
+                  setAfterEdit(null);
+                }}
+              >
+                {/* #1133 C, R3-26. */}
+                <Icon name="edit" size={20} />
+                Use your edit
+              </button>
+            </div>
+          </>
+        ) : null}
+      </Dialog>
+    </BookFaces>
   );
 
   if (editing) {
@@ -592,151 +667,167 @@ export function SettingRules({
   );
 
   return (
-    <div className="setting-rules">
-      {/* The quiet "Saved" beside the Setting rules heading (⚑ 11); always in the page, heard when it comes. */}
-      {/* #1133 C, R4-16 and R4-17 (Francis, 2026-12-19: "take your advice"): how the order works, behind one ⓘ beside the
-          heading, while the rows can move. */}
-      <SavedBeside
-        heading={
-          <>
-            {heading}
-            {movable && (
-              <InfoWords title="The order of the setting rules" words="When two have the same entry, the higher one wins.">
-                <p className="reading">Press and hold a row to move it.</p>
-              </InfoWords>
-            )}
-          </>
-        }
-        shown={quiet.shown}
-      />
-      {followUp}
-      {loadPopUp}
-      {blocked.sheet}
-      {/* The result as a toast where the eye is (T1, retest 4), not a line at the top of a long list. */}
-      <NoticeToast message={notice} />
-      <ErrorToast message={problem} />
-      {attached === null && <p role="status">Opening…</p>}
-      {attached === 'error' && (
-        <p className="form-error" role="alert">
-          Couldn't load this campaign's setting rules. Check your connection and try again.
-        </p>
-      )}
-      {Array.isArray(attached) && asOf && (
-        // Offline on the device's stored copy (ruled 2026-11-07, ⚑ 4 B): one quiet line, gone when online.
-        <p className="gm__meta" role="status">
-          {asOfWords(asOf)}
-        </p>
-      )}
-      {Array.isArray(attached) && attached.length === 0 && (
-        // The words guide's empty line (06); the character fields are no longer "below" (N20).
-        // The first sentence only (#1133 C, R4-15): Add more setting rules, under it, says the rest.
-        <p className="gm__meta">No setting rules yet.</p>
-      )}
-      {offered.map((clash) => (
-        <RuleClashCallout
-          key={clash.ruleKey}
-          title={`New choice for ${clash.topic}`}
-          topic={clash.topic}
-          now={{ pack: clash.winner.source.shortName, choice: clash.winner.choiceName }}
-          nowNote={clash.picked ? 'kept' : 'on top'}
-          offers={clash.offers.map((offer) => ({
-            label: `${offer.source.shortName}, ${offer.choiceName}`,
-            onOpen: () => void pickGroup(clash.ruleKey, offer.source.packId, offer === clash.winner && clash.picked),
-          }))}
+    <BookFaces>
+      <div className="setting-rules setting-rules--page">
+        {/* The quiet "Saved" beside the Setting rules heading (⚑ 11); always in the page, heard when it comes. */}
+        {/* #1133 C, R4-16 and R4-17 (Francis, 2026-12-19: "take your advice"): how the order works, behind one ⓘ beside the
+            heading, while the rows can move. */}
+        <SavedBeside
+          heading={
+            <>
+              <SectionHeading level={2}>Setting rules</SectionHeading>
+              {movable && (
+                <InfoWords title="The order of the setting rules" words="When two have the same entry, the higher one wins.">
+                  <p className="reading">Press and hold a row to move it.</p>
+                </InfoWords>
+              )}
+            </>
+          }
+          shown={quiet.shown}
         />
-      ))}
-      {/* The order's two lines (the gesture isn't discoverable otherwise, N21) stand behind the ⓘ beside the heading. */}
-
-      {Array.isArray(attached) &&
-        (movable ? (
-          // The stack's order: drag a pack's handle up or down (the higher one wins).
-          <SortableList
-            items={attached.map((link) => ({ key: link.id, label: link.name, link }))}
-            label="Setting rules, top first"
-            tallRows
-            blocked={busy}
-            // While a move saves, a hold says so (never a silent no, 06).
-            onBlocked={() => blocked.explain('Still saving', 'The last change is still saving. Move it again in a moment.')}
-            onMove={(from, to) => {
-              // The campaign's homebrew is its own layer, above every setting pack (ruled 2026-10-24): a move across it
-              // is refused out loud (fix-pack-order-drag), never dropped without a word.
-              const homebrew = (pack: CampaignPack) => pack.kind === 'homebrew';
-              const across = attached.slice(Math.min(from, to), Math.max(from, to) + 1).some((pack) => homebrew(pack) !== homebrew(attached[from]!));
-              if (across) return blocked.explain('Can’t move it there', 'Your campaign’s homebrew always sits above the setting rules.');
-              void moveTo(attached[from]!, from, to);
-            }}
-            render={({ link }) => renderPack(link, attached)}
+        {followUp}
+        {loadPopUp}
+        {blocked.sheet}
+        {/* After the pack's own steps, one at a time: its optional rules, how load counts, then what its .zip did not bring. */}
+        {!askingLoad && notIn.sheet}
+        {!askingLoad && !notIn.open && pagesOut && (
+          <SheetScope.Provider value>
+            <Dialog label={missingPagesWords(pagesOut.count)} onClose={() => setPagesOut(null)}>
+              {/* The toast of the pack's add comes with it: on a phone above its top edge, not over its words. */}
+              <p className="blocked-sheet__why" data-toast-above="">
+                {pagesWhere(pagesOut.count, pagesOut.name)}
+              </p>
+            </Dialog>
+          </SheetScope.Provider>
+        )}
+        {/* The result as a toast where the eye is (T1, retest 4), not a line at the top of a long list. */}
+        <NoticeToast message={notice} />
+        <ErrorToast message={problem} />
+        {attached === null && <p role="status">Opening…</p>}
+        {attached === 'error' && (
+          <ErrorLine>Couldn't load this campaign's setting rules. Check your connection and try again.</ErrorLine>
+        )}
+        {Array.isArray(attached) && asOf && (
+          // Offline on the device's stored copy (ruled 2026-11-07, ⚑ 4 B): one quiet line, gone when online.
+          <p className="gm__meta" role="status">
+            {asOfWords(asOf)}
+          </p>
+        )}
+        {Array.isArray(attached) && attached.length === 0 && (
+          // The words guide's empty line (06); the character fields are no longer "below" (N20).
+          // The first sentence only (#1133 C, R4-15): Add more setting rules, under it, says the rest.
+          <p className="gm__meta">No setting rules yet.</p>
+        )}
+        {offered.map((clash) => (
+          <RuleClashCallout
+            key={clash.ruleKey}
+            title={`New choice for ${clash.topic}`}
+            topic={clash.topic}
+            now={{ pack: clash.winner.source.shortName, choice: clash.winner.choiceName }}
+            nowNote={clash.picked ? 'kept' : 'on top'}
+            offers={clash.offers.map((offer) => ({
+              label: `${offer.source.shortName}, ${offer.choiceName}`,
+              onOpen: () => void pickGroup(clash.ruleKey, offer.source.packId, offer === clash.winner && clash.picked),
+            }))}
           />
-        ) : (
-          attached.map((link) => renderPack(link, attached))
         ))}
+        {/* The order's two lines (the gesture isn't discoverable otherwise, N21) stand behind the ⓘ beside the heading. */}
 
-      <div className="setting-rules__actions">
-        <ButtonGroup>
-          {entries.some((entry) => entry.kind !== 'option') && (
-            <button
-              type="button"
-              className="button-secondary button-secondary--small"
-              onClick={() => {
-                setReselect(undefined);
-                setBrowsing(true);
+        {Array.isArray(attached) && attached.length > 0 && (
+          // One raised tile (std-15); the rows' lines are SettingRules.css's.
+          <div className="setting-rules__list tile-surface">
+            {movable ? (
+            // The stack's order: drag a pack's handle up or down (the higher one wins).
+            <SortableList
+              items={attached.map((link) => ({ key: link.id, label: link.name, link }))}
+              label="Setting rules, top first"
+              tallRows
+              blocked={busy}
+              // While a move saves, a hold says so (never a silent no, 06).
+              onBlocked={() => blocked.explain('Still saving', 'The last change is still saving. Move it again in a moment.')}
+              onMove={(from, to) => {
+                // The campaign's homebrew is its own layer, above every setting pack (ruled 2026-10-24): a move across it
+                // is refused out loud (fix-pack-order-drag), never dropped without a word.
+                const homebrew = (pack: CampaignPack) => pack.kind === 'homebrew';
+                const across = attached.slice(Math.min(from, to), Math.max(from, to) + 1).some((pack) => homebrew(pack) !== homebrew(attached[from]!));
+                if (across) return blocked.explain('Can’t move it there', 'Your campaign’s homebrew always sits above the setting rules.');
+                void moveTo(attached[from]!, from, to);
               }}
-            >
-              {/* #1133 C, R3-27: the scales, and the plus in place of "+" (its name for a screen reader keeps the "+"). */}
-              <Icon name="scales" size={20} />
-              Browse these rules
-            </button>
-          )}
-          {!campaign.retiredAt && !picking && (
-            <button type="button" className="button-secondary button-secondary--small" aria-label="+ New homebrew entry" onClick={() => setPicking(true)}>
-              <Icon name="plus" size={20} />
-              New homebrew entry
-            </button>
-          )}
-        </ButtonGroup>
-      </div>
-      {picking && (
-        <div className="setting-rules__confirm" role="group" aria-label="New homebrew entry">
-          <p>What would you like to make? It’s saved in this campaign’s homebrew.</p>
-          <div className="setting-rules__actions">
-            <ButtonGroup>
-              {EDITABLE.map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  className="button-secondary"
-                  onClick={() => {
-                    setPicking(false);
-                    setEditing({ kind, fromBrowser: false });
-                  }}
-                >
-                  {KIND_WORDS[kind][0].charAt(0).toUpperCase() + KIND_WORDS[kind][0].slice(1)}
-                </button>
-              ))}
-              {/* #1133 C, R3-28: no icon fits a kind (Class, Spell, Item); Cancel takes its own. */}
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => setPicking(false)}>
-                <Icon name="cancel" size={20} />
-                Cancel
-              </button>
-            </ButtonGroup>
+              render={({ link }) => renderPack(link, attached)}
+            />
+          ) : (
+            attached.map((link) => renderPack(link, attached))
+            )}
           </div>
-        </div>
-      )}
+        )}
 
-      {!campaign.retiredAt && (
-        // Keyed by settled: the library list closes once something is added.
-        <SettingRulesAdd
-          key={settled}
-          notYetAttached={notYetAttached}
-          busy={busy}
-          onAdd={(pack) => void add(pack.id, pack.name, pack.kind, false)}
-          onFile={async (event) => {
-            const pack = await readFile(event);
-            if (pack) setPreview({ mode: 'import', pack });
-          }}
-        />
-      )}
-    </div>
+        <div className="setting-rules__actions">
+          <ButtonGroup className="setting-rules__foot">
+            {entries.some((entry) => entry.kind !== 'option') && (
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => {
+                  setReselect(undefined);
+                  setBrowsing(true);
+                }}
+              >
+                {/* #1133 C, R3-27: the scales, and the plus in place of "+" (its name for a screen reader keeps the "+"). */}
+                <Icon name="scales" size={20} />
+                Browse these rules
+              </button>
+            )}
+            {!campaign.retiredAt && !picking && (
+              <button type="button" className="button-secondary" aria-label="+ New homebrew entry" onClick={() => setPicking(true)}>
+                <Icon name="plus" size={20} />
+                New homebrew entry
+              </button>
+            )}
+          </ButtonGroup>
+        </div>
+        {picking && (
+          <div className="setting-rules__confirm setting-rules__picker tile-surface" role="group" aria-label="New homebrew entry">
+            <p>What would you like to make? It’s saved in this campaign’s homebrew.</p>
+            <div className="setting-rules__actions">
+              <ButtonGroup>
+                {EDITABLE.map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    className="button-secondary"
+                    onClick={() => {
+                      setPicking(false);
+                      setEditing({ kind, fromBrowser: false });
+                    }}
+                  >
+                    {KIND_WORDS[kind][0].charAt(0).toUpperCase() + KIND_WORDS[kind][0].slice(1)}
+                  </button>
+                ))}
+                {/* #1133 C, R3-28: no icon fits a kind (Class, Spell, Item); Cancel takes its own. */}
+                <button type="button" className="button-secondary" onClick={() => setPicking(false)}>
+                  <Icon name="cancel" size={20} />
+                  Cancel
+                </button>
+              </ButtonGroup>
+            </div>
+          </div>
+        )}
+
+        {!campaign.retiredAt && (
+          // Keyed by settled: the library list closes once something is added.
+          <SettingRulesAdd
+            key={settled}
+            notYetAttached={notYetAttached}
+            busy={busy}
+            onAdd={(pack) => void add(pack.id, pack.name, pack.kind, false)}
+            onFile={async (event) => {
+              const pack = await readFile(event);
+              if (pack) setPreview({ mode: 'import', pack });
+            }}
+          />
+        )}
+      </div>
+    </BookFaces>
   );
 
 }

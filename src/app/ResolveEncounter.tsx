@@ -13,6 +13,7 @@ import { AverageStepper, BookTable } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
 import type { TreasureToGive } from './EncounterPanel.tsx';
 import type { FoesXpAsk } from './foesXpAsk.ts';
@@ -179,7 +180,7 @@ function useXpTab({ ask, busy, onSkip, onAdd }: { ask: FoesXpAsk; busy: boolean;
   const rows = ask.rows.map((r, i) => [
     <span key="foe" className="foes-xp__foe">
       <span className="resolve__name">{r.name}</span>
-      <span className="foes-xp__each">{r.each === null ? 'No XP in the pack' : `${figure(r.each)} each`}</span>
+      <span className="foes-xp__each">{r.each === null ? <WithInfo info={<InfoWords title="A foe with no XP" words={FOE_NO_XP_HOW} />}>No XP in the pack</WithInfo> : `${figure(r.each)} each`}</span>
     </span>,
     r.each === null ? (
       ''
@@ -190,7 +191,6 @@ function useXpTab({ ask, busy, onSkip, onAdd }: { ask: FoesXpAsk; busy: boolean;
         label={`Defeated ${r.name}`}
         text={texts[i] ?? ''}
         touched={touched[i] === true || !r.dice}
-        untouchedLine={r.dice ? `Average of ${r.dice}. Set it to how many.` : ''}
         caption=""
         onChange={(text) => set(i, text)}
         onStep={(by) => {
@@ -205,7 +205,6 @@ function useXpTab({ ask, busy, onSkip, onAdd }: { ask: FoesXpAsk; busy: boolean;
   const extraRow = [
     <span key="foe" className="foes-xp__foe">
       <span className="resolve__name">{ADDITIONAL}</span>
-      <span className="foes-xp__each">For clever play, a parley, a ruse.</span>
     </span>,
     <AverageStepper
       key="count"
@@ -240,14 +239,13 @@ function useXpTab({ ask, busy, onSkip, onAdd }: { ask: FoesXpAsk; busy: boolean;
   return {
     body: (
       <div className="foes-xp">
-        <BookTable title="XP" bar={false} head={['Foe', 'Defeated', 'XP']} rows={[...rows, extraRow]} wordsColumn={0} className="foes-xp__table resolve__table" />
+        <BookTable title="XP" bar={false} head={['Foe', <WithInfo key="defeated" info={<InfoWords title="Foes’ XP" words={FOES_XP_LEAD} />}>Defeated</WithInfo>, 'XP']} rows={[...rows, extraRow]} wordsColumn={0} className="foes-xp__table resolve__table" />
         {/* The pack's own words on which endings pay, in italic (page 75's standard). */}
-        {ask.note && <p className="reading foes-xp__rule">{ask.note}</p>}
-        <p className="info-words--end">
-          <InfoWords title="Foes’ XP" words={FOES_XP_LEAD} />
-          {ask.rows.some((r) => r.each === null) && <InfoWords title="A foe with no XP" words={FOE_NO_XP_HOW} />}
-          {ask.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${ask.source}`} />}
-        </p>
+        {ask.note && (
+          <p className="reading foes-xp__rule">
+            <WithInfo info={ask.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${ask.source}`} />}>{ask.note}</WithInfo>
+          </p>
+        )}
         {missing && (
           <p className="reading" role="alert">
             {missing}

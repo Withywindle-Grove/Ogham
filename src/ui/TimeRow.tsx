@@ -13,7 +13,7 @@ export interface TimeUnit<U extends string> {
   counted: boolean;
 }
 
-/** What the row holds: its unit and, for one that is counted, how many. */
+/** What the row holds: its unit and, for one that is counted, how many. The row can be given no unit: none is picked. */
 export interface TimeChosen<U extends string> {
   unit: U;
   amount: number | null;
@@ -25,7 +25,7 @@ export const TIME_ROW_MAX = 999;
 /**
  * Controlled: `value` in, `onChange` out. With a unit that is not counted the number shows a dash; a tap on + then
  * starts the first counted unit at 1, and so does a tap on a counted unit. A step the number can't take calls `onLimit`,
- * and the caller says why (hard rule 10).
+ * and the caller says why (hard rule 10). With no unit picked it reads 0: a step takes the first unit, a tap on a unit 1 of it.
  */
 export function TimeRow<U extends string>({
   units,
@@ -36,7 +36,7 @@ export function TimeRow<U extends string>({
   end,
 }: {
   units: readonly TimeUnit<U>[];
-  value: TimeChosen<U>;
+  value: TimeChosen<U> | { unit: null; amount: 0 };
   onChange: (value: TimeChosen<U>) => void;
   onLimit: (side: 'min' | 'max') => void;
   /** The least the number goes to: Advance time goes below zero, a roll back (SB10; #1682). */
@@ -47,14 +47,15 @@ export function TimeRow<U extends string>({
   const now = units.find((u) => u.value === value.unit);
   const first = units.find((u) => u.counted);
   const step = (amount: number) => {
-    if (value.amount !== null) onChange({ unit: value.unit, amount });
+    if (value.unit !== null && value.amount !== null) onChange({ unit: value.unit, amount });
+    else if (first && value.unit === null) onChange({ unit: first.value, amount });
     else if (first) onChange({ unit: first.value, amount: 1 });
     else onLimit('max');
   };
   return (
     <div className={`time-row${min < 0 ? ' time-row--signed' : ''}`}>
       <Stepper
-        label={value.amount === null ? 'time' : (now?.label ?? '').toLowerCase()}
+        label={value.amount === null || value.unit === null ? 'time' : (now?.label ?? '').toLowerCase()}
         value={value.amount ?? 0}
         min={value.amount === null ? 0 : min}
         max={TIME_ROW_MAX}
@@ -67,7 +68,7 @@ export function TimeRow<U extends string>({
           label="How long"
           options={units}
           value={value.unit}
-          onChange={(unit) => onChange({ unit, amount: units.find((u) => u.value === unit)?.counted ? (value.amount ?? 1) : null })}
+          onChange={(unit) => onChange({ unit, amount: units.find((u) => u.value === unit)?.counted ? (value.unit === null ? 1 : (value.amount ?? 1)) : null })}
         />
       </div>
       {end !== undefined && <span className="time-row__end">{end}</span>}

@@ -1,14 +1,11 @@
 // The GM's view as the player: the player-only pop-ups that open from inside a sheet (page 32, M3f2 and M3i, approved
 // 2026-11-21; rows C15d and C15f of plans/test-feedback-2026-11-19.md), on the layout page only
-// (`layout.html?as=gm&viewPopUps=activity|stay`, src/testing/layoutHarness.tsx). The real parts, in the view's context,
-// with the GM signed in and invented rules, so the layout checks reach what a travel day or a town would open:
-//   activity: a secret activity's sheet, its "Who acts?" chips and its Ask the GM ("Only Sam can send this request");
-//   stay: Where you stay, and its Stay here ("Only Sam can choose where … stays"); off the town's screen from
-//   town-rest K2 (l5b-4) until lodging is drawn, so the pop-up stands open from the start (`stayOpen`).
+// (`layout.html?as=gm&viewPopUps=activity`, src/testing/layoutHarness.tsx). The real parts, in the view's context,
+// with the GM signed in and invented rules, so the layout checks reach what a travel day would open:
+//   activity: a secret activity's sheet, its "Who acts?" chips and its Ask the GM ("Only Sam can send this request").
 import { ActivityButtons } from '../app/ActivityButtons.tsx';
 import type { OpenCampaign } from '../app/Campaigns.tsx';
 import { PlayerViewContext } from '../app/playerView.ts';
-import { TownActions } from '../app/TownActions.tsx';
 import type { TravelView } from '../app/travelView.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -69,41 +66,24 @@ const view = {
   choices: {},
 } as unknown as TravelView;
 
-export function GmViewPopUpsLayoutPage({ state, db, gm }: { state: string; db: Db; gm: string }) {
+export function GmViewPopUpsLayoutPage({ db, gm }: { db: Db; gm: string }) {
   const user: CurrentUser = { id: gm, roles: { [CAMPAIGN.id]: 'gm' } };
   return (
     <PlayerViewContext.Provider value={{ player: 'Sam', character: WREN, goToWaiting: () => undefined }}>
       <ToastHost>
         <main className="gallery">
-          {state === 'activity' ? (
-            <ActivityButtons
-              db={db}
-              user={user}
-              campaign={CAMPAIGN}
-              group={1}
-              view={view}
-              row={{ total: 4, spent: 0, pending: null, forced: 0, terrainId: 'marsh' }}
-              actor={{ id: 'wren', name: WREN, skills: new Set(), items: new Set() }}
-              itemOf={() => null}
-              onChanged={() => undefined}
-              player="sam"
-            />
-          ) : (
-            <TownActions
-              db={db}
-              user={user}
-              campaign={CAMPAIGN}
-              town={{ group: 1, name: 'Quay Gate', places: [{ key: 'lodging:the lantern rest', name: 'The Lantern Rest', kind: 'lodging', open: true }] }} // words: names
-              rules={null}
-              setting={null}
-              character={{ id: 'wren', name: WREN }}
-              activities={[]}
-              stepWords={(steps) => `${steps} parts of the day`}
-              now={0}
-              units={null}
-              stayOpen
-            />
-          )}
+          <ActivityButtons
+            db={db}
+            user={user}
+            campaign={CAMPAIGN}
+            group={1}
+            view={view}
+            row={{ total: 4, spent: 0, pending: null, forced: 0, terrainId: 'marsh' }}
+            actor={{ id: 'wren', name: WREN, skills: new Set(), items: new Set() }}
+            itemOf={() => null}
+            onChanged={() => undefined}
+            player="sam"
+          />
         </main>
       </ToastHost>
     </PlayerViewContext.Provider>

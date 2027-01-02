@@ -143,11 +143,11 @@ export interface RequirementGate extends GateBase {
   name: string;
   /** How long: a roll the player types, or a set number of weeks; null when the pack gives neither. */
   weeks: { roll: string } | { set: number } | null;
-  /** The cost in coin; times the weeks when `perWeek`, times the level when `timesLevel`; null when the pack gives none. */
+  /** The cost in coin; times the weeks when `perWeek`, times the character's present level when `timesLevel`; null when the pack gives none. */
   cost: { coin: number; perWeek: boolean; timesLevel: boolean } | null;
   /** Who may train the character: of the same class, of a higher level. */
   by: { sameClass: boolean; levelAbove: boolean };
-  /** Training alone: the weeks and the cost multiplied; null when it can't be done alone. */
+  /** Training alone: the weeks multiplied, and the whole cost with a mentor multiplied; null when it can't be done alone. */
   alone: { weeksTimes: number; costTimes: number } | null;
   /** XP while training: lost (the share is lost, lu-18) or kept; absent, kept. */
   xpWhile: 'lost' | 'kept';
@@ -262,6 +262,16 @@ export function abilityLevelsOf(ability: Record<string, unknown>): { fromLevel: 
 export function traitListLevelsOf(list: Record<string, unknown>): { atLevels: number[]; forClasses: string[] } | null {
   if (!Array.isArray(list.atLevels) || list.atLevels.length === 0 || !list.atLevels.every(isLevel)) return null;
   return { atLevels: [...new Set(list.atLevels)].sort((a, b) => a - b), forClasses: ids(list.forClasses) };
+}
+
+/**
+ * The levels at which a class learns one more language (`languagesAtLevels`, #2569): `from` limits what it may pick to
+ * those ids, `also` opens ids that others can't learn. Null when it has none, or no whole levels.
+ */
+export function languageLevelsOf(klass: Record<string, unknown> | null): { levels: number[]; from: string[]; also: string[] } | null {
+  const raw = klass?.languagesAtLevels;
+  if (!isRecord(raw) || !Array.isArray(raw.levels) || raw.levels.length === 0 || !raw.levels.every(isLevel)) return null;
+  return { levels: [...new Set(raw.levels)].sort((a, b) => a - b), from: ids(raw.from), also: ids(raw.also) };
 }
 
 /** A progression row's set hit point gain (`hpGain`, E44, G-250); null when the row rolls. `addCon` absent: false. */

@@ -53,6 +53,7 @@ import { ItemDraw, useItemDraw } from './ItemDraw.tsx';
 import { ItemPopUp, type ItemPopUpPart, type PackPart } from './ItemPopUp.tsx';
 import type { PlaceRow } from './ItemRow.tsx';
 import { AlterCondition, ThingConditions } from './AlterCondition.tsx';
+import { KeptAnswers } from './KeptAnswers.tsx';
 import { bagIcon } from './itemKindIcon.ts';
 import { MoveSheet } from './ItemMoves.tsx';
 import { keptKind } from './lastPlace.ts';
@@ -152,10 +153,12 @@ const BARE_BONUS = /^[+−-]\d+$/;
 const FACT_KEYS = new Set(['name', 'bonus', 'cursed', 'properties', 'abilities', 'fields', 'weapon', 'armour']);
 
 interface ItemSheetProps {
-  /** The item's category's singular name (k22-3, ⚑ 4): what an emptied "Appears as" reads as. */
+  /** The item's category's singular name (k22-3, ⚑ 4): what an emptied "Appearance" reads as. */
   categorySingular?: string;
   /** The setting's rules sets, lowest first: the item's fields read its qualities' words from them (FX2-8). */
   rulesSets?: readonly Record<string, unknown>[];
+  /** The campaign's choice of armour class style (#2036). */
+  acStyle?: string | null;
   /**
    * The GM's view as the player (pg32-4): the weapon's figures hidden from its player, in the GM's words, for the GM's
    * line ("Old bronze sword, magic −1"). From `CarrierItems`; empty outside the view.
@@ -240,6 +243,7 @@ export function ItemSheet(props: ItemSheetProps) {
     gmFacts = [],
     categorySingular = '',
     rulesSets = [],
+    acStyle = null,
   } = props;
   const id = useId();
   const dressed = useContext(PackDressScope);
@@ -323,7 +327,7 @@ export function ItemSheet(props: ItemSheetProps) {
   const weight = amount === '' ? undefined : amount === '—' ? '' : `${amount}${stackable(line) && mode !== 'armour' ? ` for ${line.qty}` : ''}`;
   const fields = itemFields(
     { name: shownName(line.name), data: detailData },
-    { rulesSets, category: line.category, categoryWord: categoryOf(line.category), ammunition, told: line.revealedFields ?? [], unidentified, timesValue: valueFactor(line.conditions), ...(weight !== undefined ? { weight } : {}) },
+    { rulesSets, acStyle, category: line.category, categoryWord: categoryOf(line.category), ammunition, told: line.revealedFields ?? [], unidentified, timesValue: valueFactor(line.conditions), ...(weight !== undefined ? { weight } : {}) },
   );
   // On the Pack tab a thing's sheet opens with one line of labelled facts, "Weight 25 coins, Cost 1 gold, Type
   // Adventuring gear", before its words (85-B1); a container's Holds line stands for them (85-B2). The facts then leave
@@ -801,6 +805,8 @@ export function ItemSheet(props: ItemSheetProps) {
       // Cost, or Value for treasure and a made thing, as the old sheet said it. An unknown thing's copy holds none (pp-3).
       price: price ? { ...price, value: price.value && changedBy(price.value, 'value') } : null,
       onEmpty: isContainer(line) && may ? (button) => (busy ? undefined : inside.length === 0 ? blocked.explain('Nothing is in it.', '', button) : emptyIt()) : null,
+      // In the GM's view as the player, what that player reads: nothing in the stash, which is nobody's.
+      answers: (!view || carrier.ownerUserId) && <KeptAnswers on={at.towns === true} db={db} campaignId={campaign.id} lineId={line.id} asPlayer={view ? (carrier.ownerUserId ?? undefined) : undefined} />,
       rows: (
         <>
           {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}

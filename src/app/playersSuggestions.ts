@@ -2,9 +2,10 @@
 // page's parts share. PlayersSuggestions.tsx reads, sends and opens the sheets; the Move on tile opens its three small
 // tiles by it (PlayersSceneTiles.tsx), and the notices draw the caller's tiles from it (PlayersSuggestionTile.tsx).
 import { createContext, type ReactNode } from 'react';
-import type { SceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
+import type { MapWay } from '../modules/expedition/placeMap.ts';
+import type { SceneSuggestion, SuggestedWay } from '../modules/expedition/sceneSuggestions.ts';
 import type { LineTo } from '../modules/expedition/playersLine.ts';
-import type { SuggestKind } from '../modules/expedition/suggestionRows.ts';
+import type { SuggestKind, SuggestWayRow } from '../modules/expedition/suggestionRows.ts';
 import type { PathAsk } from '../modules/requests/moveOnAsk.ts';
 
 /** A suggestion with the caller: who made it, and its words. */
@@ -41,6 +42,20 @@ export interface PlayersLineView {
   takeBack: (sent: readonly SceneSuggestion[]) => Promise<void>;
 }
 
+/** What the caller's own map needs to suggest a place from it (#2390; mbm-6; PlayersMapRings.tsx). */
+export interface MapSuggestView {
+  /** Where the group is: spots read at another place are not drawn. */
+  at: string;
+  /** Changes with each new read of that place, when the spots are asked for again: the GM may have shown it since. */
+  asOf?: unknown;
+  /** The ways of the caller's Travel list, as Travel says them; null: not read yet. */
+  ways: readonly SuggestWayRow[] | null;
+  /** Where they lead on the map: asked when the map opens. Null when it can't be read. */
+  loadSpots: () => Promise<readonly MapWay[] | null>;
+  /** Sends one to the GM, as a row of Travel does. False when it could not start: the pop-up then stays. */
+  send: (way: SuggestedWay) => boolean;
+}
+
 export interface PlayersSuggestionsView {
   /** Move on's three small tiles show. */
   choosing: boolean;
@@ -54,6 +69,8 @@ export interface PlayersSuggestionsView {
   /** ✕. True when it goes; false where it is not this person's to put away. */
   putAway: (asked: AskedOfCaller) => boolean;
   line: PlayersLineView;
+  /** Null for anyone but the caller: they suggest from Travel. */
+  map: MapSuggestView | null;
 }
 
 /** Null where nothing can be suggested: outside an expedition. */
@@ -63,6 +80,8 @@ export const SUGGEST_WORDS = {
   theGm: 'the GM',
   /** The Rest sheet's button (97-P14). */
   suggestTo: (who: string) => `Suggest to ${who}`,
+  /** The button of the map's pop-up (frames C1 and C2). */
+  toGm: 'Suggest to GM',
   sentTo: (who: string) => `Sent to ${who}`,
   /** Travel's list failed to read again, and was never read (PL9). */
   stale: 'The ways didn’t refresh. These are as they were when last read.',

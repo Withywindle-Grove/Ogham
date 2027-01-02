@@ -9,108 +9,16 @@
 // which points are new, − on a point spent before says why, Done), and the GM's Move points (− and + free, Done).
 // The figures and rules are the pure module's (src/modules/characters/expertise.ts).
 import { useState, type ReactNode } from 'react';
-import { atItsBest, classSkillCodes, mayTakeBack, pointsAllowed, pointsRule, pointsSpent, pointsToBest, readExpertise, skillDirection, skillFigure, type Direction, type Expertise, type PointsRule } from '../modules/characters/expertise.ts';
-import { plainTrimmed as text } from '../modules/library/linkMarks.ts';
-import { readWordsOrBlocks } from '../modules/library/ruleText.ts';
-import { skillOdds } from '../modules/characters/skillOdds.ts';
-import { skillPercent } from '../modules/characters/skillPercent.ts';
-import { classSkillScale, successChance } from '../modules/library/skillChance.ts';
-import { CreationStep, EntryPanel } from '../ui/creation.tsx';
-import { DieGlyph, type DieSize } from '../ui/dice.tsx';
+import { atItsBest, mayTakeBack, pointsAllowed, pointsSpent, readExpertise, type Expertise, type PointsRule } from '../modules/characters/expertise.ts';
+import { CreationStep, EntryPanel, PickGroupHead } from '../ui/creation.tsx';
+import { DieGlyph } from '../ui/dice.tsx';
 import { Stepper } from '../ui/parts.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
+import { baseAndBest, expertiseSetup, figureWords, skillBaseAndBest, startsWords, type ExpertiseSetup, type ExpertiseSkill } from './expertiseSetup.ts';
 import { useCreationSplit } from './useWide.ts';
 import './ExpertiseStep.css';
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** One class skill as the step shows it. */
-export interface ExpertiseSkill {
-  code: string;
-  name: string;
-  /** What the skill does, in the pack's words (the rules set skill's `notes`, else the class's `skills.notes` entry). */
-  text: string;
-  direction: Direction;
-  /** The die and the roll the figure is written for (the skill's own, else the class's). */
-  die: unknown;
-  rollMode: unknown;
-}
-
-/** The class's points rule and its skills, as the step reads them; null when the class has no points in force. */
-export interface ExpertiseSetup {
-  rule: PointsRule;
-  skills: ExpertiseSkill[];
-  /** The die drawn beside "Every skill starts at …" (the class's skills' die), when the app draws it. */
-  die: DieSize | null;
-  /** The die that line's figures are written for: the class's, never one skill's own in `skills.dice`. */
-  lineDie: unknown;
-}
-
-const DIES: readonly DieSize[] = [4, 6, 8, 10, 12, 20, 100];
-
-/** "d6" → 6, when it is one die the app draws; null otherwise. */
-function dieOf(value: unknown): DieSize | null {
-  const found = /^d(\d+)$/i.exec(text(value));
-  const sides = found ? Number(found[1]) : NaN;
-  return DIES.includes(sides as DieSize) ? (sides as DieSize) : null;
-}
-
-/**
- * The step's setup from the class as the setting reads it (its `byOption` and patches merged in): the rule and each
- * class skill, its name, words and the way its figure is written, in the class's order. Null without points in force.
- */
-export function expertiseSetup(klass: Record<string, unknown> | null | undefined, rulesSets: readonly Record<string, unknown>[] = []): ExpertiseSetup | null {
-  const rule = pointsRule(klass);
-  if (!rule || !klass) return null;
-  const codes = classSkillCodes(klass);
-  if (codes.length === 0) return null;
-  const skills = isRecord(klass.skills) ? klass.skills : {};
-  const names = isRecord(skills.names) ? skills.names : {};
-  const words = isRecord(skills.notes) ? skills.notes : {};
-  const defOf = (code: string) => {
-    for (const rules of [...rulesSets].reverse()) {
-      const found = (Array.isArray(rules.skills) ? rules.skills : []).find((s) => isRecord(s) && s.id === code);
-      if (isRecord(found)) return found;
-    }
-    return null;
-  };
-  return {
-    rule,
-    die: dieOf(skills.die),
-    // The class's die; with none, the first skill's (codes is not empty: checked above).
-    lineDie: skills.die ?? defOf(codes[0] ?? '')?.die,
-    skills: codes.map((code) => {
-      const def = defOf(code);
-      return {
-        code,
-        name: text(def?.name) || text(names[code]) || code,
-        text: readWordsOrBlocks(def?.notes).words || readWordsOrBlocks(words[code]).words,
-        direction: skillDirection(klass, code, rulesSets),
-        // As the Player screen reads it (play.ts skillsOf): a class's own skill on its die in `skills.dice`, if any (F11).
-        die: def ? (def.die ?? skills.die) : classSkillScale(skills, code).die,
-        rollMode: def?.rollMode ?? skills.rollMode,
-      };
-    }),
-  };
-}
-
-/** A skill's figure in the pack's style ("2-in-6", "5+") with this many points on it. */
-export function figureWords(rule: PointsRule, skill: ExpertiseSkill, points: number): string {
-  return skillOdds(skillFigure(rule, skill.direction, points), skill.die, skill.rollMode).shown;
-}
-
-/** The same as a percent ("33%"), as the new Player tab shows a skill (#1844). */
-export function figurePercent(rule: PointsRule, skill: ExpertiseSkill, points: number): string {
-  return skillPercent({ chance: successChance(skillFigure(rule, skill.direction, points), skill), shown: figureWords(rule, skill, points) });
-}
-
-/** Where one skill starts and its best, in the pack's style: { base: "1-in-6", best: "4-in-6" }. */
-const skillBaseAndBest = (rule: PointsRule, skill: ExpertiseSkill) => ({ base: figureWords(rule, skill, 0), best: figureWords(rule, skill, pointsToBest(rule, skill.direction)) });
-
-/** Where every skill starts and its best: the first skill's way of rolling, written in the class's die. */
-export function baseAndBest(setup: ExpertiseSetup): { base: string; best: string } {
-  return skillBaseAndBest(setup.rule, { ...setup.skills[0]!, die: setup.lineDie });
-}
+export { baseAndBest, expertiseSetup, figureWords, startsWords, type ExpertiseSetup, type ExpertiseSkill };
 
 /** "1 point", "3 points". */
 export const pointWords = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
@@ -139,16 +47,19 @@ export function expertiseReviewLine(setup: ExpertiseSetup, expertise: Expertise,
   if (decidedLater && left > 0) return `Decided later: ${pointWords(left)} to spend, on the To finish list`;
   const withPoints = setup.skills.filter((s) => (expertise[s.code] ?? 0) > 0);
   const { base } = baseAndBest(setup);
-  if (withPoints.length === 0) return `No points spent: every skill ${base}`;
-  const named = withPoints.map((s) => `${s.name} ${figureWords(setup.rule, s, expertise[s.code]!)}`).join(', ');
-  const rest = withPoints.length < setup.skills.length ? ` The rest ${base}.` : '';
+  // A skill that starts elsewhere is named too, so "the rest" is true of the rest (#543).
+  const others = setup.skills.filter((s) => !withPoints.includes(s) && figureWords(setup.rule, s, 0) !== base);
+  const each = (list: readonly ExpertiseSkill[]) => list.map((s) => `${s.name} ${figureWords(setup.rule, s, expertise[s.code] ?? 0)}`).join(', ');
+  if (withPoints.length === 0) return others.length > 0 ? `No points spent: ${each(others)}, every other skill ${base}` : `No points spent: every skill ${base}`;
+  const named = each([...withPoints, ...others]);
+  const rest = withPoints.length + others.length < setup.skills.length ? ` The rest ${base}.` : '';
   return `${named}.${rest}`;
 }
 
 /** The toast after Done (ex-5): "Expertise: Work locks 3-in-6." naming each skill that changed. */
-export function doneWords(setup: ExpertiseSetup, saved: Expertise, now: Expertise, figure = figureWords): string {
+export function doneWords(setup: ExpertiseSetup, saved: Expertise, now: Expertise): string {
   const changed = setup.skills.filter((s) => (saved[s.code] ?? 0) !== (now[s.code] ?? 0));
-  return `${setup.rule.name}: ${changed.map((s) => `${s.name} ${figure(setup.rule, s, now[s.code] ?? 0)}`).join(', ')}.`;
+  return `${setup.rule.name}: ${changed.map((s) => `${s.name} ${figureWords(setup.rule, s, now[s.code] ?? 0)}`).join(', ')}.`;
 }
 
 /** Points with the empty ones left out (a skill with no points has no key, 04). */
@@ -164,10 +75,10 @@ export const sameExpertise = (a: Expertise, b: Expertise) => {
 };
 
 /** Why a point can't go on the skill (`by` 1) or come off it (-1); null when it can (ex-3; X2, X3). */
-export function stepRefusal(rule: PointsRule, skill: ExpertiseSkill, points: Expertise, { left, allowed }: { left: number; allowed: number }, by: 1 | -1, figure = figureWords): string | null {
+export function stepRefusal(rule: PointsRule, skill: ExpertiseSkill, points: Expertise, { left, allowed }: { left: number; allowed: number }, by: 1 | -1): string | null {
   const on = points[skill.code] ?? 0;
   if (by < 0) return on <= 0 ? `${skill.name} has no points to take back.` : null;
-  if (atItsBest(rule, skill.direction, on)) return `${skill.name} is at its best: ${figure(rule, skill, on)}.`;
+  if (atItsBest(rule, skill.direction, on)) return `${skill.name} is at its best: ${figureWords(rule, skill, on)}.`;
   return left < 1 ? `All ${pointWords(allowed)} spent: take one back first.` : null;
 }
 
@@ -225,7 +136,6 @@ export function useExpertisePicker({ setup, level, saved, chosen, who, title, so
   const savedSpent = pointsSpent(readExpertise(saved), codes);
   const toSpend = afterApproval ? Math.max(0, allowed - savedSpent) : allowed;
   const spentHere = afterApproval ? Math.max(0, spent - savedSpent) : spent;
-  const { base, best } = baseAndBest(setup);
   const setPoints = (next: Expertise) => {
     const clean = cleanExpertise(next);
     setLocal(clean);
@@ -277,18 +187,10 @@ export function useExpertisePicker({ setup, level, saved, chosen, who, title, so
   return {
     body: (
       <>
-        <h2 className="pick-group__head expertise__count">
-          <span className="pick-group__title">{expertiseHeading(allowed, toSpend, level, afterApproval)}</span>
-          <span className="visually-hidden">,</span>{' '}
-          <span className="pick-group__meta">
-            {spentHere} of {toSpend} spent
-          </span>
-        </h2>
+        <PickGroupHead title={expertiseHeading(allowed, toSpend, level, afterApproval)} meta={`${spentHere} of ${toSpend} spent`} />
         <p className="expertise__range">
           {setup.die && <DieGlyph die={setup.die} size={16} />}
-          <span>
-            Every skill starts at {base}; at best {best}.
-          </span>
+          <span>{startsWords(setup)}</span>
         </p>
         <ul className="expertise__list" aria-label={title}>
           {skills.map((skill) => {

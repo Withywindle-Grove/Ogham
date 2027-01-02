@@ -1,4 +1,4 @@
-/* "Rules library": the account's library of packs. */
+/* "Rules library": the account's library of packs, in the standard look (#2523). Tokens only. */
 
 .library {
   display: flex;
@@ -6,13 +6,28 @@
   gap: var(--pad);
   max-width: 760px;
   margin: 0 auto;
+  font-size: var(--text-weather-line);
+}
+
+.library .auth__meta {
+  font-size: var(--text-16);
+}
+
+.library .field__input {
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+  background: var(--page);
+  font-size: var(--text-weather-line);
 }
 
 .library__title {
   margin: 0;
+  color: var(--book-label);
   font-family: var(--font-heading);
   font-weight: var(--weight-heading);
-  font-size: var(--text-sheet-title);
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
 }
 
 /* The title and Import a file: side by side from 600 px (top right, 06); on a phone the button is the bottom bar. */
@@ -20,8 +35,10 @@
   display: contents;
 }
 
+/* Over the rows it covers: a row's ⋯ is positioned too, and would show through it. */
 .library__head .action-bar {
   order: 99;
+  z-index: 1;
 }
 
 @media (min-width: 600px) {
@@ -45,6 +62,12 @@
   margin: 0;
 }
 
+/* An empty list's words (look.md, Error, empty). */
+.library__empty p {
+  color: var(--muted);
+  font-size: var(--text-body);
+}
+
 .library__empty {
   display: flex;
   flex-direction: column;
@@ -59,9 +82,9 @@
   gap: var(--space-2);
 }
 
-.library__find {
-  flex: 1 1 180px;
-  min-width: 0;
+/* The height of the filter beside it. */
+.library__sort {
+  font-size: var(--text-weather-line);
 }
 
 .library__notice {
@@ -90,16 +113,11 @@
   cursor: pointer;
 }
 
-/* Deleting: a full-width panel under the pack's name, edged in the warning colour. */
+/* Deleting: the question stands in the pack's own row, on the tile: no box in a tile. */
 .library__confirm {
-  flex: 1 1 100%;
   display: flex;
   flex-direction: column;
   gap: var(--gap);
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--warning);
-  border-radius: 8px;
-  background: var(--sheet);
 }
 
 .library__confirm p {
@@ -111,25 +129,38 @@
   padding-left: var(--space-5);
 }
 
+/* The preview and the import's card: raised tiles, a red title, a section heading 24 px under what stands above it. */
 .library__preview {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: var(--sheet);
+  padding: var(--space-4);
+  font-size: var(--text-weather-line);
+}
+
+.library__preview .auth__meta {
+  font-size: var(--text-16);
 }
 
 .library__preview p {
   margin: 0;
 }
 
-.library__preview-title {
+.library__preview-title,
+.import-card__head {
   margin: 0;
+  color: var(--book-label);
   font-family: var(--font-heading);
   font-weight: var(--weight-heading);
-  font-size: var(--text-item);
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+.library__notes,
+.library__update-part,
+.library__changed {
+  margin-block-start: var(--space-3);
 }
 
 .library__notes ul {
@@ -137,22 +168,27 @@
   padding-left: var(--space-5);
 }
 
-.library__notes--problems .label {
-  color: var(--warning);
+/* The two buttons of a preview or of the delete question: 56 px, the main one at the right. */
+.library__foot {
+  margin-block-start: var(--space-3);
 }
 
-.library__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gap);
+.library__foot > *,
+.import-card__foot > * {
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-weather-line);
 }
 
-/* A label with its ⓘ beside it (#1133 C, R4-11): the ⓘ outside the label's small caps, so it draws as every other ⓘ;
-   its 44 px reach kept out of the label's height. */
+/* A heading with its ⓘ beside it (#1133 C, R4-11), 8 px over its list; the ⓘ's 44 px reach is kept out of the height. */
 .library__label-info {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+
+.library__label-info > .section-heading {
+  margin: 0;
 }
 
 .library__label-info .info-button {
@@ -197,29 +233,29 @@
 /* The Update preview's names (frame 56-5, #318): who it changes, each by name, a sentence per change, then the campaign. */
 
 /* The Update preview's sections (58-4, critique 2 and H5): the characters, What changed, Places in your campaigns and
-   Why it changed, each under a head in the heading face; a sub-group (58-5's "2 keep your words") stays bold body. */
-.library__section-head {
-  margin: var(--space-2) 0 0;
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-20);
-}
-
-.library__update-part {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
+   Why it changed, each under a section heading; a sub-group (58-5's "2 keep your words") stays bold body. */
 .library__sub-head {
   font-weight: var(--weight-bold);
   margin-top: var(--space-2);
 }
 
+/* A section's rows: thin lines between them, none under the last. */
+.library__preview .list-row:last-child {
+  border-block-end: 0;
+}
+
+.library__preview .list-row__title {
+  font-weight: var(--weight-book-name);
+}
+
+.library__preview .list-row__sub {
+  font-size: var(--text-16);
+}
+
 /* A kind's list (58-4): a rename's old name and who uses it, quiet under its new name; a kind over 50 finds. */
 .library__kind-was {
   display: block;
-  font-size: var(--text-meta);
+  font-size: var(--text-16);
   color: var(--muted);
 }
 
@@ -229,6 +265,17 @@
 
 .library__kind-find {
   margin-bottom: var(--space-2);
+}
+
+.library__kind-find .field__input {
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+  font-size: var(--text-weather-line);
+}
+
+/* A list under another in the pop-up: 24 px over its heading, the pop-up's own gap counted in. */
+.dialog > section + section:has(> .library__kind-list) {
+  margin-block-start: calc(var(--space-5) - var(--gap));
 }
 
 /* A find that matches nothing (sdq-3, 74-B1): the line sits straight under the field; a long word wraps (74-B2). */
@@ -247,7 +294,7 @@
 }
 
 .library__why dt {
-  font-size: var(--text-meta);
+  font-size: var(--text-16);
   color: var(--muted);
 }
 
@@ -273,11 +320,11 @@
 
 .library__compare-label {
   grid-column: 1 / -1;
-  margin: var(--space-2) 0 0;
+  margin-block-start: var(--space-2);
 }
 
 .library__compare-head {
-  font-size: var(--text-meta);
+  font-size: var(--text-16);
   color: var(--muted);
 }
 
@@ -327,12 +374,15 @@
   display: flex;
   flex-direction: column;
   padding: var(--space-2) 0;
-  border-bottom: var(--row-rule);
   overflow-wrap: anywhere;
 }
 
+.library__changed-list li + li {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
 .library__changed-where {
-  font-size: var(--text-meta);
+  font-size: var(--text-16);
   color: var(--muted);
 }
 
@@ -347,10 +397,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: var(--line-control) solid var(--accent);
-  border-radius: var(--radius-card);
-  background: var(--sheet);
+  padding: var(--space-4);
+  font-size: var(--text-weather-line);
   overflow-wrap: anywhere;
 }
 
@@ -365,9 +413,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: 0;
-  font-size: var(--text-20);
-  font-weight: var(--weight-bold);
 }
 
 .import-card__tick {
@@ -401,7 +446,7 @@
 /* B3 (72-H2's added part): the Pictures left behind row and the Update's Undo, today's look, at the card's top. */
 .import-card__top {
   padding-block-end: var(--space-2);
-  border-block-end: var(--line-hair) dotted var(--rule);
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
 .import-card__top-foot {
@@ -421,13 +466,8 @@
   margin-inline-start: auto;
 }
 
+/* Browse it, or Try again: alone, so it fills its row. */
 .import-card__foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.import-card__foot > .button-primary {
-  inline-size: auto;
+  display: grid;
+  margin-block-start: var(--space-1);
 }

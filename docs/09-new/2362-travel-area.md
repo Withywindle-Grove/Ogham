@@ -1,0 +1,1 @@
+- 2026-12-28 — [expedition] A way that leaves the party's Area names the Area it leads to in the GM's Travel ("to the Salt Moor"); "out of the harbour" stays only where that Area has no name; a far end that is itself an Area says its name once — The GM needs where the way goes, not what it leaves (F45) — Francis, big test — #2362

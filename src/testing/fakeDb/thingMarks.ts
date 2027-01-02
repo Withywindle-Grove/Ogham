@@ -94,7 +94,7 @@ const sameMark = (a: Row, b: Row) =>
     : a.id === b.id;
 
 /** private.with_modifiers: `now` with the modifiers of an item's data added; words when a person's own thing has a wrong one. */
-function withModifiers(tables: OfferedTables, campaign: unknown, now: readonly Row[], modifiers: unknown, strict: boolean): Row[] | string {
+export function withModifiers(tables: OfferedTables, campaign: unknown, now: readonly Row[], modifiers: unknown, strict: boolean): Row[] | string {
   const marks = [...now];
   for (const one of (Array.isArray(modifiers) ? modifiers : []) as Row[]) {
     let adding: Row;

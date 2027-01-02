@@ -15,8 +15,7 @@
 // reads only the log and stays outside (pa-9).
 //
 // Perf P3c (#733) adds the other readers on a player's tabs: the requests and the marching orders (in `shared`), the
-// town's shown pieces (`townPieces`; its pictures stay outside, ⚑ 14) and What we know's places (`shown`, from the
-// known places already in the answer; the revealed maps' files stay outside).
+// town's shown pieces (`townPieces`; its pictures stay outside, ⚑ 14).
 //
 // Perf P3d (#738) adds the Player screen's host (`host`, in `shared`: the reader's own characters as their rows, their
 // alignments, the active character, the campaign's character fields and companies; src/app turns the rows into
@@ -42,9 +41,9 @@ import { asShown, readShownMagicRows } from './magicItemRows.ts';
 import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
-import { readLastShownPlaces, readMeeting, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
+import { readLastShownPlaces, readMeeting, readsAs, readScenePlaces, type ScenePlace } from './placePlay.ts';
 import { readShownBookRows, type ShownBookPlace, type ShownBookRowSent } from './bookRowShows.ts';
-import { readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
+import { readGroupSkies, readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
 import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
 import { readScene, wentCharacterOf, type SceneState, type WentCharacter } from './play.ts';
 import { readTownsHere } from './playersTown.ts';
@@ -52,6 +51,7 @@ import { toReminder, type Reminder, type RevealedWords } from './reminderPlay.ts
 import { toCharacterRest, toCharacterStatus, type CharacterRest, type CharacterStatus } from './statusPlay.ts';
 import { readSceneTownPieces, type SceneTownPiece } from './townParts.ts';
 import { readSceneTowns, type SceneTown } from './townPlaces.ts';
+import { playersTownOf, townRowsOf, townUnder, type PlayersTown } from './townForPlayers.ts';
 import type { TownSwitches } from './townSwitches.ts';
 import { trapAlertsOf, type TrapAlert } from './trapState.ts';
 import { toGroupLost, toTravelGroup, type GroupLost, type TravelGroup } from './travelPlay.ts';
@@ -71,11 +71,11 @@ export interface PlayersScene {
   townsHere: Set<number>;
   /** scene_town_pieces: the pieces shown of the places in town (perf P3c; their pictures are read outside, ⚑ 14). */
   townPieces: SceneTownPiece[];
-  /** loadShownPlaces: What we know's places, from known_places_campaign (perf P3c). */
-  shown: ShownPlaces;
+  /** The town as the reader's own characters know it (#2247): who is where, the names, and the place each of theirs is at. */
+  town: PlayersTown;
   /** loadVisitedPlaces: the places each of the reader's groups has visited, and those above them it may know (SB14, Browsing). */
   visited: VisitedPlace[];
-  /** loadShownBookRows: the rows of each place's book text shown to the reader's groups (SB3). */
+  /** loadShownBookRows: the rows of each place's book text shown to the reader's groups (SB3), and those of a town (#2247). */
   bookRows: ShownBookPlace[];
   /** place_rules_for_players. */
   rules: PlayersRule[];
@@ -146,7 +146,7 @@ export interface PlayersTime {
   reminders: Reminder[];
   /** loadPartyLights: the lit lights, named. */
   lights: PartyLight[];
-  /** loadPartyLightRows: every light row as stored (the GM's Light tile, GP5); absent where a reader made none. */
+  /** loadPartyLightRows: every light row as stored (the GM's marching order); absent where a reader made none. */
   lightRows?: CharacterLight[];
   /** loadGroupMembers. */
   members: GroupOf;
@@ -170,6 +170,8 @@ export interface PlayersTime {
   checks: PlayersCheck[];
   /** loadGroupWays: each of the reader's groups' way of exploring (the GM's Scene: every group's); absent where a reader made none. */
   exploring?: GroupWays;
+  /** loadGroupSkies: the same, as the weather goes by it (#2438). */
+  skies?: GroupWays;
   /** loadLastShownPlaces: the last place shown to each group, from known_places_campaign. */
   lastShown: Map<number, string>;
   /** loadRevealedWords. */
@@ -194,7 +196,7 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
   const time = parts.scene_time;
   if (!isObject(time)) return null;
   const rows = (name: string) => rowsOf(parts, name);
-  // The light rows read once: the lit lights are made from them, and the GM's Light tile reads them whole (GP5; review
+  // The light rows read once: the lit lights are made from them, and the GM's marching order reads them whole (GP5; review
   // of PR 1405, finding 10).
   const lightRows = rows('character_lights').map(toCharacterLight);
   return {
@@ -214,6 +216,7 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
     statuses: rows('character_statuses').map(toCharacterStatus),
     checks: readPlayersCheck(rows('encounter_check_for_players')),
     exploring: readGroupWays(rows('group_exploration')),
+    skies: readGroupSkies(rows('group_exploration')),
     lastShown: readLastShownPlaces(rows('known_places_campaign')),
     revealed: rows('revealed_words').map((row) => ({ id: String(row.id), words: String(row.words ?? ''), shownAt: String(row.shown_at ?? '') })),
     calls: readPlayerCalls(rows('hook_sends') as unknown as Parameters<typeof readPlayerCalls>[0], rows('calls_seen') as { send_id: string; seen_at: string }[], rows('actor_names') as { id: string; name: string }[]),
@@ -228,6 +231,8 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string, sen
   if (!Array.isArray(parts.messages)) return null;
   const rows = (name: string) => rowsOf(parts, name);
   const actors = rows('actors');
+  // The actors' part sends no portrait; the marchers' part, of the same answer, does (every approved character and hireling).
+  const portraits = new Map(rows('marchers').map((row) => [row.id, typeof row.portrait_asset_id === 'string' ? row.portrait_asset_id : null]));
   const inventory = inventoryOf(rows('inventory_lines'), rows('stashes'), rows('item_truths') as { line_id: unknown; name: unknown; body: unknown }[]);
   // What this player was shown of each magic item, laid over the lines once (#1953): every tab, the finds card and the
   // toasts say the same name, and an eye the GM taps reaches them with the next answer.
@@ -238,7 +243,7 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string, sen
     play: new Map(rows('character_play').map((row) => [String(row.actor_id), { ...readPlay(row), [READ_SENT]: sent }])),
     inventory: inventory && { ...inventory, lines: asShown(inventory.lines, shown) },
     lights: rows('character_lights').map(toCharacterLight),
-    carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string }[], rows('stashes') as { id: string; name: string }[]),
+    carriers: carriersOf(campaignId, (actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string }[]).map((row) => ({ ...row, portrait_asset_id: portraits.get(row.id) ?? null })), rows('stashes') as { id: string; name: string }[]),
     finds: (characterId) => findsStoredOf(characterId, { actors, findsSeen: rows('finds_seen'), members: rows('members') as { user_id: unknown; base_role: unknown }[], purses: rows('purses') }),
     requests: rows('requests').map(toRequest),
     marchingOrders: rows('marching_orders').map(toMarchingOrder).sort((a, b) => a.group - b.group),
@@ -267,10 +272,11 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
     towns: readSceneTowns(rows('scene_town')),
     townsHere: readTownsHere(rows('scene_town_here') as { group_number: unknown }[]),
     townPieces: readSceneTownPieces(rows('scene_town_pieces')),
-    shown: readShownPlaces(rows('known_places_campaign')),
+    town: playersTownOf(parts.town, parts.town_known),
     visited: readVisitedPlaces(rows('visited_place_names')),
-    // The answer is JSON, typed as the columns public.scene_place_rows says; the reader checks the words themselves.
-    bookRows: readShownBookRows(rows('scene_place_rows') as unknown as ShownBookRowSent[]),
+    // The answer is JSON, typed as the columns public.scene_place_rows says; the reader checks the words themselves. The
+    // town's own parts hold the rows of the places where the reader's characters are or were on their own (#2247).
+    bookRows: readShownBookRows([...rows('scene_place_rows'), ...townRowsOf(parts.town, parts.town_known)] as unknown as ShownBookRowSent[]),
     rules: readPlayersRules(rows('place_rules_for_players')),
     cards: readPlaceCards(rows('place_card_for_players')),
     knowledge: readSharedKnowledge(rows('knowledge_for_players')),
@@ -292,6 +298,12 @@ export async function readSceneForPlayers(db: Db, campaignId: string): Promise<{
   // The device copy keeps the answer as sent (DC2, #886): the value holds functions, which IndexedDB can't keep.
   return { value: playersSceneOf(answer, campaignId, sent), tick: Number(answer.tick ?? 0), kept: answer };
 }
+/** The same answer for the GM, as this player reads it (none named: his own characters'); null when it can't be read (#2248). */
+export async function loadSceneAsPlayer(db: Db, campaignId: string, asPlayer?: string): Promise<PlayersScene | null> {
+  const { data, error } = await db.rpc('scene_for_players', readsAs(campaignId, asPlayer));
+  return error || !isObject(data) || data.refused === true ? null : playersSceneOf(data, campaignId);
+}
+
 /** The players' Scene again from the device copy's answer (DC2, #886). */
 readSceneForPlayers.fromKept = (kept: unknown, campaignId: string): PlayersScene | null =>
   kept && typeof kept === 'object' && !Array.isArray(kept) ? playersSceneOf(kept as Record<string, unknown>, campaignId) : null;
@@ -319,15 +331,17 @@ const partsOf = (answer: unknown): Record<string, unknown> => (isObject(answer) 
 /**
  * The whole answer with a newer small one over it, and `moved`'s parts where they were read (#2318, #2336). Without them
  * the ways on are not read yet (null) when the place changed or what is shown there did: the ways of the old place never
- * stand under the new one, and a way taken back is gone. Pure.
+ * stand under the new one, and a way taken back is gone. What is kept of the town stands only while it is still the reader's
+ * to read (`townUnder`, #2247). Pure.
  */
 function sceneOver(whole: unknown, now: unknown, moved: { sent: unknown } | null, placeChanged: boolean, campaignId: string) {
   const { answer, at } = now as SmallScene['sent'];
   const [before, small] = [partsOf(whole), partsOf(answer)];
   const elsewhere = placeChanged || WHERE.some((part) => JSON.stringify(before[part]) !== JSON.stringify(small[part]));
-  const ways = moved ? partsOf((moved.sent as SmallScene['sent']).answer) : elsewhere ? { campaign_ways_on: null } : {};
+  const town = townUnder(before, small, placeChanged);
+  const ways = moved ? partsOf((moved.sent as SmallScene['sent']).answer) : { ...(elsewhere ? { campaign_ways_on: null } : {}), ...town };
   const kept = { ...(isObject(whole) ? whole : {}), tick: answer.tick, role: answer.role, campaign: answer.campaign, parts: { ...before, ...small, ...ways } };
-  return { value: playersSceneOf(kept, campaignId, at), kept, lacks: elsewhere && !moved };
+  return { value: playersSceneOf(kept, campaignId, at), kept, lacks: (elsewhere || town !== null) && !moved };
 }
 /**
  * The pieces made of the small read's parts alone that a screen reads something beside: the time (the campaign's settings

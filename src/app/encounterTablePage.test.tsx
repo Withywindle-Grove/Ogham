@@ -70,7 +70,7 @@ describe("a table's page, the book's tapped table (sf-14)", () => {
   // Purpose: the page draws the roll row and the table under its name, one row per row of the table, each a tap.
   it('draws the roll row, the table on its bar and every row as a tap', () => {
     const { page } = openPage(harbour, [tide]);
-    expect(page.getByText('Roll d20, then tap the row.')).toBeTruthy();
+    expect(page.getByText('Roll d20')).toBeTruthy();
     const rows = within(page.getByRole('group', { name: 'Encounters in the harbour' })).getAllByRole('radio');
     expect(rows).toHaveLength(4);
     expect(document.querySelector('.book-tap-head__bar')?.textContent).toBe('Encounters in the harbour');

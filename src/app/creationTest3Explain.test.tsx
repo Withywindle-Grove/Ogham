@@ -121,7 +121,8 @@ describe("every worked-out figure opens its breakdown (ct3-9)", () => {
       expect(tile.getAttribute('aria-label')).toMatch(worked);
       await user.click(tile);
       const dialog = within(await screen.findByRole('dialog'));
-      expect(dialog.getAllByText(/\S/, { selector: 'p.reading' }).length).toBeGreaterThan(0);
+      // Armour class says it in lines, Attack in working rows (#2600).
+      expect(dialog.getAllByText(/\S/, { selector: 'p.reading, .breakdown-sheet__row-words' }).length).toBeGreaterThan(0);
       await user.click(dialog.getAllByRole('button', { name: 'Close' })[0]!);
     }
     for (const cell of figureCells) {
@@ -142,14 +143,14 @@ describe("every worked-out figure opens its breakdown (ct3-9)", () => {
       expect(dialog.getAllByText(/\S/, { selector: 'p.reading' }).length).toBeGreaterThan(0);
       await user.click(dialog.getAllByRole('button', { name: 'Close' })[0]!);
     }
-    // Hark, under Skills (sr-2) as the pack writes it ("6+", equal-or-over; heard "6+ on d6", C14) with what the kindred
+    // Hark, under Skills (sr-2) as the pack writes it ("6+", equal-or-over; heard "6 or more on d6", C14) with what the kindred
     // says beside it as its tag; its pop-up says only what succeeds and what to roll (tfs-1, 2026-11-19): no "Base
     // chance for everyone", and the kindred's words stay on the row, not in the pop-up.
-    await user.click(within(screen.getByRole('region', { name: 'Skills' })).getByRole('button', { name: 'Hark, 4 when wading 6 or more on d6: where it comes from' }));
+    await user.click(within(screen.getByRole('region', { name: 'Skills' })).getByRole('button', { name: 'Hark, 4+ when wading 6 or more on d6: where it comes from' }));
     const hark = within(await screen.findByRole('dialog', { name: 'Hark' }));
     expect(hark.getByText('Succeeds on a 6+,')).toBeTruthy();
     expect(hark.queryByText(/Base chance for everyone/)).toBeNull();
-    expect(hark.queryByText('Bog folk: 4 when wading.')).toBeNull();
+    expect(hark.queryByText('Bog folk: 4+ when wading.')).toBeNull();
   });
 });
 

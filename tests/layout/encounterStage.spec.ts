@@ -5,11 +5,12 @@
 //   1. Before a run (97-G13, 97-H3): the panel over the place's card, its full width, the name with the closed eye and the
 //      open book on its line; the creature's box, a row for each treasure; the table line and "Change ›" over Start
 //      encounter (the accent) and Done (plain), side by side on a tablet, one under the other on a phone. The place's card is
-//      shrunk under it and still in view on a tablet. Move on keeps its accent.
+//      shrunk under it. The panel is as tall as its words, at every width (#2358). Move on is quiet
+//      while the panel has the main button (std-26, #2457).
 //   2. After a run (97-G81, 97-H36): the results in their box, then Reroll (plain) and Resolve encounter (the accent), of one
 //      width; on a phone Reroll over Resolve. A long name and a long reaction wrap inside the panel. In a numbered room too.
-//   3. The head stays in view while the panel's words scroll (97-G82, 97-H36); at 1024 and 820 px too, where the page
-//      itself scrolls under the top row at 820.
+//   3. The head stays in view, under the top row, while the page scrolls the panel's words (97-G82, 97-H36); at 1024 and
+//      820 px too.
 //   4. A tap on the shrunk card brings the place back whole, with the encounter as a bar; a tap on the bar swaps them back.
 //   5. With four waiting, one is the panel and three are bars, and no bar covers the shrunk card.
 //   6. The open book opens the setting's encounter rules.
@@ -48,10 +49,24 @@ const bars = (page: Page) => page.locator('.encounter-stage__bar');
 const place = (page: Page) => page.locator('.encounter-stage__place');
 const openPlace = (page: Page) => page.getByRole('button', { name: 'Open 1. The jetty' });
 
+/** The panel is as tall as its words: nothing of it is cut or scrolls inside it (#2358). */
+async function noScrollOfItsOwn(page: Page) {
+  const [inside, seen, overflow] = await stage(page).evaluate((el) => [el.scrollHeight, el.clientHeight, getComputedStyle(el).overflowY] as const);
+  expect(inside, 'the panel holds all its words').toBeLessThanOrEqual(seen + 1);
+  expect(overflow).toBe('visible');
+}
+
 /** At the panel's end the name is still on the screen with nothing drawn over it, and the first words are scrolled away. */
 async function headStays(page: Page) {
   const panel = stage(page);
-  await panel.getByRole('button', { name: 'Resolve encounter' }).scrollIntoViewIfNeeded();
+  // The treasure is read after the panel is drawn. Until it stands the panel ends on a PC's screen, and as the page
+  // scrolls the panel since #2358, nothing would scroll.
+  await expect(panel.getByRole('list', { name: 'Treasure' }).getByRole('listitem')).toHaveCount(4);
+  // To the middle of the screen, not scrollIntoViewIfNeeded: at 1440 × 900 the button starts within a pixel or two of the
+  // screen's foot, and one that shows by a pixel is moved by its own height only, which leaves the first words in view.
+  const resolve = panel.getByRole('button', { name: 'Resolve encounter' });
+  await resolve.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(resolve).toBeInViewport({ ratio: 1 });
   const name = panel.getByRole('heading', { name: 'Two tide crabs' });
   await expect(name).toBeInViewport({ ratio: 1 });
   await expect(panel.getByText('Two tide crabs, hungry.')).not.toBeInViewport();
@@ -87,7 +102,7 @@ for (const size of SIZES) {
       };
 
       // Purpose 1 (97-G13, 97-H3).
-      test('before a run: the name, the creature, the treasure, then Start encounter and Done', async ({ page }) => {
+      test('before a run: the name, the creature, the treasure, then Done and Start encounter, Move on quiet', async ({ page }) => {
         await openPage(page, '&encounter=before&give=1');
         const panel = stage(page);
         await expect(panel).toHaveCount(1);
@@ -97,7 +112,7 @@ for (const size of SIZES) {
         expect(under.y).toBeGreaterThanOrEqual(p.y + p.height);
         expect(Math.abs(p.x - under.x)).toBeLessThanOrEqual(1);
         expect(Math.abs(p.width - under.width)).toBeLessThanOrEqual(1);
-        if (!phone) expect(under.y + 100, 'the shrunk card is in view').toBeLessThan(size.height);
+        await noScrollOfItsOwn(page);
         // The head: the name, then the closed eye, then the open book, on one line.
         const name = await box(panel.getByRole('heading', { name: 'Two tide crabs' }));
         const eye = panel.getByRole('switch', { name: 'An encounter shown to the players' });
@@ -121,12 +136,15 @@ for (const size of SIZES) {
         const s = await box(start);
         const d = await box(done);
         const c = await box(change);
-        expect(s.y).toBeGreaterThanOrEqual(c.y + c.height);
+        // Start encounter is the last: at the right of Done, or under it on a phone; both 56 px high (#2452).
+        expect(d.y).toBeGreaterThanOrEqual(c.y + c.height);
         expect(Math.abs(s.width - d.width)).toBeLessThanOrEqual(1);
-        if (phone) expect(d.y).toBeGreaterThanOrEqual(s.y + s.height + 7.5);
+        for (const b of [s, d]) expect(b.height).toBeGreaterThanOrEqual(55.5);
+        if (phone) expect(s.y).toBeGreaterThanOrEqual(d.y + d.height + 7.5);
         else expect(Math.abs(s.y - d.y)).toBeLessThanOrEqual(1);
-        await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/raised-tile--accent/);
-        await panel.evaluate((el) => el.scrollTo(0, 0));
+        if (!phone) expect(s.x).toBeGreaterThanOrEqual(d.x + d.width);
+        await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/raised-tile--quiet/);
+        await page.evaluate(() => window.scrollTo(0, 0));
         await shot(page, phone ? '97-H3-panel' : '97-G13-panel');
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -144,6 +162,7 @@ for (const size of SIZES) {
           const resolve = panel.getByRole('button', { name: 'Resolve encounter' });
           await expect(reroll).not.toHaveClass(/button-primary/);
           await expect(resolve).toHaveClass(/button-primary/);
+          await noScrollOfItsOwn(page);
           await resolve.scrollIntoViewIfNeeded();
           const list = await box(results);
           const a = await box(reroll);

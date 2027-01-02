@@ -29,17 +29,19 @@
   min-width: 0;
 }
 
+/* The land's color, as End expedition in the menu (std-24, #2455). */
 .end-card__mark {
   display: flex;
-  color: var(--muted);
+  color: var(--sky-coral);
 }
 
 .end-card__title {
   flex: 1;
   min-width: 0;
   margin: 0;
+  color: var(--book-label);
   font-family: var(--font-heading);
-  font-size: var(--text-20);
+  font-size: var(--text-24);
   font-weight: var(--weight-heading);
   line-height: var(--line-heading);
 }
@@ -146,7 +148,7 @@
   font-weight: var(--weight-book-name);
 }
 
-/* A character's bonus hit points under their hit points (#716, FX2-13; page 72, 72-E2): "+4 bonus", bold at 14 px. */
+/* A character's bonus hit points under their hit points (#716, FX2-13; page 72, 72-E2): "+4 temporary", bold at 14 px. */
 .end-card__hp-bonus {
   font-size: var(--text-14);
   font-weight: var(--weight-bold);

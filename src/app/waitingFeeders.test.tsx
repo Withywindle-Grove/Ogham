@@ -18,6 +18,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { timeOption } from '../testing/depart.ts';
+import { endExpeditionAway, openEndCard } from '../testing/endExpedition.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { notWaiting, openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
@@ -286,7 +288,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
 
   // Purpose (B9; p2p-19; sf-5, page 44 EN2): a check with a table and no chance is a roll on the table: its card has the
   // pack's sentence and one Roll, plain (notices-for-the-gm), with no Hit, no Miss, no ±1 and no Modifier. Roll opens the table in a
-  // pop-up titled with the table's name ("Roll d20, then tap the row."); a tap on the rolled row records the check's
+  // pop-up titled with the table's name ("Roll d20"); a tap on the rolled row records the check's
   // result and the row through today's two commands and closes the pop-up, and the toast names the row's range and
   // never says "a hit": "11–20: Gulls, …", the range, a colon and the row's words, no "Rolled:" (finding 7's form,
   // ruled 2026-11-26). Its Undo takes both back and the check waits again.
@@ -304,7 +306,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
     expect(due.queryByText('Roll the table')).toBeNull();
     await user.click(enter);
     const pop = within(await screen.findByRole('dialog', { name: 'Encounters in the harbour' }));
-    expect(pop.getByText('Roll d20, then tap the row.')).toBeTruthy();
+    expect(pop.getByText('Roll d20')).toBeTruthy();
     await user.click(pop.getByRole('radio', { name: /Gulls, mobbing the boat/ }));
     await waitFor(() => expect(world.tables.events.some((e) => e.type === 'check.setRoll')).toBe(true));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Encounters in the harbour' })).toBeNull());
@@ -411,14 +413,14 @@ describe('the feeders of Waiting for you (S8b)', () => {
     const user = userEvent.setup();
     await nextTurn(user, 2);
     await user.click(await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' }));
-    expect(await screen.findByText('Roll d20, then tap the row.')).toBeTruthy();
+    expect(await screen.findByText('Roll d20')).toBeTruthy();
     // The move is undone with the table open, from the Log on the GM's other device (Next turn has no toast: pts-14).
     expect((await undoNewestFromLog(world, t.user, t.campaign, 'time.advance')).ok).toBe(true);
     await screen.findByRole('heading', { name: /turn 1$/ });
-    await waitFor(() => expect(screen.queryByText('Roll d20, then tap the row.')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Roll d20')).toBeNull());
     await nextTurn(user, 2);
     expect(await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' })).toBeTruthy();
-    expect(screen.queryByText('Roll d20, then tap the row.')).toBeNull();
+    expect(screen.queryByText('Roll d20')).toBeNull();
   });
 
   // Purpose (sf-4; page 44, EN1 A and F; EN6, 65-9 B): a due roll on its table has "Roll", plain (notices-for-the-gm), and "Dismiss"
@@ -604,9 +606,8 @@ describe('the feeders of Waiting for you (S8b)', () => {
     scene(t);
     const user = userEvent.setup();
     await revealedHit(user);
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
-    await screen.findByRole('region', { name: 'Expedition ended' });
+    await endExpedition(user);
+    await openEndCard(user);
     await waitFor(() => expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toHaveLength(0));
     expect(world.tables.events.filter((e) => e.type === 'check.takeBackWords' && e.audience === 'gm')).toHaveLength(1);
     const toast = (await screen.findByText(/^Expedition ended\./)).closest('.toast') as HTMLElement;
@@ -615,11 +616,8 @@ describe('the feeders of Waiting for you (S8b)', () => {
     expect(world.tables.expeditions.at(-1)).toMatchObject({ ended_at: null });
   });
 
-  /** Taps End expedition in the band's menu. */
-  const endExpedition = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
-  };
+  /** Ends the expedition at a settlement, from the menu. */
+  const endExpedition = (user: ReturnType<typeof userEvent.setup>) => endExpeditionAway(user);
   /** Holds each call of the stand-in database that `which` picks until `land`; `began`: one is on its way. */
   function hold(which: (name: string) => boolean) {
     const real = world.db.rpc.bind(world.db);
@@ -676,10 +674,10 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await user.click(card.getByRole('switch', { name: 'An encounter shown to the players' }));
     const toast = (await screen.findByText('Taken back from the players.')).closest('.toast') as HTMLElement;
     const undo = within(toast).getByRole('button', { name: 'Undo' });
-    const end = hold((name) => name === 'end_expedition');
+    const end = hold((name) => name === 'end_expedition_at');
     // Clicks alone: a whole tap elsewhere closes the toast.
-    fireEvent.click(screen.getByRole('button', { name: 'Time options' }));
-    fireEvent.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+    const click = { click: async (el: Element) => void fireEvent.click(el), type: async (el: Element, text: string) => void fireEvent.change(el, { target: { value: text } }) };
+    await endExpeditionAway(click);
     await waitFor(() => expect(end.calls).toHaveLength(1));
     fireEvent.click(undo);
     expect(await screen.findByText('Still saving…')).toBeTruthy();
@@ -702,8 +700,9 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(words.calls).toHaveLength(1));
     expect(world.tables.expeditions.at(-1)).toMatchObject({ ended_at: null });
-    await endExpedition(user);
+    await timeOption(user, 'End expedition');
     expect(await screen.findByText('Still saving…')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'End expedition' })).toBeNull();
     expect(world.tables.expeditions.at(-1)).toMatchObject({ ended_at: null });
     await user.keyboard('{Escape}');
     words.land();

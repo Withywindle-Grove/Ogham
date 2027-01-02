@@ -5,7 +5,8 @@
 //
 // Purposes, each a test below:
 //   Sent back with a note, sent again, approved: another player finds the note in no row and no log line.
-//   The same when the approval allows an exception; everyone still reads the "Allowed: ..." words in the row and the log.
+//   The same when the approval allows an exception; everyone still reads the "Allowed: ..." words in the row and the log,
+//     without the number of an allowed starting coin.
 //   The same when the GM approves the sent-back character directly, without a second send.
 //   The same when the character joins at once on its send, because approval is switched off.
 //   Before approval, its player and the GM read the note in the row and in the log; another player reads neither.
@@ -46,7 +47,9 @@ async function ok<I, T, O>(person: Person, command: Parameters<typeof runCommand
 const NOTE = 'Your brother betrays you later, so give him a name.';
 /** The words no other player's read may hold. */
 const SECRET = 'betrays you later';
-const ALLOWED = 'Allowed: Croak and Starting coin 190';
+/** An approval's words name a starting coin without the number the player typed (Francis, 2026-12-31). */
+const ALLOWED = 'Allowed: Croak and Starting coin';
+const TYPED = 'Starting coin 190';
 
 /** The character as its row stands now, for a command. */
 const refOf = async (id: string): Promise<CharacterRef> => toCharacterRef(must(await world.admin.from('actors').select('*').eq('id', id).single()));
@@ -97,16 +100,17 @@ describe('a send-back note is for its player and the GM (#1591)', () => {
     expect(other.text).not.toContain(SECRET);
   });
 
-  it('with an exception allowed: no note for another player, and everyone reads the "Allowed: ..." words', async () => {
+  it('with an exception allowed: no note and no coin number for another player, and everyone reads the "Allowed: ..." words', async () => {
     const id = await sentBack('Merrin');
     await sendAgain(id);
-    await approve(id, ['Croak', 'Starting coin 190']);
+    await approve(id, ['Croak', TYPED]);
     for (const person of [world.playerA, world.playerB, world.gm]) {
       const read = await readBy(person, id);
       expect(read.row).toMatchObject({ review_note: ALLOWED });
       expect(read.lines.at(-1)).toMatchObject({ type: 'character.review', audience: 'all', after: { approval: 'approved', review_note: ALLOWED } });
     }
-    expect((await readBy(world.playerB, id)).text).not.toContain(SECRET);
+    const { text } = await readBy(world.playerB, id);
+    for (const secret of [SECRET, TYPED]) expect(text).not.toContain(secret);
   });
 
   it('approved directly from sent back: another player finds the note in no row and no log line', async () => {
@@ -163,7 +167,7 @@ describe('a send-back note is for its player and the GM (#1591)', () => {
 
   it('Undo of an approval that allowed an exception takes the "Allowed: ..." words away again', async () => {
     const id = await sentBack('Sorrel');
-    await approve(id, ['Croak', 'Starting coin 190']);
+    await approve(id, ['Croak', TYPED]);
     await undoNewest(id);
     expect((await readBy(world.playerA, id)).row).toMatchObject({ approval: 'rejected', review_note: '' });
     expect((await readBy(world.playerB, id)).text).not.toContain(SECRET);
@@ -171,7 +175,7 @@ describe('a send-back note is for its player and the GM (#1591)', () => {
 
   it('an approved character sent back: its line holds no note, its player reads it, and Undo works', async () => {
     const made = await ok(world.playerA, createCharacter, { campaignId: world.campaignId, kind: 'pc' as const, name: 'Tansy' });
-    await approve(made.id, ['Croak', 'Starting coin 190']);
+    await approve(made.id, ['Croak', TYPED]);
     await ok(world.gm, reviewCharacter, { character: await refOf(made.id), decision: 'rejected' as const, note: NOTE });
     expect((await readBy(world.playerA, made.id)).row).toMatchObject({ approval: 'rejected', review_note: NOTE });
     expect(await newestLine(made.id)).toMatchObject({ type: 'character.review', audience: 'all', after: { approval: 'rejected' } });

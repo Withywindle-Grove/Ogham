@@ -8,11 +8,12 @@ import type { Db } from '../../core/supabase.ts';
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import { addPlaces, type AddPlace } from '../../modules/inventory/addItemTable.ts';
 import { chargesOf } from '../../modules/inventory/charges.ts';
-import { addItem, equipItem, removeItem, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
+import { addItem, equipItem, takeBackItem, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { ResolvedEntry } from '../../modules/library/stack.ts';
 import { useErrorToast, useToast } from '../../ui/ToastHost.tsx';
-import { equipCheckWith, goesOnUnasked, loadEquipContext, type EquipContext, type EquipLine } from '../EquipWarning.tsx';
+import type { EquipContext, EquipLine } from '../equipAsItem.ts';
+import { equipCheckWith, goesOnUnasked, loadEquipContext } from '../EquipWarning.tsx';
 import { bundleOf, copyOf } from '../itemCopy.ts';
 import { registry } from '../services.ts';
 
@@ -155,7 +156,7 @@ export function useAddRuns(input: Input) {
         return last.qty;
       }
       const qty = Math.min(most, last.qty, line.qty);
-      const left = await runCommand(registry, db, user, removeItem, { line: { id: line.id, carrier, version: line.version }, qty, of: line.qty });
+      const left = await runCommand(registry, db, user, takeBackItem, { line: { id: line.id, carrier, version: line.version }, qty, of: line.qty });
       if (!left.ok) {
         setProblem(left.message);
         return null;

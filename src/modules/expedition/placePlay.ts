@@ -22,6 +22,7 @@ import { taggedDb } from '../../core/eventTags.ts';
 import { fileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readArea } from './areas.ts';
+import { readHexGrid } from './hexGrid.ts';
 import { closeWaitingAsks } from './moveOnAsks.ts';
 import { addPlacePicture, setPlacePicture } from './placePicture.ts';
 import { makePlaceInRequest, readablePlaceEntry, type PackPlaceEntry, type WholePlaceEntry } from './placeFromPack.ts';
@@ -73,9 +74,13 @@ export interface Place {
   terrainId?: string;
   /** The pack marks it a settlement (07 G-157; M8b slice 0, pull request 2): the town screen shows here. Null: not one. */
   settlement?: Settlement | null;
+  /** The key of the town's map is shown to players (#2243). Left out: it is not. */
+  keyShown?: true;
+  /** A town from before the eyes: a common shop or service that nobody touched is shut (#2243). Left out: it is open. */
+  commonShut?: true;
 }
 
-/** A settlement as the pack marks it: its size (one of the rules set's sizes) and, for the GM's card, its population. */
+/** A settlement as the pack marks it: its size (one of the rules set's sizes; '' when nobody said) and, for the GM's card, its population. */
 export interface Settlement {
   size: string;
   population: number | null;
@@ -91,12 +96,13 @@ export interface PackLink {
 }
 
 /** The columns of a place the GM's screens read. */
-export const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town, pack_id, pack_entry_id, pack_type, pack_parent_id, pack_key, players_name, region_id, terrain_id, settlement';
+export const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town, pack_id, pack_entry_id, pack_type, pack_parent_id, pack_key, players_name, region_id, terrain_id, settlement, key_shown, common_shut';
 
+/** A settlement with no size (a name typed at End expedition, #2251) reads as one too, as `private.town_of_group` has it. */
 const asSettlement = (value: unknown): Settlement | null => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const v = value as Record<string, unknown>;
-  return typeof v.size === 'string' && v.size ? { size: v.size, population: typeof v.population === 'number' ? v.population : null } : null;
+  return { size: typeof v.size === 'string' ? v.size : '', population: typeof v.population === 'number' ? v.population : null };
 };
 
 /** The place is a settlement: marked so by its pack, or (older places, M5b 6b) marked Safe or Hostile by the GM. */
@@ -195,6 +201,8 @@ export function toPlace(row: Record<string, unknown>, notes: Record<string, unkn
     regionId: text(row.region_id),
     terrainId: text(row.terrain_id),
     settlement: asSettlement(row.settlement),
+    ...(row.key_shown === true ? { keyShown: true as const } : {}),
+    ...(row.common_shut === true ? { commonShut: true as const } : {}),
   };
 }
 
@@ -236,7 +244,7 @@ async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] |
   const [versions, gate, read] = await Promise.all([
     loadFormatVersions(db, packIds),
     loadPlayGate(db, campaignId, packIds),
-    readEntries(db, { packIds, kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId', 'exploration', ...IN_PLAY_FIELDS], order: 'id', hidden: true }),
+    readEntries(db, { packIds, kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId', 'exploration', 'hexGrid', ...IN_PLAY_FIELDS], order: 'id', hidden: true }),
   ]);
   const rows = rowsOf(read);
   if (!versions || !gate || !rows) return null;
@@ -246,6 +254,8 @@ async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] |
     if (!pack) continue;
     // An Area's own fields (lb-19; EB2: Arrive and the method from the Area), read by the pack's format version.
     const area = readArea({ type: rawType(r.type), mode: r.mode, arrivalId: r.arrivalId }, versions.get(pack.id) ?? 1);
+    const size = asSettlement(r.settlement)?.size.trim();
+    const grid = readHexGrid(r.hexGrid);
     out.push({
       packId: pack.id,
       packName: pack.name,
@@ -257,6 +267,8 @@ async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] |
       key: text(r.key) || null,
       hex: text(r.hex) || null,
       settlement: !!r.settlement && typeof r.settlement === 'object',
+      ...(size ? { size } : {}),
+      ...(grid ? { grid } : {}),
       terrain: text(r.terrain) || null,
       ...(Array.isArray(r.replaces) && r.replaces.length > 0 ? { replaces: r.replaces.filter((id): id is string => typeof id === 'string') } : {}),
       ...(area ? { areaMode: area.mode, arrivalId: area.arrivalId } : {}),
@@ -578,7 +590,7 @@ export function readScenePlaces(pieces: readonly Record<string, unknown>[], pict
   return out;
 }
 
-/** A place the GM has shown the reader's group on this expedition (What we know, S4-4): its name and the pieces shown. */
+/** A place the GM has shown the reader's group on this expedition (S4-4): its name and the pieces shown. */
 export interface ShownPlace {
   placeId: string;
   name: string;
@@ -596,7 +608,8 @@ export interface ShownPlaces {
 /**
  * The places shown to the reader's groups across the campaign (public.known_places_campaign): each place once per
  * list, with the pieces shown on any visit (each once, in the order shown). Only what the GM showed, and only while
- * it stays shown. Null if it couldn't be loaded. M8b's location browser takes this over.
+ * it stays shown. Null if it couldn't be loaded. No page draws it since What we know went (#2452): the database's tests
+ * read what a player may know with it.
  */
 export async function loadShownPlaces(db: Db, campaignId: string, asPlayer?: string): Promise<ShownPlaces | null> {
   const { data, error } = await db.rpc('known_places_campaign', readsAs(campaignId, asPlayer));
@@ -605,8 +618,8 @@ export async function loadShownPlaces(db: Db, campaignId: string, asPlayer?: str
 }
 
 /**
- * The rows of public.known_places_campaign (its own read, or the part of the players' Scene read, perf P3c) as What we
- * know lists them: this expedition's places and the earlier ones, each with its pieces in the order shown. Pure.
+ * The rows of public.known_places_campaign (its own read, or the part of the players' Scene read, perf P3c) as two
+ * lists: this expedition's places and the earlier ones, each with its pieces in the order shown. Pure.
  */
 export function readShownPlaces(rows: readonly Record<string, unknown>[]): ShownPlaces {
   const lists = { current: new Map<string, ShownPlace>(), earlier: new Map<string, ShownPlace>() };
@@ -625,7 +638,7 @@ export function readShownPlaces(rows: readonly Record<string, unknown>[]): Shown
 /**
  * The players' top (plan dec-9-the-whole-scene S15; st-7, sf-1, mc-50; page 16, T9a and T9c): for each of the reader's
  * groups, the name of the last place shown to it on the expedition under way (its newest visit with a piece shown), as
- * players know it. The same read as What we know (public.known_places_campaign): nothing the GM hasn't shown. Null if
+ * players know it. Its read is public.known_places_campaign: nothing the GM hasn't shown. Null if
  * it couldn't be loaded.
  */
 export async function loadLastShownPlaces(db: Db, campaignId: string, asPlayer?: string): Promise<Map<number, string> | null> {
@@ -650,7 +663,7 @@ export function readLastShownPlaces(rows: readonly { current?: unknown; group_nu
   return new Map([...newest].map(([group, { name }]) => [group, name]));
 }
 
-/** A map or handout revealed to the reader (What we know, S4-4; public.shown_images decides who sees one). */
+/** A map or handout revealed to the reader (S4-4; public.shown_images decides who sees one). */
 export interface RevealedImage {
   id: string;
   name: string;
@@ -660,7 +673,8 @@ export interface RevealedImage {
 
 /**
  * The maps and handouts this reader may see (public.shown_images), each under its title as they may read it (#2037), with
- * a link to its picture. `asPlayer`: as that player sees them, in the GM's view as the player.
+ * a link to its picture. `asPlayer`: as that player sees them, in the GM's view as the player. No page draws them since
+ * What we know went (#2452): the shared scenarios read what a player may see with it.
  */
 export async function loadRevealedImages(db: Db, campaignId: string, asPlayer?: string): Promise<RevealedImage[]> {
   const { data, error } = await db.rpc('shown_images', readsAs(campaignId, asPlayer));

@@ -1,20 +1,20 @@
 // @vitest-environment jsdom
-// The at-times line on the Save tiles and the Armour class tile (pp-24, pp-31; rows 3 and 4 of
-// plans/dec-15-save-bonus.md; frames 42-29, 42-25 and 64-A1 to A4; ticket #632). Seam 2: the tiles rendered over the
-// one counting. Purposes, in plain words:
-//   1. A Save tile shows the counted number, with no caption and no signed number, and under it a line a bonus that
-//      holds at times, the number first and a no-break space before "vs"; it is heard with "against" for "vs".
-//   2. Two conditions on one save are two lines; two sources with one condition are one line, with one number.
+// The Save tiles, which say no bonus that holds at times (#2568; Francis, 2026-12-30), and the at-times line on the
+// Armour class tile (pp-24, pp-31; frames 64-A1 to A4; ticket #632). Seam 2: the tiles rendered over the one counting.
+// Purposes, in plain words:
+//   1. A Save tile shows the counted number, with no caption, no signed number and no line for a bonus that holds at
+//      times, and nothing of it is heard; the save's sheet says the situation, its number and where it comes from.
+//   2. A bonus that reaches every save in one situation is on none of the tiles and on each save's sheet; so is one
+//      that reaches a single save.
 //   3. The save's sheet takes the counted number in its head and its roll line, so tile and sheet agree.
-//   4. With no `rolls.save` the tiles are as built: the class's number, no line.
-//   5. A line's words can differ from what is heard (the short word, pp-15): the eye reads the short word, a screen
-//      reader hears the whole words.
+//   4. With no `rolls.save` the tiles show the class's number.
+//   5. A pack's short word (`short`, pp-15) is on neither: the sheet says the whole words.
 //   6. The Armour class tile shows "16 in the dark" under 15 for a bonus with a `when` the app holds at times, after
 //      the tile's caption, and is heard with it; none for a character without one; none while the armour class is set
 //      by hand or typed; two sources with the same `when` are one line, both counted in; the number moves the
 //      campaign's way.
-//   7. The stops reach the tile as 42-25 draws them: a figure held at 1, "20 vs venom", "21 vs venom" as worked; where
-//      low rolls succeed the number rises and the line stops at the top face.
+//   7. The easy stop reaches the tile: a figure held at 1; where low rolls succeed the number rises. The stops of a
+//      bonus that holds at times are the sheet's (saveSheet.test.tsx).
 // Every name and number is invented (hard rule 2).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -26,7 +26,6 @@ import { acAtTimesLines, saveModifierLines, workOutAc, type AcWorkedOut, type Sa
 import type { AttackFigures } from '../modules/characters/sheetCombat.ts';
 import { saveWorking, type SaveWorkingInput } from '../modules/characters/saveWorking.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
-import { SaveRow } from '../ui/parts.tsx';
 import { characterFigures } from './fromSetting.ts';
 import { SaveTiles } from './FigureSheets.tsx';
 import { PlayerVitals } from './player/PlayerVitals.tsx';
@@ -58,6 +57,7 @@ const input = (race: Record<string, unknown> | null, klass: Record<string, unkno
   raceName: 'Bog folk',
   klass,
   className: 'Lantern Warden',
+  level: 3,
   scores: {},
   label: (k) => k,
 });
@@ -68,26 +68,33 @@ function tiles(race: Record<string, unknown> | null, klass?: Record<string, unkn
   return [...document.querySelectorAll<HTMLElement>('.save-tiles .stat-tile')];
 }
 const lines = (tile: HTMLElement) => [...tile.querySelectorAll('.stat-tile__at-line')].map((l) => l.textContent);
+/** What each tile shows, and what is heard: the name and the number, nothing else. */
+const shown = (all: HTMLElement[]) => all.map((t) => [t.textContent, t.getAttribute('aria-label')]);
 
-describe('a Save tile with its at-times line (pp-24, row 3)', () => {
-  it('shows the counted number with no caption and no signed number, and the line under it, number first, heard with "against"', () => {
-    const [fever, wisps, mire] = tiles({ saveBonus: [{ bonus: 2 }, { bonus: 4, vs: 'venom' }] });
-    // +2 always: 15 → 13; +4 vs venom: 15 − 2 − 4 = 9.
-    expect(fever!.querySelector('.stat-tile__value')!.textContent).toBe('13');
-    expect(lines(fever!)).toEqual([`9${NBSP}vs venom`]);
-    expect(fever!.querySelector('.stat-tile__at-number')!.textContent).toBe('9');
-    expect(fever!.querySelector('.stat-tile__caption')).toBeNull();
-    expect(fever!.getAttribute('aria-label')).toBe('Fever 13, 9 against venom: where it comes from');
-    expect(wisps!.querySelector('.stat-tile__value')!.textContent).toBe('12');
-    expect(mire!.querySelector('.stat-tile__value')!.textContent).toBe('10');
-    for (const tile of [fever!, wisps!, mire!]) expect(tile.textContent).not.toMatch(/[+−-]\d/);
+describe('a Save tile says no bonus that holds at times (#2568)', () => {
+  it('a bonus on every save in one situation is on no tile, shown or heard, and on each sheet with its number and source', async () => {
+    // +2 always, counted: 15 → 13, 14 → 12, 12 → 10. +4 vs venom: 9, 8 and 6, on the sheets alone.
+    const all = tiles({ saveBonus: [{ bonus: 2 }, { bonus: 4, vs: 'venom' }] });
+    expect(shown(all)).toEqual([
+      ['Fever13', 'Fever 13: where it comes from'],
+      ['Wisps12', 'Wisps 12: where it comes from'],
+      ['Mire10', 'Mire 10: where it comes from'],
+    ]);
+    const user = userEvent.setup();
+    for (const [name, then] of [['Fever', 9], ['Wisps', 8], ['Mire', 6]] as const) {
+      await user.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }));
+      const sheet = screen.getByRole('dialog', { name });
+      expect(sheet.querySelector('.at-times__row')!.textContent).toBe(`Vs venom+4 from Bog folk${then} or higher`);
+      await user.click(within(sheet).getByRole('button', { name: 'Close' }));
+    }
   });
 
-  it('two conditions on one save are two lines; two sources with one condition are one line with one number', () => {
-    const [fever] = tiles({ saveBonus: [{ bonus: 2, vs: 'venom' }, { bonus: 4, vs: 'marsh-rot' }] }, { name: 'Lantern Warden', saveBonus: { bonus: 1, vs: 'venom' } });
-    expect(lines(fever!)).toEqual([`12${NBSP}vs venom`, `11${NBSP}vs marsh-rot`]);
-    expect(fever!.querySelector('.stat-tile__value')!.textContent).toBe('15');
-    expect(fever!.getAttribute('aria-label')).toBe('Fever 15, 12 against venom, 11 against marsh-rot: where it comes from');
+  it('a bonus on one save in one situation is not on its tile either, so the tiles look the same', () => {
+    expect(shown(tiles({ saveBonus: [{ bonus: 2, vs: 'venom', saves: ['F'] }, { bonus: 4, vs: 'marsh-rot', saves: ['F'] }] }))).toEqual([
+      ['Fever15', 'Fever 15: where it comes from'],
+      ['Wisps14', 'Wisps 14: where it comes from'],
+      ['Mire12', 'Mire 12: where it comes from'],
+    ]);
   });
 
   it("the save's sheet takes the counted number in its head and its roll line", async () => {
@@ -98,51 +105,30 @@ describe('a Save tile with its at-times line (pp-24, row 3)', () => {
     expect(within(sheet).getByText(/13 or higher succeeds/)).toBeTruthy();
   });
 
-  it("shows the stops as 42-25 draws them: a figure held at the die's lowest face, an at-times number past the top as worked", () => {
-    // Purpose: row 2's stops reach the tile: +20 always takes Fever's 15 past 1, so it shows 1; a −6 vs venom on Wisps'
-    // 14 gives "20 vs venom"; the hard end has no stop, so the same −6 on Fever's 15 shows "21 vs venom", as worked.
-    const [fever, wisps] = tiles({ saveBonus: [{ bonus: 20, saves: ['F'] }, { bonus: -6, vs: 'venom', saves: ['W'] }] });
-    expect(fever!.querySelector('.stat-tile__value')!.textContent).toBe('1');
-    expect(lines(wisps!)).toEqual([`20${NBSP}vs venom`]);
-    cleanup();
-    const [past] = tiles({ saveBonus: { bonus: -6, vs: 'venom', saves: ['F'] } });
-    expect(lines(past!)).toEqual([`21${NBSP}vs venom`]);
+  it("shows the easy stop: a figure held at the die's lowest face", () => {
+    // Purpose: +20 always takes Fever's 15 past 1, so it shows 1.
+    expect(shown(tiles({ saveBonus: { bonus: 20, saves: ['F'] } }))[0]).toEqual(['Fever1', 'Fever 1: where it comes from']);
   });
 
-  it('where low rolls succeed, a bonus raises the number, and the easy end is the top face', () => {
-    // Purpose: the direction comes from rolls.save; 15 + 2 = 17 counted, and 17 + 4 vs venom would pass 20, the face
-    // every roll beats there, so the line stops at 20.
+  it('where low rolls succeed, a bonus raises the number', () => {
+    // Purpose: the direction comes from rolls.save; 15 + 2 = 17 counted.
     const low = [{ rolls: { save: { die: 'd20', pass: 'atOrUnder' } } }];
-    const [fever] = tiles({ saveBonus: [{ bonus: 2 }, { bonus: 4, vs: 'venom' }] }, undefined, low);
-    expect(fever!.querySelector('.stat-tile__value')!.textContent).toBe('17');
-    expect(lines(fever!)).toEqual([`20${NBSP}vs venom`]);
+    expect(shown(tiles({ saveBonus: [{ bonus: 2 }, { bonus: 4, vs: 'venom' }] }, undefined, low))[0]).toEqual(['Fever17', 'Fever 17: where it comes from']);
   });
 
-  it('with no rolls.save the tiles are as built: the class number and no line', () => {
-    const [fever] = tiles({ saveBonus: [{ bonus: 2 }, { bonus: 4, vs: 'venom' }] }, undefined, []);
-    expect(fever!.querySelector('.stat-tile__value')!.textContent).toBe('15');
-    expect(fever!.querySelector('.stat-tile__at-times')).toBeNull();
-    expect(fever!.getAttribute('aria-label')).toBe('Fever 15: where it comes from');
+  it('with no rolls.save the tiles show the class number', () => {
+    expect(shown(tiles({ saveBonus: [{ bonus: 2 }, { bonus: 4, vs: 'venom' }] }, undefined, []))[0]).toEqual(['Fever15', 'Fever 15: where it comes from']);
   });
 
-  it('a short word on screen is heard as the whole words', () => {
-    render(<SaveRow saves={[{ ...FEVER, value: '12', atTimes: [{ number: '10', words: 'vs rot', heard: 'against marsh-rot fever' }] }]} onOpen={() => undefined} />);
-    const tile = screen.getByRole('button', { name: 'Fever 12, 10 against marsh-rot fever: where it comes from' });
-    expect(lines(tile)).toEqual([`10${NBSP}vs rot`]);
-  });
-
-  it("the pack's short word is what the tile's line shows; the tile is heard, and its Breakdown says, the whole words (pp-15)", async () => {
-    // Purpose (64-B1): a `saveBonus` with `short` reads "10 vs rot" on the tile, is heard "10 against marsh-rot fever",
-    // and the save's Breakdown names "marsh-rot fever" whole, never the short word; a bonus with none keeps its words.
+  it("the pack's short word is on neither the tile nor the sheet, which says the whole words (pp-15)", async () => {
+    // Purpose: a `saveBonus` with `short` leaves its tile alone, and the save's Breakdown names "marsh-rot fever" whole.
     const race = { saveBonus: [{ bonus: 5, vs: 'marsh-rot fever', short: 'rot', saves: ['F'] }, { bonus: 2, vs: 'venom', saves: ['F'] }] };
     const into = input(race);
     render(<SaveTiles saves={[FEVER]} rules={[]} rulesSets={HIGH} source={null} working={(s) => saveWorking(s.key, into)} modifiers={(s) => saveModifierLines(s.key, into)} />);
-    const tile = screen.getByRole('button', { name: 'Fever 15, 10 against marsh-rot fever, 13 against venom: where it comes from' });
-    expect(lines(tile)).toEqual([`10${NBSP}vs rot`, `13${NBSP}vs venom`]);
-    await userEvent.setup().click(tile);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Fever 15: where it comes from' }));
     const sheet = screen.getByRole('dialog', { name: 'Fever' });
     // The sheet's working row (pp-30, #635) names the condition whole.
-    expect(within(sheet).getByText('Vs marsh-rot fever: +5 from Bog folk')).toBeTruthy();
+    expect(within(sheet).getByText('Vs marsh-rot fever')).toBeTruthy();
     expect(sheet.textContent).not.toContain('vs rot');
     expect(sheet.textContent).not.toMatch(/Vs rot\b/);
   });
@@ -179,7 +165,7 @@ describe('the Armour class tile with its at-times line (pp-24, pp-31; 64-A1 to A
 
   const user: CurrentUser = { id: 'person-1', roles: {} };
   const acField: FieldDefinition = { id: 'field-ac', campaignId: 'campaign-a', key: 'ac', label: 'Armour class', type: 'number', choices: [], group: 'Combat', order: 0, showOnCard: false, hidden: false, fill: 'ac', required: false, from: null };
-  const attack: AttackFigures = { direction: 'ascending', label: 'Attack', value: '+1', caption: '', rows: [], toHit: null, ending: '' };
+  const attack: AttackFigures = { direction: 'ascending', label: 'Attack', value: '+1', caption: '', working: [], atTimes: [], toHit: null, ending: '' };
   const bram = {
     id: 'actor-bram', campaignId: 'campaign-a', ownerType: 'user', ownerUserId: user.id, approval: 'approved', name: 'Bram', level: 5, hpCurrent: 22, hpMax: 27,
     backstory: '', reviewNote: '', reviewSections: [], active: true, archived: false, fields: {}, portraitAssetId: null, companyId: null,

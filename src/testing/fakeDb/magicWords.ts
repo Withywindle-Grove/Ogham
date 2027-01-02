@@ -52,9 +52,20 @@ export const patternOf = (name: string): RegExp =>
 /** Whether these words say a name. */
 export const says = (said: unknown, name: string): boolean => JSON.stringify(masked(said, patternOf(name), '')) !== JSON.stringify(said);
 
-/** private.words_masked: every string of `value` with the name's finds replaced. */
+/**
+ * private.words_masked: every string of `value` with the name's finds replaced. One that holds a mark (#2367) is searched
+ * with each mark's two ends as a word's end, then as plain words; with a find it goes out as plain words.
+ */
+// mirrors: private.words_masked from 20270102000320_text_2367_marks_for_players.sql
 export function masked(value: unknown, pattern: RegExp, face: string): unknown {
-  if (typeof value === 'string') return value.replace(pattern, () => face);
+  if (typeof value === 'string') {
+    if (!value.includes('[[mark:')) return value.replace(pattern, () => face);
+    const ends = value.replace(/\[\[mark:[biu]+\|([^\][|]*)\]\]/g, '\u0003$1\u0003');
+    const once = ends.replace(pattern, () => face);
+    const plain = once.replaceAll('\u0003', '');
+    const twice = plain.replace(pattern, () => face);
+    return once === ends && twice === plain ? value : twice;
+  }
   if (Array.isArray(value)) return value.map((v) => masked(v, pattern, face));
   return isObject(value) ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, masked(v, pattern, face)])) : value;
 }
@@ -62,3 +73,39 @@ export function masked(value: unknown, pattern: RegExp, face: string): unknown {
 /** private.names_covered: each name by its plain name, the longest first: one may hold another. */
 export const covered = (said: Row, hidden: readonly Named[]): Row =>
   [...hidden].sort((a, b) => b.name.length - a.name.length || a.name.localeCompare(b.name)).reduce((now, one) => masked(now, patternOf(one.name), one.face) as Row, said);
+
+/** One of an item that isn't on record for the row: found by its name when players read. */
+export interface Other extends Named {
+  pack: unknown;
+  campaign: unknown;
+}
+
+/**
+ * private.magic_names_in: the magic items of this pack and of the campaign's others whose real name these words say, each
+ * name once: this pack's own first, then the pack with the highest priority.
+ */
+// mirrors: private.magic_names_in from 20270102001520_names_from_every_pack.sql
+export function otherNamesIn(tables: MagicTables, pack: unknown, campaign: unknown, said: Row): Other[] {
+  const found = new Map<string, Other>();
+  const priority = new Map(tables.campaign_packs.filter((c) => c.campaign_id === campaign).map((c) => [c.pack_id, Number(c.priority ?? 0)]));
+  const entries = tables.library_entries
+    .filter((e) => (e.pack_id === pack || priority.has(e.pack_id)) && isObject(e.data))
+    .sort(
+      (a, b) =>
+        Number(b.pack_id === pack) - Number(a.pack_id === pack) ||
+        (priority.get(b.pack_id) ?? 0) - (priority.get(a.pack_id) ?? 0) ||
+        String(a.pack_id).localeCompare(String(b.pack_id)) ||
+        String(a.kind).localeCompare(String(b.kind)) ||
+        String(a.pack_entry_id).localeCompare(String(b.pack_entry_id)),
+    );
+  for (const { pack_id: home, kind, data } of entries as { pack_id: unknown; kind: unknown; data: Row }[]) {
+    const lines = kind === 'location' ? list(data.treasure) : kind === 'npc' ? list(data.holds) : kind === 'table' ? list(data.rows).flatMap((r) => (isObject(r) ? list(r.treasure) : [])) : [];
+    for (const line of lines) {
+      const name = nameOf(line);
+      if (!name || found.has(name.toLowerCase()) || !says(said, name)) continue;
+      const face = faceOf(tables, line, home);
+      if (!patternOf(name).test(face)) found.set(name.toLowerCase(), { name, face, pack: home, campaign });
+    }
+  }
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
+}

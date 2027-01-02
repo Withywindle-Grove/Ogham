@@ -31,13 +31,13 @@ describe('reading a pack’s maps', () => {
     expect(read.notes).toEqual([`images: "bh-map-harbour" has no alt (words for someone who can't see the picture); alt is required, so it was skipped.`]);
   });
 
-  // Purpose: a type the format doesn't know, or none, is skipped and said, naming the four it knows.
+  // Purpose: a type the format doesn't know, or none, is skipped and said, naming the five it knows.
   it('skips an unknown or missing type, naming the types it knows', () => {
     const read = readPackMaps(pack([{ ...MAP, type: 'chart' }, { ...MAP, id: 'bh-map-two', type: undefined }]));
     expect(read.maps).toEqual([]);
     expect(read.notes).toEqual([
-      `images: "bh-map-harbour": type "chart" isn't one the app knows (map, handout, art or crop); skipped.`,
-      `images: "bh-map-two" has no type (map, handout, art or crop); skipped.`,
+      `images: "bh-map-harbour": type "chart" isn't one the app knows (map, handout, art, crop or sheet); skipped.`,
+      `images: "bh-map-two" has no type (map, handout, art, crop or sheet); skipped.`,
     ]);
   });
 
@@ -98,6 +98,50 @@ describe('reading a pack’s maps', () => {
     const { maps } = readPackMaps(pack([MAP, { ...MAP, id: 'bh-map-quay', locationIds: ['bh-quay'] }]));
     expect(mapsForPlace(maps, 'bh-quay').map((m) => m.id)).toEqual(['bh-map-harbour', 'bh-map-quay']);
     expect(mapsForPlace(maps, 'bh-harbour').map((m) => m.id)).toEqual(['bh-map-harbour']);
+  });
+});
+
+// Where a place's number stands on the picture (#2389; mbm-1; 07 §9 `pins`).
+describe('a map’s pins', () => {
+  const PINS = [
+    { locationId: 'bh-harbour', x: 0, y: 100 },
+    { locationId: 'bh-quay', x: 26.25, y: 37.5 },
+  ];
+  const pinned = (pins: unknown, extra: Record<string, unknown> = {}) => pack([{ ...MAP, ...extra, pins }]);
+
+  // Purpose: pins are read whole with the map, and again from the stored entry on the GM's device.
+  it('reads each place’s point, at import and from the stored map', () => {
+    expect(readPackMaps(pinned(PINS))).toMatchObject({ maps: [{ pins: PINS }], notes: [] });
+    expect(readStoredMap(mapEntries(pinned(PINS)).entries[0]!).pins).toEqual(PINS);
+    expect(readStoredMap(mapEntries(pack([MAP])).entries[0]!)).not.toHaveProperty('pins');
+  });
+
+  // Purpose (hard rule 5): a pin names a place, so the importer always files `pins` with the map's hidden fields, whatever
+  // the pack says and also when it can't read them; the pack's own list and the keys' keep their places.
+  it.each([
+    ['nothing hidden', PINS, {}, ['pins']],
+    ['a hidden key too', PINS, { keys: [{ n: 1, x: 1, y: 1, label: 'A cellar', players: false }] }, ['keys', 'pins']],
+    ['a list of the pack’s own', PINS, { gmOnly: ['source', 'pins'] }, ['source', 'pins']],
+    ['pins that are no list', 'bh-quay at 3, 4', {}, ['pins']],
+  ])('files the pins as hidden: %s', (_, pins, extra, hidden) => {
+    expect(mapEntries(pinned(pins, extra)).entries[0]!.data.gmOnly).toEqual(hidden);
+  });
+
+  // Purpose: each fault is named and its pin left out; of two pins of one place the first is kept.
+  it('names each pin it leaves out', () => {
+    const read = readPackMaps(
+      pinned([PINS[1], 7, { x: 1, y: 2 }, { locationId: 'bh-quay', x: '1', y: 2 }, { locationId: 'bh-lighthouse', x: 1, y: 2 }, { locationId: 'bh-harbour', x: 101, y: 2 }, { locationId: 'bh-quay', x: 1, y: 2 }]),
+    );
+    expect(read.maps[0]!.pins).toEqual([PINS[1]]);
+    expect(read.notes).toEqual([
+      `images: "bh-map-harbour", pin 2 isn't a pin { locationId, x, y }; skipped.`,
+      `images: "bh-map-harbour", pin 3 isn't a pin { locationId, x, y }; skipped.`,
+      `images: "bh-map-harbour", pin 4 ("bh-quay") has an x or y that isn't a number; skipped.`,
+      `images: "bh-map-harbour", pin 5 names place "bh-lighthouse", which isn't one of this pack's places; skipped.`,
+      `images: "bh-map-harbour", pin 6 ("bh-harbour") has x 101 and y 2; each is a percentage of the picture, 0 to 100, so it sits off the picture; skipped.`,
+      `images: "bh-map-harbour", pin 7 names place "bh-quay" again; skipped (the first is kept).`,
+    ]);
+    expect(readPackMaps(pinned({ 'bh-quay': [1, 2] })).notes).toEqual([`images: "bh-map-harbour": pins should be a list, each { locationId, x, y }; none was read.`]);
   });
 });
 

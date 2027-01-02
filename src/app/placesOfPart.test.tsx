@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The places of a part the campaign has switched off (#2078; 07 "Supplements: parts, groups and pick lists"). The place
 // lists follow the rule every other entry follows: what is off is not there. What it checks, in plain words:
-//   * "Where are we?", the Depart list, their search and a town's own places leave out a place whose part or option is off;
+//   * "Where are we?", Start expedition's list and a town's own places leave out a place whose part or option is off;
 //   * the GM changes the rules, and the next opening of the list shows it, with no reload;
 //   * a place the campaign has already stays in the lists, in its Area, when its part is switched off later;
 //   * a party that stands in a dungeon switched off meanwhile still has the rooms round it;
@@ -17,7 +17,6 @@ import { childrenOf, countUnder, placesInTown } from '../modules/expedition/plac
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { PlacePicker } from './PlacePicker.tsx';
-import { TownPlaceSheet } from './TownPlaceSheet.tsx';
 
 let world: FakeWorld;
 let campaign: string;
@@ -64,70 +63,98 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-/** Opens "Where are we?", or Depart's "Where?" (`locations`), and waits for the packs' places. */
-async function openList({ locations = false, recent = [], current = null }: { locations?: boolean; recent?: Place[]; current?: Place | null } = {}) {
+/** Opens "Where are we?", or Start expedition's Where (`start`), and waits for the packs' places. */
+async function openList({ start = false, recent = [], current = null }: { start?: boolean; recent?: Place[]; current?: Place | null } = {}) {
   cleanup();
-  render(<PlacePicker db={db()} campaignId={campaign} recent={recent} current={current} locations={locations} onPick={() => {}} onClose={() => {}} />);
+  render(<PlacePicker db={db()} campaignId={campaign} title="Where are we?" recent={recent} current={current} start={start} onPick={() => {}} onClose={() => {}} />);
   const sheet = within(await screen.findByRole('dialog'));
-  await sheet.findByText('Fen Marches');
+  await waitFor(() => expect(sheet.queryByRole('region', { name: 'World' }) ?? sheet.queryByRole('navigation')).toBeTruthy());
   return sheet;
 }
-const search = async (sheet: Awaited<ReturnType<typeof openList>>, words: string) => {
-  const field = sheet.getByRole('textbox', { name: 'Search places by name or map number' });
-  await userEvent.clear(field);
-  await userEvent.type(field, words);
+/** Goes through the whole tree, level by level, and stops at the first level with a place whose name has these words. */
+const lookFor = async (sheet: Awaited<ReturnType<typeof openList>>, words: string) => {
+  const walk = async (level: string): Promise<boolean> => {
+    const rows = () => within(sheet.getByRole('region', { name: level })).getAllByRole('button');
+    const names = rows().map((one) => one.querySelector('.place-row__name')!.textContent!);
+    if (names.some((name) => name.toLowerCase().includes(words))) return true;
+    for (const [n, name] of names.entries()) {
+      if (name === level) continue;
+      await userEvent.click(rows()[n]!);
+      // A row that holds no place is picked, and the level stays.
+      if (sheet.queryByRole('region', { name: level })) continue;
+      if (await walk(name)) return true;
+      await userEvent.click(sheet.getByRole('button', { name: level }));
+    }
+    return false;
+  };
+  if (!sheet.queryByRole('region', { name: 'World' })) await userEvent.click(sheet.getByRole('button', { name: 'World' }));
+  await walk('World');
 };
 
 describe('the places of a switched-off part', () => {
   // Purpose: the fault itself. An adventure part starts off, so "Where are we?" neither lists its places nor finds them.
-  it('are not in "Where are we?", nor in its search', async () => {
+  it('are not in "Where are we?"', async () => {
     const sheet = await openList();
-    await userEvent.click(sheet.getByRole('button', { name: 'Show Fen Marches' }));
-    await userEvent.click(sheet.getByRole('button', { name: /^Show the places? in The Long Fen/ }));
+    await userEvent.click(sheet.getByRole('button', { name: /^The Long Fen/ }));
     expect(sheet.getByRole('button', { name: /^The Fen Road/ })).toBeTruthy();
     expect(sheet.queryByRole('button', { name: /^The Sunken Chapel/ })).toBeNull();
-    await search(sheet, 'nave');
+    await lookFor(sheet, 'nave');
     expect(sheet.queryByRole('button', { name: /Drowned Nave/ })).toBeNull();
-    await search(sheet, 'heron');
+    await lookFor(sheet, 'heron');
     expect(sheet.getByRole('button', { name: /Heron Isle/ })).toBeTruthy();
   });
 
-  // Purpose: the Depart sheet's Where? has no group for the Area that is off, and does not find its Locations.
-  it('are not in the Depart list, nor in its search', async () => {
-    cleanup();
-    render(<PlacePicker db={db()} campaignId={campaign} recent={[]} current={null} locations onPick={() => {}} onClose={() => {}} />);
-    expect(await screen.findByRole('region', { name: 'The Fen Road' })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'The Sunken Chapel' })).toBeNull();
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search places by name or map number' }), 'nave');
-    expect(screen.getByText('No place matches “nave”.')).toBeTruthy();
+  // Purpose: Start expedition's Where has no row for the Area that is off, nor for its Locations.
+  it('are not in Start expedition’s list', async () => {
+    const sheet = await openList({ start: true });
+    await userEvent.click(sheet.getByRole('button', { name: /^The Long Fen/ }));
+    expect(sheet.queryByRole('button', { name: /^The Sunken Chapel/ })).toBeNull();
+    await lookFor(sheet, 'nave');
+    expect(sheet.queryByRole('button', { name: /Drowned Nave/ })).toBeNull();
   });
 
   // Purpose: the same gate reads an entry's option, so a place under a choice that is not made is off too.
   it('and those under an option that is not chosen are left out the same way', async () => {
     const sheet = await openList();
-    await search(sheet, 'mill');
+    await lookFor(sheet, 'mill');
     expect(sheet.queryByRole('button', { name: /Flooded Mill/ })).toBeNull();
+  });
+
+  // Purpose (the review of #2503): Arrive never leads to a place that is off; with its choice made, the Area has Arrive again.
+  it('and an Area whose arrival place is off has no Arrive', async () => {
+    const road = world.tables.library_entries.find((row) => row.pack_entry_id === 'fen-road')!;
+    road.data = { ...(road.data as object), arrivalId: 'flooded-mill' };
+    const sheet = await openList();
+    await userEvent.click(sheet.getByRole('button', { name: /^The Long Fen/ }));
+    expect(sheet.getByRole('button', { name: 'The Fen Road Area' })).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: /arrive at/ })).toBeNull();
+    choose({ floods: 'on' });
+    forgetCampaignSetting();
+    forgetPackPlaces();
+    const again = await openList();
+    await userEvent.click(again.getByRole('button', { name: /^The Long Fen/ }));
+    expect(again.getByRole('button', { name: 'The Fen Road: arrive at 2. Flooded Mill' })).toBeTruthy();
   });
 
   // Purpose: a place the pack's newest version left out (#316) is kept for who has it, and is in no list to pick from.
   it('and one the newest version of the pack left out is not offered', async () => {
     world.tables.library_entries.find((row) => row.pack_entry_id === 'heron-isle')!.removed = true;
     const sheet = await openList();
-    await search(sheet, 'heron');
+    await lookFor(sheet, 'heron');
     expect(sheet.queryByRole('button', { name: /Heron Isle/ })).toBeNull();
   });
 
   // Purpose: the kept list is forgotten with the kept rules: a part switched on, then off, shows at the next opening.
   it('come and go with the rules, with no reload', async () => {
-    await search(await openList(), 'nave');
+    await lookFor(await openList(), 'nave');
     expect(screen.queryByRole('button', { name: /Drowned Nave/ })).toBeNull();
     choose(CHAPEL_ON);
     forgetCampaignSetting(campaign);
-    await search(await openList(), 'nave');
+    await lookFor(await openList(), 'nave');
     expect(screen.getByRole('button', { name: /Drowned Nave/ })).toBeTruthy();
     choose({ '$part:chapel': 'off' });
     forgetCampaignSetting(campaign);
-    await search(await openList(), 'nave');
+    await lookFor(await openList(), 'nave');
     expect(screen.queryByRole('button', { name: /Drowned Nave/ })).toBeNull();
   });
 
@@ -140,7 +167,7 @@ describe('the places of a switched-off part', () => {
       world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind: 'location', pack_entry_id: id, name, data: { id, name, type: 'location', parentId: 'fen-road', option }, removed: false });
     }
     const sheet = await openList();
-    await search(sheet, 'ferry');
+    await lookFor(sheet, 'ferry');
     expect(sheet.getByRole('button', { name: /East Ferry/ })).toBeTruthy();
     expect(sheet.getByRole('button', { name: /West Ferry/ })).toBeTruthy();
     expect(sheet.queryByRole('button', { name: /Ferry Ruin/ })).toBeNull();
@@ -151,7 +178,7 @@ describe('the places of a switched-off part', () => {
     world.tables.library_entries.find((row) => row.pack_entry_id === 'heron-isle')!.data = { ...PLACES[2], category: 'wet' };
     world.tables.library_entries.push({ id: 'entry-dry', pack_id: 'pack-fen', kind: 'patch', pack_entry_id: 'dry', name: 'Dry land', data: { id: 'dry', byOption: 'floods=off', match: { kind: 'location', category: 'wet' }, option: null }, removed: false });
     const sheet = await openList();
-    await search(sheet, 'heron');
+    await lookFor(sheet, 'heron');
     expect(sheet.queryByRole('button', { name: /Heron Isle/ })).toBeNull();
   });
 
@@ -163,7 +190,7 @@ describe('the places of a switched-off part', () => {
     forgetCampaignSetting(campaign);
     await reading;
     const sheet = await openList();
-    await search(sheet, 'nave');
+    await lookFor(sheet, 'nave');
     expect(sheet.queryByRole('button', { name: /Drowned Nave/ })).toBeNull();
   });
 
@@ -173,7 +200,7 @@ describe('the places of a switched-off part', () => {
     forgetCampaignSetting(campaign);
     world.failTable('campaign_packs', 'Failed to fetch');
     const sheet = await openList();
-    await search(sheet, 'heron');
+    await lookFor(sheet, 'heron');
     expect(sheet.getByRole('button', { name: /Heron Isle/ })).toBeTruthy();
   });
 
@@ -185,7 +212,7 @@ describe('the places of a switched-off part', () => {
     world.tables.library_entries.push({ id: 'entry-cairn', pack_id: 'pack-hill', kind: 'location', pack_entry_id: 'cairn', name: 'Low Cairn', data: { id: 'cairn', name: 'Low Cairn', type: 'location' }, removed: false });
     forgetCampaignSetting(campaign);
     const sheet = await openList();
-    expect(sheet.getByText('Hill Holds')).toBeTruthy();
+    expect(sheet.getByRole('button', { name: /^Low Cairn/ })).toBeTruthy();
   });
 });
 
@@ -194,16 +221,16 @@ describe('a place the campaign has already, its part switched off later', () => 
   it('is listed when the party enters it after the switch', async () => {
     made('crypt', 'Eel Crypt');
     const first = await openList();
-    await search(first, 'nave');
+    await lookFor(first, 'nave');
     expect(first.queryByRole('button', { name: /Drowned Nave/ })).toBeNull();
     made('nave', 'Drowned Nave');
     const next = await openList();
-    await search(next, 'nave');
+    await lookFor(next, 'nave');
     expect(next.getByRole('button', { name: /Drowned Nave/ })).toBeTruthy();
     // Its move undone, it goes again.
     world.tables.places[1]!.undone = true;
     const last = await openList();
-    await search(last, 'nave');
+    await lookFor(last, 'nave');
     expect(last.queryByRole('button', { name: /Drowned Nave/ })).toBeNull();
   });
 
@@ -212,33 +239,28 @@ describe('a place the campaign has already, its part switched off later', () => 
     const crypt = made('crypt', 'Eel Crypt');
     const sheet = await openList({ recent: [crypt] });
     expect(within(sheet.getByRole('region', { name: 'Recently visited' })).getByRole('button', { name: /Eel Crypt/ })).toBeTruthy();
-    await userEvent.click(sheet.getByRole('button', { name: 'Show Fen Marches' }));
-    await userEvent.click(sheet.getByRole('button', { name: 'Show the places in The Long Fen (Region)' }));
-    await userEvent.click(sheet.getByRole('button', { name: 'Show the place in The Sunken Chapel (Area)' }));
-    const packs = within(sheet.getByRole('region', { name: 'From your packs' }));
-    expect(packs.getByRole('button', { name: /^Eel Crypt/ })).toBeTruthy();
-    expect(packs.queryByRole('button', { name: /^Drowned Nave/ })).toBeNull();
-    await search(sheet, 'crypt');
-    expect(sheet.getByRole('button', { name: /Eel Crypt/ })).toBeTruthy();
+    await lookFor(sheet, 'crypt');
+    const chapel = within(sheet.getByRole('region', { name: 'The Sunken Chapel' }));
+    expect(chapel.getByRole('button', { name: /Eel Crypt/ })).toBeTruthy();
+    expect(chapel.queryByRole('button', { name: /Drowned Nave/ })).toBeNull();
   });
 
-  // Purpose: the Depart list keeps its Area's group with it alone, also when the campaign holds it under the id an older version gave.
-  it('stays in the Depart list, also under an older id', async () => {
+  // Purpose: Start expedition's list keeps it, alone in its Area, also when the campaign holds it under the id an older version gave.
+  it('stays in Start expedition’s list, also under an older id', async () => {
     const crypt = made('old-crypt', 'Eel Crypt');
-    render(<PlacePicker db={db()} campaignId={campaign} recent={[crypt]} current={null} locations onPick={() => {}} onClose={() => {}} />);
-    const group = within(await screen.findByRole('region', { name: 'The Sunken Chapel' }));
-    // Its Area is the one last played, so the group is open.
-    expect(group.getByText('1 place')).toBeTruthy();
-    expect(group.getByRole('button', { name: /Eel Crypt/ })).toBeTruthy();
+    const sheet = await openList({ start: true, recent: [crypt] });
+    // Its Area is the one last visited, so its level is open.
+    const rows = within(sheet.getByRole('region', { name: 'The Sunken Chapel' })).getAllByRole('button');
+    expect(rows.map((one) => one.textContent?.trim())).toEqual(['2 Eel Crypt Location']);
   });
 
-  // Purpose: a party that stands in the dungeon goes on: the rooms round it are under Near here, though the search has only what is listed.
+  // Purpose: a party that stands in the dungeon goes on: the rooms round it are under Near here, though the tree has only what is listed.
   it('still has the rooms round the party that stands in it', async () => {
     const crypt = made('crypt', 'Eel Crypt');
     const sheet = await openList({ recent: [crypt], current: crypt });
     expect(within(sheet.getByRole('region', { name: 'Near here' })).getByRole('button', { name: /Drowned Nave/ })).toBeTruthy();
-    await search(sheet, 'nave');
-    expect(sheet.queryByRole('button', { name: /Drowned Nave/ })).toBeNull();
+    await lookFor(sheet, 'crypt');
+    expect(within(sheet.getByRole('region', { name: 'The Sunken Chapel' })).queryByRole('button', { name: /Drowned Nave/ })).toBeNull();
   });
 
   // Purpose: a place that was made and then undone is not one the campaign has: it goes with its part.
@@ -246,7 +268,7 @@ describe('a place the campaign has already, its part switched off later', () => 
     made('crypt', 'Eel Crypt');
     world.tables.places[0]!.undone = true;
     const sheet = await openList();
-    await search(sheet, 'crypt');
+    await lookFor(sheet, 'crypt');
     expect(sheet.queryByRole('button', { name: /Eel Crypt/ })).toBeNull();
   });
 
@@ -255,7 +277,7 @@ describe('a place the campaign has already, its part switched off later', () => 
     for (let n = 0; n < 1000; n += 1) world.tables.places.push({ id: `place-${String(n).padStart(4, '0')}`, campaign_id: campaign, name: 'Heron Isle', description: '', version: 1, undone: false, pack_id: 'pack-fen', pack_entry_id: 'heron-isle', pack_type: 'location', pack_parent_id: 'fen-road', pack_key: '1' });
     made('crypt', 'Eel Crypt');
     const sheet = await openList();
-    await search(sheet, 'crypt');
+    await lookFor(sheet, 'crypt');
     expect(sheet.getByRole('button', { name: /Eel Crypt/ })).toBeTruthy();
   });
 });
@@ -274,24 +296,13 @@ describe('a place’s own places', () => {
     expect(mapKeyOf(places, 'pack-fen', 'reedmouth').map((row) => row.name)).toEqual(['Eel Shop']);
     expect(mapKeyOf(places, 'pack-fen', 'chapel').map((row) => row.name)).toEqual(['Drowned Nave', 'Eel Crypt']);
   });
-
-  // Purpose: the town place's sheet lists the places inside it by the same rule.
-  it('on the town place’s sheet too', async () => {
-    const places = (await loadPackPlaces(db(), campaign))!;
-    render(
-      <TownPlaceSheet db={db()} campaignId={campaign} townName="The Fen Road" packId="pack-fen" packPlaces={places} path={[{ kind: 'town', place: { key: 'place:reedmouth', name: 'Reedmouth', group: 'other', words: '', note: '', mapNumber: '3' } }]} open onOpenToday={() => {}} inn="" onInside={() => {}} onBack={() => {}} onClose={() => {}} />,
-    );
-    const sheet = within(await screen.findByRole('dialog'));
-    expect(await sheet.findByRole('button', { name: /Eel Shop/ })).toBeTruthy();
-    expect(sheet.queryByRole('button', { name: /Relic Stall/ })).toBeNull();
-  });
 });
 
 describe('a list that cannot tell what is in play', () => {
   // Purpose: when the read of the campaign's own places fails, the list says so; it never drops a visited place in silence, nor keeps the half list.
   it('says that the places could not be read, and reads them again at the next opening', async () => {
     world.failTable('places', 'Failed to fetch');
-    render(<PlacePicker db={db()} campaignId={campaign} recent={[]} current={null} onPick={() => {}} onClose={() => {}} />);
+    render(<PlacePicker db={db()} campaignId={campaign} title="Where are we?" recent={[]} current={null} onPick={() => {}} onClose={() => {}} />);
     await waitFor(() => expect(screen.getByText(/Your packs' places couldn't be read/)).toBeTruthy());
     world.failTable('places', null);
     const sheet = await openList();

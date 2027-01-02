@@ -152,14 +152,9 @@ async function table({ marked = false, shown = true, hides = true } = {}) {
 type Table = Awaited<ReturnType<typeof table>>;
 
 const DUNGEON: DungeonTurnParts = {
-  modeName: 'Dungeon',
-  step: 'turn 14',
   turnAt: 600 * 13,
   perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' },
   members: [{ id: 'wenna', name: 'Wenna', speed: 120 }],
-  actions: [],
-  stepAt: () => 'turn 12',
-  nameOf: () => null,
 };
 
 /** Every file sent since the page opened. */
@@ -295,6 +290,23 @@ describe('a picture held back is made from the place page (#1910)', () => {
     page(t);
     await waitFor(() => expect(copy().visibility).toBe('users'), { timeout: 4000 });
     expect(made).toEqual([{ cleared: [], unfound: [0], rock: false }]);
+  });
+});
+
+describe('the big map’s key, on the page that opens it (#2387; mbm-1)', () => {
+  it('a tap on a room’s row closes the big map and opens the room read ahead', async () => {
+    // Purpose: the whole way, as the GM taps it: the page's tile opens the big map, the row closes it, and the card is the
+    // room's, with nobody moved.
+    const t = await table({ hides: false });
+    const room = { id: 'gt-store', name: 'Store', key: '1', type: 'room', parentId: 'gt-ground' };
+    world.tables.library_entries.push({ id: 'entry-gt-store', pack_id: 'pack-gull', kind: 'location', pack_entry_id: room.id, name: room.name, removed: false, data: room });
+    page(t);
+    await doorsWent();
+    await travelOn();
+    await userEvent.click(await screen.findByRole('button', { name: '1 Store' }));
+    expect(await screen.findByRole('region', { name: 'Reading ahead: 1. Store' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(world.tables.group_places.filter((p) => !p.undone)).toHaveLength(1);
   });
 });
 

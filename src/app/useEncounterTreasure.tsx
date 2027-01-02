@@ -15,7 +15,7 @@ import { destroyTreasure, giveOutside, leftOf, loadDestroyed, taken, type GoneUn
 import { sameRows } from '../modules/expedition/magicOnSheet.ts';
 import { CANNOT_SEND_COIN_WORDS } from '../modules/expedition/personGive.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
-import { canGive, giveTitle, stacksLeft, stackWords, stackWorth, takeOf, theStack, type GivableStack, type ThingStack, type TreasureStack } from '../modules/expedition/treasureHere.ts';
+import { canGive, giveTitle, someWorth, stacksLeft, stackWords, stackWorth, takeOf, theStack, type GivableStack, type ThingStack, type TreasureStack } from '../modules/expedition/treasureHere.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import type { CampaignEntry } from '../modules/library/campaignPacks.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
@@ -25,6 +25,7 @@ import { SheetScope } from '../ui/Dialog.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import type { TreasureToGive } from './EncounterPanel.tsx';
+import { acStyleOf } from './fromSetting.ts';
 import { GiveSheet, treasureTakers } from './GiveSheet.tsx';
 import { useGiveToasts } from './giveToasts.tsx';
 import { hoardSettingOf, printedOf, treasureInfoOf } from './HoardSheet.tsx';
@@ -81,7 +82,7 @@ export function useEncounterTreasure({
   const [busy, setBusy] = useState(false);
   /** The encounter whose last change was a Destroy. */
   const [destroyedIn, setDestroyedIn] = useState<string | null>(null);
-  const [open, setOpen] = useState<{ card: string; item?: string; give?: string } | null>(null);
+  const [open, setOpen] = useState<{ card: string; item?: string; give?: string; qty?: number | undefined } | null>(null);
   const read = useMemo(() => setting && { ...hoardSettingOf(setting.all, [], setting.packs), order: setting.packs.map((p) => p.packId), revs: new Map(setting.packs.flatMap((p) => (p.contentRev === undefined ? [] : [[p.packId, p.contentRev] as const]))) }, [setting]);
   const found = useMemo(() => {
     const out = new Map<string, EncounterTreasure>();
@@ -153,7 +154,7 @@ export function useEncounterTreasure({
     // A coin row that the setting can't hand out goes with nothing; `sendOf` names it by its key alone.
     const rows = what.rows.filter((row) => typeof row !== 'string');
     setBusy(true);
-    const result = await runCommand(registry, db, user, giveFind, { campaignId, to, placeId, things: what.things, coins: what.coins, rows });
+    const result = await runCommand(registry, db, user, giveFind, { campaignId, to, placeId, things: what.things, coins: what.coins, rows, ...(card.encounter.who ? { encounterId: card.encounter.id } : {}) });
     setBusy(false);
     if (!result.ok) {
       show({ text: result.message, error: true });
@@ -182,24 +183,28 @@ export function useEncounterTreasure({
     toasts.gaveAway(result.target ?? null, to, words, reopened(card));
   }
 
-  /** A thing of the encounter destroyed, as one found at a place (#1674): all that is left of it, with Undo in the toast. */
-  async function destroy(card: WaitingCard, stack: ThingStack) {
-    const units = taken(stack.units, () => stack.left);
+  /** Some of a thing of the encounter destroyed, as one found at a place (#1674, #2384), with Undo in the toast; its sheet stays open on what is left. */
+  async function destroy(card: WaitingCard, stack: ThingStack, qty: number): Promise<boolean> {
+    const units = taken(stack.units, () => qty);
     const placeId = busy || !units ? null : placeFor(card, null);
-    if (!units || placeId === null) return;
+    if (!units || placeId === null) return false;
     setBusy(true);
     const result = await runCommand(registry, db, user, destroyTreasure, { campaignId, placeId, units, name: stack.row.text.replace(/\.$/, '') });
     setBusy(false);
-    if (!result.ok) return show({ text: result.message, error: true });
-    setOpen(null);
+    if (!result.ok) {
+      show({ text: result.message, error: true });
+      return false;
+    }
+    if (qty >= stack.left) setOpen(null);
     setDestroyedIn(card.encounter.id);
     again();
-    toasts.destroyed(result.target ?? null, theStack(stack));
+    toasts.destroyed(result.target ?? null, theStack(stack, qty));
+    return true;
   }
 
-  const openGive = (card: WaitingCard, stack: TreasureStack, button: Element) => {
+  const openGive = (card: WaitingCard, stack: TreasureStack, button: Element, qty?: number) => {
     if (!canGive(stack)) return blocked.explain(CANNOT_SEND_COIN_WORDS, '', button);
-    if (placeFor(card, button) !== null) setOpen((was) => ({ card: card.encounter.id, ...(was?.item ? { item: was.item } : {}), give: stack.id }));
+    if (placeFor(card, button) !== null) setOpen((was) => ({ card: card.encounter.id, ...(was?.item ? { item: was.item } : {}), give: stack.id, qty }));
   };
 
   const treasureFor = (card: WaitingCard): TreasureToGive | null => {
@@ -224,7 +229,7 @@ export function useEncounterTreasure({
   const item = open?.item ? stacks.find((s) => s.id === open.item) : undefined;
   const giving = open?.give ? stacks.filter(canGive).find((s) => s.id === open.give) : undefined;
   const entry = treasure && item ? entryOf(treasure, item) : undefined;
-  const fields = entry && read ? itemFields(entry, { rulesSets: read.rulesSets }) : null;
+  const fields = entry && read ? itemFields(entry, { rulesSets: read.rulesSets, acStyle: setting && acStyleOf(setting) }) : null;
   const { rows: magicRows, words: magicWords } = (treasure && item && magicOf(treasure, item)) || { rows: null, words: '' };
   // A row shown here is shown for the item wherever it is (#2090): on its sheet in the Pack once given, and for another
   // encounter with the same row.
@@ -243,9 +248,10 @@ export function useEncounterTreasure({
           home={entry?.packId ?? null}
           fields={fields}
           worth={stackWorth(item, read?.coins ?? [])}
+          worthOf={(n) => someWorth(item, n, read?.coins ?? [])}
           magic={magicRows && { name: magicRows.rows[0]!.text, face: magicRows.face, rows: magicRows.rows, eyes: sameItem ? eyes.eyes : null, retry: eyes.failed || (eyes.eyes && !sameItem) ? eyes.retry : null }}
-          onGive={(button) => openGive(card, item, button)}
-          onDestroy={item.kind === 'thing' ? () => void destroy(card, item) : null}
+          onGive={(button, qty) => openGive(card, item, button, qty)}
+          onDestroy={item.kind === 'thing' ? (qty) => destroy(card, item, qty) : null}
           onClose={() => setOpen(null)}
         />
       )}
@@ -255,6 +261,7 @@ export function useEncounterTreasure({
           campaignId={campaignId}
           titleOf={(qty) => giveTitle(giving, qty)}
           of={giving.left}
+          startAt={open?.qty}
           remember={giving.kind === 'coin' ? 'coin' : 'treasure'}
           people={treasureTakers(went?.carriers ?? [], giving.kind === 'coin')}
           busy={busy}

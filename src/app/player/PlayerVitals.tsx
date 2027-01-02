@@ -3,7 +3,7 @@ import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
 import { undoLatest } from '../../core/undo.ts';
-import { acCaption, explainAttack } from '../../modules/characters/explain.ts';
+import { acCaption } from '../../modules/characters/explain.ts';
 import type { FieldDefinition } from '../../modules/characters/fields.ts';
 import { readHpInput } from '../../modules/characters/hp.ts';
 import { acAtTimesLines, acEmpty, acLines as acLinesOf, acNumber, acShown, attackIsBonus, combatFields, type WornGear } from '../../modules/characters/play.ts';
@@ -15,6 +15,7 @@ import { Dialog } from '../../ui/Dialog.tsx';
 import { atTimesHeard, ListRow, RowList, StatTile } from '../../ui/parts.tsx';
 import { Tile, TileGrid } from '../../ui/TileGrid.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
+import { AttackSheet } from '../AttackSheet.tsx';
 import { BaseArmourChoice } from '../BaseArmour.tsx';
 import { loadCampaignSetting } from '../campaignSetting.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
@@ -295,15 +296,7 @@ export function PlayerVitals({
         </Dialog>
       )}
       {open === 'attack' && (
-        // The breakdown sheet (plan m5b-players-screens-standard B): M4b's parts, unchanged, as a Sheet.
-        <BreakdownSheet
-          title={attackName}
-          figure={attackShown ?? undefined}
-          figureHead
-          {...(attackFigure.rows.length > 0 ? { rows: attackFigure.rows, toHit: attackFigure.toHit, ...(attackFigure.ending ? { ending: attackFigure.ending } : {}) } : { lines: explainAttack(figures.explaining, attackName) })}
-          source={figureSourceOf(setting, 'attack', character.classRef)}
-          onClose={() => setOpen(null)}
-        />
+        <AttackSheet attack={attackFigure} figure={attackShown} explaining={figures.explaining} source={figureSourceOf(setting, 'attack', character.classRef)} onClose={() => setOpen(null)} />
       )}
       {open === 'ac' && (
         <BreakdownSheet title="Armour class" figure={acValue ?? undefined} figureHead lines={acLines} source={figureSourceOf(setting, 'ac', character.classRef)} onClose={() => setOpen(null)}>

@@ -114,12 +114,16 @@ interface Table {
 }
 const HERON = { patron: { id: 'heron-mother', name: 'The Heron Mother' } };
 
+/** An expedition is under way: that is an adventure for a level's needs, as the app reads it (#2683). */
+const setOut = async (campaign: string) => must(await world.admin.from('expeditions').insert({ campaign_id: campaign, mode: 'wilderness' }).select('id'));
+
 /**
  * A fresh campaign with the fen pack (and those named): Wren (player A's, a level 1 warden with 2,000 XP, the start of
  * level 2) and Odo (player B's, a level 3 caster with 5,000 XP, the start of level 4, following the Heron Mother).
  */
 async function table(more: { packs?: PackKey[]; choices?: Partial<Record<PackKey, Record<string, string>>>; mode?: 'adventure' | 'downtime'; when?: 'downtime' | 'anyTime'; wren?: Record<string, unknown>; odo?: Record<string, unknown> } = {}): Promise<Table> {
   const campaign = must(await world.admin.from('campaigns').insert({ name: 'The Heron Fen', created_by: world.gm.id, mode: more.mode ?? 'downtime', settings: more.when ? { levelUpWhen: more.when } : {} }).select('id').single()).id as string;
+  if (more.mode === 'adventure') await setOut(campaign);
   must(
     await world.admin
       .from('members')
@@ -277,6 +281,7 @@ describe('2. the campaign’s needs', () => {
   it('refuses the owner in an adventure where the campaign says downtime', async () => {
     const t = await table({ mode: 'adventure', when: 'downtime' });
     expect(said(await wrenLevels(t))).toBe(NOT_MET);
+    must(await world.admin.from('expeditions').update({ ended_at: 0 }).eq('campaign_id', t.campaignId).select('id'));
     must(await world.admin.from('campaigns').update({ mode: 'downtime' }).eq('id', t.campaignId).select('id'));
     expect(said(await wrenLevels(t))).toBe('done');
   });
@@ -386,6 +391,7 @@ describe('3. the mentor, after an Undo', () => {
     await ok(wrenLevels(t, { trainingId: weeks.id }));
     await ok(undo(world.playerA, t, world.playerA));
     must(await world.admin.from('campaigns').update({ mode: 'adventure' }).eq('id', t.campaignId).select('id'));
+    await setOut(t.campaignId);
     expect(said(await wrenLevels(t))).toBe(NOT_MET);
   });
 
@@ -459,11 +465,12 @@ describe('5. the garb', () => {
     expect(await packOf(t.odo)).toEqual(['Heron lamp', 'Reed mantle']);
   });
 
-  // Purpose (hard rule 5): finding the renamed item for a level opens nothing to read: the player's direct read of its
-  // library entry is as before. An old id two items claim is neither's, and an item no garb names is refused.
-  it('opens no read, and refuses an id two items claim and an item that is no garb', async () => {
+  // Purpose (hard rule 5): a player's direct read has the renamed garb item, as the level gives it (#1858), and no more:
+  // an old id two items claim is neither's, and an item no garb names is neither read nor given.
+  it('opens the renamed item alone, and refuses an id two items claim and an item that is no garb', async () => {
     const t = await table();
-    expect(must(await world.playerB.db.from('library_entries').select('pack_entry_id').eq('pack_id', packIds.fen).in('pack_entry_id', ['heron-lamp', 'reed-mantle']))).toEqual([{ pack_entry_id: 'reed-mantle' }]);
+    const asked = ['heron-lamp', 'marsh-lamp', 'reed-mantle', 'tin-bell'];
+    expect(must(await world.playerB.db.from('library_entries').select('pack_entry_id').eq('pack_id', packIds.fen).in('pack_entry_id', asked).order('pack_entry_id'))).toEqual([{ pack_entry_id: 'heron-lamp' }, { pack_entry_id: 'reed-mantle' }]);
     for (const id of ['tin-bell', 'marsh-lamp']) expect(said(await odoLevels(t, [id]))).toBe("That item isn't in this campaign's setting rules.");
     expect([await levelOf(t.odo), await packOf(t.odo)]).toEqual([3, []]);
   });
@@ -508,6 +515,13 @@ describe('5. the garb', () => {
   it('does not judge the tier where the class gives no spells a day', async () => {
     const t = await table({ odo: { classes: [{ classRef: 'mire-stalker', level: 3, xp: 0 }] } });
     expect(said(await odoLevels(t, ['reed-mantle']))).toBe('done');
+  });
+
+  // Purpose (#1729): one item named twice refuses the whole level, for the owner and for the GM; nothing is written.
+  it('refuses a level whose garb names one item twice', async () => {
+    const t = await table();
+    for (const person of [world.playerB, world.gm]) expect(said(await odoLevels(t, ['reed-mantle', 'heron-lamp', 'reed-mantle'], person))).toBe(NO_FIT);
+    expect([await levelOf(t.odo), await packOf(t.odo)]).toEqual([3, []]);
   });
 
   // Purpose: the GM may give any patron's garb, at any tier, with a level.

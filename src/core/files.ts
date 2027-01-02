@@ -9,6 +9,9 @@ export const FILES_BUCKET = 'campaign-files';
  *  read by its owner and by the GM of a campaign that uses the pack; never a player's (hard rule 5). */
 export const PACK_FILES_BUCKET = 'pack-files';
 export const packPicturePath = (packId: string, mapId: string) => `${packId}/${mapId}`;
+/** The name a printed sheet's page is kept under, beside its pack's other pictures (PRS2 of spec print-sheets). No pack
+ *  id holds a "!", so no map or art picture can take such a name: players may read by it (PRS3; hard rule 5). */
+export const sheetPictureName = (imageId: string) => `sheet!${imageId}`;
 /** A pack picture's path taken apart again: its folder (the pack id) and its name (the map id). */
 export const splitPackPicturePath = (path: string): { folder: string; name: string } => {
   const [folder = '', name = ''] = path.split('/');
@@ -45,12 +48,15 @@ export const UNREADABLE_PICTURE = "Couldn't read that picture. Try a JPEG or PNG
 /** The database works out each file's place: <campaign id>/<asset id>. */
 export const assetPath = (campaignId: string, assetId: string) => `${campaignId}/${assetId}`;
 
+/** A portrait's larger copy, beside its file: the storage rules treat it as the asset's own (private.can_read_file). */
+export const largePath = (campaignId: string, assetId: string) => `${assetPath(campaignId, assetId)}-large`;
+
 /**
- * Removes a picture's file and its asset row. Best effort: returns false if either was refused
- * (for example a portrait the GM uploaded, which only the GM can remove).
+ * Removes a picture's file, a portrait's larger copy with it, and its asset row. Best effort: returns false if
+ * either was refused (for example a portrait the GM uploaded, which only the GM can remove).
  */
 export async function removeAssetFile(db: Db, campaignId: string, assetId: string): Promise<boolean> {
-  const file = await db.storage.from(FILES_BUCKET).remove([assetPath(campaignId, assetId)]);
+  const file = await db.storage.from(FILES_BUCKET).remove([assetPath(campaignId, assetId), largePath(campaignId, assetId)]);
   const row = await db.from('assets').delete().eq('id', assetId).select('id');
   return !file.error && !row.error && (row.data?.length ?? 0) === 1;
 }
@@ -59,11 +65,17 @@ const LINK_SECONDS = 60 * 60;
 const REUSE_MS = (LINK_SECONDS - 10 * 60) * 1000;
 
 const cache = new Map<string, { url: string; until: number }>();
+/** Counts the times all links were forgotten, so an answer asked for before one is not kept after it. */
+let forgotten = 0;
 
-/** Forget cached links (after a picture changes, or between tests). */
+/** Forget cached links (after a picture changes, when the signed-in person changes, or between tests). */
 export function forgetFileLinks(path?: string): void {
-  if (path) cache.delete(path);
-  else cache.clear();
+  if (path) {
+    cache.delete(path);
+    return;
+  }
+  forgotten += 1;
+  cache.clear();
 }
 
 /**
@@ -80,11 +92,12 @@ export async function fileLinks(db: Db, paths: string[], now = Date.now(), bucke
     else missing.push(path);
   }
   if (missing.length > 0) {
+    const asked = forgotten;
     const { data } = await db.storage.from(bucket).createSignedUrls(missing, LINK_SECONDS);
     for (const item of data ?? []) {
       if (item.path && item.signedUrl && !item.error) {
         links.set(item.path, item.signedUrl);
-        cache.set(key(item.path), { url: item.signedUrl, until: now + REUSE_MS });
+        if (asked === forgotten) cache.set(key(item.path), { url: item.signedUrl, until: now + REUSE_MS });
       }
     }
   }

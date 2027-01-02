@@ -13,7 +13,7 @@
    facts line's face (85-B1 draws both as `.bline`; final review of PR 1053, Important 1). */
 .pack__sheet--thing .item-fields__desc {
   font-style: normal;
-  font-family: var(--font-folio-body);
+  font-family: var(--font-body);
 }
 
 /* On a tablet a thing's sheet is the wide card (85-B1, 85-B2: 720 px); on a phone it stays the sheet from the bottom. */
@@ -37,10 +37,10 @@
 /* The facts line (85-B1's `.bline`; ruling 7b of sitting C on PR 1053): in the body face at 16 px, each label bold in
    the accent; each fact, its label and figure, kept together, the facts a space apart and wrapping as a whole fact; no
    middle dot between them (words rule 11). A container's Holds line, which stands for it (85-B2), takes the same face.
-   The book's faces repoint `--font-body`, so the folio's own face is named. */
+   The page's own typeface (#2455). */
 .pack__facts,
 .pack__sheet--thing .pack__holds > .book-line {
-  font-family: var(--font-folio-body);
+  font-family: var(--font-body);
   font-size: var(--text-16);
   line-height: var(--line-body);
 }
@@ -52,7 +52,7 @@
 }
 
 :is(.pack__facts, .pack__sheet--thing .pack__holds > .book-line) .book-label {
-  font-family: var(--font-folio-body);
+  font-family: var(--font-body);
 }
 
 .pack__fact {

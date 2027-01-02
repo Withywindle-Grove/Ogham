@@ -93,6 +93,12 @@ export interface Route {
   fromSquare?: SquarePoint;
   /** Its whole square on the `to` level's map. */
   toSquare?: SquarePoint;
+  /**
+   * The lines of the book's text that describe the way (07 `rows`, BT7, #2437): the id of a block of the `from` place's
+   * text, and of the `to` place's. A line's eye shows a hidden way with it (`waysOfLine`). Absent when the pack writes
+   * neither. The GM's alone.
+   */
+  rows?: { from?: string; to?: string };
 }
 
 /** A route's lock as the app reads it (07 `locked`, G-173's shape `{ keyItemId?, note? }`). */
@@ -159,6 +165,7 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
   const door = readDoorPoint(data.door);
   const fromSquare = readSquare(data.fromSquare);
   const toSquare = readSquare(data.toSquare);
+  const [rowFrom, rowTo] = isRecord(data.rows) ? [words(data.rows.from), words(data.rows.to)] : ['', ''];
   return {
     id,
     from,
@@ -174,6 +181,7 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
     ...(door ? { door } : {}),
     ...(fromSquare ? { fromSquare } : {}),
     ...(toSquare ? { toSquare } : {}),
+    ...(rowFrom || rowTo ? { rows: { ...(rowFrom ? { from: rowFrom } : {}), ...(rowTo ? { to: rowTo } : {}) } } : {}),
   };
 }
 

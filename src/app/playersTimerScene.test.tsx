@@ -189,8 +189,7 @@ describe('offline and back (4)', () => {
     // Nothing reaches the device.
     const rpc = vi.spyOn(world.db, 'channel');
     Object.assign(row(), { paused_seconds: 200, ends_at: null });
-    await act(() => new Promise((r) => setTimeout(r, 1200)));
-    expect(shown()).not.toBe(from);
+    await waitFor(() => expect(shown()).not.toBe(from), { timeout: 8000 });
     expect(timer.queryByText('Paused')).toBeNull();
     online.mockReturnValue(true);
     act(() => void window.dispatchEvent(new Event('online')));

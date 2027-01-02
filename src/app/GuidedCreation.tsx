@@ -11,8 +11,8 @@ import { readSpread, spreadBlocks } from '../modules/library/spread.ts';
 import { SpreadReader } from '../ui/SpreadReader.tsx';
 import { entryByRef, stackOrder } from '../modules/library/stack.ts';
 import { alphabetical } from '../modules/characters/creationOrder.ts';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { abilityDescription, abilityKeys, abilityNote, cappedLine, classesFor, classKindredId, creationMethods, defaultRace, kindredOf, methodHides, methodsToPick, offeredToKindred, raceAsPlayed, raceScores, raceStep, readScore, withRace, type CappedScore, type CreationMethod, type ScoreLimits } from '../modules/characters/creation.ts';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { abilityDescription, abilityKeys, abilityNote, cappedLine, classesFor, classKindredId, creationMethods, defaultRace, kindredOf, methodHides, methodsToPick, offeredToKindred, raceAsPlayed, raceScores, raceStep, readScore, withRace, type CappedScore, type CreationMethod, type ScoreLimits, unaskedKindred } from '../modules/characters/creation.ts';
 import { adjustmentRule, scoreLimitsOf, scoresRule, startOverTriggered } from '../modules/characters/creationRules.ts';
 import {
   adjustLead,
@@ -28,6 +28,7 @@ import {
   canRaise,
   classFit,
   classHeadings,
+  keptByClass,
   keptLine,
   methodHint,
   methodLeavesOut,
@@ -39,6 +40,7 @@ import {
   raceHeadings,
   requirementFit,
   scoresProblem,
+  secondClassLine,
   specialApprovalOf,
   SPECIAL_NOTE,
   STEP_TITLES,
@@ -68,6 +70,11 @@ import { AdjustTile, ApprovalFold, BookTable, CreationStep, EntryPanel, PickRow,
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { groupChoice, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { packSaying, stepPage, stepRules, stepWords, type StepSection } from '../modules/library/stepWords.ts';
+import { StepRules } from './StepRules.tsx';
+import { StepWords } from '../ui/StepWords.tsx';
+import { StyledWords } from '../ui/BookMarks.tsx';
+import { choiceWords, sectionWords } from './sectionWords.ts';
 import { patronWordsOf, patronsWordOf } from '../modules/library/magicTabFields.ts';
 import { aOrAn, offeredPatronApproval, patronClosedEntry, patronClosedPickLine, patronEntry, patronFitTo, patronNotOpen, patronRowLine, patronsFor } from '../modules/characters/patrons.ts';
 import { useCreationSplit } from './useWide.ts';
@@ -112,6 +119,13 @@ function methodsOf(setting: CampaignSetting): CreationMethod[] {
     (optionId) => (winner && optionId === winner.optionId ? winner.choiceId : settledChoices(setting)[optionId]),
   );
   return methodsToPick(methods);
+}
+
+/** Whether the method this character was made by asks for a kindred: without the step, the review offers no Change of it (#2636). */
+export function kindredAsked(setting: CampaignSetting, methodId: string | null): boolean {
+  const picks = methodsOf(setting);
+  const method = picks.find((m) => m.id === methodId) ?? (picks.length === 1 ? picks[0]! : null);
+  return raceStep(method, entriesInPlay(setting.all).filter((e) => e.kind === 'race')) !== 'none';
 }
 
 /**
@@ -171,6 +185,10 @@ const optionChoice = (setting: CampaignSetting, optionId: string): string | unde
 export function optionOn(setting: CampaignSetting, optionId: string): boolean {
   return !['off', 'no', 'false'].includes(String(optionChoice(setting, optionId) ?? 'on').toLowerCase());
 }
+
+/** Whether an optional rule the pack marks `severalClasses` is on in this campaign (lrs-7). */
+const severalClassesOn = (setting: CampaignSetting): boolean =>
+  setting.all.some((e) => e.kind === 'option' && e.data.severalClasses === true && optionChoice(setting, e.packEntryId) !== undefined && optionOn(setting, e.packEntryId));
 
 export function GuidedCreation({
   setting,
@@ -240,6 +258,9 @@ export function GuidedCreation({
   // Every refusal here is said from the tapped button, until the next tap (page 92 part 2, 92-8); the toasts left are
   // the changes that leave the view (92-9).
   const { tip, refuse } = useRefusal();
+  // The Kindred and Class steps' names, in the pack's words.
+  const raceTitle = stepTitle(setting.rulesSets, 'race', STEP_TITLES.race);
+  const classTitle = stepTitle(setting.rulesSets, 'class', STEP_TITLES.class);
   /** A step with the pop-up from the button beside it. */
   const withTip = (step: ReactNode) => (
     <>
@@ -274,7 +295,13 @@ export function GuidedCreation({
   // the walk lands on its step, which says so.
   const [restored] = useState(() => (!resume && kept ? restoreKept(kept, picks, races, classes, setting.rulesSets, !!adjust) : null));
   // Back from "Who are they?" lands on the adjustments, or on the class when the setting has no trade as data.
-  const [stepAsked, setStep] = useState<Step>(restored ? restored.step : resume ? resumedStep(resume, setting, !!adjust, alignmentNames) : picks.length > 1 ? 'method' : 'scores');
+  const [stepAsked, setStepAsked] = useState<Step>(restored ? restored.step : resume ? resumedStep(resume, setting, !!adjust, alignmentNames) : picks.length > 1 ? 'method' : 'scores');
+  // Next was tapped on this step with nothing picked: only then the foot's line has its warning sign (crs-13).
+  const [nextRefused, setNextRefused] = useState(false);
+  const setStep = (to: Step) => {
+    setNextRefused(false);
+    setStepAsked(to);
+  };
   const [method, setMethod] = useState<CreationMethod | null>(restored ? restored.method : ((resume && picks.find((m) => m.id === resume.choice.method)) ?? (picks.length === 1 ? picks[0]! : null)));
   // The tiles start at the dice average (cr-9); a resumed character shows what was typed.
   const [typed, setTyped] = useState<Record<string, string>>(() =>
@@ -300,7 +327,7 @@ export function GuidedCreation({
   const [klass, setKlass] = useState<ResolvedEntry | null>(restored ? restored.klass : resume && !resume.unpick ? resume.choice.klass : null);
   // A class opened from a race's Open classes chip (ct-2): its entry, to read only.
   const [chipClass, setChipClass] = useState<string | null>(null);
-  const [trades, setTrades] = useState<Trade[]>(() => (restored ? restored.trades : resume && adjust ? tradesFrom(resume.choice, adjust, race !== null, limits) : []));
+  const [trades, setTrades] = useState<Trade[]>(() => (restored ? restored.trades : resume && adjust ? tradesFrom(resume.choice, adjust, race !== null || !classKindredId(resume.choice.klass.data), limits) : []));
   // The patron (pt-10): picked on its own step after Class, by id; put off with Decide later; the class it was picked
   // under (a change of class clears it, mockup 14-07); the one whose entry is open; the pop-up of Next with none (14-05).
   const [patronId, setPatronId] = useState<string | null>(restored ? (restored.patron?.id ?? null) : (resume?.choice.patron?.id ?? null));
@@ -430,10 +457,15 @@ export function GuidedCreation({
     return !named || classes.some((c) => c.packEntryId === named.packEntryId && !hiddenHere(c));
   };
   // The scores after the kindred's changes, as the class plays the kindred (a kindred-class replaces them, cs-4).
-  const afterRace = withRace(rolled, raceAsPlayed(race, klass), limits);
-  const scoresWith = (c: ResolvedEntry) => withRace(rolled, raceAsPlayed(race, c), limits);
+  // With no Kindred step, a class that is no kindred itself may play the setting's default one (#2636).
+  // A draft saved without one, its class kept, stays without: another kindred would clear its later picks (creation.redo).
+  const savedWithout = (c: ResolvedEntry) => !!resume && !resume.choice.race && c.packEntryId === resume.choice.klass.packEntryId;
+  const pickedFor = (c: ResolvedEntry | null) => race ?? (raceMode === 'none' && c && !savedWithout(c) ? unaskedKindred(c, usual) : null);
+  const played = raceAsPlayed(pickedFor(klass), klass);
+  const afterRace = withRace(rolled, played, limits);
+  const scoresWith = (c: ResolvedEntry) => withRace(rolled, raceAsPlayed(pickedFor(c), c), limits);
   // The kindred the character has (cs-4): a kindred-class sets its own.
-  const kindredWith = (c: ResolvedEntry) => kindredOf(c.data, race, races);
+  const kindredWith = (c: ResolvedEntry) => kindredOf(c.data, pickedFor(c), races);
   const scores = adjust ? tradedScores(afterRace, trades, adjust) : afterRace;
   // A redo from the review (cw-11): the step it opened on and what was chosen then. Back there with nothing changed
   // goes back to the review (Kindred and Class each have their own Change, Design 2026-11-06); anything changed, or
@@ -494,6 +526,15 @@ export function GuidedCreation({
   /** "Bog folk picked · Undo" (ct-1): the toast after a Pick moved on; its Undo returns to the step with the pick undone. */
   const pickedToast = (name: string, special: boolean, undo: () => void) => toast({ text: `${name} picked${special ? ': needs the GM’s special approval' : ''}`, onUndo: undo });
 
+  /** Next with no kindred or class picked: why, beside the button, and the sign on the foot's line. */
+  const refuseNext = (why: string) => {
+    setNextRefused(true);
+    refuse(why);
+  };
+
+  /** The tables a pack's marked words name by id: its own first. */
+  const tableOf = (words: StepSection) => tablesOf(setting.all, words.packId);
+
   // Method (cr-8): only with a player-chosen path; the hint says how many steps the pick gives; no Decide later.
   if (step === 'method') {
     const stepsWith = (m: CreationMethod) => {
@@ -521,14 +562,20 @@ export function GuidedCreation({
         },
       });
     };
+    // The book's own page on the methods, where the pack marks its words for this step (#2492): its title and line, what it
+    // says of each method on the method's tile, and its other rules behind a tap. No marks: null, and the step as before.
+    const page = stepPage(stepWords(setting, 'method'), picks.map((m) => m.id), groupChoice(setting, 'creation-method')?.packId);
+    /** A method's words as one text: each further block under its small heading; the first one's is the method's name. */
+    const wordsOf = (m: CreationMethod) => choiceWords(page?.of(m.id) ?? [], m.name);
     // A method's entry (its row's ⓘ reads the same, cef-9): what it means, always one line.
     const methodHeadings = (m: CreationMethod) => [{ label: 'What it means', text: typeof optionData(m.id).notes === 'string' ? String(optionData(m.id).notes) : blurbOf(optionData(m.id)) || `${stepsWith(m)} steps.` }];
     return withTip(
       <CreationStep
         onLeave={leaveHere}
-        title={stepTitle(setting.rulesSets, 'method', STEP_TITLES.method)}
+        title={page?.intro?.title || stepTitle(setting.rulesSets, 'method', STEP_TITLES.method)}
         counter={counter}
         why={guide.why}
+        intro={page?.intro ? <StepWords text={sectionWords(page.intro)} tableOf={tableOf(page.intro)} /> : undefined}
         help={guide.help}
         helpChoices={picks.map((m) => ({ name: m.name, blurb: blurbOf(optionData(m.id)) }))}
         onBack={onBack}
@@ -536,18 +583,22 @@ export function GuidedCreation({
         hint={methodHint(method, method ? stepsWith(method) : 0)}
         onNext={() => (method ? setStep('scores') : refuse('Pick one first.'))}
       >
-        <div role="group" aria-label="Methods">
+        <div className="pick-rows" role="group" aria-label="Methods">
           {picks.map((m) => {
             const option = setting.all.find((e) => e.kind === 'option' && e.packEntryId === m.id);
             const isOpen = opened === m.id;
+            const said = wordsOf(m);
             return (
-              <div key={m.id}>
+              <Fragment key={m.id}>
                 <PickRow
                   name={m.name}
+                  words={said}
+                  tableOf={said && tableOf(page!.of(m.id)[0]!)}
                   blurb={blurbOf(optionData(m.id))}
                   // A method that leaves classes out says so before it is picked (dec-10 B, cs-6).
                   fit={[{ text: `about ${stepsWith(m)} steps` }, ...((leaves) => (leaves ? [{ text: leaves, warn: true }] : []))(methodLeavesOut(m, classes))]}
-                  source={option ? sourceOf(option) : undefined}
+                  // The book's words stand on the tile itself: no line says where they come from (the approved picture).
+                  source={option && !said ? sourceOf(option) : undefined}
                   picked={method?.id === m.id}
                   onPick={() => pickMethod(m)}
                   onOpen={() => setOpened(isOpen ? null : m.id)}
@@ -567,10 +618,11 @@ export function GuidedCreation({
                     asSheet
                   />
                 )}
-              </div>
+              </Fragment>
             );
           })}
         </div>
+        <StepRules setting={setting} rules={page?.rules ?? []} />
       </CreationStep>
     );
   }
@@ -627,7 +679,7 @@ export function GuidedCreation({
                 setTyped({ ...typed, [key]: text });
               }}
               onStep={(by) => stepBy(key, by)}
-              // Untouched (A5): the average in the lighter weight and "Average".
+              // Untouched (A5, std-25): only a screen reader hears that it starts at the average.
               average={!touched.includes(key)}
               words={wordsOf(key)}
               onExplain={() => setExplained(key)}
@@ -705,7 +757,7 @@ export function GuidedCreation({
     const guide = guideOf('race');
     const fits = new Map<string, Fit>(races.map((r) => [r.packEntryId, requirementFit(r, rolled, fullName)]));
     const pickedFit = race ? { fit: fits.get(race.packEntryId)! } : null;
-    const problem = raceMode === 'optional' && !race && usual ? null : pickProblem('race', pickedFit, false);
+    const problem = raceMode === 'optional' && !race && usual ? null : pickProblem(raceTitle, pickedFit, false);
     // Pick → Next (ct-1): a pick moves to the class at once with "<name> picked · Undo"; Picked ✓ tapped unpicks and stays.
     const pickRace = (r: ResolvedEntry) => {
       setOpened(null);
@@ -731,7 +783,7 @@ export function GuidedCreation({
         meta={sourceOf(chipEntry)}
         lead={blurbOf(chipEntry.data)}
         description={descriptionOf(chipEntry.data)}
-        headings={classHeadings(chipEntry, openEntry, withRace(rolled, openEntry, limits), setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists)}
+        headings={classHeadings(chipEntry, openEntry, withRace(rolled, openEntry, limits), setting.rulesSets, fullName, races, raceTitle, spellLists)}
         extra={levelTableOf(chipEntry)}
         spread={spreadOf(chipEntry)}
         onClose={() => setChipClass(null)}
@@ -778,7 +830,7 @@ export function GuidedCreation({
     return withTip(
       <CreationStep
         onLeave={leaveHere}
-        title={stepTitle(setting.rulesSets, 'race', STEP_TITLES.race)}
+        title={raceTitle}
         counter={counter}
         why={guide.why}
         help={guide.help}
@@ -788,15 +840,15 @@ export function GuidedCreation({
         panel={wide ? panel : undefined}
         decideLater={raceMode === 'optional' && usual ? { label: `Use ${usual.name}`, onPick: () => { setRace(usual); setStep('class'); } } : undefined}
         hint={race ? `${race.name} picked${pickedFit?.fit.problem ? ': needs the GM’s special approval' : ''}` : (problem ?? `Pick one, or use ${usual?.name ?? 'the default'}`)}
-        stop={!race && !!problem}
+        stop={!race && !!problem && nextRefused}
         onNext={() => {
-          if (problem) return refuse(problem);
+          if (problem) return refuseNext(problem);
           if (!race && usual) setRace(usual);
           setStep('class');
         }}
       >
         {notice?.step === 'race' && !race && <Note tone="info">{notice.text}</Note>}
-        <div role="group" aria-label="Races">
+        <div className="pick-rows" role="group" aria-label={raceTitle}>
           {openRaces.map(raceRow)}
           <ApprovalFold key="race-approval" count={gmRaces.length} more={openRaces.length > 0} holdsPick={!!race && gmRaces.includes(race)}>
             {gmRaces.map(raceRow)}
@@ -811,12 +863,13 @@ export function GuidedCreation({
   // Class (cr-10, cr-7): open classes first, the rest in a folded "Not open to …" group, never hidden.
   if (step === 'class') {
     const guide = guideOf('class');
+    const secondClass = secondClassLine(race, raceTitle, severalClassesOn(setting));
     // A kindred-class is listed under its own kindred only (cs-4), neither open nor "Not open to …" for another. A class
     // the method hides is not listed at all, open or folded, but for the one this draft holds (fxb-1 to fxb-4).
     const listed = classes.filter((c) => offeredToKindred(c, race) && !hiddenHere(c));
     const open = classesFor(listed, method, race, afterRace).map((o) => o.entry);
     const closed = listed.filter((c) => !open.some((o) => o.packEntryId === c.packEntryId));
-    const fitOf = (c: ResolvedEntry) => classFit(c, race, method, afterRace, setting.rulesSets, fullName);
+    const fitOf = (c: ResolvedEntry) => classFit(c, race, method, raceMode === 'none' ? scoresWith(c) : afterRace, setting.rulesSets, fullName);
     // Open rows first; the ones needing the GM's special approval (closed, or open with an unmet need) fold after them
     // (Francis, retest 2, 2026-11-07).
     // Alphabetical within each place, the closed ones still last (cs-38).
@@ -824,7 +877,7 @@ export function GuidedCreation({
     const gmClasses = [...alphabetical(open.filter((c) => !freeClasses.includes(c)), packOrder), ...alphabetical(closed, packOrder)];
     // A closed class is picked only by asking the GM (final drafts C, ⚑3): once picked it's flagged, not blocked.
     const pickedFit = klass ? { fit: { ...fitOf(klass), blocked: null } } : null;
-    const problem = pickProblem('class', pickedFit, false);
+    const problem = pickProblem(classTitle, pickedFit, false);
     // Pick → Next (ct-1): a pick moves on at once (Adjust scores, else Who they are) with "<name> picked, Undo".
     // `asked`: Ask the GM to allow it on a closed class's entry: taken all the same, flagged for the GM's approval.
     const pickClass = (c: ResolvedEntry, asked = false) => {
@@ -868,7 +921,7 @@ export function GuidedCreation({
     };
     // With no row there is no entry to open (fxb-1).
     // One reading of a class's headings for its row and its pop-up, so the two never disagree (the row's ⓘ, cef-9).
-    const headingsOf = (c: ResolvedEntry) => classHeadings(c, race, afterRace, setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists);
+    const headingsOf = (c: ResolvedEntry) => classHeadings(c, race, raceMode === 'none' ? scoresWith(c) : afterRace, setting.rulesSets, fullName, races, raceTitle, spellLists);
     const openEntry = classes.find((c) => c.packEntryId === opened && !hiddenHere(c)) ?? null;
     const openPicked = !!openEntry && klass?.packEntryId === openEntry.packEntryId;
     // Closed and not yet asked for: the sign and why, the rule in words, and Ask the GM to allow it (final drafts C).
@@ -902,7 +955,8 @@ export function GuidedCreation({
     // Pick; its text opens the entry, which says why at its top and has no Pick either.
     const row = (c: ResolvedEntry) => {
       const fit = fitOf(c);
-      const parts = fit.blocked ? fit.parts.map((p, n) => (n === 0 ? { ...p, warn: true } : p)) : fit.parts;
+      // Closed: why stands first, as a warning on its own line, so the line after it starts without its comma.
+      const parts = fit.blocked ? fit.parts.flatMap((p, n) => (n === 0 ? [{ ...p, warn: true }] : n === 1 && p.text === ', ' ? [] : [p])) : fit.parts;
       const picked = klass?.packEntryId === c.packEntryId;
       return (
         <PickRow
@@ -924,7 +978,7 @@ export function GuidedCreation({
     return withTip(
       <CreationStep
         onLeave={leaveHere}
-        title={stepTitle(setting.rulesSets, 'class', STEP_TITLES.class)}
+        title={classTitle}
         counter={counter}
         why={guide.why}
         help={guide.help}
@@ -932,12 +986,12 @@ export function GuidedCreation({
         // The prime experience table (R3-7), marked for the class picked; the rows' fit lines keep the experience now.
         helpExtra={<PrimeXpTable bands={primeXpBands(setting.rulesSets, klass, afterRace)} prime={primesOf(klass).length === 1 ? fullName(primesOf(klass)[0]!) : undefined} />}
         onBack={back(() => (raceMode === 'none' ? toScores() : setStep('race')))}
-        strip={<ScoresStrip lead={race?.name} scores={stripScores(raceAsPlayed(race, klass))} />}
+        strip={<ScoresStrip lead={race?.name} scores={stripScores(played)} />}
         panel={wide ? panel : undefined}
         hint={klass ? `${klass.name} picked${pickedFit?.fit.problem ? ': needs the GM’s special approval' : ''}` : (problem ?? '')}
-        stop={!klass && !!problem}
+        stop={!klass && !!problem && nextRefused}
         onNext={() => {
-          if (problem) return refuse(problem);
+          if (problem) return refuseNext(problem);
           if (!klass) return;
           if (reopensKindred(klass)) return reopenKindred(klass);
           if (patronStepShown(setting, klass.packEntryId, alignmentNames)) setStep('patron');
@@ -945,19 +999,20 @@ export function GuidedCreation({
           else finish([]);
         }}
       >
+        {secondClass && <p className="second-class-line">{secondClass}</p>}
         {notice?.step === 'class' && !klass && <Note tone="info">{notice.text}</Note>}
         {classes.length === 0 && <p className="auth__meta">Your setting has no classes to pick from.</p>}
         {open.length === 0 && classes.length > 0 && <p className="auth__meta">{NO_CLASS_OPEN}</p>}
         {/* The classes needing the GM's approval fold after the open ones (retest 2), each with the sign and why; a
             closed one's tap opens its entry, which offers Ask the GM to allow it (final drafts C). */}
-        <div role="group" aria-label="Classes">
+        <div className="pick-rows" role="group" aria-label="Classes">
           {freeClasses.map(row)}
           <ApprovalFold key="class-approval" count={gmClasses.length} more={freeClasses.length > 0} holdsPick={!!klass && gmClasses.some((c) => c.packEntryId === klass.packEntryId)}>
             {gmClasses.map(row)}
           </ApprovalFold>
         </div>
         {!wide && panel}
-        {stripExplained(raceAsPlayed(race, klass))}
+        {stripExplained(played)}
       </CreationStep>
     );
   }
@@ -1053,7 +1108,7 @@ export function GuidedCreation({
         onNext={() => (keptClosed ? refuse(keptClosed) : picked || patronLater || !anyOpen ? onward() : setPatronAsk(true))}
       >
         {/* Every patron needs the GM's approval (14-07): their rows under one line, no fold. */}
-        <div role="group" aria-label={`${words.tile}s`}>
+        <div className="pick-rows" role="group" aria-label={`${words.tile}s`}>
           {/* Closed patrons fold after the rest, as closed alignment rows do (cw-8; retest 2, 2026-11-07). */}
           {free.length === 0 ? (
             <>
@@ -1097,7 +1152,7 @@ export function GuidedCreation({
           <PatronFirstDialog
             className={klass.name}
             said={words.said}
-            classStep={stepTitle(setting.rulesSets, 'class', STEP_TITLES.class)}
+            classStep={classTitle}
             onBack={() => {
               setPatronAsk(false);
               setStep('class');
@@ -1125,7 +1180,13 @@ export function GuidedCreation({
   const answer = (why: string) => refuse(why);
   // Option C (ct-3): only the tradeable scores have tiles; a line names the ones kept as rolled.
   const tradeable = tradeableScores(adjust, keys, klass, label);
-  const keptAsRolled = keptLine(tradeable.kept, fullName);
+  // The book's rule in a tile that opens, where the pack marks its words for this step (#2500), of the pack whose rule it
+  // is. It says what the app's line, the line on scores no class trades and the help's note said; the score that this
+  // class alone keeps is still named. No marks: the step as before.
+  const bookRules = stepRules(stepWords(setting, 'adjust'), packSaying(setting, 'abilityAdjustment'));
+  const said = bookRules.length > 0;
+  const keptAsRolled = keptLine(said ? keptByClass(adjust, tradeable.kept, klass) : tradeable.kept, fullName);
+  const xpBands = primeXpBands(setting.rulesSets, klass, scores);
   // The lead names the prime(s) and the rule in one breath (final draft 1, P8; two primes: the pack's line, P10).
   const lead = adjustLead(adjust, klass, setting.rulesSets, fullName);
   // The rule's own note moves behind Help me choose, with its source.
@@ -1141,14 +1202,16 @@ export function GuidedCreation({
       counter={counter}
       wide
       why={
-        <>
-          <b>{lead.bold}</b>
-          {lead.rest}
-        </>
+        said ? null : (
+          <>
+            <b>{lead.bold}</b>
+            {lead.rest}
+          </>
+        )
       }
-      help={ruleNote ?? guide.help}
+      help={said ? null : (ruleNote ?? guide.help)}
       // The prime experience table inside Help me choose (R3-7), the character's band marked; the pack's prose stays the lead.
-      helpExtra={<PrimeXpTable bands={primeXpBands(setting.rulesSets, klass, scores)} prime={primesOf(klass).length === 1 ? fullName(primesOf(klass)[0]!) : undefined} />}
+      helpExtra={xpBands && <PrimeXpTable bands={xpBands} prime={primesOf(klass).length === 1 ? fullName(primesOf(klass)[0]!) : undefined} />}
       onBack={back(() => {
         // Back to Class resets every trade (cr-11), with Undo.
         if (trades.length > 0) {
@@ -1164,8 +1227,9 @@ export function GuidedCreation({
       stop={!!problem}
       onNext={() => (problem ? refuse(problem) : finish(trades))}
     >
-      {keptAsRolled && <p className="creation-group__line">{keptAsRolled}, so it isn’t shown here</p>}
-      <ScoreTiles adjust>
+      <StepRules setting={setting} rules={bookRules} />
+      {keptAsRolled && <p className="creation-group__line">{keptAsRolled}</p>}
+      <ScoreTiles>
         {keys
           .filter((key) => tradeable.lowerable.includes(key) || tradeable.raisable.includes(key))
           .map((key) => {
@@ -1181,7 +1245,7 @@ export function GuidedCreation({
             // a −, "now" only for a tile with none.
             // A prime shows its experience instead (Design / Francis, 2026-11-07); its modifier only when the class's
             // experience doesn't say.
-            const line = (prime ? primeXpLine(klass, key, setting.rulesSets, scores) : '') || thresholdLine(setting.rulesSets, key, now, prime ? 'up' : lowers && !atFloor ? 'down' : 'none');
+            const line = (prime ? primeXpLine(klass, key, setting.rulesSets, scores) : '') || thresholdLine(setting.rulesSets, key, now, prime ? 'up' : lowers && !atFloor ? 'down' : 'none', adjust.floor);
             const words = adjustTileWords(line, atFloor ? (now < adjust.floor ? 'under' : 'at') : null, adjust.floor);
             return (
               <AdjustTile
@@ -1208,7 +1272,7 @@ export function GuidedCreation({
           note={abilityNote(setting.rulesSets, explained)}
           value={scores[explained] ?? null}
           words={modifierWords(setting.rulesSets, explained, scores[explained] ?? null)}
-          capped={raceScores(rolled, raceAsPlayed(race, klass), limits).capped[explained]}
+          capped={raceScores(rolled, played, limits).capped[explained]}
           onClose={() => setExplained(null)}
         />
       )}
@@ -1277,9 +1341,9 @@ function resumedStep(resume: { choice: GuidedChoice; step: GuidedStep }, setting
 }
 
 /** The trades a resumed character's scores imply, so Back to the adjustments shows them (lowerings first, then raises). */
-function tradesFrom(choice: GuidedChoice, rule: { lowerBy: number; raiseBy: number }, kindredPicked: boolean, limits: ScoreLimits): Trade[] {
-  // The race's changes only when it was picked on the Kindred step (the kindred-as-class path sets it from the class).
-  const base = withRace(choice.rolled, kindredPicked ? raceAsPlayed(choice.race, choice.klass) : null, limits);
+function tradesFrom(choice: GuidedChoice, rule: { lowerBy: number; raiseBy: number }, kindredCounts: boolean, limits: ScoreLimits): Trade[] {
+  // The race's changes unless the class set the race on a path with no Kindred step (the kindred-as-class path).
+  const base = withRace(choice.rolled, kindredCounts ? raceAsPlayed(choice.race, choice.klass) : null, limits);
   const trades: Trade[] = [];
   for (const [key, after] of Object.entries(choice.scores)) {
     const before = base[key];
@@ -1302,9 +1366,9 @@ function tradesFrom(choice: GuidedChoice, rule: { lowerBy: number; raiseBy: numb
 function AbilityExplained({ name, description, note, value, words, capped, onClose }: { name: string; description: string; note: string; value: number | null; words: string; capped?: CappedScore; onClose: () => void }) {
   return (
     <Dialog label={name} onClose={onClose}>
-      {description && <p className="reading">{description}</p>}
+      {description && <p className="reading"><StyledWords>{description}</StyledWords></p>}
       {value !== null && <p className="reading">{words ? `At ${value}: ${words}.` : `At ${value}, nothing changes in play.`}</p>}
-      {note && <p className="reading ability-explained__note">{note}</p>}
+      {note && <p className="reading ability-explained__note"><StyledWords>{note}</StyledWords></p>}
       {!description && !note && <p className="reading">Your setting says nothing more about {name}.</p>}
       {/* A score the kindred's change took past the setting's range (cl-7; 63-C2): the one line, on the info edge. */}
       {capped && (

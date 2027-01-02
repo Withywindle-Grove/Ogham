@@ -146,7 +146,7 @@ describe('optional rules (R3-22)', () => {
 });
 
 describe('character fields (R3-16 to R3-18, R4-20 to R4-24)', () => {
-  // Purpose: the fields editor's explainers open from ⓘ beside the heading, + Add a field, Type and Hidden fields, and
+  // Purpose: the fields editor's explainers open from the ⓘ after the fold's words, Add a field, Type and Hidden fields, and
   // no longer stand on the screen; each row's and the form's buttons carry their icons.
   it('moves every explainer behind an ⓘ and draws each button with its icon', async () => {
     world.signInAs(world.addPerson('wren@lantern.example', 'Wren'));
@@ -158,7 +158,7 @@ describe('character fields (R3-16 to R3-18, R4-20 to R4-24)', () => {
     await openTab(user, 'Rules');
     await user.click(await screen.findByRole('button', { name: 'Character fields, None yet' }));
 
-    // Empty: the first sentence stays; the second opens from the ⓘ beside + Add a field.
+    // Empty: the first sentence stays; the second opens from the ⓘ beside Add a field.
     expect(await screen.findByText('No fields yet.')).toBeTruthy();
     expect(screen.queryByText(FIELDS_WORDS.empty)).toBeNull();
     expect(screen.queryByText(FIELDS_WORDS.about)).toBeNull();
@@ -174,7 +174,7 @@ describe('character fields (R3-16 to R3-18, R4-20 to R4-24)', () => {
     await closeTip(user);
 
     // The form: Add field with the plus, Cancel with the cross; a number's words behind the ⓘ beside Type.
-    await user.click(screen.getByRole('button', { name: '+ Add a field' }));
+    await user.click(screen.getByRole('button', { name: 'Add a field' }));
     await user.type(screen.getByLabelText('Name'), 'Grit');
     await user.selectOptions(screen.getByLabelText('Type'), 'Number');
     expect(screen.queryByText(FIELD_FORM_WORDS.numbers)).toBeNull();
@@ -186,7 +186,7 @@ describe('character fields (R3-16 to R3-18, R4-20 to R4-24)', () => {
     await closeTip(user);
     await user.click(screen.getByRole('button', { name: 'Add field' }));
 
-    // A row: Edit, Hide and Delete with their icons; the ⓘ beside + Add a field is gone once a field is there.
+    // A row: Edit, Hide and Delete with their icons; the ⓘ beside Add a field is gone once a field is there.
     hasIcon(await screen.findByRole('button', { name: 'Edit Grit' }), 'edit');
     hasIcon(screen.getByRole('button', { name: 'Hide Grit' }), 'eye-shut');
     hasIcon(screen.getByRole('button', { name: 'Delete Grit' }), 'delete');
@@ -202,14 +202,19 @@ describe('character fields (R3-16 to R3-18, R4-20 to R4-24)', () => {
     await closeTip(user);
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    // Hidden: Show with the open eye; what hiding does opens from the ⓘ beside the heading, outside the fold's summary
-    // (a button inside a summary would also open or close the fold; review of PR 1446, nit 6).
+    // Hidden: the fold opens and closes on its words; Show with the open eye; what hiding does opens from the ⓘ after the
+    // fold's words, a button of its own beside the fold's (std-21; review of PR 1446, nit 6), and leaves the fold as it is.
     await user.click(screen.getByRole('button', { name: 'Hide Grit' }));
-    expect(await screen.findByText(/Hidden fields \(1\)/)).toBeTruthy();
+    const fold = await screen.findByRole('button', { name: 'Hidden fields (1)' });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Show Grit' })).toBeNull();
+    await user.click(fold);
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
     expect(screen.queryByText(FIELDS_WORDS.hidden)).toBeNull();
     hasIcon(screen.getByRole('button', { name: 'Show Grit' }), 'eye');
-    expect(screen.getByRole('button', { name: 'About hidden fields' }).closest('summary')).toBeNull();
+    expect(fold.contains(screen.getByRole('button', { name: 'About hidden fields' }))).toBe(false);
     await user.click(screen.getByRole('button', { name: 'About hidden fields' }));
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
     expect(await tipSays('Hidden fields')).toBeTruthy();
     expect(screen.getByText(FIELDS_WORDS.hidden)).toBeTruthy();
   });

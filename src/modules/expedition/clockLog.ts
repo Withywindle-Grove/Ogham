@@ -9,8 +9,12 @@ import { possessive } from '../../core/nameWords.ts';
 import { groupWords } from '../../core/partyGroups.ts';
 import { timeWords } from '../../core/timeWords.ts';
 import { plainLinks } from '../library/linkMarks.ts';
+import { gaveWords } from './nightLog.ts';
 import { burntOut, ranOutWords, restedNames, restRecord, timerEnds } from './ranOutLog.ts';
 import { endedWords } from './townSwitches.ts';
+
+/** The common player action whose line in the log names its place: the setting's action of this id (07 names the Doors ids the same way). */
+const SEARCH_ACTION = 'search';
 
 /** The entry's main change, and its values before and after (an empty object for none). */
 const changeOf = (entry: LogEntry) => ({ main: entry.main, before: entry.main.before ?? {}, after: entry.main.after ?? {} });
@@ -72,10 +76,10 @@ const restWhose = (entry: LogEntry, { names }: LogWords) =>
   entry.events.filter((e) => e.targetTable === 'character_rests').map((e) => (typeof e.targetId === 'string' ? names.rests?.get(e.targetId) : undefined) || 'someone');
 
 // The clock (M5 step 7, 9; M5b step 6a, ST1; B13): each move says how far, and what ran out with it.
-export const advanceSentence: LogSentence = (entry, words) => `${words.by(`moved the clock on ${moved(entry)}`)}${ranOutWords(entry, words)}${turnWords(entry, words)}`;
+export const advanceSentence: LogSentence = (entry, words) => `${words.by(`moved the clock on ${moved(entry)}`)}${ranOutWords(entry, words)}${gaveWords(entry, words)}${turnWords(entry, words)}`;
 
 // Next part of day (M5b step 6a, ST1): Simple, a third of the day.
-export const partOfDaySentence: LogSentence = (entry, words) => `${words.by(`moved on to the next part of the day (${moved(entry)})`)}${ranOutWords(entry, words)}`;
+export const partOfDaySentence: LogSentence = (entry, words) => `${words.by(`moved on to the next part of the day (${moved(entry)})`)}${ranOutWords(entry, words)}${gaveWords(entry, words)}`;
 
 export const passDowntimeSentence: LogSentence = (entry, words) => `${words.by(`let ${moved(entry)} pass in downtime`)}${ranOutWords(entry, words)}`;
 
@@ -208,7 +212,14 @@ export const startExpeditionSentence: LogSentence = (entry, { by }) => {
   const place = entry.events.find((e) => e.targetTable === 'expedition_places' && e.before === null)?.after?.name;
   return by(`started an expedition${typeof place === 'string' && place ? ` at ${place}` : ''}${went > 0 ? ` (${went === 1 ? '1 character' : `${went} characters`} went)` : ''}`);
 };
-export const endExpeditionSentence: LogSentence = (entry, { by, names }) => {
+// Fast travel (#2255): Start's own line, then the time on the road, from the clock's change in the same request.
+export const fastTravelSentence: LogSentence = (entry, told) => {
+  const clock = entry.events.find((e) => e.targetTable === 'campaign_clocks');
+  const seconds = Number(clock?.after?.seconds ?? 0) - Number(clock?.before?.seconds ?? 0);
+  const started = startExpeditionSentence(entry, told);
+  return started && seconds > 0 ? started.replace(/\.$/, `, after ${timeWords(seconds)} on the road.`) : started;
+};
+const endedSentence = (entry: LogEntry, { by, names }: Parameters<LogSentence>[1], at = '') => {
   const change = entry.events.find((e) => e.targetTable === 'expeditions');
   const ended = change?.after ?? changeOf(entry).after;
   const summary = ended.summary && typeof ended.summary === 'object' ? (ended.summary as Record<string, unknown>) : {};
@@ -217,7 +228,14 @@ export const endExpeditionSentence: LogSentence = (entry, { by, names }) => {
   // only into an End that wasn't undone: after End, Undo, End again and Yes, the first End says nothing of safety.
   const undone = change ? names.undoneExpeditionChanges?.has(change.id) : false;
   const safe = change?.targetId && !undone && names.safeEnds?.has(change.targetId) ? ' in a safe place' : '';
-  return typeof summary.seconds === 'number' ? by(`ended the expedition${safe} after ${timeWords(summary.seconds)}`) : by(`ended the expedition${safe}`);
+  return typeof summary.seconds === 'number' ? by(`ended the expedition${at}${safe} after ${timeWords(summary.seconds)}`) : by(`ended the expedition${at}${safe}`);
+};
+export const endExpeditionSentence: LogSentence = (entry, told) => endedSentence(entry, told);
+// End expedition at a place (#2251): End's own line, then the place, for a reader who may read it (names.placeNames; hidden means hidden).
+export const endExpeditionAtSentence: LogSentence = (entry, told) => {
+  const visit = entry.events.find((e) => e.targetTable === 'group_places' && e.before === null)?.after?.place_id;
+  const place = typeof visit === 'string' ? told.names.placeNames?.get(visit) : undefined;
+  return endedSentence(entry, told, place ? ` at ${place}` : '');
 };
 export const fullRestSentence: LogSentence = (_entry, { by }) => by('gave the party a full rest');
 // Leave the dungeon's Use safe paths (of-5, sq-2).
@@ -320,7 +338,9 @@ export function encounterAnswerLine(type: string, after: Record<string, unknown>
 export const turnActionSentence: LogSentence = (entry, { by, names, named }) => {
   const made = entry.events.find((e) => e.targetTable === 'turn_actions' && e.before === null)?.after ?? changeOf(entry).after;
   const said = typeof made.words === 'string' && made.words ? `: “${made.words}”` : '';
-  return by(`chose ${String(made.action_name ?? 'an action')} for ${named(names.characters, made.actor_id, 'a character')} this turn${said}`);
+  // A Search says where (#2364; Francis, 28 Dec 2026), for a reader who may read the place's name; else nothing is missed.
+  const place = made.action_id === SEARCH_ACTION && typeof made.place_id === 'string' ? names.placeNames?.get(made.place_id) : undefined;
+  return by(`chose ${String(made.action_name ?? 'an action')} for ${named(names.characters, made.actor_id, 'a character')} this turn${place ? `, ${place}` : ''}${said}`);
 };
 // A change logs only what changed (`closed`), so the line can't name the character.
 export const clearTurnActionSentence: LogSentence = (_entry, { by }) => by('cleared a choice for the turn');

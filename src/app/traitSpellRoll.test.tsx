@@ -135,7 +135,7 @@ describe('the roll on the step (bq3-18)', () => {
     expect(within(group).getByText('at the table, then tap what it shows')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(onSave).not.toHaveBeenCalled();
-    // Said from Next (92-8); its pop-up takes the next tap, so it is closed before the roll is tapped.
+    // Said from Next (92-8); Escape closes its pop-up before the roll is tapped.
     expect(await tipSays('Roll d3 at the table for your level 0 spell, then tap it.')).toBeTruthy();
     await closeTip(user);
     await user.click(within(group).getByRole('checkbox', { name: 'Pick 3: Ripple' }));

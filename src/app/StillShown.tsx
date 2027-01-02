@@ -3,18 +3,21 @@
 // Update and in the Scene's ⋯; it is there only when there is something to hide. It opens a pop-up of them: the words as
 // they were shown, where they are from and which group sees them, each with the app's eye. A tap hides it and its row goes;
 // with the last one the pop-up closes. Nothing is hidden by itself. A row that went has no eye to tap again, so its toast
-// has Undo (docs/06, "Toasts with Undo": the change has left the view); the log has it too.
+// has Undo (docs/06, "Toasts with Undo": the change has left the view); the log has it too. In the Scene's ⋯ it also
+// holds the old look of a hazard, shown before the eye of its row was (#2364): the pack has that one still, so the line
+// then says that the page no longer shows them.
 import { useEffect, useRef, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupName, PARTY } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { hideBookRow } from '../modules/expedition/bookRowShows.ts';
+import { EVERYONE, hideBookRow } from '../modules/expedition/bookRowShows.ts';
 import { inSentence } from '../modules/expedition/moveOn.ts';
+import { hidePiece } from '../modules/expedition/placePlay.ts';
 import { hidePicture } from '../modules/expedition/pictureShows.ts';
 import { hideStillShown, loadStillShown, type LiveShow } from '../modules/expedition/stillShown.ts';
 import { loadPackUses } from '../modules/library/library.ts';
-import { Dialog } from '../ui/Dialog.tsx';
+import { BookFacesScope, Dialog } from '../ui/Dialog.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { EyeToggle, ListRow, RowList } from '../ui/parts.tsx';
@@ -30,14 +33,15 @@ export type StillShown = LiveShow & { campaign?: string };
 
 export const STILL_SEE = 'Players still see';
 const things = (count: number) => (count === 1 ? '1 thing' : `${count.toLocaleString('en')} things`);
-/** The line that opens the list: on a pack's own card, and in the Scene's ⋯. */
-export const stillSeeWords = (count: number, pack: 'this pack' | 'the pack') => `${STILL_SEE} ${things(count)} that ${pack} no longer has`;
+/** The line that opens the list: on a pack's own card, and in the Scene's ⋯ (`this page`: with an old look among them). */
+export const stillSeeWords = (count: number, gone: 'this pack' | 'the pack' | 'this page') => `${STILL_SEE} ${things(count)} that ${gone} no longer ${gone === 'this page' ? 'shows' : 'has'}`;
 
-const groupWords = (group: number) => (group === PARTY ? 'the party' : groupName(group));
+/** Who sees it: the party, a group, or, of a town's rows (#2244), all the players. */
+const groupWords = (group: number) => (group === EVERYONE ? 'players' : group === PARTY ? 'the party' : groupName(group));
 /** The quiet line under the words: what it is, whose place, who sees it. */
 export function whereWords({ what, of, group, campaign }: StillShown): string {
-  const kind = `${what.kind === 'row' ? 'Words' : 'A picture'}${of === null ? '' : ` of ${inSentence(of)}`}`;
-  return [kind, group === PARTY ? 'The party' : groupName(group), ...(campaign ? [campaign] : [])].join('. ');
+  const kind = `${what.kind === 'picture' ? 'A picture' : 'Words'}${of === null ? '' : ` of ${inSentence(of)}`}`;
+  return [kind, group === EVERYONE ? 'All players' : group === PARTY ? 'The party' : groupName(group), ...(campaign ? [campaign] : [])].join('. ');
 }
 
 const bookOf = (db: Db, user: CurrentUser, campaignId: string) => async () => {
@@ -61,9 +65,9 @@ export function StillShownSheet({ db, user, shows, onClose, onUndone }: { db: Db
   };
 
   async function undo(one: StillShown, on: ChangeTarget | null) {
-    const type = one.what.kind === 'row' ? hideBookRow.name : hidePicture.name;
+    const type = { row: hideBookRow, picture: hidePicture, look: hidePiece }[one.what.kind].name;
     const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, one.campaignId, type, on) : { kind: 'nothing' });
-    if (notUndone) return show({ text: notUndone, error: true });
+    if (notUndone) return show({ text: notUndone, error: true, book: true });
     mark(one.showId, false);
     onUndone?.();
   }
@@ -76,10 +80,10 @@ export function StillShownSheet({ db, user, shows, onClose, onUndone }: { db: Db
     setAsked((was) => new Set(was).add(one.showId));
     const done = await hideStillShown((command, input) => runCommand(registry, db, user, command, input), one);
     setAsked((was) => new Set([...was].filter((id) => id !== one.showId)));
-    if (!done.ok) return show({ text: done.message, error: true });
+    if (!done.ok) return show({ text: done.message, error: true, book: true });
     const focused = document.activeElement === button;
     mark(one.showId, true);
-    show({ text: `Hidden from ${groupWords(one.group)}`, onUndo: () => void undo(one, done.target ?? null) });
+    show({ text: `Hidden from ${groupWords(one.group)}`, book: true, onUndo: () => void undo(one, done.target ?? null) });
     if (hidden.current.size === shows.length) return onClose();
     // The row took the eye with it: the next one has the focus, so a keyboard stays in the list. On a slow device the
     // frame can come before the row has gone, so its own eye is passed over.
@@ -91,20 +95,22 @@ export function StillShownSheet({ db, user, shows, onClose, onUndone }: { db: Db
   }
 
   return (
-    <Dialog label={STILL_SEE} onClose={onClose}>
-      <div ref={list} className="still-shown">
-        <RowList>
-          {left.map((one) => (
-            <ListRow
-              key={one.showId}
-              title={<span className="still-shown__words">{one.words}</span>}
-              sub={whereWords(one)}
-              control={<EyeToggle label={`Players see: ${one.words}`} shown={!asked.has(one.showId)} onChange={() => void hide(one)} />}
-            />
-          ))}
-        </RowList>
-      </div>
-    </Dialog>
+    <BookFacesScope.Provider value>
+      <Dialog label={STILL_SEE} onClose={onClose}>
+        <div ref={list} className="still-shown">
+          <RowList>
+            {left.map((one) => (
+              <ListRow
+                key={one.showId}
+                title={<span className="still-shown__words">{one.words}</span>}
+                sub={whereWords(one)}
+                control={<EyeToggle label={`Players see: ${one.words}`} shown={!asked.has(one.showId)} onChange={() => void hide(one)} />}
+              />
+            ))}
+          </RowList>
+        </div>
+      </Dialog>
+    </BookFacesScope.Provider>
   );
 }
 
@@ -130,8 +136,8 @@ export function StillShownItem({ db, user, campaignId, onOpen }: { db: Db; user:
   const shows = useRead(() => loadStillShown(db, campaignId, bookOf(db, user, campaignId)), campaignId);
   if (shows.length === 0) return null;
   return (
-    <MenuItem icon="eye" onClick={() => onOpen(shows)}>
-      {stillSeeWords(shows.length, 'the pack')}
+    <MenuItem icon="eye" tone="rules" onClick={() => onOpen(shows)}>
+      {stillSeeWords(shows.length, shows.some(({ what }) => what.kind === 'look') ? 'this page' : 'the pack')}
     </MenuItem>
   );
 }

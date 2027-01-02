@@ -246,6 +246,17 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: "a power's use puts its status on another person, and one Undo takes back both (#2691)",
+    mirrors,
+    async run(ctx) {
+      const { wren, ash } = await party(ctx);
+      await cast(ctx, wren, 'crow-step', on([ash.id], 'reed-warded'));
+      expect([await names(ctx, ash), await spent(ctx, wren)], ctx.side).toEqual([['Reed-warded'], { '1:crow-step': 1 }]);
+      await undoCast(ctx, wren);
+      expect([await names(ctx, ash), await spent(ctx, wren)], ctx.side).toEqual([[], {}]);
+    },
+  },
+  {
     says: "a power picked from a list is used up to its limit and no further, whatever the device says, its own limit before the class's; a rest gives it back",
     mirrors,
     async run(ctx) {
@@ -262,6 +273,18 @@ export const scenarios: Scenario[] = [
       await ctx.as('gm', setSpells, { character: refOf(wren), spellsCast: {} });
       await cast(ctx, wren, 'crow-step');
       expect(await spent(ctx, wren), ctx.side).toEqual({ '1:crow-step': 1 });
+    },
+  },
+  {
+    says: "a power whose limit the pack gives in words alone has no count of its own: the class's uses a day stand (#2520)",
+    mirrors,
+    async run(ctx) {
+      const { campaignId } = await party(ctx);
+      const hero = await ctx.build.character({ id: campaignId, name: '' }, { owner: 'playerA', name: 'Tansy', level: 1, classes: [{ classRef: 'mere-walker', level: 1, xp: 0 }], spell_book: ['mud-tongue'] });
+      await cast(ctx, hero, 'mud-tongue');
+      await cast(ctx, hero, 'mud-tongue');
+      expect(await whyNot(ctx, hero, 'mud-tongue'), ctx.side).toBe('Every casting of that spell is spent.');
+      expect(await spent(ctx, hero), ctx.side).toEqual({ '1:mud-tongue': 2 });
     },
   },
   {

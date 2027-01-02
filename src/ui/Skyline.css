@@ -1,0 +1,114 @@
+/* The skyline of a town with no picture (#2253; M105, M109). It fills its box; the svg's own `slice` cuts what is over. */
+.skyline {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.skyline__sky-high {
+  stop-color: var(--skyline-sky-high);
+}
+
+.skyline__sky-mid {
+  stop-color: var(--skyline-sky-mid);
+}
+
+.skyline__sky-low {
+  stop-color: var(--skyline-sky-low);
+}
+
+.skyline__sun {
+  fill: var(--skyline-sun);
+}
+
+.skyline__cloud {
+  fill: var(--skyline-cloud);
+}
+
+.skyline__hill-far {
+  fill: var(--skyline-hill-far);
+}
+
+.skyline__hill-near {
+  fill: var(--skyline-hill-near);
+}
+
+.skyline__ground {
+  fill: var(--skyline-ground);
+}
+
+.skyline__tree-far-1 {
+  fill: var(--skyline-tree-far-1);
+}
+
+.skyline__tree-far-2 {
+  fill: var(--skyline-tree-far-2);
+}
+
+.skyline__tree-mid-1 {
+  fill: var(--skyline-tree-mid-1);
+}
+
+.skyline__tree-mid-2 {
+  fill: var(--skyline-tree-mid-2);
+}
+
+.skyline__tree-mid-3 {
+  fill: var(--skyline-tree-mid-3);
+}
+
+.skyline__tree-mid-4 {
+  fill: var(--skyline-tree-mid-4);
+}
+
+.skyline__tree-near-1 {
+  fill: var(--skyline-tree-near-1);
+}
+
+.skyline__tree-near-2 {
+  fill: var(--skyline-tree-near-2);
+}
+
+.skyline__tree-near-3 {
+  fill: var(--skyline-tree-near-3);
+}
+
+.skyline__wall-far {
+  fill: var(--skyline-wall-far);
+}
+
+.skyline__wall-mid {
+  fill: var(--skyline-wall-mid);
+}
+
+.skyline__wall-near {
+  fill: var(--skyline-wall-near);
+}
+
+.skyline__wall-tower {
+  fill: var(--skyline-wall-tower);
+}
+
+.skyline__roof-far {
+  fill: var(--skyline-roof-far);
+}
+
+.skyline__roof-mid {
+  fill: var(--skyline-roof-mid);
+}
+
+.skyline__roof-near {
+  fill: var(--skyline-roof-near);
+}
+
+.skyline__window-dark {
+  fill: var(--skyline-window-dark);
+}
+
+.skyline__window-lit {
+  fill: var(--skyline-window-lit);
+}
+
+.skyline__flag {
+  fill: var(--skyline-sky-low);
+}

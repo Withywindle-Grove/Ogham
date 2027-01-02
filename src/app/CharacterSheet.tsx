@@ -1,6 +1,7 @@
 import { classAsCast } from "../modules/characters/spellListPick.ts";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTabState } from "../ui/tabShown.ts";
+import { scoreWorking } from "../modules/characters/scoreBonuses.ts";
 import {
   loadCharacterSheet,
   type SheetCharacter,
@@ -17,11 +18,12 @@ import {
   type FieldDefinition,
 } from "../modules/characters/fields.ts";
 import { ExpertisePopUp, FinishCreation, finishSteps, WeaponSkillsLine } from "./FinishCreation.tsx";
-import { baseAndBest, expertiseSetup, pointWords } from "./ExpertiseStep.tsx";
+import { expertiseSetup, pointWords, startsWords } from "./ExpertiseStep.tsx";
 import { readExpertise } from "../modules/characters/expertise.ts";
 import { HpInPlace } from "./HpInPlace.tsx";
 import { BonusHpTake, takeableAt, withBonusTake } from "./BonusHpTake.tsx";
 import { PortraitTap } from "./PortraitSheet.tsx";
+import { AttackSheet } from "./AttackSheet.tsx";
 import { SheetEdit } from "./SheetEdit.tsx";
 import type { SheetEditing } from "./playerPage/EditBook.tsx";
 import {
@@ -66,7 +68,7 @@ import type { InventoryLine } from "../modules/inventory/inventory.ts";
 import type { TreasureSwitch } from "../modules/inventory/treasureSwitch.ts";
 import type { Coins } from "../modules/inventory/purse.ts";
 import { loadCampaignSetting } from "./campaignSetting.ts";
-import type { CampaignSetting } from "../modules/library/settingInPlay.ts";
+import { settledChoices, type CampaignSetting } from "../modules/library/settingInPlay.ts";
 import {
   fieldsListLeavesOut,
   layoutHints,
@@ -88,11 +90,10 @@ import {
   raceAsPlayed,
 } from "../modules/characters/creation.ts";
 import {
-  explainAttack,
   explainLevel,
   skillRollOf,
 } from "../modules/characters/explain.ts";
-import { columnKinds } from "../modules/characters/modifierColumns.ts";
+import { scoreModifier } from "../modules/characters/modifierColumns.ts";
 import {
   classEntry,
   countsContext,
@@ -138,6 +139,7 @@ import {
   skillsOf,
   type Skill,
   type WornGear,
+  attackIsBonus,
 } from "../modules/characters/play.ts";
 import {
   acTileCaption,
@@ -146,7 +148,6 @@ import {
 } from "../modules/characters/sheetCombat.ts";
 import {
   columnWords,
-  modifierEffects,
 } from "../modules/characters/creationSteps.ts";
 import { movementOf, withCommas } from "../modules/characters/movement.ts";
 import {
@@ -171,10 +172,6 @@ import {
 import { namesakeSource } from "../modules/library/namesakes.ts";
 import { BreakdownSheet } from "../ui/BreakdownSheet.tsx";
 import { DieGlyph, isDieSize } from "../ui/dice.tsx";
-import {
-  modifierCells,
-  signedNumber,
-} from "../modules/characters/modifierColumns.ts";
 import { ALIGNMENT_KEY } from "../core/alignments.ts";
 import {
   classAtLevel,
@@ -187,7 +184,7 @@ import {
 } from "./FigureSheets.tsx";
 import { tierWords } from "./packHelpers.ts";
 import { savesLine, savesShortLine, scoresLine, scoresShortLine, skillsLine, type RollLine } from "../modules/library/rolls.ts";
-import { saidWithRoll, targetFigure } from "../modules/characters/skillOdds.ts";
+import { rollWhen, saidWithRoll, targetFigure } from "../modules/characters/skillOdds.ts";
 import type { AbilityRoll } from "../modules/library/abilityRoll.ts";
 import { ABILITY_ROLL_LINE, AbilityRollWords, rollRowValue } from "../ui/AbilityRoll.tsx";
 import { usePhone } from "./useWide.ts";
@@ -196,6 +193,8 @@ import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
 import { magicSummary } from "../modules/characters/sheetSummaries.ts";
 import { acStyleOf, attackStyleOption, titleOf } from "./fromSetting.ts";
+import { classLiteracyAt, ownLiteracyWords } from "../modules/characters/literacy.ts";
+import { typedFigureOf } from "../modules/characters/savedFigures.ts";
 import { isTypedOverFill, withTyped } from "../modules/characters/typedFigures.ts";
 import { tappedButton, useRefusal } from "../ui/refusal.tsx";
 import {
@@ -217,7 +216,8 @@ import { kindredOfCharacter } from "./KindredTables.tsx";
 import { detailLines, detailsOf } from "../modules/characters/kindredTables.ts";
 import { stepTitle } from "../modules/characters/creationGuide.ts";
 import { STEP_TITLES } from "../modules/characters/creationSteps.ts";
-import { useWornGear, weaponRulesIn } from "./EquipWarning.tsx";
+import { useWornGear } from "./EquipWarning.tsx";
+import { weaponRulesIn } from "../modules/inventory/equipWarnings.ts";
 import { FormSwitch } from "./FormSwitch.tsx";
 import {
   entriesInPlay,
@@ -323,6 +323,8 @@ export type SheetParts = {
   pinnable: PinnableRow[];
   /** What the new Player tab's pinned tiles need (#1837): the skills as listed. */
   pinned: { skills: readonly Skill[] };
+  /** The coins held, from the campaign store; undefined where the page is not on it (the GM's view). */
+  purse: Coins | null | undefined;
   /** The new Player tab's Details (#1839), worked out when asked for. */
   detailPages: () => DetailPages<ReactNode>;
   /** The new Player tab's Skills and Abilities (#1838): each name with its page. */
@@ -359,13 +361,10 @@ type FootRow = {
 };
 
 /**
- * The pins the Player tab hands its hosted sheet (row P3; page 28, approved 2026-11-20): the names pinned, which leave
- * the sheet's own lines (pg28-3), and the Move up and Move down rows for a pinned one's own pop-up (pg28-7), given the
- * names of every ability and trait the sheet has.
+ * The pins the Player tab hands its hosted sheet (row P3; page 28, approved 2026-11-20): the star of an ability's or
+ * a trait's pop-up.
  */
 export type SheetPins = {
-  names: readonly string[];
-  moves: (name: string, all: readonly string[]) => ReactNode;
   /** The Pin star for an ability's or a trait's entry, beside its ✕ (row P4; euf-2, page 26's fix 1). */
   star: (name: string) => ReactNode;
 };
@@ -501,6 +500,8 @@ export interface StoredSheet {
   purse?: Coins | null;
   /** Reads the store again (after a change made here). */
   retry: () => void;
+  /** Shows what was just saved of the sheet, until a read sent after the save answers (#2778). */
+  show: (saved: Partial<SheetCharacter>) => void;
 }
 
 // The full character sheet, for its owner (from the menu, on its own page) or the GM
@@ -580,7 +581,7 @@ export function CharacterSheet({
       )
     : null;
   const weaponsApply =
-    !!sheetOf && !!weaponSetup(setting, sheetOf.classRef, sheetOf.level);
+    !!sheetOf && !!weaponSetup(setting, sheetOf.classRef, sheetOf.raceRef, sheetOf.level);
   const fieldDefs = fieldsInPlay(campaignFields, fieldsOff).filter(
     (f) => !ownedByWeaponSkills(f.key, weaponsApply),
   );
@@ -1000,7 +1001,7 @@ export function CharacterSheet({
         changeLines={changeLines}
         notes={notes}
         {...(seesAsGm && expertiseHere ? { onMovePoints: () => setMovingPoints(true) } : {})}
-        {...(hosted ? { hosted } : {})}
+        {...(hosted ? { hosted, purse: onStore ? (stored?.purse ?? null) : undefined } : {})}
         {...(hosted && pins ? { pins } : {})}
         {...(hosted && usesOnPage ? { usesOnPage } : {})}
         {...(hosted && itemPowers ? { itemPowers } : {})}
@@ -1016,6 +1017,7 @@ export function CharacterSheet({
               sourceId={entry.grantsTempHp.sourceId}
               sourceName={entry.name}
               rulesSets={setting?.rulesSets ?? []}
+              choices={setting ? settledChoices(setting) : {}}
               {...parts}
               onTaken={() => {
                 setVersion((v) => v + 1);
@@ -1044,14 +1046,24 @@ export function CharacterSheet({
       gm={gm}
       weaponSkills={sheetOf.weaponSkills}
       expertise={sheetOf.expertise}
-      onSaved={() => setVersion((v) => v + 1)}
+      campaignFields={campaignFields}
+      spellBook={sheetOf.spellBook}
+      onSaved={(saved) => {
+        // What was saved shows at once: a read of the whole sheet takes seconds on a slow line (#2778).
+        if (!saved) setVersion((v) => v + 1);
+        else if (stored) stored.show(saved);
+        else
+          setCharacter((was) =>
+            was === null || was === "error" ? was : { ...was, ...saved },
+          );
+      }}
       notice={!!host}
     />
   );
 
   // "To finish" in the notices box while it has a step (row C1, tfn-2): the card itself, whose rows open the steps.
   const finishNotice: SheetNotice[] =
-    finishCard && finishSteps({ creation: sheetOf.creation, classRef: sheetOf.classRef, raceRef: sheetOf.raceRef, fieldDefs, setting, level: sheetOf.level, weaponSkills: sheetOf.weaponSkills, expertise: sheetOf.expertise, fields: sheetOf.fields }).length > 0
+    finishCard && finishSteps({ creation: sheetOf.creation, classRef: sheetOf.classRef, raceRef: sheetOf.raceRef, fieldDefs, setting, level: sheetOf.level, weaponSkills: sheetOf.weaponSkills, expertise: sheetOf.expertise, fields: sheetOf.fields, campaignFields, spellBook: sheetOf.spellBook }).length > 0
       ? [{ key: "to-finish", title: "To finish", body: finishCard }]
       : [];
 
@@ -1139,6 +1151,7 @@ export function CharacterSheet({
             <WeaponSkillsLine
               setting={setting}
               classRef={character.classRef}
+              raceRef={character.raceRef}
               level={character.level}
               weaponSkills={character.weaponSkills}
             />
@@ -1250,6 +1263,7 @@ function SheetView({
   changeLines = null,
   notes = null,
   hosted,
+  purse,
   pins,
   onMovePoints,
   usesOnPage,
@@ -1260,7 +1274,7 @@ function SheetView({
   /** Where an entry's links read theirs from (a spread's, FX2-11a; an ability's, 72-B2): the database and the character's campaign. */
   linksFrom: { db: Db; campaignId: string };
   /**
-   * An entry's "Take bonus hit points" after its Counts line (pp-33; page 66), for one that grants them; with `asking`,
+   * An entry's "Take temporary hit points" after its Counts line (pp-33; page 66), for one that grants them; with `asking`,
    * its ask, drawn in the entry's place.
    */
   bonusTake?: (entry: ValueEntry, parts: { asking: boolean; onAsk: () => void; onBack: () => void; onClose: () => void }) => ReactNode;
@@ -1274,6 +1288,8 @@ function SheetView({
   onMovePoints?: () => void;
   /** Hosted by the Player tab (dec-13 C1): the parts go to it as data, and it draws them; no columns here. */
   hosted?: (parts: SheetParts) => ReactNode;
+  /** For the hosted sheet's parts. */
+  purse?: SheetParts['purse'];
   /** The avatar, the tap for the portrait sheet (#566), at the head of the left column. */
   portrait?: ReactNode;
   /** The HP box (hit points in place), under the name. */
@@ -1323,8 +1339,7 @@ function SheetView({
   const skillExpertise = (code: string) => {
     if (!expertise || !expertise.skills.some((s) => s.code === code)) return null;
     const on = readExpertise(character.expertise)[code] ?? 0;
-    const { base, best } = baseAndBest(expertise);
-    return { label: expertise.rule.name, words: `${on > 0 ? pointWords(on) : "No points"}. Every skill starts at ${base}; at best ${best}.` };
+    return { label: expertise.rule.name, words: `${on > 0 ? pointWords(on) : "No points"}. ${startsWords(expertise)}` };
   };
   // A skill's own Expertise line, else that of a class skill folded into its row (pfb-4: the hidden row's line).
   const expertiseOf = (skill: Skill) =>
@@ -1452,7 +1467,6 @@ function SheetView({
   const typedValues: Record<string, unknown> = isPlainRecord(character.fields)
     ? character.fields
     : {};
-  const typedAttack = attackField ? typedValues[attackField.key] : undefined;
   const short = (k: string) => abilityName(k).short;
   const attack = attackFigures({
     filled: figures.filled,
@@ -1460,14 +1474,15 @@ function SheetView({
     rulesSets,
     chosenStyle: setting ? acStyleOf(setting) : null,
     fieldLabel: attackField ? shortLabel(attackField.label) : null,
-    typed:
-      typeof typedAttack === "string" || typeof typedAttack === "number"
-        ? String(typedAttack)
-        : null,
+    typed: typedFigureOf(attackField, character.fields, figures.byRules),
     shortName: short,
     klassName: className,
     level: character.level,
     styleOption: setting ? attackStyleOption(setting) : null,
+    bonuses: figures.bonuses,
+    isBonus: attackIsBonus(figures.klass, character.level, figures.acDirectionStated),
+    longName: (k) => abilityName(k).long,
+    itemName: (id) => entryByRef(setting?.all, "item", id)?.name ?? null,
   });
   const attackLabel = attack.label;
   const attackValue = attack.value ?? "—";
@@ -1475,11 +1490,6 @@ function SheetView({
     "explain:ac": {
       title: "Armour class",
       lines: acLines(acTyped, acWorked, acOverride),
-    },
-    "explain:attack": {
-      title: attack.value ? `${attackLabel} ${attack.value}` : attackLabel,
-      lines:
-        attack.rows.length > 0 ? [] : explainAttack(explaining, attackLabel),
     },
     "explain:level": { title: "Level", lines: explainLevel(explaining) },
   };
@@ -1520,9 +1530,9 @@ function SheetView({
   const skills = skillsOf(
     figures.filled,
     figures.klass,
-    figures.notes,
+    figures.skillTargets,
     rulesSets,
-    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed },
+    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed, traits: figures.skillTraits },
   );
   const skillRoll = (code: string) => skillRollOf(code, { ...explaining, filled: withTyped(figures.filled, figures.typed) }, rulesSets);
   const classAt = classAtLevel(className, character.level);
@@ -1532,7 +1542,10 @@ function SheetView({
     if (!f.fill?.trim()) continue;
     const own = typedValues[f.key];
     // A save, a skill or the title counts as typed only with its mark (#1846): with none, creation filled it.
-    const handWritten = isTypedOverFill(f.fill) ? figures.typed[f.fill.trim()] !== undefined : own !== undefined && own !== null && own !== "";
+    // So does the literacy of a class with one of its own (#2594), and the attack and the hit dice (#2629).
+    const handWritten = isTypedOverFill(f.fill)
+      ? figures.typed[f.fill.trim()] !== undefined
+      : own !== undefined && own !== null && own !== "" && !figures.byRules.has(f.key);
     explained[`figure:${f.key}`] = {
       title: f.label,
       lines: [
@@ -1829,47 +1842,13 @@ function SheetView({
         s.name !== "Hidden fields",
     )
     .flatMap((s) => s.rows);
-  // A score's modifier under its tile (D; Design's answer 5, 2026-11-07): the first modifier its row gives, and "+0"
-  // where it is nothing (tfr-3, 19 Nov 2026, which reversed dec-13 C15's "none"): a row of plain figures and words
-  // only, or no row for that score, reads "+0" too (Francis, 29 Nov 2026). A setting with no modifier table at all
-  // shows none (row C11). The breakdown names each.
-  const kinds = columnKinds(rulesSets);
-  const hasModifierTable = rulesSets.some(
-    (r) =>
-      !!r.abilityModifiers &&
-      typeof r.abilityModifiers === "object" &&
-      Object.keys(r.abilityModifiers).length > 0,
-  );
+  // A score's modifier under its tile (D; Design's answer 5, 2026-11-07), heard with its column's words ("+0 save
+  // bonus"); nothing in a setting with no modifier table (row C11). The breakdown names each.
   const modifierOf = (key: string): { shown: string; said: string } => {
-    if (!hasModifierTable) return { shown: "", said: "" };
-    const filled = figures.filled[`abilityModifiers.${key}`];
-    const row: Record<string, unknown> =
-      filled && typeof filled === "object" && !Array.isArray(filled)
-        ? (filled as Record<string, unknown>)
-        : {};
-    const first = modifierCells(row, kinds).find(
-      (c) => c.kind === "modifier" && typeof c.value === "number",
-    );
-    // A score that changes nothing reads "+0", on the Player tab and the full sheet's page alike (tfr-3; page M1), and
-    // is heard with its first modifier column's words, as the others are ("+0 save bonus").
-    if (!first) {
-      const zero = Object.keys(row).find(
-        (column) =>
-          column !== "range" &&
-          typeof row[column] === "number" &&
-          (kinds[column] ?? "modifier") === "modifier",
-      );
-      const shownZero = signedNumber(0);
-      return {
-        shown: shownZero,
-        said: zero ? `${shownZero} ${columnWords(zero)}` : shownZero,
-      };
-    }
-    const shownMod = signedNumber(first.value as number);
-    return {
-      shown: shownMod,
-      said: `${shownMod} ${columnWords(first.column)}`,
-    };
+    const modifier = scoreModifier(rulesSets, figures.filled[`abilityModifiers.${key}`]);
+    if (!modifier) return { shown: "", said: "" };
+    const { shown: figure, column } = modifier;
+    return { shown: figure, said: column ? `${figure} ${columnWords(column)}` : figure };
   };
   const scoreValue = (k: string) => {
     const field = abilityField(k);
@@ -2234,10 +2213,10 @@ function SheetView({
       {skillsNote && <p className="reading auth__meta">{skillsNote}</p>}
       <RowList dotted>
         {skills.map((s) => {
-          const tag = s.byRace ? raceWord : s.raceNote || undefined;
+          const tag = s.byRace ? raceWord : s.atTimes?.map((t) => `${t.shown} when ${t.when}`).join("; ");
           // ch-1 (frame P1 of december/14): the chevron, as the row opens the skill's sheet, and the die's glyph
           // beside the odds when the odds say which die (2-in-6 on a d6; a percentage on d100). A skill rolled the
-          // target or higher on one die reads "5+ on", the glyph, "d6", the glyph inside the figure (tfs-3; row C14).
+          // target or higher on one die reads "5+ on", the glyph, "1d6", the glyph inside the figure (tfs-3; row C14).
           const sides = s.chance?.sides;
           const target = targetFigure(s.shown, sides);
           return (
@@ -2447,8 +2426,6 @@ function SheetView({
         onOpen={(key) => setEntry(pickedGroups.flatMap((g) => g.entries).find((e) => e.key === key) ?? null)}
       />
     ) : null;
-  // The abilities and traits pinned to the Player tab (row P3; pg28-3).
-  const pinnedHere = new Set(hosted && pins ? pins.names : []);
   // Every ability and trait the foot's rows hold, and each trait picked from a list (its "Picked:" chip, its Details
   // line): an entry of one of them is pinnable (euf-2; fx2-1 item 8, the picked one lacked the star). The patron has
   // none (B1).
@@ -2483,6 +2460,7 @@ function SheetView({
             )
           }
           {...(r.roll ? rollRowValue(r.roll) : { value: r.figure || undefined })}
+          {...(r.roll?.when ? { sub: rollWhen(r.roll) } : {})}
           openLabel={r.said}
           {...(r.onOpen ? { onOpen: r.onOpen } : {})}
         />
@@ -2634,43 +2612,18 @@ function SheetView({
     return figureSourceOf(setting, fill, character.classRef);
   };
   const breakdown = (key: string) => {
-    if (key === "explain:attack" && attack.rows.length > 0) {
-      // Attack's breakdown (sr-8): the class figure, melee and missile, the to-hit row under descending AC.
-      return (
-        <BreakdownSheet
-          title={attackLabel}
-          figure={attackValue}
-          figureHead
-          rows={attack.rows.map((r) => ({
-            label: commas(r.label),
-            value: r.value,
-          }))}
-          toHit={attack.toHit}
-          {...(attack.ending ? { ending: commas(attack.ending) } : {})}
-          source={figureSource(key)}
-          onClose={() => setOpen(null)}
-        />
-      );
-    }
+    if (key === "explain:attack") return <AttackSheet attack={attack} figure={attackValue} explaining={explaining} source={figureSource(key)} onClose={() => setOpen(null)} />;
     if (explained[key]) {
-      // Armour class and attack are figure sheets: the number in the head (the Figure head), so the title is the name
+      // Armour class is a figure sheet, as attack is (AttackSheet.tsx): the number in the head (the Figure head), so the title is the name
       // alone. A figure that is not a roll (Level, the Experience bonus, a movement speed, a field's figure, the title)
       // is not repeated: its pop-up starts with its sentence, "Level 2 Warden." (tfb-3, 2026-11-19; plan
       // test-feedback-2026-11-19 row C4; mockup december/26 frame M2e).
-      const figure =
-        key === "explain:ac"
-          ? acValue
-          : key === "explain:attack"
-            ? attackValue
-            : undefined;
-      const figureHead = key === "explain:ac" || key === "explain:attack";
-      const title =
-        key === "explain:attack" ? attackLabel : explained[key].title;
+      const figure = key === "explain:ac" ? acValue : undefined;
       return (
         <BreakdownSheet
-          title={title}
+          title={explained[key].title}
           figure={figure}
-          figureHead={figureHead}
+          figureHead={key === "explain:ac"}
           {...(key === titleKey && titleRows ? { rows: titleRows } : { lines: explained[key].lines.map(commas) })}
           source={figureSource(key)}
           onClose={() => setOpen(null)}
@@ -2701,21 +2654,30 @@ function SheetView({
       );
     }
     // A score (sv-2a; plan dec-player-figure-sheet piece 2, mockup 14 frame P7b): under "Modifiers", each thing its row
-    // changes, once, with what it gives, one that gives nothing still listed ("Open doors: no change."); then, with no
+    // changes, once, with what it gives, one that gives nothing still listed ("Open doors", "no change"), then what holds only at times (scoreBonuses.ts, #2600); then, with no
     // heading, the setting's words on the ability (its blurb, its note). What it affects ("Melee, doors") would name
     // the effects twice, so it shows only where the setting has no modifier table for the score.
     const blurb = abilityBlurb(rulesSets, key);
     const row = figures.filled[`abilityModifiers.${key}`];
     const score = scores[key];
-    const effects = modifierEffects(
+    const ownLiteracy = classLiteracyAt(figures.klass, character.level);
+    const sheet = scoreWorking({
       rulesSets,
       key,
-      typeof score === "number" ? score : null,
+      name: abilityName(key).long,
+      score: typeof score === "number" ? score : null,
       row,
-    );
-    const affects = effects.length === 0 ? captionOf(key) : undefined;
+      own:
+        ownLiteracy === null
+          ? {}
+          : {
+              literacy: { gives: ownLiteracy, from: ownLiteracyWords(figures.className, character.level) },
+            },
+      bonuses: figures.bonuses,
+    });
+    const affects = sheet.counted.length === 0 ? captionOf(key) : undefined;
     const others =
-      effects.length === 0 && row === undefined
+      sheet.counted.length === 0 && row === undefined
         ? filledRows.filter((r) => r.label === key).map((r) => r.value)
         : [];
     const rule = withoutRepeats([
@@ -2743,7 +2705,8 @@ function SheetView({
         title={abilityName(key).long}
         figure={scoreValue(key)}
         figureHead
-        modifiers={effects.map(commas)}
+        working={sheet.counted.map((r) => ({ words: r.words, number: commas(r.number) }))}
+        atTimes={sheet.atTimes}
         rule={rule.map(commas)}
         source={scoreSource}
         onClose={() => setOpen(null)}
@@ -2845,7 +2808,6 @@ function SheetView({
         skill={skill}
         roll={skillRoll(skill.code)}
         classAt={classAt}
-        raceWord={stepTitle(rulesSets, "race", STEP_TITLES.race)}
         expertise={expertiseOf(skill)}
         source={skill.group === "class" ? classSource : figureSourceOf(setting, "skills", character.classRef)}
       />
@@ -2876,6 +2838,7 @@ function SheetView({
               entry={book.entry}
               headings={entryHeadings(book.entry, true, { onAsk: () => setAskingBonus({ entry: book.entry, inBook: true }), onClose: () => undefined })}
               later={book.later}
+              level={character.level}
               db={linksFrom.db}
               campaignId={linksFrom.campaignId}
               tableOf={setting ? tablesOf(setting.all, book.entry.packId ?? null) : undefined}
@@ -2898,6 +2861,7 @@ function SheetView({
       pinned: {
         skills,
       },
+      purse,
       detailPages: pagesOfDetails,
       books: { skills: skillPages, abilities: abilityPages },
       wholeEntry: (kind, of) => wholeEntry(pageCtx, className ?? "", kind, of),
@@ -2958,12 +2922,8 @@ function SheetView({
           onChip={(id) => entryCtx && setEntry(classEntry(entryCtx, id))}
           onClose={() => setEntry(null)}
           asSheet
-          // On the Player tab an ability's or a trait's entry carries the Pin star beside ✕ (row P4; page 26's fix 1),
-          // and a pinned one's ends with the moves, "Order" (pg28-7; fx2-1 item 4, frame 72-B1).
+          // On the Player tab an ability's or a trait's entry carries the Pin star beside ✕ (row P4; page 26's fix 1).
           {...(pins && pinnableNames.has(entry.name) ? { headAction: pins.star(entry.name) } : {})}
-          {...(pins && pinnedHere.has(entry.name)
-            ? { extra: pins.moves(entry.name, [...pinnableNames]) }
-            : {})}
         />
       )}
       {askingBonus &&

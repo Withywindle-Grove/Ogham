@@ -1,4 +1,4 @@
-// The GM's Travel (#1681; docs/specs/scene-build.md, SB10, SB16; page 97, frame 97-G26): the ways on from here, a row
+// The GM's ways on, which Move on opens (#1681, #2357; docs/specs/scene-build.md, SB10, SB16; page 97, frame 97-G26): the ways on from here, a row
 // each. Callbacks and props only: the rows are travelRows.ts's, the moves src/app/MoveOn.tsx's.
 import { useState, type ReactNode } from 'react';
 import type { TravelRow } from '../modules/expedition/travelRows.ts';
@@ -20,13 +20,13 @@ export interface AskedRow {
 
 /**
  * One row: its icon, the name in small capitals, then the quiet words. No tap where a button stands on it (`action`).
- * `asked`: the row glows, with who asks. `tone`: the icon's colour, the accent if none is given; the players' Wait and
- * Travel (SuggestSheets.tsx) take the light's gold and the boot's brown (97-P15, 97-P16).
+ * `asked`: the row glows, with who asks. `tone`: what the row is about, as on its tile (#2455): the land, or
+ * the players' Rest and Wait (SuggestSheets.tsx) time.
  */
-export function TravelRowLine({ icon, name, words, asked = null, tone, action, onTap }: { icon: ReactNode; name: string; words?: string; asked?: Pick<AskedRow, 'by' | 'circle'> | null; tone?: 'gold' | 'brown'; action?: ReactNode; onTap?: () => void }) {
+export function TravelRowLine({ icon, name, words, asked = null, tone = 'land', action, onTap }: { icon: ReactNode; name: string; words?: string; asked?: Pick<AskedRow, 'by' | 'circle'> | null; tone?: 'land' | 'time'; action?: ReactNode; onTap?: () => void }) {
   const inside = (
     <>
-      <span className={`travel-row__icon${tone ? ` travel-row__icon--${tone}` : ''}`} aria-hidden="true">
+      <span className={`travel-row__icon travel-row__icon--${tone}`} aria-hidden="true">
         {icon}
       </span>
       <span className="travel-row__text">
@@ -43,9 +43,9 @@ export function TravelRowLine({ icon, name, words, asked = null, tone, action, o
       {action}
     </>
   );
-  if (!onTap) return <div className="travel-row">{inside}</div>;
+  if (!onTap) return <div className="tile-surface travel-row">{inside}</div>;
   return (
-    <button type="button" className={asked ? 'travel-row travel-row--glowing' : 'travel-row'} onClick={onTap}>
+    <button type="button" className={asked ? 'tile-surface travel-row travel-row--glowing' : 'tile-surface travel-row'} onClick={onTap}>
       {inside}
     </button>
   );
@@ -54,7 +54,7 @@ export function TravelRowLine({ icon, name, words, asked = null, tone, action, o
 const DOOR = <Icon name="exit-door" size={24} />;
 
 /**
- * The GM's Travel: no title is drawn, and the ✕ stands at the right of the first row. A row for each way on: footprints,
+ * The GM's ways on, under the title "Move on" (tsr-55, #2454: Francis kept it on this screen). A row for each way on: footprints,
  * or a door where a lock is shut; the place, then the time and what is in the way. A tap moves the party at once
  * (`onMove`; the move's toast carries Undo). Only a way whose obstacle the GM decides opens a step first ("Do they get
  * through?"). A way that waits for the GM is no tap and has Open the way. With no ways on, Somewhere else
@@ -95,7 +95,7 @@ export function TravelSheet({
     return (
       // A key per step: the list and each step are separate pop-ups to the Dialog, so its focus and Tab trap start again.
       <SheetScope.Provider key={`${step.id}:${step.key}`} value>
-        <Dialog label={move.title} over="Travel" firstRow={<h2 className="dialog__title">{move.title}</h2>} onClose={onClose} preview={preview}>
+        <Dialog label={move.title} over="Move on" firstRow={<h2 className="dialog__title">{move.title}</h2>} onClose={onClose} preview={preview}>
           <WayBody move={move} onAnswer={(yes) => onAnswer(step.id, step.key, yes)} onBack={() => setStep(null)} />
         </Dialog>
       </SheetScope.Provider>
@@ -121,12 +121,11 @@ export function TravelSheet({
       <TravelRowLine key="elsewhere" icon={<Icon name="pin" size={24} />} name="Somewhere else" words="no time passes" onTap={onElsewhere} />,
     );
   if (onEnd) list.push(<TravelRowLine key="end" icon={DOOR} name="End expedition" onTap={onEnd} />);
-  const [first, ...rest] = list;
   return (
     // From the foot on a phone, as tall as its rows (scene-build, the sheets' rule).
     <SheetScope.Provider key="list" value>
-      <Dialog label="Travel" firstRow={first} onClose={onClose} preview={preview} wide>
-        {rest.length > 0 && <div className="travel-sheet__rows">{rest}</div>}
+      <Dialog label="Move on" onClose={onClose} preview={preview} wide>
+        <div className="travel-sheet__rows">{list}</div>
       </Dialog>
     </SheetScope.Provider>
   );

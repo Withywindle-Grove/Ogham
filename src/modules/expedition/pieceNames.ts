@@ -22,6 +22,11 @@ const COUNT = new RegExp(`^(?:${UNNAMED_CREATURE}|\\S+) ×(.+?)(?: \\(.*)?$`);
 /** How many a creature's stored line says: "reed-ferryman ×3 (asleep)" → "3", "reed-ferryman ×1d4 × 10" → "1d4 × 10"; null with none. */
 export const countInLine = (statLine: string): string | null => COUNT.exec(statLine)?.[1] ?? null;
 
+// The note in brackets that ends such a line.
+const NOTE = new RegExp(`^(?:${UNNAMED_CREATURE}|\\S+)(?: ×[^(]+)? \\((.+)\\)$`);
+/** The note a creature's stored line says: "reed-ferryman ×3 (asleep)" → "asleep"; null with none. */
+export const noteInLine = (statLine: string): string | null => NOTE.exec(statLine.trim())?.[1] ?? null;
+
 /** The ids a piece's GM facts name, each with the kind of entry it names. */
 export function idsInFacts(gm: GmFacts): { kind: NamedKind; id: string }[] {
   const found: { kind: NamedKind; id: string }[] = [];
@@ -35,6 +40,14 @@ export function idsInFacts(gm: GmFacts): { kind: NamedKind; id: string }[] {
   }
   return found;
 }
+
+/**
+ * Of a place's lines of one person or one hoard, the one the GM's taps mean (#2468): a line shown to this group now, else one shown
+ * at any time where `before` holds its id (#2672; `loadShownBefore`), else the first. An Update may leave the book's new line, hidden,
+ * before the older words that were shown. Null with no line.
+ */
+export const shownLineFirst = <P extends { id: string; shown: boolean }>(lines: readonly P[], before?: ReadonlySet<string>): P | null =>
+  lines.find((p) => p.shown) ?? lines.find((p) => before?.has(p.id)) ?? lines[0] ?? null;
 
 /**
  * An entry of the packs by its ref (sf-6b): one the place's book or a piece names, by

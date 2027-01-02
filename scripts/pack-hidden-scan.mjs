@@ -14,6 +14,7 @@ import { factFields, hiddenFacts, hiddenLabels } from '../src/modules/inventory/
 import { packReferences } from '../src/modules/library/packReferences.ts';
 import { startsUnidentified } from '../src/modules/characters/play.ts';
 import { magicPropertiesOf, magicWordsOf } from '../src/modules/library/magicRows.ts';
+import { hintWords, LEAKS } from '../src/modules/inventory/foundLook.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -21,24 +22,6 @@ const entriesOf = (file, part) => (Array.isArray(file?.[part]) ? file[part].filt
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const label = (entry) => (isText(entry.id) ? entry.id : isText(entry.name) ? entry.name : '(no id)');
 const quoted = (words) => `"${words.join('", "')}"`;
-
-/** Common words that hint at nothing, whatever the item. */
-const COMMON_WORDS = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'onto', 'its', 'his', 'her', 'their', 'that', 'this', 'not']);
-
-/**
- * The words of an id or a name, lower case: three letters or more, common words aside. Each word is taken both split at
- * its apostrophes (’ or ') and hyphens and with them folded away (#176), so "Warden’s" gives "warden" and "wardens",
- * and "Bog-warden’s" also "bogwardens": an id spelling either way is caught.
- */
-export function hintWords(text) {
-  const lower = text.toLowerCase();
-  const split = lower.split(/[^\p{L}\p{N}]+/u);
-  const folded = lower.replace(/[’'-]+/gu, '').split(/[^\p{L}\p{N}]+/u);
-  return new Set([...split, ...folded].filter((word) => word.length >= 3 && !COMMON_WORDS.has(word)));
-}
-
-/** Conclusions a player's words must not draw (07 `noticed`: the senses only, never magic, cursed, enchanted, sentient or +N). */
-const LEAKS = /\b(magic(?:al)?|cursed|enchanted|sentient)\b|\+\s*\d+/giu;
 
 /** The leak words in some words, lower case, each once; one the face shows anyway is passed over ("magical" where it says "magic"). */
 function leakWords(text, face) {
@@ -106,6 +89,13 @@ function scanHidden({ lead, truth, face, fields }) {
 
 const SENSES = "players read it before a reveal, so say only what the senses tell (07 noticed).";
 
+/**
+ * Whether a face has the thing's whole true name in it, where that name says what the thing is ("Lantern of drowning";
+ * #2094). A name that only says what one sees ("Black iron key") may stand on the face, so it isn't asked about; a
+ * "+1" on the face is the scan's own, a "-1" is said here.
+ */
+const nameTells = (face, name) => isText(face) && isText(name) && /\sof\s|[−-]\d/i.test(name) && face.toLowerCase().replace(/\s+/g, ' ').includes(name.trim().toLowerCase().replace(/\s+/g, ' '));
+
 /** Every warning on hidden things' words: the neutral id (A-D13), then the scan (A-D14), per item, then per other magic item. */
 export function hiddenScanFindings(file) {
   if (!isObject(file)) return [];
@@ -145,14 +135,18 @@ export function hiddenScanFindings(file) {
     // only the neutral-id warning above reads it.
     const unnamed = !isText(item.name);
     // The code is the pack's, not the item's truth: an id's words are read without it (ZS-S5).
+    const toldName = nameTells(item.appearsAs, item.name) ? new RegExp(item.name.trim().split(/\s+/).map(escape).join('\\s+'), 'gi') : null;
     const fields = shownFields(item, code).filter(({ field }) => !(unnamed && field === 'id')).map(({ field, text }) => ({
       field,
-      text,
+      // A true name said on the face has its own line below, so the scan passes over the whole of it here: a "+1" or a
+      // "cursed" inside that name is not said a second time.
+      text: field === 'appearsAs' && toldName ? text.replace(toldName, ' ') : text,
       // appearsAs is the face itself, so its leak words are read against the category alone (else they would pass over themselves).
       ...(field === 'appearsAs' ? { leakFace: faceOf(item, false) } : {}),
       advice: field === 'id' ? `players' devices get the id, so give it one that hints at nothing ("${category || 'ring'}-07").` : SENSES,
     }));
     for (const { at, magic } of heldBy.get(id) ?? []) fields.push({ at, field: "magicItem's noticed", text: magic.noticed, advice: SENSES });
+    if (toldName) found.push({ level: 'warning', text: `${lead}appearsAs has its true name, "${item.name.trim()}"; ${SENSES}` });
     const truth = itemTruth(item);
     if (unnamed) for (const word of hintWords(id)) truth.add(word);
     for (const { magic } of heldBy.get(id) ?? []) for (const word of magicTruth(magic)) truth.add(word);

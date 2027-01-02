@@ -132,6 +132,21 @@ describe('each step opens at its top (the second test, 2026-11-02)', () => {
   });
 });
 
+describe('Pick after Next said why (#2755)', () => {
+  // Purpose: after "Pick a class first." the first tap on Pick closes the pop-up and picks the class.
+  it('picks at the first tap', async () => {
+    fenWorld();
+    const user = openApp();
+    await toKindred(user);
+    await pick(user, 'Bog folk');
+    await next(user);
+    expect(document.querySelector('.button-tip')?.textContent).toBe('Pick a class first.');
+    await pick(user, 'Lantern Warden');
+    expect(document.querySelector('.button-tip')).toBeNull();
+    expect(heading()).not.toBe('Class');
+  });
+});
+
 describe('a class gated by an optional rule (ct-10)', () => {
   it('with the rule off the class is offered nowhere: not a row, not folded, not in the kindred’s Open classes', async () => {
     fenWorld();

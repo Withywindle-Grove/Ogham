@@ -4,8 +4,8 @@
 // a d6; its rules set given a `rolls.skill` here, as no pack carries one yet (E6). Purposes:
 //   With `rolls.skill`, the Skills heading's row on the full sheet's own page carries the d6's glyph and "Roll d6: target
 //   or higher succeeds."; without it, the heading stands alone.
-//   Hark, rolled the target or higher on a d6, reads "6+ on", the d6's glyph, "d6": the glyph inside the figure.
-// The Player tab has no Skills list (ptb-2); its book says a percent (ptb-3, playerPageRight.test.tsx).
+//   Hark, rolled the target or higher on a d6, reads "6+ on", the d6's glyph, "1d6": the glyph inside the figure.
+// The Player tab has no Skills list (ptb-2); its book says the roll too (#2532, playerPageRight.test.tsx).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -113,12 +113,12 @@ describe('the Skills heading carries its roll line (tfs-2, row C13)', () => {
   });
 });
 
-describe('a skill rolled the target or higher reads "6+ on d6" (tfs-3, row C14)', () => {
-  // Purpose: Hark, rolled the target or higher on a d6, reads "6+ on", the d6's glyph, "d6", as one figure in the word
+describe('a skill rolled the target or higher reads "6+ on 1d6" (tfs-3, row C14; #2532)', () => {
+  // Purpose: Hark, rolled the target or higher on a d6, reads "6+ on", the d6's glyph, "1d6", as one figure in the word
   // size, on the full sheet's own page; with or without the heading's line.
   it('puts the glyph inside the figure', async () => {
     skillWorld(false);
     await openFullSheet();
-    expect(harkFigure()).toEqual({ parts: ['6+ on ', '[d6]', 'd6'], text: '6+ on d6', word: true });
+    expect(harkFigure()).toEqual({ parts: ['6+ on ', '[d6]', '1d6'], text: '6+ on 1d6', word: true });
   });
 });

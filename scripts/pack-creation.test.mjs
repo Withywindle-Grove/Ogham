@@ -242,6 +242,11 @@ describe('language rolls, who may learn, and an overlay’s list (cs-6)', () => 
       });
     expect(creationNotes(withList({ roll: { die: 'd6', min: 2, max: 3 }, learnableBy: ['fae'] }))).toEqual([]);
     expect(creationNotes(withList({ learnableBy: { types: [], soft: true } }))).toEqual([]);
+    // #2659: the named kinds alone, with the GM's leave; never both marks, and never with no kind named.
+    expect(creationNotes(withList({ learnableBy: { types: ['fae'], leave: true } }))).toEqual([]);
+    expect(creationNotes(withList({ learnableBy: { types: ['fae'], leave: true, soft: true } }))).toEqual([expect.stringMatching(/"moth-hum": learnableBy should be a list of creature types/)]);
+    expect(creationNotes(withList({ learnableBy: { types: ['fae'], leave: 'yes' } }))).toEqual([expect.stringMatching(/"moth-hum": learnableBy should be a list of creature types/)]);
+    expect(creationNotes(withList({ learnableBy: { types: [], leave: true } }))).toEqual([expect.stringMatching(/"moth-hum": learnableBy names no creature type/)]);
     expect(creationNotes(withList({ roll: { die: 'd6', min: 3, max: 2 } }))).toEqual([expect.stringMatching(/"moth-hum": roll should be \{ die: "d6", min, max \}/)]);
     expect(creationNotes(withList({ learnableBy: 'fae' }))).toEqual([expect.stringMatching(/"moth-hum": learnableBy should be a list of creature types/)]);
     expect(creationNotes(withList({ learnableBy: [] }))).toEqual([expect.stringMatching(/"moth-hum": learnableBy names no creature type, so it limits nothing/)]);
@@ -332,6 +337,19 @@ describe('races’ save bonus by CON, optional abilities, skill targets and magi
   it('warns on a skill target that is neither a number nor { value, when }, and on magic resistance nothing reads', () => {
     expect(creationNotes(withRace((r) => (r.skillTargets.swim = { value: 4 })))).toEqual([expect.stringMatching(/skillTargets "swim" should be a whole number, or \{ value/)]);
     expect(creationNotes(withRace((r) => (r.skillTargets = [5])))).toEqual([expect.stringMatching(/skillTargets should be \{/)]);
+    // A class may carry only the one for a situation (#2532).
+    const ofClass = (skillTargets) => withRace((r, f) => (f.classes[0].skillTargets = skillTargets));
+    expect(creationNotes(ofClass({ swim: { value: 4, when: 'wading' } }))).toEqual([]);
+    expect(creationCounts(ofClass({ swim: { value: 4, when: 'wading' } }))).toMatchObject({ 'classes with a skill target in a situation': 1 });
+    expect(creationCounts(withRace())).not.toHaveProperty('classes with a skill target in a situation');
+    expect(creationNotes(ofClass({ swim: 4 }))).toEqual([expect.stringMatching(/^classes: .*skillTargets "swim" is a plain number, which the app doesn't read on a class/)]);
+    expect(creationNotes(ofClass({ swim: { value: 4 } }))).toEqual([expect.stringMatching(/skillTargets "swim" should be \{ value/)]);
+    expect(creationNotes(ofClass([4]))).toEqual([expect.stringMatching(/skillTargets should be \{ <skill id>: \{ value, when \} \}/)]);
+    // A trait-list entry may carry either, as a race (#2662).
+    const ofTrait = (skillTargets) => withRace((r, f) => (f.traitLists = [{ id: 'gifts', entries: [{ id: 'keen-ears', name: 'Keen ears', skillTargets }] }]));
+    expect(creationNotes(ofTrait({ swim: 4, climb: { value: 4, when: 'wading' } }))).toEqual([]);
+    expect(creationCounts(ofTrait({ swim: 4 }))).toMatchObject({ 'trait-list entries with a skill target': 1 });
+    expect(creationNotes(ofTrait({ swim: { value: 4 } }))).toEqual([expect.stringMatching(/^traitLists: "gifts", "keen-ears": skillTargets "swim" should be a whole number, or \{ value/)]);
     expect(creationNotes(withRace((r) => (r.magicResistance = '2')))).toEqual([expect.stringMatching(/magicResistance should be a whole number/)]);
     expect(creationNotes(withRace((r, f) => delete f.rulesSets[0].saveModifiers))).toEqual([expect.stringMatching(/magicResistance is read through a rules set's saveModifiers/)]);
   });
@@ -360,6 +378,47 @@ describe('pack:check on the bonuses', () => {
   // Purpose: the shapes 07 gives pass quietly.
   it('says nothing about the ruled shapes', () => {
     expect(creationNotes({ rulesSets: [bonusRules], races: [thistleKin], classes: [hedgeAbbot] }).filter((n) => /Bonus/.test(n))).toEqual([]);
+  });
+
+  // Purpose (#2583): `acBonus` may be a list; each part is checked as a single one is, and well-formed parts pass quietly.
+  it('checks each part of an acBonus list', () => {
+    const notesOf = (acBonus) => creationNotes({ rulesSets: [bonusRules], races: [{ id: 'a', name: 'A', acBonus }] }).filter((n) => /acBonus/.test(n));
+    expect(notesOf([1, { value: 1, when: 'unarmoured' }])).toEqual([]);
+    expect(notesOf([{ value: 3, when: 'vs bog lurkers' }, { value: -2, when: 'in deep water' }])).toEqual([
+      expect.stringMatching(/^races: "a": acBonus when "vs bog lurkers"/),
+      expect.stringMatching(/^races: "a": acBonus when "in deep water"/),
+    ]);
+    expect(notesOf([1, 'one', { when: 'vs bog lurkers' }])).toEqual([expect.stringMatching(/acBonus should be .* or a list of them\.$/), expect.stringMatching(/acBonus should be/)]);
+  });
+
+  // Purpose (#2594): a class's own literacy in the wrong shape is named, and so is one the pack's literacyNote has no
+  // words for; a well-formed one passes quietly, with or without a last level.
+  it('checks a class’s own literacy', () => {
+    const notesOf = (literacy, rules = {}) => creationNotes({ rulesSets: [{ ...bonusRules, ...rules }], classes: [{ id: 'c', name: 'C', literacy }] }).filter((n) => /literacy/.test(n));
+    const literacyNote = { 'Cannot read': 'Neither reads nor writes.', Reads: 'Reads the languages above.' };
+    expect(notesOf({ value: 'Cannot read' })).toEqual([]);
+    expect(notesOf({ value: 'cannot read', toLevel: 1 }, { literacyNote })).toEqual([]);
+    expect(notesOf({ value: 'Never reads', toLevel: 1 }, { literacyNote })).toEqual([expect.stringMatching(/^classes: "c": literacy "Never reads" isn't in the rules set's literacyNote \("Cannot read", "Reads"\)/)]);
+    for (const wrong of ['Cannot read', { toLevel: 1 }, { value: 'Cannot read', toLevel: 0 }, { value: 'Cannot read', toLevel: '1' }]) {
+      expect(notesOf(wrong)).toEqual([expect.stringMatching(/^classes: "c": literacy should be/)]);
+    }
+  });
+
+  // Purpose (#2636): the two rolls for hit points are read only as `true` on a race's ability; anything else is named.
+  it('names a hitPointsTwice the app does not read', () => {
+    const ability = (hitPointsTwice) => [{ name: 'Marsh-born', note: 'Roll each hit die twice.', hitPointsTwice }];
+    const notes = creationNotes({
+      races: [{ id: 'moss-kin', name: 'Moss kin', abilities: ability(true) }, { id: 'reed-kin', name: 'Reed kin', abilities: ability(2) }],
+      classes: [{ id: 'eel-cantor', name: 'Eel Cantor', abilities: ability(true) }],
+    }).filter((n) => /hitPointsTwice/.test(n));
+    const inside = creationNotes({
+      races: [
+        { id: 'fen-kin', name: 'Fen kin', byOption: { 'fen-kin-gifts=on': { abilities: ability('yes') } } },
+        { id: 'mud-kin', name: 'Mud kin', optionalAbilities: { whenOption: 'fen-kin-gifts=on', abilities: ability('yes') } },
+      ],
+    }).filter((n) => /hitPointsTwice/.test(n));
+    expect(inside).toEqual([expect.stringMatching(/^races: "fen-kin", "Marsh-born"/), expect.stringMatching(/^races: "mud-kin", "Marsh-born"/)]);
+    expect(notes).toEqual([expect.stringMatching(/^races: "reed-kin", "Marsh-born"/), expect.stringMatching(/^classes: "eel-cantor", "Marsh-born"/)]);
   });
 
   // Purpose (pp-23): a kindred's or a trait-list entry's xpBonus or retainerLoyaltyBonus that is not a whole number is

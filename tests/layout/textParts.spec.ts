@@ -2,15 +2,14 @@
 // approved 2026-12-27). No app screen draws the heading or the small name yet, so they are measured in the component
 // gallery, as the raised tile was.
 // What it checks, in plain words:
-//   1. The heading is Bitter bold, 20 px, ink, 24 px above and 8 px below, with no space above the first one; the small
+//   1. The heading is Bitter bold, 20 px, red (std-23), 24 px above and 8 px below, with no space above the first one; the small
 //      name is Alegreya Sans SC, 16 px, ink, its words as written; the error line is 16 px on its band.
 //   2. In a pop-up, whose parts already stand apart, the heading has the same 24 and 8 px.
 //   3. At the Larger text size too: no word cut or broken, no control under 44 px, no accessibility problem.
-//   4. In the app: a town's Sell and a new campaign's Setting rules step say that they could not load, as an alert.
+//   4. In the app: a town's shop and a new campaign's Setting rules step say that they could not load, as an alert.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -47,7 +46,7 @@ for (const size of SIZES) {
       // Purpose 1, and the pictures.
       test('have the frame’s look and space', async ({ page }) => {
         await openGallery(page, scheme);
-        expect(await lookOf(page, '.section-heading', '--ink')).toEqual({ face: 'Bitter', size: '20px', weight: '700', capitals: 'none', colour: true });
+        expect(await lookOf(page, '.section-heading', '--book-label')).toEqual({ face: 'Bitter', size: '20px', weight: '700', capitals: 'none', colour: true });
         expect(await lookOf(page, '.small-name', '--ink')).toEqual({ face: 'Alegreya Sans SC', size: '16px', weight: '700', capitals: 'none', colour: true });
         expect(await lookOf(page, '.error-line', '--warning')).toEqual({ face: 'Bitter', size: '16px', weight: '400', capitals: 'none', colour: true });
         const specimen = page.locator('#text-parts .gallery__text-parts').first();
@@ -83,7 +82,8 @@ for (const size of SIZES) {
       // Purpose 3.
       test('stay whole at the Larger text size', async ({ page }) => {
         await openGallery(page, scheme, 'larger');
-        const broken = await page.locator('#text-parts :is(.section-heading, .small-name, .error-line)').evaluateAll((els) =>
+        // An error line with a button holds its words in a part of their own (#2694).
+        const broken = await page.locator('#text-parts :is(.section-heading, .small-name, .error-line:not(.error-line--action), .error-line__words)').evaluateAll((els) =>
           els.flatMap((el) => {
             const text = el.firstChild as Text;
             return [...text.data.matchAll(/\S+/g)].filter((word) => {
@@ -109,12 +109,9 @@ for (const size of SIZES) {
           expect(await accessibilityProblems(page)).toEqual([]);
           await page.screenshot({ path: `test-results/layout-screens/error-line-${name}-${size.width}-${scheme}.png` });
         };
-        await page.goto('/layout.html?as=player&playersTown=3&unread=sell');
-        await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-        await openTab(page, 'Scene');
-        await page.getByRole('region', { name: /^In Reedmouth/ }).getByRole('button', { name: 'Sell' }).click();
-        await expect(page.getByRole('dialog', { name: 'Sell…' }).getByRole('alert')).toHaveText("Couldn't load your pack. Check your connection and try again.");
-        await fits('sell');
+        await page.goto('/layout.html?as=player&townShop=place&read=fail');
+        await expect(page.getByRole('dialog', { name: '4. The Netmaker' }).getByRole('alert')).toHaveText('Couldn’t read this shop. Check your connection and try again.');
+        await fits('shop');
 
         await page.goto(`/layout.html?code=246810&email=${encodeURIComponent('nell@lantern.example')}&unread=library`);
         await page.getByRole('button', { name: 'Continue' }).click();

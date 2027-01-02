@@ -60,7 +60,7 @@ export function useGridPicture(db: Db, campaignId: string, grid: LevelGridRow | 
   // The players' copy has the grid's own pixels a square; the GM's picture keeps its own, so that its words stay sharp.
   const pack = usePackPicture(db, grid ? source : null, grid && { width: grid.width, height: grid.height, ...(side === 'players' ? { pixels: grid.pixels } : {}) });
   const missing = pack.read?.state === 'missing';
-  const none = !!grid && (source.from === 'nothing' || (missing && side === 'players'));
+  const none = !!grid && (source.from === 'nothing' || (missing && (side === 'players' || !grid.assetId)));
   const assetId = grid && !none && (source.from === 'kept' || missing) ? grid.assetId : null;
 
   const [link, setLink] = useState<{ assetId: string; src: string | null } | null>(null);

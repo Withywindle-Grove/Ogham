@@ -16,7 +16,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { openTab } from '../testing/playerTabs.ts';
 import { notWaiting, openDue } from '../testing/openWaiting.ts';
 import { encounterSheet, nextStep } from '../testing/nextStep.ts';
-import { pickListedPlace, typePlace } from '../testing/pickPlace.ts';
+import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
@@ -28,6 +28,7 @@ import { setPlace } from '../modules/expedition/placePlay.ts';
 import { POINT_TO_POINT_ID } from '../modules/expedition/modes.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { endAtSettlement, openEndCard } from '../testing/endExpedition.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { openDepart, startExpedition, wayOfExploring } from '../testing/depart.ts';
 
@@ -129,12 +130,15 @@ describe('Where? (DG1)', () => {
     expect(placeEvent?.audience).toBe('gm');
 
     await menuItem(user, 'End expedition');
+    await endAtSettlement(user);
+    await openEndCard(user);
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    // Through the picker (pull request 2): the place is under Recently visited, and Where? names it (B7: no Clear,
-    // as Where? is required and DP1 draws none).
-    await pickListedPlace(user, 'The Drowned Stair', /^Where: /, await openDepart(user));
-    expect(screen.getByRole('button', { name: /^Where: / }).textContent).toBe('The Drowned Stair');
+    // From the town the party ended in, the places are in the sheet itself (#2254): the place is under Recently visited,
+    // and a tap picks it (B7: no Clear, as a place is required and DP1 draws none).
+    const visited = within(await (await openDepart(user)).findByRole('region', { name: 'Recently visited' }));
+    await user.click(visited.getByRole('button', { name: /^The Drowned Stair/ }));
+    expect(visited.getByRole('button', { pressed: true }).textContent).toMatch(/^The Drowned Stair/);
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
 
     // A player reads none of it.
@@ -155,8 +159,11 @@ describe('Where? (DG1)', () => {
     const place = world.tables.places.find((p) => p.name === 'Reed Hollow')!;
     expect(world.tables.exploration_choices).toMatchObject([{ campaign_id: campaign, place_id: place.id, way: 'waterborne', undone: false }]);
     await menuItem(user, 'End expedition');
+    await endAtSettlement(user);
+    await openEndCard(user);
     await user.click(await screen.findByRole('button', { name: 'Done' }));
-    await pickListedPlace(user, 'Reed Hollow', /^Where: /, await openDepart(user));
+    const visited = within(await (await openDepart(user)).findByRole('region', { name: 'Recently visited' }));
+    await user.click(visited.getByRole('button', { name: /^Reed Hollow/ }));
     expect((await wayOfExploring(user)).getByRole('button', { pressed: true }).textContent).toBe('Waterborne');
   });
 

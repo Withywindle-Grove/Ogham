@@ -4,7 +4,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { modifierEffects } from '../modules/characters/creationSteps.ts';
+import { scoreEffects } from '../modules/characters/creationSteps.ts';
 import { saveModifierLines, saveRules, type Save, type SaveModifierInput } from '../modules/characters/play.ts';
 import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -134,6 +134,7 @@ describe("a save's Modifiers from the rules, the kindred and the class (play.ts 
     raceName: 'Stone kin',
     klass: null,
     className: 'Lantern Warden',
+    level: 1,
     scores: {},
     label: () => 'Wit',
     ...over,
@@ -209,33 +210,35 @@ describe("a save's Modifiers from the rules, the kindred and the class (play.ts 
 describe("a score's sheet (sv-2a)", () => {
   const rules = [{ abilityModifierColumns: { loyalty: 'value' }, abilityModifiers: { MUS: [{ range: '3-8', melee: -1, openDoors: '1-in-6', loyalty: 6 }, { range: '9-12', melee: 0, openDoors: '2-in-6', loyalty: 7 }, { range: '13-18', melee: 1, openDoors: '2-in-6', loyalty: 7 }] } }];
 
+  const gives = (...of: Parameters<typeof scoreEffects>) => scoreEffects(...of).map((e) => `${e.name}: ${e.gives}`);
+
   it('lists each effect once under "Modifiers", including one that gives nothing', () => {
-    // Purpose: a middling score still says what the score is for ("Melee: no change."), each effect named once.
-    expect(modifierEffects(rules, 'MUS', 10)).toEqual(['Melee: no change.', 'Open doors: 2-in-6.', 'Loyalty: 7.']);
-    expect(modifierEffects(rules, 'MUS', 15)).toEqual(['Melee: +1.', 'Open doors: 2-in-6.', 'Loyalty: 7.']);
-    expect(modifierEffects(rules, 'MUS', 4)).toEqual(['Melee: −1.', 'Open doors: 1-in-6.', 'Loyalty: 6.']);
+    // Purpose: a middling score still says what the score is for ("Melee", "no change"), each effect named once.
+    expect(gives(rules, 'MUS', 10)).toEqual(['Melee: no change', 'Open doors: 2-in-6', 'Loyalty: 7']);
+    expect(gives(rules, 'MUS', 15)).toEqual(['Melee: +1', 'Open doors: 2-in-6', 'Loyalty: 7']);
+    expect(gives(rules, 'MUS', 4)).toEqual(['Melee: −1', 'Open doors: 1-in-6', 'Loyalty: 6']);
   });
 
   it("gives nothing for a score outside the table's ranges, as the tile's words do, and never a bare number", () => {
     // Purpose (#784 review): agree with `modifierWords`; a line always names what it changes.
-    expect(modifierEffects(rules, 'MUS', 25, { melee: 3 })).toEqual([]);
-    expect(modifierEffects([], 'MUS', null, 2)).toEqual([]);
+    expect(gives(rules, 'MUS', 25, { row: { melee: 3 } })).toEqual([]);
+    expect(gives([], 'MUS', null, { row: 2 })).toEqual([]);
   });
 
   it("falls back to the character's filled row when the setting has no table, and gives nothing without one", () => {
     // Purpose: no new arithmetic; the sheet shows what the figure already counts.
-    expect(modifierEffects([], 'MUS', null, { melee: 2, range: '18' })).toEqual(['Melee: +2.']);
-    expect(modifierEffects([], 'MUS', null)).toEqual([]);
+    expect(gives([], 'MUS', null, { row: { melee: 2, range: '18' } })).toEqual(['Melee: +2']);
+    expect(gives([], 'MUS', null)).toEqual([]);
   });
 
-  it('draws the number in the head, "Modifiers" over the effects, then the rule\'s words with no heading, then the source', () => {
-    // Purpose: the score's sheet as frame P7b draws it.
-    render(<BreakdownSheet title="Muscle" figure="13" figureHead modifiers={['Melee: +1.', 'Carrying: no change.']} rule={['Lifting, hitting and holding a line.']} source="Fen sample" onClose={() => {}} />);
+  it('draws the number in the head, "Modifiers" over a row an effect, then the rule\'s words with no heading, then the source', () => {
+    // Purpose: the score's sheet as frame situation-score draws it: the words at the left, what it gives at the right.
+    render(<BreakdownSheet title="Muscle" figure="13" figureHead working={[{ words: 'Melee', number: '+1' }, { words: 'Carrying', number: 'no change' }]} rule={['Lifting, hitting and holding a line.']} source="Fen sample" onClose={() => {}} />);
     const dialog = screen.getByRole('dialog', { name: 'Muscle' });
     const sheet = within(dialog);
     expect(dialog.querySelector('.dialog__head--figure .dialog__figure')?.textContent).toBe('13');
     expect(sheet.getByRole('heading', { name: 'Modifiers' })).toBeTruthy();
-    expect(sheet.getByText('Carrying: no change.')).toBeTruthy();
+    expect([...dialog.querySelectorAll('.breakdown-sheet__row')].map((r) => [...r.children].map((c) => c.textContent))).toEqual([['Melee', '+1'], ['Carrying', 'no change']]);
     expect(sheet.getByText('Lifting, hitting and holding a line.')).toBeTruthy();
     expect(sheet.getByText('From your setting: Fen sample')).toBeTruthy();
     expect(sheet.queryByText('The rule')).toBeNull();

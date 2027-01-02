@@ -20,8 +20,9 @@ import { chooseGroup, joinUp } from '../../src/modules/expedition/groupPlay.ts';
 import { addPiece, loadGroupPlaces, loadScenePlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { addStatus, removeStatus, stepStatus, type NewStatus } from '../../src/modules/expedition/statusPlay.ts';
-import { enterWeather, loadWeather } from '../../src/modules/expedition/weatherPlay.ts';
+import { enterWeather } from '../../src/modules/expedition/weatherPlay.ts';
 import { askRequests, withdrawRequest } from '../../src/modules/requests/requests.ts';
+import { weatherOfTrip } from '../../src/testing/weatherOfTrip.ts';
 import { giveLooks, placeWithPack } from './hazardLooks.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
@@ -153,19 +154,19 @@ describe("2. only the weather that's due now", () => {
     // Today's is fine, and its start is the database's, whatever the device sent.
     const today = await ok(as(world.playerA, enterWeather, weatherEntry(t.campaignId, t.expeditionId, '3', 0, 999)));
     expect([today.period, today.startsAt, today.result]).toEqual([0, 0, 'Mist']);
-    // A day on, the next step is due (and the one after it isn't).
+    // A day on, the next step is due (and the one after it isn't); it began at dawn (#2464).
     expect((await world.gm.db.rpc('set_clock', { campaign: t.campaignId, to_seconds: DAY })).error).toBeNull();
     expect((await as(world.playerB, enterWeather, weatherEntry(t.campaignId, t.expeditionId, '1', 2, 2 * DAY))).ok).toBe(false);
     const tomorrow = await ok(as(world.playerB, enterWeather, weatherEntry(t.campaignId, t.expeditionId, '1', 1, 0)));
-    expect([tomorrow.period, tomorrow.startsAt, tomorrow.result]).toEqual([1, DAY, 'Drizzle']);
-    expect((await loadWeather(asDb(world.playerA), t.expeditionId, 1))?.result).toBe('Drizzle');
+    expect([tomorrow.period, tomorrow.startsAt, tomorrow.result]).toEqual([1, DAY / 4, 'Drizzle']);
+    expect((await weatherOfTrip(asDb(world.playerA), t.expeditionId, 1))?.result).toBe('Drizzle');
   });
 
   it("after undoing their entry, a player can't enter that period again; the GM can", async () => {
     const t = await freshTrip();
     await ok(as(world.playerA, enterWeather, weatherEntry(t.campaignId, t.expeditionId, '6')));
     await ok(undo(world.playerA, t.campaignId, await latestEvent(t.campaignId, 'weather.enter')));
-    expect(await loadWeather(asDb(world.playerA), t.expeditionId, 0)).toBeNull();
+    expect(await weatherOfTrip(asDb(world.playerA), t.expeditionId, 0)).toBeNull();
     const again = await as(world.playerA, enterWeather, weatherEntry(t.campaignId, t.expeditionId, '1'));
     expect(again).toMatchObject({ ok: false, message: 'You undid the weather for this step. The GM enters it now.' });
     expect(must(await world.admin.from('weather_rolls').select('undone').eq('expedition_id', t.expeditionId))).toEqual([{ undone: true }]);

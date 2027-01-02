@@ -2,12 +2,13 @@
 // GM's fields and creation. Moved word for word from core's describeEntry, with the one value only these lines use
 // (the review note's "Allowed: "). Who did it, the character's name, a party's, a field's, and the words for a
 // character's changed columns are LogWords'.
-import type { LogNames, LogSentence } from '../../core/events.ts';
+import type { LogEntry, LogNames, LogSentence } from '../../core/events.ts';
 import { possessive } from '../../core/nameWords.ts';
 import { castOn } from '../expedition/castLog.ts';
+import { readSource, sameSource } from './hpParts.ts';
 import type { PinKind } from './playState.ts';
 
-/** The review note an approval writes when it allowed exceptions (final drafts D): "Allowed: Croak and Starting coin 190". */
+/** The review note an approval writes when it allowed exceptions (final drafts D): "Allowed: Croak and Starting coin". */
 export const ALLOWED_PREFIX = 'Allowed: ';
 
 // Finds seen: the character's own line, by name (never the player's).
@@ -35,22 +36,26 @@ export const setHpSentence: LogSentence = ({ main }, { by, character }) => {
   const after = main.after ?? {};
   // The log keeps only what changed: a blow the bonus hit points took whole changes no HP (pp-32).
   const hp = 'hp_current' in after ? `HP to ${String(after.hp_current)} (was ${before.hp_current === null || before.hp_current === undefined ? 'full' : String(before.hp_current)})` : '';
-  const bonus = 'bonus_hp' in after ? `bonus HP to ${String(after.bonus_hp ?? 0)} (was ${String(before.bonus_hp ?? 0)})` : '';
+  const bonus = 'bonus_hp' in after ? `temporary HP to ${String(after.bonus_hp ?? 0)} (was ${String(before.bonus_hp ?? 0)})` : '';
   // The split (page 66, R7): when the bonus took a blow, the line ends with what each took, as the toast's second line.
   const fromBonus = Number(before.bonus_hp ?? 0) - Number(after.bonus_hp ?? 0);
   const fromHp = 'hp_current' in after && typeof before.hp_current === 'number' && typeof after.hp_current === 'number' ? before.hp_current - after.hp_current : 0;
-  const split = 'bonus_hp' in after && fromBonus > 0 && fromHp >= 0 ? `: ${fromBonus} from bonus HP, ${fromHp} from HP` : '';
+  const split = 'bonus_hp' in after && fromBonus > 0 && fromHp >= 0 ? `: ${fromBonus} from temporary HP, ${fromHp} from HP` : '';
   return by(`set ${possessive(character())} ${[hp, bonus].filter(Boolean).join(' and ') || 'HP'}${split}`);
 };
 
 export const grantBonusHpSentence: LogSentence = ({ main }, { by, character }) => {
   const before = main.before ?? {};
   const after = main.after ?? {};
-  // pp-32: a grant replaces what was left. The source's name shows when it changed (the log keeps only that).
-  const source = after.bonus_hp_source && typeof after.bonus_hp_source === 'object' ? (after.bonus_hp_source as Record<string, unknown>).name : undefined;
-  const from = typeof source === 'string' && source !== '' ? ` from ${source}` : '';
+  // The source's name shows when it changed (the log keeps only that). Added to other sources' points (#2380), the line
+  // says what this one gave, then the sum: "4 temporary HP from Bark hide, 7 in all (was 3)".
+  const source = readSource(after.bonus_hp_source);
+  const from = source.name === '' ? '' : ` from ${source.name}`;
+  const total = after.bonus_hp ?? before.bonus_hp ?? '';
+  const own = source.parts?.find((part) => sameSource(part, source))?.amount;
+  const sum = own === undefined ? '' : `, ${String(total)} in all`;
   const was = typeof before.bonus_hp === 'number' ? ` (was ${before.bonus_hp})` : '';
-  return by(`gave ${character()} ${String(after.bonus_hp ?? before.bonus_hp ?? '')} bonus HP${from}${was}`.replace(/  +/g, ' '));
+  return by(`gave ${character()} ${String(own ?? total)} temporary HP${from}${sum}${was}`.replace(/  +/g, ' '));
 };
 
 export const prepareSentence: LogSentence = ({ main }, { by, character }) => {
@@ -234,6 +239,24 @@ export const assignCompanySentence: LogSentence = ({ main }, { by, character, co
 // M5b step 0c (creation rebuilt): the spell book, and Ask the GM to allow a race or class.
 export const spellBookSentence: LogSentence = (_entry, { by, character }) => by(`set ${possessive(character())} spell book`);
 
+// The list of an approved character whose class got its choice of lists later (#2575). The line holds the list's id alone, so it names no list.
+export const spellListSentence: LogSentence = (_entry, { by, character }) => by(`picked ${possessive(character())} spell list`);
+
+// A patron picked by a character in play, and that pick taken back (#2681). The line names it alone, never its kind (#2190).
+const pickedName = (record: unknown) => {
+  const patron = typeof record === 'object' && record !== null ? (record as { patron?: { name?: unknown } | null }).patron : null;
+  return typeof patron?.name === 'string' ? patron.name : '';
+};
+const characterLine = (entry: LogEntry) => entry.events.find((e) => e.targetTable === 'actors') ?? entry.main;
+export const pickPatronSentence: LogSentence = (entry, { by, names, named }) => {
+  const line = characterLine(entry);
+  return by(`picked ${pickedName(line.after?.creation) || 'whom to follow'} for ${named(names.characters, line.targetId, 'a character')}`);
+};
+export const undoPickPatronSentence: LogSentence = (entry, { by, names, named }) => {
+  const line = characterLine(entry);
+  return by(`undid the pick of ${pickedName(line.before?.creation) || 'whom to follow'} for ${named(names.characters, line.targetId, 'a character')}`);
+};
+
 // The GM's changes to a character's books (MGT2, #996). A book's change holds only what changed, so its line names the
 // character where the line has it (a book added, a spell new to the character or gone from it) and else says "a spell
 // book". Never a spell's name: the line holds its id alone.
@@ -310,5 +333,7 @@ export const deleteFieldSentence: LogSentence = (_entry, { by, field }) => by(`d
 
 export const useLayoutSentence: LogSentence = (entry, { by }) => {
   const count = entry.events.filter((e) => e.targetTable === 'field_definitions').length;
+  // A layout that only asks for HP adds no field (#2572).
+  if (count === 0) return by('set character creation to ask for hit points');
   return by(`added ${count === 1 ? 'a field' : `${count} fields`} from a sheet layout`);
 };

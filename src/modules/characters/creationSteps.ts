@@ -2,12 +2,13 @@
 // cr-9, cr-10, cr-11; docs/05 "Guided creation, rebuilt"; mockups creation/00–03). Pure: what Next says when a step
 // isn't ready, the fit lines under race and class rows, the modifier words under a score tile, and the ability
 // adjustment trade (which taps the rule allows, the bank, the undo). The screens and the tests read these the same way.
-import { inRange } from '../library/fills.ts';
+import { inRange, rowForScore } from '../library/fills.ts';
 import { raceClassLimit } from '../library/classLimits.ts';
 import { idsOfEntry } from '../library/stack.ts';
 import { classLevelCap, methodHides, raceAsPlayed, replacesKindredTraits, type CreationEntry, type CreationMethod } from './creation.ts';
 import { abilitiesByKind, languageNamer, type AdjustmentRule, type ScoresRule } from './creationRules.ts';
-import { columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
+import { aOrAn } from './patrons.ts';
+import { columnFigure, columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
 import { possessive, withThe } from '../../core/nameWords.ts';
 import { percent } from '../library/percent.ts';
 import { castingTypeOf } from '../library/minorCaster.ts';
@@ -76,21 +77,37 @@ export function modifierWords(rulesSets: readonly Record<string, unknown>[], key
   return '';
 }
 
+/** One thing a score's row changes: its column, the column's words ("Open doors"), and what it gives in words. */
+export interface ScoreEffect {
+  column: string;
+  name: string;
+  /** The cell: a number, or the pack's words. */
+  value: number | string;
+  kind: 'value' | 'modifier' | 'text';
+  /** "+1", "no change", a value column's figure ("7"), a text cell as the pack writes it. */
+  gives: string;
+}
+
 /**
  * A score's "Modifiers" on its sheet (sv-2a; plan dec-player-figure-sheet piece 2, mockup 14 frame P7b): each thing
- * the score's row changes, once, in the table's order, with what it gives: "Melee: +1.", a value column's figure
- * ("Loyalty: 7."), a text cell as the pack writes it, and an effect that gives nothing still listed ("Open doors: no
- * change.") so a middling score doesn't look as if it does nothing. The row is the one the top rules set's table gives
- * this score (as `modifierWords` finds it), else `row` (the character's filled row). No new arithmetic.
+ * the score's row changes, once, in the table's order, with what it gives; an effect that gives nothing still listed
+ * ("Open doors", "no change") so a middling score doesn't look as if it does nothing. The row is the one the top rules
+ * set's table gives this score (as `modifierWords` finds it), with the columns in `steps` read higher, else `row` (the
+ * character's filled row). `own` gives a column the class decides in the score's place (its literacy, #2594). No new arithmetic.
  */
-export function modifierEffects(rulesSets: readonly Record<string, unknown>[], key: string, score: number | null, row: unknown = undefined): string[] {
+export function scoreEffects(
+  rulesSets: readonly Record<string, unknown>[],
+  key: string,
+  score: number | null,
+  { row, own = {}, steps = {} }: { row?: unknown; own?: Readonly<Record<string, string>>; steps?: Readonly<Record<string, number>> } = {},
+): ScoreEffect[] {
   let at: unknown = row;
   if (score !== null) {
     for (const rules of [...rulesSets].reverse()) {
       const rows = isRecord(rules.abilityModifiers) ? rules.abilityModifiers[key] : undefined;
       if (!Array.isArray(rows)) continue;
       // The top table decides, as `modifierWords`: a score outside its ranges changes nothing that can be said.
-      at = rows.find((r) => isRecord(r) && inRange(r.range, score));
+      at = rowForScore(rows, score, steps);
       break;
     }
   }
@@ -98,17 +115,17 @@ export function modifierEffects(rulesSets: readonly Record<string, unknown>[], k
   if (!isRecord(at)) return [];
   const kinds = columnKinds(rulesSets);
   const seen = new Set<string>();
-  return Object.entries(at).flatMap(([column, value]): string[] => {
+  return Object.entries(at).flatMap(([column, scoreGives]): ScoreEffect[] => {
     if (column === 'range') return [];
+    const value = own[column] ?? scoreGives;
     const words = columnWords(column);
     const name = words.charAt(0).toUpperCase() + words.slice(1);
     if (seen.has(name)) return [];
-    let gives: string;
-    if (typeof value === 'number') gives = (kinds[column] ?? 'modifier') === 'value' ? String(value) : value === 0 ? 'no change' : signedNumber(value);
-    else if (typeof value === 'string' && value.trim() !== '') gives = value.trim();
-    else return [];
+    if (typeof value !== 'number' && !(typeof value === 'string' && value.trim() !== '')) return [];
     seen.add(name);
-    return [`${name}: ${gives}${/[.!?]$/.test(gives) ? '' : '.'}`];
+    if (typeof value === 'string') return [{ column, name, value: value.trim(), kind: 'text', gives: value.trim() }];
+    const kind = kinds[column] ?? 'modifier';
+    return [{ column, name, value, kind, gives: kind === 'value' ? columnFigure(value, kind) : value === 0 ? 'no change' : signedNumber(value) }];
   });
 }
 
@@ -138,7 +155,7 @@ export function scoresProblem(
 
 /** A fit line: its words, the unmet number set apart (bold), and the problem Next names when it's unmet. */
 export interface Fit {
-  parts: { text: string; strong?: boolean; warn?: boolean }[];
+  parts: { text: string; strong?: boolean; warn?: boolean; /** The book's word on the pair ("Rare"; lrs-4), on a line of its own, first. */ word?: boolean }[];
   /** "Stone kin needs DEX 9 · you have 8"; null when the entry fits. */
   problem: string | null;
   /** A hard limit (cs-3): why it can't be picked at all ("Reed Witch isn't open to stone kin"); absent when it can. */
@@ -146,8 +163,8 @@ export interface Fit {
 }
 
 // Parts of a fit line, joined by commas (no middle dot in creation, final drafts A9).
-// A warning sits on its own line, so no comma runs up to it ("Not with Point buy, 1d8 hp," was the slip; #631).
-const joinParts = (lists: Fit['parts'][]): Fit['parts'] => lists.flatMap((parts, i) => (i === 0 || parts[0]?.warn ? parts : [{ text: ', ' }, ...parts]));
+// A warning sits on its own line, so no comma runs up to it ("Not with Point buy, 1d8 hp," was the slip; #631) nor starts the line after it (#2396).
+const joinParts = (lists: Fit['parts'][]): Fit['parts'] => lists.flatMap((parts, i) => (i === 0 || parts[0]?.warn || lists[i - 1]?.at(-1)?.warn ? parts : [{ text: ', ' }, ...parts]));
 
 /** The requirement part of a fit line: "Needs CON 9 · you have 11 ✓", the number bold when unmet; "No requirement". */
 export function requirementFit(entry: CreationEntry, scores: Record<string, number>, label: Label): Fit {
@@ -165,6 +182,9 @@ export function requirementFit(entry: CreationEntry, scores: Record<string, numb
   if (problem) lists.push([{ text: SPECIAL_NOTE, warn: true }]);
   return { parts: joinParts(lists), problem };
 }
+
+/** A fit's parts as one line of words, for an entry's Requirement: a warning is a sentence of its own (#2664). */
+const requirementWords = (fit: Fit): string => fit.parts.map((p, i) => (p.warn && i > 0 ? `. ${p.text}` : p.text)).join('');
 
 /** The newest-wins value of a rules-set key (the last rules set that has it). */
 const fromRules = (rulesSets: readonly Record<string, unknown>[], key: string): unknown => [...rulesSets].reverse().map((r) => r[key]).find((v) => v !== undefined);
@@ -234,7 +254,8 @@ export function methodLeavesOut(method: CreationMethod, classes: readonly Creati
  * A class row's fit line (cr-10): the prime requisite and the XP bonus it earns, the hit die, the level cap for the
  * chosen race, "casts" for a caster; an unmet requirement first, in bold; "Not open to <race>" when the race's hard
  * limit rules it out (then it can't be picked: `blocked`), and the special-approval note when a soft limit allows it
- * (cs-3) or the method leaves it out (ruled 2026-11-02).
+ * (cs-3) or the method leaves it out (ruled 2026-11-02). The book's word on the pair ("Rare") stands first, on its own
+ * line, and asks no approval (lrs-4, lrs-5).
  */
 export function classFit(klass: CreationEntry, picked: CreationEntry | null, method: CreationMethod | null, scores: Record<string, number>, rulesSets: readonly Record<string, unknown>[], label: Label): Fit {
   // A kindred-class on its own kindred (cs-4): the kindred's class limits don't apply to it, and the row says it replaces the traits.
@@ -268,7 +289,17 @@ export function classFit(klass: CreationEntry, picked: CreationEntry | null, met
   // the review and the GM's card already name the class above it, so the reason stands alone ("Not with Point buy").
   const problem = closed ? closed : soft ? `${klass.name} as ${raceWord} needs the GM's leave` : requirement.problem;
   if ((closed || soft) && !requirement.problem) lists.push([{ text: SPECIAL_NOTE, warn: true }]);
-  return { parts: joinParts(lists), problem };
+  return { parts: [...(limit.word ? [{ text: limit.word, word: true }] : []), ...joinParts(lists)], problem };
+}
+
+/**
+ * The Class step's line on a second class, kept by hand until the app holds two (lrs-7, #2679; it goes with #2570): for a
+ * kindred the pack marks `twoClasses`, else for everybody while an optional rule marked `severalClasses` is on. Null for
+ * no line. `raceWord` is the pack's word for a kindred.
+ */
+export function secondClassLine(race: CreationEntry | null, raceWord: string, severalClasses: boolean): string | null {
+  if (race?.data.twoClasses === true) return `This ${raceWord.toLowerCase()} has two classes. Pick one here. Keep the second by hand, in Notes.`;
+  return severalClasses ? 'You may have more than one class. Pick one here. Keep the others by hand, in Notes.' : null;
 }
 
 /** What Ask the GM to allow it does, in words (final drafts C, ⚑3): the pick is taken and flagged for the GM. */
@@ -289,11 +320,13 @@ export function closedClassNote(klass: CreationEntry, picked: CreationEntry | nu
 
 /**
  * What Next says on a pick step (cr-2): nothing picked; null when it's ready. A pick whose requirement isn't met is
- * ready too (ruled 2026-11-02): it carries the special-approval note and is flagged for the GM.
+ * ready too (ruled 2026-11-02): it carries the special-approval note and is flagged for the GM. `title` is the step's
+ * own title, the pack's word for it ("Kindred" says "Pick a kindred first."; crs-13).
  */
-export function pickProblem(what: string, picked: { fit: Fit } | null, later: boolean): string | null {
+export function pickProblem(title: string, picked: { fit: Fit } | null, later: boolean): string | null {
   // cs-27, cs-50: one sentence ("Pick a class first.").
-  if (!picked) return later ? `Pick a ${what}, or Decide later` : `Pick a ${what} first.`;
+  const what = aOrAn(title.toLowerCase());
+  if (!picked) return later ? `Pick ${what}, or Decide later` : `Pick ${what} first.`;
   // A hard limit (cs-3) is never ready: Next says why.
   return picked.fit.blocked ?? null;
 }
@@ -328,8 +361,7 @@ export function raceHeadings(
   const d = race.data;
   const out: EntryHeading[] = [];
   const add = (heading: string, value: string) => value && out.push({ label: heading, text: value });
-  const fit = requirementFit(race, scores, label);
-  add('Requirement', fit.parts.map((p) => p.text).join(''));
+  add('Requirement', requirementWords(requirementFit(race, scores, label)));
   if (isRecord(d.abilityModifiers)) add('Score changes', Object.entries(d.abilityModifiers).map(([k, v]) => `${label(k)} ${signed(Number(v))}`).join(', '));
   const kinds = abilitiesByKind(d);
   if (kinds.advantage.length > 0) out.push({ label: 'Advantages', bullets: bulletsOf(kinds.advantage) });
@@ -341,8 +373,8 @@ export function raceHeadings(
     const chips = Object.keys(d.classMaxLevels)
       .filter((id) => offered(id) && raceClassLimit(d, id).open)
       .map((id) => {
-        const { maxLevel, soft } = raceClassLimit(d, id);
-        const notes = [maxLevel !== null ? `to ${maxLevel}` : '', soft ? 'with the GM’s leave' : ''].filter(Boolean).join(', ');
+        const { maxLevel, soft, word } = raceClassLimit(d, id);
+        const notes = [maxLevel !== null ? `to ${maxLevel}` : '', soft ? 'with the GM’s leave' : (word?.toLowerCase() ?? '')].filter(Boolean).join(', ');
         return { id, name: `${classNameOf(id) ?? id}${notes ? ` (${notes})` : ''}` };
       });
     if (chips.length > 0) out.push({ label: 'Open classes', chips });
@@ -370,7 +402,7 @@ export function classHeadings(
   const d = klass.data;
   const out: EntryHeading[] = [];
   const add = (heading: string, value: string) => value && out.push({ label: heading, text: value });
-  add('Requirement', requirementFit(klass, scores, label).parts.map((p) => p.text).join(''));
+  add('Requirement', requirementWords(requirementFit(klass, scores, label)));
   const primes = keysOf(d.primeRequisites);
   if (primes.length > 0) {
     const bonus = primeXpBonus(klass, rulesSets, scores);
@@ -393,7 +425,8 @@ export function classHeadings(
     .sort((a, b) => (a.packEntryId === race?.packEntryId ? -1 : b.packEntryId === race?.packEntryId ? 1 : 0))
     .flatMap((r) => {
       const cap = raceClassLimit(r.data, klass.packEntryId);
-      return cap.open && cap.maxLevel !== null ? [`${r.name.toLowerCase()} ${cap.maxLevel}${cap.soft ? ' (with the GM’s leave)' : ''}`] : [];
+      const note = cap.soft ? 'with the GM’s leave' : cap.word?.toLowerCase();
+      return cap.open && cap.maxLevel !== null ? [`${r.name.toLowerCase()} ${cap.maxLevel}${note ? ` (${note})` : ''}`] : [];
     });
   if (byRace.length > 0) add(`Level cap by ${raceWord.toLowerCase()}`, byRace.join(', '));
   else {
@@ -425,6 +458,9 @@ export type TapAnswer = { ok: true } | { ok: false; why: string; never?: boolean
 /** The class's prime requisites, as the rule's "raise: prime" reads them. */
 export const primesOf = (klass: CreationEntry | null): string[] => (klass ? keysOf(klass.data.primeRequisites) : []);
 
+/** Whether the rule keeps this score for this class. */
+const classKeeps = (rule: AdjustmentRule, key: string, klass: CreationEntry) => rule.classExceptions.some((e) => idsOfEntry(klass).includes(e.classId) && e.cannotLower.includes(key));
+
 /** Whether the rule lets this score be lowered now; `never` marks a score this setting (or class) never trades. */
 export function canLower(rule: AdjustmentRule, key: string, current: number, klass: CreationEntry | null, label: Label): TapAnswer {
   const primes = primesOf(klass);
@@ -432,7 +468,7 @@ export function canLower(rule: AdjustmentRule, key: string, current: number, kla
   // A prime is never lowered, even when the setting's list names it (D2, #563): the rule always raises primes.
   if (primes.includes(key)) return { ok: false, why: `${label(key)} is a prime: it can only be raised.`, never: true };
   // An exception may name the class by an old id (arch2-7; KG-8).
-  if (klass && rule.classExceptions.some((e) => idsOfEntry(klass).includes(e.classId) && e.cannotLower.includes(key))) return { ok: false, why: `${label(key)} can't be lowered as a ${klass.name}.`, never: true };
+  if (klass && classKeeps(rule, key, klass)) return { ok: false, why: `${label(key)} can't be lowered as a ${klass.name}.`, never: true };
   // Said against the score as it stands (P11, 2026-11-06): "Nimbleness is 8: already under 9, so it can't be lowered".
   if (current < rule.floor) return { ok: false, why: `${label(key)} is ${current}: already under ${rule.floor}, so it can't be lowered.` };
   if (current - rule.lowerBy < rule.floor) return { ok: false, why: `${label(key)} is ${current}: lowering it by ${rule.lowerBy} would take it under ${rule.floor}, so it can't be lowered.` };
@@ -462,12 +498,17 @@ export function tradeableScores(rule: AdjustmentRule, keys: readonly string[], k
   return { lowerable, raisable, kept };
 }
 
-/** "CON and DEX stay as rolled in these rules" (ct-3); '' when every score trades. */
+/** The kept scores that only this class may not lower, where the rule would let another class (`classExceptions`; #2500). */
+export function keptByClass(rule: AdjustmentRule, kept: readonly string[], klass: CreationEntry): string[] {
+  return kept.filter((key) => (rule.lowerable === 'nonPrime' || rule.lowerable.includes(key)) && classKeeps(rule, key, klass));
+}
+
+/** "CON and DEX stay as rolled in these rules, so they aren't shown here" (ct-3); '' when every score trades. */
 export function keptLine(kept: readonly string[], label: Label): string {
   if (kept.length === 0) return '';
   const names = kept.map(label);
   const listed = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-  return `${listed} ${names.length > 1 ? 'stay' : 'stays'} as rolled in these rules`;
+  return `${listed} ${names.length > 1 ? 'stay as rolled in these rules, so they aren’t' : 'stays as rolled in these rules, so it isn’t'} shown here`;
 }
 
 /**
@@ -563,9 +604,9 @@ export function adjustLead(rule: AdjustmentRule, klass: CreationEntry, rulesSets
  * #544, 2026-11-07: one rule, taken from the controls), from the setting's modifier table: "+1 now, +2 at 16" (`up`, a
  * prime's +), "+0 now, −1 at 8" (`down`, another score's −), "+0 now" (`none`, a tile with no control). The table's
  * first modifier column is the one counted. '' when the setting has no table for the score, no modifier column, or no
- * row for this number: the line is left out rather than guessed.
+ * row for this number: the line is left out rather than guessed. No threshold under `floor`, which no trade reaches (#2500).
  */
-export function thresholdLine(rulesSets: readonly Record<string, unknown>[], key: string, score: number, direction: 'up' | 'down' | 'none'): string {
+export function thresholdLine(rulesSets: readonly Record<string, unknown>[], key: string, score: number, direction: 'up' | 'down' | 'none', floor = 0): string {
   for (const rules of [...rulesSets].reverse()) {
     const rows = isRecord(rules.abilityModifiers) ? rules.abilityModifiers[key] : undefined;
     if (!Array.isArray(rows)) continue;
@@ -582,7 +623,7 @@ export function thresholdLine(rulesSets: readonly Record<string, unknown>[], key
     if (now === null) return '';
     const parts = [`${signedNumber(now)} now`];
     if (direction === 'down') {
-      for (let n = score - 1; n >= Math.max(0, score - 30); n--) {
+      for (let n = score - 1; n >= Math.max(floor, score - 30); n--) {
         const v = at(n);
         if (v === null) break;
         if (v !== now) {
@@ -657,7 +698,7 @@ export function primeXpLine(klass: CreationEntry, key: string, rulesSets: readon
 
 /**
  * The words under an Adjust tile (final draft 1): its line (a prime's experience, another score's thresholds); at the
- * floor, the reason after it ("+0 now, −1 at 8. At the floor: can't go lower"); under it, only the reason, marked with
+ * floor, the reason after it ("+0 now. At the floor: can't go lower"); under it, only the reason, marked with
  * the sign (`warn`). Two primes add nothing of their own (creation follow-up, 2026-11-07): both are tagged Prime and
  * the rules set's `primeRequisiteNote` explains in the lead, as each two-prime class sets its own thresholds.
  */

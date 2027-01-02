@@ -1,6 +1,6 @@
 // Today's weather (M5b; ruled 2026-10-30: D1, S2-1, A8–A12; docs/05 "Seasons, weather and the calendar", 06 Weather
 // card). One weather per `rollEvery` step of the expedition under way; the first entry counts.
-//   * useWeather: what the weather is now for this person: nothing (no expedition, no weather in this mode, or its
+//   * useWeather: what the weather is now for this person: nothing (no expedition and no town, no weather in this mode, or its
 //     optional rule off), waiting for the season, due (with the die to roll), or in (the result and each tag in
 //     plain words). It reads the clock, the expedition and the setting rules' weather block (player-readable) and
 //     the stored weather; the weather table never reaches a player's device (the database reads the row).
@@ -12,15 +12,19 @@
 //     both, for everyone (the log's live updates reload it).
 // The entrant's Undo is in the toast (6 seconds); after that only the GM changes it (the sheet, logged as a correction).
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { changeCampaignSettings } from '../core/campaignSettingsChange.ts';
 import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
+import { TurnButton } from './accentTurn.tsx';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { calendarStartOf, dateOnClock, monthsOf, startIndex } from '../modules/expedition/clock.ts';
-import { FALLBACK_MODES, modeById, readExploration, type Mode } from '../modules/expedition/modes.ts';
-import { campaignUnits, loadScene, type SceneState } from '../modules/expedition/play.ts';
-import { weatherNow, type WeatherNow } from '../modules/expedition/procedure.ts';
+import { FALLBACK_MODES, modeById, readExploration, type Mode, type SpecialSeason } from '../modules/expedition/modes.ts';
+import { campaignUnits, loadScene, type Expedition, type SceneState } from '../modules/expedition/play.ts';
+import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.ts';
+import { dawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
+import { townWeatherNow, weatherNow, type WeatherNow } from '../modules/expedition/procedure.ts';
 import {
   budgetNameOf,
   correctWeather,
@@ -28,18 +32,27 @@ import {
   loadWeather,
   loadWeatherDie,
   loadWeatherPeople,
-  sessionRollDue,
+  specialSeasonOf,
+  weatherIconOf,
+  weatherOfStep,
   weatherRolledByOf,
   weatherTagLines,
   weatherTagParts,
+  withSpecialSeason,
   type WeatherRoll,
   type WeatherRolledBy,
 } from '../modules/expedition/weatherPlay.ts';
-import { firstWay, loadGroupWays, type GroupWays } from '../modules/expedition/exploration.ts';
+import { ROLL_FOR_WEATHER } from '../modules/expedition/sceneTop.ts';
+import { withStop } from '../modules/expedition/weatherSheet.ts';
+import { diceAverage, diceRange } from '../modules/characters/creationRules.ts';
+import { firstWay, loadGroupSkies, type GroupWays } from '../modules/expedition/exploration.ts';
 import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
-import { DieGlyph, RollRow, dieOf } from '../ui/dice.tsx';
-import { Icon } from '../ui/icons.tsx';
-import { StackedButton, StepSymbol } from '../ui/parts.tsx';
+import { DieGlyph, dieOf } from '../ui/dice.tsx';
+import { Icon, WeatherSymbol } from '../ui/icons.tsx';
+import { useAverageField } from '../ui/creation.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { tappedButton } from '../ui/onScreen.ts';
+import { TypedStepper } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { useGmSettings } from './gmSettings.tsx';
@@ -48,6 +61,7 @@ import { settledChoices } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
+import '../ui/RaisedTile.css';
 import './WeatherCard.css';
 
 export type WeatherView =
@@ -57,7 +71,12 @@ export type WeatherView =
   | {
       kind: 'waiting' | 'unset' | 'due' | 'in';
       campaignId: string;
-      expeditionId: string;
+      /** Null: in a town, with no expedition's weather due. */
+      expeditionId: string | null;
+      /** The database takes this person's roll: false for a player whose own character is in no town (`reads`). */
+      enters: boolean;
+      /** A roll that is due is asked for now. In a town only while a session runs (#2416): its Weather says none till then. */
+      asks: boolean;
       now: WeatherNow;
       rolledBy: WeatherRolledBy;
       /** The live weather (when it's in). */
@@ -73,8 +92,8 @@ export type WeatherView =
       /** The one who entered it is the campaign's GM (the Weather sheet says "Rolled by the GM."). */
       enteredByGm: boolean;
       changedBy: string | null;
-      /** The GM's alone: the weather is in, and the session just begun asks for its roll (SB6). */
-      again: boolean;
+      /** The GM's alone (#2432): the pack's special seasons and the one that is on; absent where the pack has none. */
+      special?: { seasons: readonly SpecialSeason[]; on: string | null };
     };
 
 /**
@@ -82,10 +101,13 @@ export type WeatherView =
  * campaign store (perf P3a, SceneTime's call) gives the scene and the expedition's weather read there (null: its first
  * read is still out, so nothing is read yet), and it reads again with each answer, not with the log; the settings and
  * setting rules (outside the store, pa-9), the die and the names of who entered it are still read here. On the GM's
- * Scene's slice the settings are read again only when they change (`useGmSettings`, #2304).
+ * Scene's slice the settings are read again only when they change (`useGmSettings`, #2304). `inTown`: a town's weather is
+ * wanted (#2421): with no expedition's weather due, the day's weather there. `reads`: they stand there with their group on
+ * an expedition, so they read it and the database takes no roll of theirs.
  */
-export function useWeather(db: Db, user: CurrentUser, campaignId: string, version = 0, stored?: WeatherStored | null): { view: WeatherView; reload: () => void } {
+export function useWeather(db: Db, user: CurrentUser, campaignId: string, version = 0, stored?: WeatherStored | null, inTown: WeatherInTown = false): { view: WeatherView; reload: () => void } {
   const logVersion = useLogVersion();
+  const kept = useRef<Kept>(new Map());
   const [view, setView] = useState<WeatherView>({ kind: 'loading' });
   const [own, setOwn] = useState(0);
   // The GM's view as the player reads the weather as the player does: the die to roll (pg32-3).
@@ -97,11 +119,11 @@ export function useWeather(db: Db, user: CurrentUser, campaignId: string, versio
   useEffect(() => {
     if (stored === null || (gmOnStore && !gmSettings)) return;
     let current = true;
-    void readWeatherView(db, user, campaignId, gm, stored, gmSettings && { read: gmSettings.value }).then((found) => current && setView(found));
+    void readWeatherView(db, user, campaignId, gm, stored, gmSettings && { read: gmSettings.value }, inTown, kept.current).then((found) => current && setView(found));
     return () => {
       current = false;
     };
-  }, [db, user, campaignId, gm, logKey, version, own, stored, gmOnStore, gmSettings]);
+  }, [db, user, campaignId, gm, logKey, version, own, stored, gmOnStore, gmSettings, inTown]);
   return { view, reload: () => setOwn((n) => n + 1) };
 }
 
@@ -113,52 +135,72 @@ export interface WeatherStored {
   scene: SceneState;
   weather: readonly WeatherRoll[];
   people?: ReadonlyMap<string, { name: string; gm: boolean }>;
-  /** Each group's way of exploring; absent, the expedition's method says it. */
-  exploring?: GroupWays;
+  /** Each group's way as the weather goes by it (`skyWay`); absent, the expedition's method says it. */
+  skies?: GroupWays;
+}
+
+/** Whether the page is a town's, and for a player, whether they enter its weather or only read it. */
+export type WeatherInTown = boolean | 'reads';
+
+/** What an answer of this page's told already: a table's dice, and who entered or changed a weather. Read once each. */
+type Kept = Map<string, unknown>;
+async function once<T>(kept: Kept, key: string, read: () => Promise<T>, answered: (value: T) => boolean): Promise<T> {
+  if (kept.has(key)) return kept.get(key) as T;
+  const value = await read();
+  if (answered(value)) kept.set(key, value);
+  return value;
 }
 
 type CampaignSettings = Awaited<ReturnType<typeof loadCampaignSettings>>;
 
 /** `known`: the settings the GM's Scene read; null: read here. */
-async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm: boolean, stored?: WeatherStored, known: { read: CampaignSettings } | null = null): Promise<WeatherView> {
+async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm: boolean, stored?: WeatherStored, known: { read: CampaignSettings } | null = null, inTown: WeatherInTown = false, kept: Kept = new Map()): Promise<WeatherView> {
   try {
     const [scene, settings, setting] = await Promise.all([stored ? stored.scene : loadScene(db, campaignId), known ? known.read : loadCampaignSettings(db, campaignId), loadCampaignSetting(db, user.id, campaignId)]);
     if (!scene || settings === null || setting === null) return { kind: 'error' };
     const { clock, expedition } = scene;
-    if (!expedition || !clock) return { kind: 'none' };
+    if (!clock || (!expedition && !inTown)) return { kind: 'none' };
     const rulesSets = setting.rulesSets;
     const units = campaignUnits(settings, rulesSets);
     const exploration = readExploration(rulesSets);
-    const mode: Mode = modeById(exploration.modes, expedition.mode) ?? modeById(FALLBACK_MODES, expedition.mode) ?? FALLBACK_MODES[0]!;
+    const mode: Mode | null = expedition && (modeById(exploration.modes, expedition.mode) ?? modeById(FALLBACK_MODES, expedition.mode) ?? FALLBACK_MODES[0]!);
     const choices = settledChoices(setting);
     const months = monthsOf(setting.calendar);
     const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
     const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
+    // The special season that is on (#2432). One the pack no longer has (after an Update) is none: the calendar's season.
+    const seasons = exploration.specialSeasons;
+    const said = specialSeasonOf(settings);
+    const on = seasons.some((s) => s.id === said) ? said : null;
+    const here = { rules: exploration, units, hours: dawnAndDusk(settings, readBetweenAdventures(rulesSets, choices).time, units), now: clock.seconds, situation: { choices, season: date?.season ?? null, specialSeasons: on ? [on] : [] } };
     // The weather is one for the whole party: the first group's way.
-    const ways = stored ? stored.exploring : await loadGroupWays(db, campaignId);
-    const way = wayOfExploring({ chain: [], known: firstWay(ways), method: mode });
-    const now = weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices, season: date?.season ?? null } });
+    const onTheRoad = async (trip: Expedition, method: Mode) =>
+      weatherNow({ ...here, mode: method, way: wayOfExploring({ chain: [], known: firstWay(stored ? stored.skies : await loadGroupSkies(db, campaignId)), method }), startedAt: trip.startedAt });
+    const trips = expedition && mode ? await onTheRoad(expedition, mode) : null;
+    // While an expedition with weather is out, the town has the same.
+    const now = trips ?? (inTown ? townWeatherNow(here) : null);
     if (!now) return { kind: 'none' };
     const rolledBy = weatherRolledByOf(settings);
-    const weather = stored ? (stored.weather.find((w) => w.period === now.period) ?? null) : await loadWeather(db, expedition.id, now.period);
+    const weather = stored ? weatherOfStep(stored.weather, now) : await loadWeather(db, campaignId, now);
     if (weather === undefined) return { kind: 'error' };
-    const base = { campaignId, expeditionId: expedition.id, now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null, again: false };
+    const base = { campaignId, expeditionId: trips && expedition ? expedition.id : null, enters: !!trips || inTown !== 'reads', asks: !!trips || (inTown !== 'reads' && scene.session !== null), now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null, ...(gm && seasons.length > 0 ? { special: { seasons, on } } : {}) };
     if (weather) {
-      const people = stored?.people ?? (await loadWeatherPeople(db, campaignId));
+      const people = stored?.people ?? (await once(kept, `who:${weather.id}:${weather.version}`, () => loadWeatherPeople(db, campaignId), (found) => found.size > 0));
       return {
         ...base,
         kind: 'in',
-        lines: weatherTagLines(weather.tags, now.tags, budgetNameOf(mode.movement)),
-        parts: weatherTagParts(weather.tags, now.tags, budgetNameOf(mode.movement)),
+        lines: weatherTagLines(weather.tags, now.tags, budgetNameOf(mode?.movement ?? null)),
+        parts: weatherTagParts(weather.tags, now.tags, budgetNameOf(mode?.movement ?? null)),
         enteredBy: weather.enteredBy ? (people.get(weather.enteredBy)?.name ?? 'Someone') : null,
         enteredByGm: !!weather.enteredBy && !!people.get(weather.enteredBy)?.gm,
         changedBy: weather.correctedBy ? (people.get(weather.correctedBy)?.name ?? 'The GM') : null,
-        again: gm && sessionRollDue(now, weather, scene.session),
       };
     }
+    // A season that this player's pack does not say: its table is not known here, and the calendar's would be another's.
+    if (!gm && said && !on) return { ...base, kind: 'unset' };
     if (now.waitingForSeason) return { ...base, kind: 'waiting' };
     if (!now.tableId) return { ...base, kind: 'unset' };
-    const die = gm ? null : await loadWeatherDie(db, campaignId, now.tableId);
+    const die = gm ? null : await once(kept, `die:${campaignId}:${now.tableId}`, () => loadWeatherDie(db, campaignId, now.tableId!), (found) => found !== null);
     return { ...base, kind: 'due', die };
   } catch {
     return { kind: 'error' };
@@ -167,7 +209,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
 
 /** Whether this person may enter the roll (the app's copy of the database's rule). */
 export function mayEnter(user: CurrentUser, view: Extract<WeatherView, { now: WeatherNow }>): boolean {
-  return registry.can(user, enterWeather.name, { campaignId: view.campaignId, rolledBy: view.rolledBy });
+  return view.enters && registry.can(user, enterWeather.name, { campaignId: view.campaignId, rolledBy: view.rolledBy });
 }
 
 /**
@@ -224,84 +266,122 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
     return true;
   }
 
-  return { enter, correct };
+  /** Puts a special season on, or the calendar's season back (null): the days' tables from now on (#2432). */
+  async function putSeason(campaignId: string, id: string | null): Promise<boolean> {
+    if (busy.current) return false;
+    busy.current = true;
+    const result = await changeCampaignSettings(registry, db, user, campaignId, (now) => withSpecialSeason(now, id));
+    busy.current = false;
+    onChanged();
+    if (!result.ok) show({ text: result.message, error: true });
+    return result.ok;
+  }
+
+  return { enter, correct, putSeason };
 }
 
-/** The roll a player types: what the dice showed (a number, or "3/7" for a die read in two parts). */
+/** The dice as the card, the tile and the sheets say them: "1d6", "2d6". Null when the table names none. */
+const saidDice = (die: string | null) => (die ? die.trim().replace(/^d/i, '1d') : null);
+
+/** The dice to roll, as their picture and in words ("2d6"); with none named, the general dice. */
+export function WeatherDice({ die, size }: { die: string | null; size: number }) {
+  const drawn = die ? dieOf(die) : null;
+  return (
+    <span className="weather-dice">
+      {drawn ? <DieGlyph die={drawn} size={size} /> : <Icon name="rolling-dices" size={size === TITLE_DIE ? 24 : 20} />}
+      {die && <span className="weather-dice__said">{saidDice(die)}</span>}
+    </span>
+  );
+}
+
+/** The dice's size in the title of the roll, a step over its words. */
+const TITLE_DIE = 32;
+
+/** What every place that asks for the weather's roll says first (#2452): the dice, then "Roll for weather". */
+export const WeatherRollTitle = ({ die }: { die: string | null }) => (
+  <span className="weather-roll-title">
+    <WeatherDice die={die} size={TITLE_DIE} />
+    {ROLL_FOR_WEATHER}
+  </span>
+);
+
+/**
+ * The roll a player types (#2452; Francis, 29 Dec 2026): one look on the Scene's card, in Urgent, in Notices and in the
+ * Weather sheet, under `WeatherRollTitle`. The field starts at the dice's average, with − and + inside what the dice can
+ * show; with no dice named, or two dice read apart ("3/7"), it is an empty box.
+ */
 export function RollForm({
-  label,
-  die = null,
+  die,
   onEnter,
-  stacked = false,
-  inNotice = false,
-  inUrgent = false,
-  typed: heldTyped,
+  plain = false,
+  onPage = false,
+  typed,
   onTyped,
 }: {
-  label: string;
-  die?: string | null;
+  die: string | null;
   onEnter: (roll: string) => Promise<boolean>;
-  stacked?: boolean;
-  /** The typed roll, when held above (the notices box keeps it while a turned tablet moves the box, row C1). */
+  /** In the player's Urgent pop-up (92-11): no accent inside the pop-up. */
+  plain?: boolean;
+  /** The Scene's own card: its Enter roll takes its turn at the page's one main color (std-26). */
+  onPage?: boolean;
+  /** The typed roll, when held above (the notices box keeps it while a turned tablet moves the box, row C1); '' for none. */
   typed?: string | undefined;
   onTyped?: ((typed: string) => void) | undefined;
-  /** In the notices sheet (row C1): the notice's line says what to roll, so the box keeps the words as its name alone, and Enter roll is the sheet's one accent. */
-  inNotice?: boolean;
-  /**
-   * In the player's Urgent pop-up (92-11, 92-P4; review of c6ad5cef, P1): the box, then Enter roll as one plain button
-   * with the dice, the card's whole width. No accent inside the pop-up.
-   */
-  inUrgent?: boolean;
 }) {
   const id = useId();
-  const [ownTyped, setOwnTyped] = useState('');
-  const typed = heldTyped ?? ownTyped;
-  const setTyped = onTyped ?? setOwnTyped;
+  const blocked = useBlockedSheet();
+  const average = die ? diceAverage(die) : null;
+  const range = die ? diceRange(die) : null;
+  const field = useAverageField({ average: average ?? 0, text: typed || (average === null ? '' : String(average)), touched: !!typed });
   const [problem, setProblem] = useState<string | null>(null);
+  const label = rollWords(saidDice(die));
+  const Enter = onPage ? TurnButton : 'button';
+  const change = (text: string) => {
+    field.onChange(text);
+    onTyped?.(text);
+  };
+  function step(by: 1 | -1) {
+    if (average === null || !range) return;
+    const next = (field.value ?? average) + by;
+    if (by < 0 && next < range.min) return blocked.explain(`${range.min} is the lowest roll.`, '', tappedButton());
+    if (by > 0 && next > range.max) return blocked.explain(`${range.max} is the highest roll.`, '', tappedButton());
+    // A number typed past the dice comes back inside them.
+    change(String(Math.min(range.max, Math.max(range.min, next))));
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const said = typed.trim();
+    const said = field.text.trim();
     if (!said) return setProblem('Type what the dice showed, like 4.');
     if (!/^\d{1,4}(\s*\/\s*\d{1,4})?$/.test(said)) return setProblem('Type a whole number, like 4.');
     setProblem(null);
-    if (await onEnter(said)) setTyped('');
+    if (await onEnter(said)) onTyped?.('');
   }
   return (
     <form className="weather__form" onSubmit={(event) => void submit(event)}>
-      {stacked ? (
-        // The Weather sheet's (T6): a plain line with the die, "Roll d8.", over the box; the box keeps its full name.
-        <RollRow die={die ? dieOf(die) : null}>{die ? `Roll ${die}.` : 'Roll the dice.'}</RollRow>
-      ) : inNotice || inUrgent ? null : (
-        <label className="label" htmlFor={id}>
-          {label}
-        </label>
-      )}
       <div className="weather__entry">
-        <input id={id} aria-label={stacked || inNotice || inUrgent ? label : undefined} className="field__input field__input--short" type="text" inputMode="numeric" autoComplete="off" maxLength={9} value={typed} onChange={(e) => setTyped(e.target.value)} />
-        {stacked ? (
-          // The Weather sheet's (T6): the stacked Enter with its tick, the sheet's one accent.
-          <StackedButton icon="confirmed" label="Enter" variant="primary" submit />
-        ) : inUrgent ? (
-          <StackedButton icon="rolling-dices" label="Enter roll" submit wide />
+        {average !== null && range ? (
+          <TypedStepper id={id} label={field.touched ? label : `${label}, starts at the average`} stepLabel="the roll" value={field.text} onChange={change} onStep={step} />
         ) : (
-          <button type="submit" className={inNotice ? 'button-primary' : 'button-secondary'}>
-            {/* The dice, as the urgent Enter roll's (#1133 C-15). */}
-            <Icon name="rolling-dices" size={24} />
-            Enter roll
-          </button>
+          <input id={id} aria-label={label} className="field__input" type="text" inputMode="numeric" autoComplete="off" maxLength={9} value={field.text} onChange={(e) => change(e.target.value)} />
         )}
+        <Enter type="submit" {...(onPage ? {} : { className: plain ? 'button-secondary' : 'button-primary' })}>
+          {/* The dice, as the urgent Enter roll's (#1133 C-15). */}
+          <Icon name="rolling-dices" size={24} />
+          Enter roll
+        </Enter>
       </div>
       {problem && (
         <p className="form-error" role="alert">
           {problem}
         </p>
       )}
+      {blocked.sheet}
     </form>
   );
 }
 
-/** "Roll d8 for the weather", or without a die named, "Roll for the weather". */
-export const rollWords = (die: string | null) => (die ? `Roll ${die} for the weather` : 'Roll for the weather');
+/** The field's spoken name: "Roll 1d8 for the weather", or without a die named, "Roll for the weather". */
+const rollWords = (die: string | null) => (die ? `Roll ${die} for the weather` : 'Roll for the weather');
 
 /**
  * The players' weather card on Scene: the roll while it's due (Enter roll when "Weather rolled by" is Players), then the
@@ -328,27 +408,25 @@ export function WeatherCard({
   if (view.kind === 'none' || view.kind === 'loading') return null;
   if (view.kind === 'error') {
     return (
-      <section className="weather" aria-label="Weather">
-        <p className="weather__quiet" role="alert">
-          Couldn't load today's weather. Check your connection.
-        </p>
-      </section>
+      <p className="form-error" role="alert">
+        Couldn't load today's weather. Check your connection.
+      </p>
     );
   }
 
   if (view.kind === 'in' && view.weather) {
     if (folded) return null;
+    const icon = weatherIconOf(view.weather, view.now.tags) ?? 'cloudy';
     return (
-      <section className="weather weather--in" aria-label="Today's weather">
+      <section className="weather weather--in tile-surface" aria-label="Today's weather">
         <button type="button" className="weather__fold" aria-label="Fold today's weather into the icon by the date" onClick={onFold}>
-          <StepSymbol symbol="weather" label="Weather" />
           <span className="weather__words">
-            <span className="weather__title">{`Today's weather: ${view.weather.result}`}</span>
-            {view.lines.length > 0 && (
+            <span className="weather__title weather__title--now">{view.weather.result}</span>
+            {view.parts.length > 0 && (
               <span className="weather__lines">
-                {view.lines.map((line) => (
-                  <span key={line} className="weather__line">
-                    {line}
+                {view.parts.map((part) => (
+                  <span key={part.label} className="weather__line">
+                    <b>{withStop(part.label)}</b> {part.words.map(withStop).join(' ')}
                   </span>
                 ))}
               </span>
@@ -357,33 +435,39 @@ export function WeatherCard({
               {[view.enteredBy ? `Entered by ${view.enteredBy}` : null, view.changedBy ? `changed by ${view.changedBy}` : null].filter(Boolean).join(', ')}
             </span>
           </span>
+          {/* The circle's edge takes the icon's colour by the icon's own class. */}
+          <span className={`weather__ring weather-symbol--${icon}`} aria-hidden="true">
+            <WeatherSymbol name={icon} />
+          </span>
         </button>
       </section>
     );
   }
 
-  // The mode has weather but no table for it: nothing for a player to roll (the GM's sheet says so).
-  if (view.kind === 'unset') return null;
+  // The mode has weather but no table for it: nothing for a player to roll (the GM's sheet says so). In a town it asks
+  // only while a session runs.
+  if (view.kind === 'unset' || !view.asks) return null;
 
   if (view.kind === 'waiting') {
     return (
-      <section className="weather" aria-label="Weather">
+      <section className="weather tile-surface" aria-label="Weather">
         <p className="weather__title">
-          <StepSymbol symbol="weather" label="Weather" small /> Weather
+          <WeatherSymbol size={32} /> Weather
         </p>
         <p className="weather__quiet">Waiting for the GM to set the season</p>
       </section>
     );
   }
 
-  // Due.
+  // Due: for who may enter it, it is to be resolved before the party moves on, so it glows (std-28). It locks nothing.
+  const enters = mayEnter(user, view);
   return (
-    <section className="weather weather--due" aria-label="Weather">
+    <section className={`weather weather--due tile-surface${enters ? ' raised-tile--glowing' : ''}`} aria-label="Weather">
       <p className="weather__title">
-        <StepSymbol symbol="weather" label="Weather" small /> Weather due
+        <WeatherRollTitle die={view.die} />
       </p>
-      {mayEnter(user, view) ? (
-        <RollForm label={rollWords(view.die)} onEnter={(roll) => enter(view, view.now.tableId!, roll)} />
+      {enters ? (
+        <RollForm onPage die={view.die} onEnter={(roll) => enter(view, view.now.tableId!, roll)} />
       ) : (
         <p className="weather__quiet">The GM rolls today's weather.</p>
       )}
@@ -427,11 +511,13 @@ export function useWeatherNotice(
   /** Held above the box (row C1), so a turned tablet keeps a half-typed roll; one typed for an earlier weather is dropped. */
   held?: { roll: HeldRoll | null; onRoll: (roll: HeldRoll) => void },
   /** For the player's Urgent pop-up (92-11): Enter roll plain and card-wide, with the dice; else the notices box's. */
-  { urgent = false }: { urgent?: boolean } = {},
+  { urgent = false, playsNow }: { urgent?: boolean; /** The character the player plays now: the weather of the town they are in is asked for while a session runs (#2246). */ playsNow?: string } = {},
 ): { key: string; title: ReactNode; said?: string; action?: ReactNode; act?: boolean } | null {
   const onStore = !isGm(user, campaignId);
   const fromStore = usePlayersScene(db, onStore ? user.id : null, campaignId);
-  const { view, reload } = useWeather(db, user, campaignId, 0, onStore ? (fromStore.value?.time ?? null) : undefined);
+  const scene = onStore ? fromStore.value : null;
+  const asksInTown = !!scene?.time?.scene.session && playsNow !== undefined && scene.town.here.has(playsNow);
+  const { view, reload } = useWeather(db, user, campaignId, 0, onStore ? (scene?.time ?? null) : undefined, asksInTown);
   const storeRetry = fromStore.retry;
   const { enter } = useWeatherActions(db, user, () => {
     reload();
@@ -439,31 +525,23 @@ export function useWeatherNotice(
   });
   // In the GM's view as the player, the player's notice (pg32-3); his roll entered there is logged as his.
   const gm = useSeesAsGm(user, campaignId);
+  if ('asks' in view && !view.asks) return null;
   if (view.kind === 'waiting' && !gm) return { key: 'weather', title: 'Weather: no season set yet.' };
   if (view.kind !== 'due' || gm || !mayEnter(user, view)) return null;
-  const die = view.die ? dieOf(view.die) : null;
-  const label = view.die ? `Weather due: roll ${view.die}` : 'Weather due: enter the roll';
   const due = `${view.expeditionId}:${view.now.startsAt}`;
   return {
     key: 'weather',
     act: true,
     // The notices box's plain words when it holds this notice alone (fx2-9, B4): the title draws the die's picture.
-    said: label,
-    title: view.die ? (
-      <>
-        Weather due: roll {die && <DieGlyph die={die} size={20} />}
-        {view.die}
-      </>
-    ) : (
-      label
-    ),
+    said: view.die ? `${ROLL_FOR_WEATHER}: ${saidDice(view.die)}` : ROLL_FOR_WEATHER,
+    title: <WeatherRollTitle die={view.die} />,
     action: (
       <RollForm
-        label={label}
-        inNotice={!urgent}
-        inUrgent={urgent}
+        key={due}
+        die={view.die}
+        plain={urgent}
         onEnter={(roll) => enter(view, view.now.tableId!, roll, true)}
-        typed={held ? (held.roll?.due === due ? held.roll.text : '') : undefined}
+        typed={held?.roll?.due === due ? held.roll.text : undefined}
         onTyped={held ? (text) => held.onRoll({ due, text }) : undefined}
       />
     ),

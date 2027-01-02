@@ -100,7 +100,7 @@ function SceneAlone({ scene, db, gm, campaignId }: { scene: string; db: Db; gm: 
     const actions = { onHit: nothing, onMiss: nothing, onDone: nothing, onAllDone: nothing, onModifier: nothing, onRecharge: nothing, onRoll: nothing, onCheckAgain: nothing };
     return <ReminderCard title="Due now" card={lines} stepSeconds={null} startedAt={null} stepWord="turn" pace="turn" {...actions} />;
   }
-  if (scene === 'weather-roll') return <RollForm label="Roll d6 for the weather" die="d6" onEnter={async () => false} />;
+  if (scene === 'weather-roll') return <RollForm die="d6" onEnter={async () => false} />;
   if (scene === 'force-march-owed') {
     // A player's card (Moss's owner) after the GM's move that cost more than was left: 4 more tomorrow.
     const row = toTravelGroup({ id: 'travel-la1133c-e', campaign_id: campaignId, expedition_id: 'e-la1133c-e', group_number: 1, day: 0, total: 9, gm_per_day: null, pace: 'foot', spent: 9, forced: 0, terrain_id: null, route_id: null, pending_owed: 4, pending_place_name: null, pending_place_id: null, version: 1 });
@@ -130,7 +130,7 @@ const wanderingCheck = {
 const fenSky = new Map([
   ['fen-sky', readTable('fen-sky', 'Fen sky', { id: 'fen-sky', name: 'Fen sky', die: 'd8', rows: [{ roll: '1-3', result: 'Clear', tags: [] }, { roll: '4-6', result: 'Drizzle', tags: [] }, { roll: '7+', result: 'Fog', tags: [] }] })!],
 ]);
-const weatherNowWaiting: WeatherNow = { period: 0, startsAt: 0, endsAt: 86400, tableId: null, tableChoices: ['fen-sky'], season: null, waitingForSeason: true, daily: true, tags: {} };
+const weatherNowWaiting: WeatherNow = { period: 0, startsAt: 0, from: 0, endsAt: 86400, tableId: null, tableChoices: ['fen-sky'], season: null, waitingForSeason: true, daily: true, tags: {} };
 const waitingWeather = {
   kind: 'waiting',
   campaignId: 'c-la1133c-e',

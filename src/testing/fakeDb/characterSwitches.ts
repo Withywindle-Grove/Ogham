@@ -4,7 +4,7 @@
 // mirrors: private.switch_may_wait from 20261229000050_player_1827_switch_request.sql
 // mirrors: private.character_switch_rules from 20261229000050_player_1827_switch_request.sql
 // mirrors: private.guard_member_update from 20261229000050_player_1827_switch_request.sql
-// mirrors: public.switch_character from 20261229000050_player_1827_switch_request.sql
+// mirrors: public.switch_character from 20270102000900_db_2487_repeated_request_check.sql
 // mirrors: public.take_back_character_switch from 20261229000050_player_1827_switch_request.sql
 // mirrors: public.answer_character_switch from 20261229000050_player_1827_switch_request.sql
 // mirrors: private.switch_at_trip_end from 20261229000050_player_1827_switch_request.sql
@@ -115,7 +115,7 @@ export function characterSwitchRpcs<Tag>(tables: CharacterSwitchTables, parts: C
       const mine = memberOf(tables, campaign, parts.me());
       if (!mine) return refused(denied);
       const made = tables.character_switches.find((s) => s.id === parts.madeBefore(tag));
-      if (made) return rows(made);
+      if (made) return made.campaign_id === campaign ? rows(made) : refused(denied);
       const who = tables.actors.find((a) => a.id === actor && a.campaign_id === campaign);
       if (actor && (!isTheirs(who, parts.me()) || who.status === 'archived')) return refused({ message: 'You can only switch to one of your own approved characters.', code: '42501' });
       if ((mine.active_actor_id ?? null) === (actor ?? null)) return rows();

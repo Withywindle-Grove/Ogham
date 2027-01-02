@@ -12,10 +12,14 @@
 //      its whole name (#1378).
 import { describe, expect, it } from 'vitest';
 import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
+import { traitListsOf, type TraitPick } from '../modules/characters/traitLists.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { hpChangeWords, levelConfirmOf, levelGains, levelGarbOf, levelToastGains, levelToastWords, picksOfRecord, sendWithGarb, type LevelUpPicks } from './levelUpConfirm.ts';
 
-const who = { id: 'wren', campaignId: 'camp', ownerUserId: 'player' };
+/** An invented list, each knack once but Bane. */
+const fenKnack = () => traitListsOf([{ kind: 'traitList', packId: 'fen', packEntryId: 'fen-knack', name: 'Fen knack', data: { id: 'fen-knack', name: 'Fen knack', distinct: true, entries: [{ id: 'reed-step', name: 'Reed-step' }, { id: 'bane', name: 'Bane', repeats: true }] } } as unknown as ResolvedEntry])[0]!;
+
+const who = { id: 'wren',campaignId: 'camp', ownerUserId: 'player' };
 const rollRule = { dice: 'd6', modifier: null } as unknown as Extract<LevelUpPreview['hp'], { kind: 'roll' }>['rule'];
 
 const preview = (hp: LevelUpPreview['hp']): LevelUpPreview => ({
@@ -65,9 +69,10 @@ describe('level.confirm input (lu-26)', () => {
 describe('an undone level reopens with its picks (lu-31)', () => {
   // Purpose: the record's picks come back as the sheet keeps them, so the player redoes the level quickly.
   it('reads the roll, the trait picks and the spells back', () => {
-    const rolled = preview({ kind: 'roll', rule: rollRule, average: 4, before: 22 });
+    const fresh = preview({ kind: 'roll', rule: rollRule, average: 4, before: 22 });
+    const rolled = { ...fresh, choices: [...fresh.choices, { kind: 'spell' as const, key: 'spell', name: 'Learn a spell', count: 1, sub: '' }] };
     const record = { picks: { hp: '3', traits: { 'fen-knack': [{ entryId: 'reed-step' }, { other: 'Mud sense', note: 'GM said yes' }, 7] }, spells: ['mire-lamp', 9], cantrips: [], words: ['Beacon call'] } };
-    expect(picksOfRecord(record, rolled)).toEqual({
+    expect(picksOfRecord(record, rolled, { spells: ['mire-lamp', 'fog-step'], cantrips: [], traitList: () => fenKnack() })).toEqual({
       hp: { text: '3', touched: true },
       traits: { 'fen-knack': [{ entryId: 'reed-step' }, { other: 'Mud sense', note: 'GM said yes' }] },
       spells: ['mire-lamp'],
@@ -76,9 +81,36 @@ describe('an undone level reopens with its picks (lu-31)', () => {
     });
   });
 
+  // Purpose (#2607): a spell or power the level no longer offers does not come back, nor more than the choice asks for;
+  // with the choice gone, none does. Else it would go into the book with nothing on the sheet to show it.
+  it('leaves out a spell the level no longer offers', () => {
+    const none = preview({ kind: 'none' });
+    const asks = (kind: 'spell' | 'known', count: number) => ({ ...none, choices: [{ kind, key: kind, name: 'Level 0', count, sub: '' }] });
+    const record = { picks: { spells: ['mire-lamp', 'fog-step', 'eel-song'], cantrips: ['dry-boots', 'knot-charm'] } };
+    const offered = { spells: ['fog-step', 'eel-song'], cantrips: ['knot-charm'] };
+    expect(picksOfRecord(record, asks('spell', 1), offered)).toMatchObject({ spells: ['fog-step'], cantrips: [] });
+    expect(picksOfRecord(record, asks('known', 1), offered)).toMatchObject({ spells: [], cantrips: ['knot-charm'] });
+    expect(picksOfRecord(record, none, offered)).toMatchObject({ spells: [], cantrips: [] });
+  });
+
+  // Purpose: a trait pick comes back only while the level asks for its list, the list still has it, and no earlier level
+  // has taken it since; one the list lets a character take again does come back. Else Confirm writes it unseen.
+  it('leaves out a trait the level no longer asks for, or one since taken', () => {
+    const none = preview({ kind: 'none' });
+    const back = (kept: unknown[], held: TraitPick[] = [], at = none) =>
+      picksOfRecord({ picks: { traits: { 'fen-knack': kept } } }, at, { spells: [], cantrips: [], traitList: (id) => (id === 'fen-knack' ? fenKnack() : undefined), traitHeld: () => held }).traits;
+    const reed = { entryId: 'reed-step' };
+    expect(back([reed])).toEqual({ 'fen-knack': [reed] });
+    expect(back([reed], [], { ...none, choices: [] })).toEqual({});
+    expect(back([reed], [reed])).toEqual({});
+    expect(back([{ entryId: 'gone-knack' }])).toEqual({});
+    expect(back([{ entryId: 'bane' }], [{ entryId: 'bane' }])).toEqual({ 'fen-knack': [{ entryId: 'bane' }] });
+    expect(back([{ other: 'Mud sense', note: '' }], [{ other: 'Mud sense', note: '' }])).toEqual({});
+  });
+
   // Purpose: a record that kept nothing opens as a fresh level does, on the average.
   it('opens on the average when the record kept no roll', () => {
-    expect(picksOfRecord({ picks: {} }, preview({ kind: 'roll', rule: rollRule, average: 4, before: 22 })).hp).toEqual({ text: '4', touched: false });
+    expect(picksOfRecord({ picks: {} }, preview({ kind: 'roll', rule: rollRule, average: 4, before: 22 }), { spells: [], cantrips: [] }).hp).toEqual({ text: '4', touched: false });
   });
 });
 
@@ -94,6 +126,13 @@ describe('the garb a level sends (lu-27; #1329)', () => {
   it('sends an item by the id the patron names, and with it one an Update renamed', () => {
     const items = [item('reed-mantle', 'e-mantle'), item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
     expect(levelGarbOf(garbPreview, items)).toEqual(['e-mantle', 'e-cord']);
+  });
+
+  // Purpose (#1729): the database refuses a level whose garb names one item twice, so an item that two ids of the patron's
+  // lead to, or two tiers name, is sent once.
+  it('sends an item named twice once', () => {
+    const items = [item('reed-cord-2', 'e-cord', { replaces: ['reed-cord', 'reed-mantle'] })];
+    expect(levelGarbOf({ ...garbPreview, abilities: [...garbPreview.abilities, ...garbPreview.abilities] }, items)).toEqual(['e-cord']);
   });
 
   // Purpose (#1646): an item an Update renamed (its new entry `replaces` the id the patron names) is sent by its own

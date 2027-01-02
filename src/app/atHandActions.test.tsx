@@ -148,6 +148,8 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     const GRIP = { slot: 'hand', weapon: { damage: '1d8', modes: { button: 'grip', list: [{ id: 'one', name: 'One hand' }, { id: 'two', name: 'Two hands', damage: '1d10' }] } } };
     fenWorld([{ name: 'Fen lance', extra: { equipped: true, item_data: GRIP, source_entry_id: 'fen-lance' } }]);
     world.tables.library_entries.push(
+      // The lance's own entry: a patch on a category that no entry has is the GM's (#1777).
+      { id: 'entry-fen-lance', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'fen-lance', name: 'Fen lance', data: { id: 'fen-lance', name: 'Fen lance', category: 'weapon', ...GRIP } },
       { id: 'entry-fen-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen', name: 'Fen', data: { id: 'fen', name: 'Fen', attack: { weaponDamage: '1d4' } } },
       { id: 'entry-fen-metals', pack_id: 'pack-fen', kind: 'option', pack_entry_id: 'metals', name: 'Metals', data: { id: 'metals', name: 'Metals', choices: [{ id: 'bone', name: 'Bone' }] } },
       { id: 'entry-fen-bone', pack_id: 'pack-fen', kind: 'patch', pack_entry_id: 'bone-blades', name: 'Bone blades', data: { id: 'bone-blades', byOption: 'metals=bone', match: { kind: 'item', category: 'weapon' }, change: { 'weapon.damage': { delta: -1 } } } },

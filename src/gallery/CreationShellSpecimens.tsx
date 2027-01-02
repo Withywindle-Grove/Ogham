@@ -1,6 +1,6 @@
 // The creation rework's shared parts in the component gallery (cw-11, mockup creation/12; plan m5b-creation-rework
-// slice A1): the creation step shell inside creation (Leave at the top, no ‹, Help me choose as a small button with ⓘ,
-// Back and Next in the foot), New campaign's shell as it stays (‹ Back), the typed stepper (blank, a two-digit score,
+// slice A1): the creation step shell inside creation (Leave at the top, no ‹, Help me choose, Back and Next
+// in the foot), New campaign's shell as it stays (‹ Back), the typed stepper (blank, a two-digit score,
 // 999 in the wide box) and the plus / minus fold (folded, open, a long label). Invented names only.
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { ApprovalFold, BookType, CreationLeave, CreationStep, FoldedGroup, OtherRow, PickRow, ScoreTile, ScoreTiles } from '../ui/creation.tsx';
@@ -35,7 +35,7 @@ const HELP = 'Your class is your character’s trade as an adventurer. It decide
 export function CreationShellSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <>
-      <Specimen name="Creation step shell in creation (final drafts A1): the app bar (← Back, the title centred, ⋯ with Leave), the counter under it, Help me choose full width, Back and Next in the foot">
+      <Specimen name="Creation step shell in creation (final drafts A1): the app bar (← Back, the title centred, ⋯ with Leave), the counter under it, Help me choose at the left of the foot, Back and Next at its right">
         <CreationLeave onLeave={() => {}}>
           <CreationStep title="Class" counter={{ at: 3, of: null }} why="Pick the trade your character follows." help={HELP} onBack={() => {}} hint="Witch picked" onNext={() => {}}>
             <PickRow name={WARDEN} blurb="Fights in the front; no spells" picked={false} onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
@@ -106,7 +106,7 @@ export function CreationShellSpecimens({ Specimen }: { Specimen: SpecimenPart })
           </CreationStep>
         </CreationLeave>
       </Specimen>
-      <Specimen name="The Expertise step (G-208, mockup december/29 X1): 2 of 3 spent, a card with points on the wash, a long skill name on its own d8 (“1-in-8”, #526), the figure stepper; the foot's line, then Decide later, Back and Next on one line (ex-4, ex-9)">
+      <Specimen name="The Expertise step (G-208, mockup december/29 X1): 2 of 3 spent, a card with points on the wash, a long skill name on its own d8 (“1-in-8”, #526), the figure stepper; the foot's line, then Decide later, Help me choose, Back and Next on one line (ex-4, ex-9, #2492)">
         <BookType>
           <CreationLeave onLeave={() => {}}>
             <ExpertiseStep
@@ -130,8 +130,8 @@ export function CreationShellSpecimens({ Specimen }: { Specimen: SpecimenPart })
   );
 }
 
-// An invented class's skills under expertise points (G-208): every skill starts at 1-in-6, at best 4-in-6; the
-// long-named one on its own d8 (`skills.dice`, cs-37), so its card reads the wider "1-in-8" (#526).
+// An invented class's skills under expertise points (G-208): skills start at 1-in-6, at best 4-in-6; the
+// long-named one on its own d8 (`skills.dice`, cs-37), so its card reads the wider "1-in-8" (#526) and the line names it (#543).
 const EXPERTISE = expertiseSetup({
   skills: {
     die: 'd6',

@@ -91,7 +91,7 @@ function card({ place = STORE as Record<string, unknown>, held = false } = {}) {
   render(
     <ToastHost>
       <CampaignLog db={world.db} user={gm()} campaignId={campaign}>
-        <PlaceBook db={world.db} user={gm()} campaignId={campaign} data={place} packId="pack-reed" read={null} eyes={eyes} explain={(title) => void said.push(title)} onTap={() => undefined} onCreature={() => undefined} onTable={() => undefined} traps={{ group: 1, placeId: held ? null : 'place-store', party: [], held: null, onDone: () => undefined }} />
+        <PlaceBook db={world.db} user={gm()} campaignId={campaign} data={place} packId="pack-reed" entryId={String(place.id)} read={null} eyes={eyes} explain={(title) => void said.push(title)} onTap={() => undefined} onCreature={() => undefined} onTable={() => undefined} traps={{ group: 1, placeId: held ? null : 'place-store', party: [], held: null, onDone: () => undefined }} />
       </CampaignLog>
     </ToastHost>,
   );

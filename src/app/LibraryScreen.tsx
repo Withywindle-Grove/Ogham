@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type ChangeEvent, t
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { EDITABLE } from '../modules/library/editor.ts';
-import { deletePack, editPackEntry, importPack, loadLibrary, loadPackEntries, loadPackUses, updateWithUndo, type LibraryPack, type UpdateUndo } from '../modules/library/library.ts';
+import { deletePack, editPackEntry, importOnce, loadLibrary, loadPackEntries, loadPackUses, updateWithUndo, type LibraryPack, type UpdateUndo } from '../modules/library/library.ts';
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { EntryEditor } from './EntryEditor.tsx';
 import { aboutFile } from '../modules/library/aboutFile.ts';
@@ -10,11 +10,10 @@ import { loadPackFile } from '../modules/library/exportPack.ts';
 import { FIND_FROM, findPacks, groupByKind, holdsLine, KIND_GROUPS, needsLine, sortPacks, usedBy as usedByLine, type PackSort } from '../modules/library/libraryList.ts';
 import type { PackKind } from '../modules/library/packFile.ts';
 import { downloadJson } from './download.ts';
-import { oneAtATimeWords, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, updatePreview, type ChosenBundle, type ImportStep } from './packImport.ts';
+import { leftPages, oneAtATimeWords, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, updatePreview, type ChosenBundle, type ImportStep, type LeftPicture } from './packImport.ts';
 import { addPicked, importedWords, onlyPictures, savePackPictures, stillLostWords, tryLostAgain, type ImportedPack, type PackPictures, type SavedPack } from './importPictures.ts';
 import { ImportedPictures } from './ImportedPictures.tsx';
-import type { PackMap } from '../modules/library/packMaps.ts';
-import { loadKeptPictures } from '../modules/library/packPictures.ts';
+import { loadKeptPictures, packPictureName } from '../modules/library/packPictures.ts';
 import { ImportCard } from './ImportCard.tsx';
 import { StillShownRow } from './StillShown.tsx';
 import { PackPreview, type Preview } from './PackPreview.tsx';
@@ -27,13 +26,14 @@ import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { sayFailed } from '../ui/onScreen.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
-import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
+import { KindGroup, KindPill, PackRow } from '../ui/packList.tsx';
 import { ActionBar } from '../ui/parts.tsx';
 import { readStoredMap } from '../modules/library/packMaps.ts';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { readStatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { BookFaces } from '../ui/BookFaces.tsx';
 
 /** A pack just saved: what the import's card shows until it is closed (FX2-15), and the sheet when a picture did not go in. */
 interface Imported extends ImportedPack {
@@ -43,10 +43,12 @@ interface Imported extends ImportedPack {
   /** The bundle's own file name (or the pack file's, when its pictures were left behind). */
   file: string;
   /**
-   * The Pictures left behind variant (fxl-9; page 67, frame 67-9): a file that was not a .zip, and the maps whose picture
-   * is not kept with the pack. Empty for a .zip.
+   * The Pictures left behind variant (fxl-9; page 67, frame 67-9): a file that was not a .zip, and the maps and the
+   * printed sheet's pages whose picture is not kept with the pack. After a .zip, only the sheet's pages it lacks.
    */
-  leftBehind: PackMap[];
+  leftBehind: LeftPicture[];
+  /** The pack came in a .zip: the row speaks of the pages that .zip lacks (page 101, frame 101-11). */
+  zip: boolean;
   /**
    * The Update's own Undo, which the panel carries while it is open and hands to the toast it gives way to (fxl-12,
    * ⚑ C-3; page 67, 67-18, 67-19 B and C). Null after a first import, whose toast has no Undo either.
@@ -62,7 +64,7 @@ interface Imported extends ImportedPack {
  */
 type Card =
   | { state: 'running'; name: string; updated: boolean; step: ImportStep }
-  | { state: 'failed'; name: string; updated: boolean; message: string; preview: Preview }
+  | { state: 'failed'; name: string; updated: boolean; message: string; noAnswer?: boolean; preview: Preview }
   | ({ state: 'done' } & Imported);
 
 // "Rules library": the packs in your library, grouped by kind with filter chips, sorted by name or last updated, and
@@ -80,7 +82,17 @@ type Card =
 // 2026-12-07): after Save to your library the screen is at its top and the card stands where the preview stood, in
 // place of the built toast: running, then what came in, or failed with Try again. The new pack's row is first and
 // marked until it is closed. fxl-9's Pictures left behind row and fxl-12's Undo sit at its top (B3).
-export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser; onBack: () => void }) {
+//
+// In the standard look (#2523; project files 2479/7-rules-library, approved by Francis 2026-12-29).
+export function LibraryScreen(props: { db: Db; user: CurrentUser; onBack: () => void }) {
+  return (
+    <BookFaces>
+      <LibraryPages {...props} />
+    </BookFaces>
+  );
+}
+
+function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack: () => void }) {
   const [bundle, setBundle] = useState<ChosenBundle | null>(null);
   // The picked file's own name: the Imported panel's ticked row when its pictures were left behind (fxl-9).
   const [fileName, setFileName] = useState('');
@@ -156,6 +168,25 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     };
   }, [db, user.id, version]);
 
+  // A save that got no answer may have been saved, and its card says to look in the library: the list is read again then,
+  // and once more when the device is back online. A read that fails too leaves the list as it stands.
+  const unsure = card?.state === 'failed' && card.noAnswer === true;
+  useEffect(() => {
+    if (!unsure) return;
+    let current = true;
+    const readAgain = () =>
+      void loadLibrary(db, user.id).then(
+        (found) => current && found && setPacks(found),
+        () => undefined,
+      );
+    readAgain();
+    window.addEventListener('online', readAgain);
+    return () => {
+      current = false;
+      window.removeEventListener('online', readAgain);
+    };
+  }, [db, user.id, unsure]);
+
   /** Reads the chosen file; a problem with the file itself shows in plain words. */
   async function readFile(event: ChangeEvent<HTMLInputElement>): Promise<ReadPack | null> {
     const read = await readChosenPack(event);
@@ -173,7 +204,8 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
    */
   function cameIn(before: Imported, { found, out }: PackPictures) {
     setCard((now) => (now?.state === 'done' && now.saved.id === before.saved.id ? { ...now, found, out, bundle: out.length > 0 ? now.bundle : null, sheet: now.sheet && out.length > 0 } : now));
-    if (out.length === 0) setNotice(importedWords(before.name, found.length, before.updated));
+    // The row may still ask for a printed sheet's pages (PRS2): not all in yet, so no toast.
+    if (out.length === 0 && before.leftBehind.length === 0) setNotice(importedWords(before.name, found.length, before.updated));
   }
 
   /** "Add from a file", or IM1b's "Add it": the picked files become the pictures no second try can bring. */
@@ -244,11 +276,16 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       setBusy(false);
       return setProblem(read.message);
     }
-    const pictures = await savePackPictures(db, user, done.saved, onlyPictures(done.pack, [...done.leftBehind, ...(done.pack.art ?? [])]), read.bundle);
+    // Asked of this .zip: what the row counts, the pack's art, and what an earlier .zip did not bring, so one that holds all brings all.
+    const brought = await savePackPictures(db, user, done.saved, onlyPictures(done.pack, [...done.leftBehind, ...(done.pack.art ?? []), ...done.out]), read.bundle);
     setBusy(false);
     setProblem(null);
-    if (pictures.out.length > 0) return setCard({ ...done, file: read.bundle.name, bundle: read.bundle, ...pictures, leftBehind: [], sheet: true });
-    setCard({ ...done, ...pictures, leftBehind: [] });
+    // A page of the printed sheet that this .zip does not hold either keeps the row, and its button (PRS2).
+    const leftBehind = leftPages(brought.missingSheet);
+    const pictures = { found: [...done.found, ...brought.found], out: brought.out, leftBehind };
+    if (brought.out.length > 0) return setCard({ ...done, file: read.bundle.name, bundle: read.bundle, ...pictures, sheet: true });
+    setCard({ ...done, ...pictures, sheet: false });
+    if (leftBehind.length > 0) return;
     setNotice(importedWords(done.name, pictures.found.length, done.updated));
   }
 
@@ -354,7 +391,8 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
    * Save to your library (or the Update's button): the screen goes to its top, where the import's card stands in place
    * of the preview (FX2-15, 72-H1). The pack's own save is one step with no count; a bundle's maps are then counted
    * picture by picture (B11). Done: the card says what came in (72-H2), in place of the built toast. Refused: the card
-   * says so, and Try again saves the same preview again; nothing was saved, so nothing is listed.
+   * says so, and Try again saves the same preview again; nothing was saved, so nothing is listed. No answer
+   * at all: the pack may be saved, so the card says to look and the list is read again (`unsure`).
    */
   async function save(saving: Preview) {
     const { name } = saving.pack.meta;
@@ -370,17 +408,17 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     let undo: UpdateUndo | null = null;
     if (saving.mode === 'update') {
       const result = await updateWithUndo(registry, db, user, saving.target, saving.pack);
-      if (!result.ok) return refused(result.message);
+      if (!result.ok) return refused(result);
       saved = saving.target;
       // An Update's Undo (#317, ⚑ B-2 A), on the card in place of the toast (fxl-12, B3).
       undo = result.value;
     } else {
-      const result = await runCommand(registry, db, user, importPack, { pack: saving.pack });
-      if (!result.ok) return refused(result.message);
+      const result = await importOnce(registry, db, user, saving.pack);
+      if (!result.ok) return refused(result);
       saved = { id: result.value, ownerUserId: user.id };
     }
     let pictures: PackPictures = { found: [], out: [] };
-    let leftBehind: PackMap[] = [];
+    let leftBehind: LeftPicture[];
     if (bundle) {
       // The bundle's pictures are kept with the pack, the card counting its maps; any not in, the sheet names it.
       const maps = saving.pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap).length;
@@ -388,23 +426,26 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       pictures = await savePackPictures(db, user, saved, saving.pack, bundle, undefined, (count, of) =>
         setCard((now) => (now?.state === 'running' ? { ...now, step: { kind: 'maps', done: count, of } } : now)),
       );
+      // The sheet's pages the .zip lacks (101-11), but for those an Update finds kept with the pack from before (SB-2).
+      const kept = updated && pictures.missingSheet ? await loadKeptPictures(db, saved.id) : new Set<string>();
+      leftBehind = kept ? leftPages(pictures.missingSheet).filter((page) => !kept.has(packPictureName(page))) : [];
     } else {
       // A file that was not a .zip: the maps whose picture is not kept with the pack are named at the card's top (fxl-9,
       // B3). A fresh import keeps nothing yet; an Update counts only the maps with none kept (SB-2), and a read of those
       // that can't be made says nothing rather than warn of pictures the pack may already have.
-      // A pack that names no map asks nothing of the pictures kept.
-      const hasMaps = saving.pack.entries.some((entry) => entry.kind === 'map');
-      const kept = updated && hasMaps ? await loadKeptPictures(db, saved.id) : new Set<string>();
+      // A pack that names no map and no printed sheet asks nothing of the pictures kept.
+      const hasPictures = saving.pack.sheet !== undefined || saving.pack.entries.some((entry) => entry.kind === 'map');
+      const kept = updated && hasPictures ? await loadKeptPictures(db, saved.id) : new Set<string>();
       leftBehind = kept ? picturesLeftBehind(saving.pack, kept, false) : [];
     }
     setBusy(false);
-    setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, bundle: pictures.out.length > 0 ? bundle : null, leftBehind, undo, sheet: pictures.out.length > 0 });
+    setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, bundle: pictures.out.length > 0 ? bundle : null, leftBehind, zip: bundle !== null, undo, sheet: pictures.out.length > 0 });
     setBundle(null);
     setVersion((v) => v + 1);
 
-    function refused(message: string) {
+    function refused({ message, noAnswer }: { message: string; noAnswer?: boolean }) {
       setBusy(false);
-      setCard({ state: 'failed', name, updated, message, preview: saving });
+      setCard({ state: 'failed', name, updated, message, noAnswer, preview: saving });
     }
   }
 
@@ -444,6 +485,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     return (
       <section className="library library--browsing">
         <TopRow
+          newLook
           back="Rules library"
           onBack={() => {
             setBrowsing(null);
@@ -491,7 +533,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
 
   return (
     <section ref={screenRef} className="library">
-      <TopRow back="Your campaigns" backShort="Campaigns" onBack={onBack} />
+      <TopRow newLook back="Your campaigns" backShort="Campaigns" onBack={onBack} />
       <div className="library__head">
         <h1 className="library__title">Rules library</h1>
         {!preview && (
@@ -583,20 +625,20 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       {list.length > 0 && (
         <>
           <p className="auth__meta library__own">Your own: {list.length === 1 ? '1 pack' : `${list.length} packs`}.</p>
+          {list.length >= FIND_FROM && (
+            <input
+              id={findId}
+              className="field__input library__find"
+              type="search" {...searchDone}
+              aria-label="Find a pack"
+              placeholder="Find a pack"
+              value={find}
+              onChange={(event) => setFind(event.target.value)}
+            />
+          )}
           <div className="library__tools">
-            {list.length >= FIND_FROM && (
-              <input
-                id={findId}
-                className="field__input library__find"
-                type="search" {...searchDone}
-                aria-label="Find a pack"
-                placeholder="Find a pack"
-                value={find}
-                onChange={(event) => setFind(event.target.value)}
-              />
-            )}
-            <KindChips kinds={present} total={list.length} selected={showing} onSelect={setShown} />
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setSort(sort === 'name' ? 'updated' : 'name')}>
+            <KindPill kinds={present} total={list.length} selected={showing} onSelect={setShown} />
+            <button type="button" className="button-secondary library__sort" onClick={() => setSort(sort === 'name' ? 'updated' : 'name')}>
               Sort: {sort === 'name' ? 'name' : 'last updated'}
             </button>
           </div>
@@ -847,19 +889,17 @@ function DeleteConfirm({
           <p>{uses.length === 1 ? "The campaign's log" : "Each campaign's log"} will say it was deleted. This can't be undone.</p>
         </>
       )}
-      <div className="library__actions">
-        <ButtonGroup>
-          <button type="button" className="button-secondary" aria-busy={busy} onClick={onDelete}>
-            {/* #1133 C, R3-36: the bin and the cancel at the left of their words. */}
-            <Icon name="delete" size={20} />
-            {busy ? 'Deleting…' : 'Delete for good'}
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
-            <Icon name="cancel" size={20} />
-            Cancel
-          </button>
-        </ButtonGroup>
-      </div>
+      <ButtonGroup className="library__foot">
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={onCancel}>
+          {/* #1133 C, R3-36: the cancel and the bin at the left of their words. */}
+          <Icon name="cancel" size={20} />
+          Cancel
+        </button>
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={onDelete}>
+          <Icon name="delete" size={20} />
+          {busy ? 'Deleting…' : 'Delete for good'}
+        </button>
+      </ButtonGroup>
     </div>
   );
 }

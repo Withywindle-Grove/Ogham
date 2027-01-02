@@ -74,7 +74,7 @@ const FIELDS = [field('ac', { fill: 'ac' }), field('gift', { type: 'list', from:
 const bram = (gift: string | null) => ({ level: 5, fields: gift === null ? {} : { gift }, creation: { scores: {} }, classRef: 'lantern-warden', raceRef: 'stone-kin' });
 const doom = (gift: string | null) => {
   const figures = characterFigures(settingOf(), bram(gift), FIELDS);
-  return saveWorking('D', { filled: { 'saves.D': 12 }, rulesSets: [rules], race: figures.race, raceName: 'Stone kin', klass: figures.klass, className: 'Lantern Warden', scores: {}, label: (k) => k, traits: figures.pickedTraits })!;
+  return saveWorking('D', { filled: { 'saves.D': 12 }, rulesSets: [rules], race: figures.race, raceName: 'Stone kin', klass: figures.klass, className: 'Lantern Warden', level: 5, scores: {}, label: (k) => k, traits: figures.pickedTraits })!;
 };
 
 afterEach(cleanup);
@@ -115,7 +115,7 @@ describe('a picked trait’s save bonus, in the one counting (pp-14)', () => {
     const worked = doom('bark-hide');
     expect(worked.counted).toEqual([{ bonus: 1, from: 'Bark hide', kind: 'trait', more: false, number: 11, held: null }]);
     expect(worked.figure).toBe(11);
-    expect(worked.atTimes).toEqual([{ condition: 'rot', short: null, parts: [{ bonus: 2, from: 'Stone kin', kind: 'kindred', more: false }], bonus: 2, number: 9, held: null }]);
+    expect(worked.atTimes).toEqual([{ condition: 'rot', when: null, parts: [{ bonus: 2, from: 'Stone kin', kind: 'kindred', more: false }], bonus: 2, number: 9, held: null }]);
   });
 
   // Purpose 3: Owl eye's "+2 vs rot" joins the kindred's for the same condition: one at-times row, both summed.
@@ -133,7 +133,7 @@ describe('a picked trait’s save bonus, in the one counting (pp-14)', () => {
   // Purpose 3: the save's sheet names the trait among its Modifiers, beside the kindred's.
   it('names the trait in the save’s Modifiers words', () => {
     const figures = characterFigures(settingOf(), bram('bark-hide'), FIELDS);
-    const lines = saveModifierLines('D', { filled: { 'saves.D': 12 }, rulesSets: [rules], race: figures.race, raceName: 'Stone kin', klass: figures.klass, className: 'Lantern Warden', scores: {}, label: (k) => k, traits: figures.pickedTraits });
+    const lines = saveModifierLines('D', { filled: { 'saves.D': 12 }, rulesSets: [rules], race: figures.race, raceName: 'Stone kin', klass: figures.klass, className: 'Lantern Warden', level: 5, scores: {}, label: (k) => k, traits: figures.pickedTraits });
     expect(lines).toEqual(['Vs rot: +2 from Stone kin.', 'To the roll: +1 from Bark hide.']);
   });
 });

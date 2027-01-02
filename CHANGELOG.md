@@ -2,8 +2,39 @@
 
 What's new in Tome, newest first, in plain words. Each loop gets an entry when it is merged.
 
+## January 2027
+
+- **Towns are new.** A town is now played on the Scene, and each character walks through it alone. Tap a place on the town's map or in its list, then Move on. It takes no time.
+  - **Arriving.** The town's picture and name fill every screen. Without a picture, the app draws the town's skyline.
+  - **Shops.** Tap a price to buy: the coins go and the thing is in your pack, with Undo. Any coins will do, and you get change. Sell works the same way. What the shop does not have, you ask for, and the GM names a price.
+  - **Services.** Pay for one with a tap. Leave an item to be worked on, and collect it when it is ready. At the money changer you can change coins or store them.
+  - **Inns.** Take a room by the day, for some nights or to pay later, and share it. Each dawn takes what is due. A room that is not paid by dusk is lost.
+  - **Resting.** Rest here is your own: a night's sleep or, where your setting has it, a full day. In the morning a tile shows what you heal, and a caster can prepare spells.
+  - **Leaving.** Start expedition asks who goes. Those who stay keep the town's page. With Fast travel, the GM gives the time and the party is there.
+  - **For the GM.** Everything in a town starts hidden, but for lodgings, food and common shops. Open a paragraph, a place or the whole key with its eye. You set the stock and the prices, answer what players ask, and can switch on a cost of living in place of rooms.
+- **Pick a patron or a circle in play.** A character whose class takes one later can now pick it, from Notices or the Magic tab.
+- **Bonuses say where they come from.** The pop-up of a score or a save lists each number and who gives it, with what holds only at times. The GM's Surprise, Initiative and Reaction show the characters' bonuses.
+- **Body attacks and forbidden gear.** Fists, claws and breath show on the Player tab. Armour or a weapon that the class does not allow shows its penalty, when the setting has that optional rule.
+- **Camp gives back what sleep gives.** After Next day, a camp returns spells and uses. The GM can also mark Slept well for one who needs no roll.
+- **Level up.** Attack and Hit Dice follow the class, and the "to pick" line goes at once. At the highest level the sheet says so, and Give a level asks first.
+- **Rules at hand.** A rule that names a table shows the whole table, with the row of your level in bold. A light's pop-up has its rule.
+- **Smaller fixes.** A dead character that is archived and restored stays dead. "Not saved" can take 20 seconds to come, and an old tab offers Reload. The printed sheet has plain names and a sharper portrait. Some old lines about rule changes are now the GM's alone.
+- **Some of this waits for new packs:** the new bonuses, body attacks, the gear penalty, a light's rule, two hit point rolls and creatures met only by chance.
+
 ## December 2026
 
+- **Two small facts on the sheet are right.** A class that cannot read at first says so on the sheet and in character creation, also with a high score; from the level the book names, the score decides again. A class or a kindred with two armour class bonuses, or a bonus and a penalty, now shows both. Each needs a new version of the setting's pack.
+- **Pinned details at the left.** On the Player tab, the details you pin (such as Head, Face or Languages) now stand at the bottom of the left column. Pinned skills and abilities stay at the right.
+- **A larger portrait.** Tap your portrait and it opens as large as the screen allows, but never larger than the picture itself. The app now also keeps a larger, sharper copy of a new portrait for this. A portrait from before stays as it was: choose the picture again to make it sharp.
+- **Calmer save tiles.** A save tile shows its number alone. A bonus that counts only against something, such as poison, no longer stands under each number: tap the save to see it, with the number to roll then.
+- **Character creation follows your packs.** When the GM adds or updates a campaign's setting rules, creation asks their new choices. After an update in the Rules library, a campaign gets them when its GM opens it. Before, the GM had to tap Sheet layout first, or creation left the new choices out. A campaign that missed some earlier catches up the same way. Fields the GM made, and what characters hold, stay as they are.
+- **An ability's number says where it holds.** Some abilities have a number that is true in one situation only. The app now says it beside the number: "5+ on 1d6 when in tall reeds". A percent now has its two dice before it, for a skill too.
+- **A flask of oil is no weapon.** A thing that can be thrown or swung but is not a weapon, such as a flask of oil or a torch, now keeps its own icon, and its button says Hold, not Wield. The damage of a flask of oil reads "fire damage, if lit". The die icon now stands before every roll of a weapon or a spell.
+- **Turn undead takes one short row.** A pinned Turn undead with no numbers by kind shows its die and its limit. Tap it to read the whole text.
+- **The Light tile is always there.** The Player tab shows it with no light burning too. The Armour class number stands level with the others.
+- **A kindred's power shows on the Magic tab.** A knack or a glamour that comes from a character's kindred now has its row there, and one still to pick says so.
+- **A skill shows its roll.** A pinned skill and a skill's page now show what to roll, such as "6+ on 1d6" with the die, and no longer a percent. A percent stays only for a skill rolled on d100. Where a name needs the room, the tile shows the die and "6+". A better number that holds only at times stands under it: "5+ when foraging".
+- **No more Order in a pop-up.** The pop-up of a pinned spell or ability lost its Order row with the two arrows. To change the order on the Player tab, hold a row and drag it. With a keyboard, go to the row with Tab and press the up or down arrow: a frame now shows which row moves.
 - **One look for buttons, pop-ups and rows.** Buttons have round ends. The buttons at the foot of a pop-up fill the row, with the main one at the right. A row of choices is one pill cut into parts, and − and + stand in one pill round their number. A name you pick from a list, such as who gets a treasure, is a raised white tile. An error stands in a gray band with a line at its left. "Give to", "Spend" and "Move the party where?" show no title. The session's number has a − and a +. A trap's picked state has its own color: red for armed, green for disarmed, blue for sprung.
 - **The Scene is quicker.** When the GM moves the party, opens the ways on or taps an eye, it shows at the tap. When the GM changes something, each player's Scene shows the news first and reads the rest after, and only when the rest changed.
 - **Move on keeps its place.** While a move is saved, the marching order, Rules and Move on no longer jump up and back, so a quick second tap no longer misses.

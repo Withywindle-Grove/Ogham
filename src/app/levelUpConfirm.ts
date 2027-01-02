@@ -3,14 +3,17 @@
 // redrawn 2026-12-17):
 //   levelConfirmOf: what `level.confirm` takes, from the preview and the picks made on it. The picks go on the level-up
 //     record as made (so Undo reopens the preview with them) with the gains in words for the log line (`words`).
-//   picksOfRecord: the picks an undone record kept, as the preview opens with them again (lu-31).
+//   picksOfRecord: the picks an undone record kept, as the preview opens with them again (lu-31), its spells only while
+//     the level still offers them (#2607).
 //   levelToastWords, levelToastGains: the toast's words after Confirm (75-F1).
 // The reads the preview makes as it opens are `loadLevelTaking` (src/modules/characters/levelTaking.ts).
+import { languageList, languageText } from '../modules/characters/creationGuide.ts';
 import type { Expertise } from '../modules/characters/expertise.ts';
+import type { LevelRollStep } from '../modules/characters/levelRoll.ts';
 import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
 import type { LevelLeft } from '../modules/characters/levelConfirm.ts';
 import type { LevelConfirm, LevellingCharacter, LevelUpRecord } from '../modules/characters/levelUpData.ts';
-import { traitPicksOf as fieldPicksOf, traitValues, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
+import { addTraitOther, tapTraitPick, traitPicksOf as fieldPicksOf, traitValues, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
 import { hpFromRoll } from '../modules/characters/whoTheyAre.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 
@@ -65,16 +68,17 @@ export function levelToastGains(preview: LevelUpPreview, made: readonly (string 
  * item an Update renamed is sent by its own entry: the database follows the rename too (#1356, #1646), but it counts
  * every attached copy, so an old id two items claim, one of them kept from this device, is refused there though found
  * here. `ownIdsOnly` leaves the renamed ones out, for the try after that refusal (`GARB_REFUSED`). An item this device
- * can't find is left out (the database takes library entry ids only).
+ * can't find is left out (the database takes library entry ids only), and one named twice goes once (#1729).
  */
 export function levelGarbOf(preview: LevelUpPreview, items: readonly ResolvedEntry[], ownIdsOnly = false): string[] {
-  return preview.abilities
+  const ids = preview.abilities
     .filter((a) => a.from === 'garb')
     .flatMap((a) => a.itemIds ?? [])
     .flatMap((id) => {
       const found = entryByRef(items, 'item', id);
       return found?.entryId && (!ownIdsOnly || found.packEntryId === id) ? [found.entryId] : [];
     });
+  return [...new Set(ids)];
 }
 
 /**
@@ -110,6 +114,8 @@ export function levelConfirmOf({
   trainingId,
   figures = {},
   garb = [],
+  rolled = [],
+  book = [],
   left,
 }: {
   who: LevellingCharacter;
@@ -122,15 +128,25 @@ export function levelConfirmOf({
   figures?: Record<string, string>;
   /** The garb's library entry ids (`levelGarbOf`); left out, none. */
   garb?: readonly string[];
+  /** The spells the class's roll gave (#2569; `levelRolled`); left out, none. */
+  rolled?: readonly string[];
+  /** The spells the character has: the database keeps each once, so one rolled again stays in the level's record alone. */
+  book?: unknown;
   /** What the sheet's foot and the gate say is left (lu-25): the command refuses while any is. */
   left?: LevelLeft;
 }): LevelConfirm {
   const hp = hpGainOf(preview, picks);
+  const fresh = [...new Set(rolled)].filter((id) => ![...strings(book), ...picks.spells, ...picks.cantrips].includes(id));
   const kept: Record<string, unknown> = {
     ...(preview.hp.kind === 'roll' ? { hp: picks.hp.text.trim() } : {}),
     traits: picks.traits,
-    spells: [...picks.spells],
+    // The database adds these to the character's spells, the roll's new ones too (#2569); `roll` tells them apart again.
+    spells: [...picks.spells, ...fresh],
     cantrips: [...picks.cantrips],
+    ...(picks.roll ? { roll: { steps: picks.roll, spells: [...rolled], added: fresh } } : {}),
+    ...(picks.language ? { language: picks.language } : {}),
+    // The database adds it to the growths in the character's details.
+    ...(picks.growth ? { growth: [picks.growth] } : {}),
     ...(picks.expertise ? { expertise: picks.expertise } : {}),
     words: [...gains],
   };
@@ -180,17 +196,74 @@ function traitPicksOf(value: unknown): TraitPick[] {
   });
 }
 
-/** The picks an undone level's record kept, as the preview opens with them again (lu-31). */
-export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: LevelUpPreview): LevelUpPicks {
+/** The class's roll as the record kept it (#2569): the rows tapped, and the spells they added to the character's. */
+function rollOf(value: unknown): { steps: LevelRollStep[]; added: string[] } | null {
+  if (!isRecord(value) || !Array.isArray(value.steps)) return null;
+  const steps = value.steps.flatMap((s): LevelRollStep[] => (isRecord(s) && typeof s.table === 'string' && typeof s.row === 'string' ? [{ table: s.table, row: s.row }] : []));
+  return steps.length > 0 ? { steps, added: strings(value.added) } : null;
+}
+
+/**
+ * The languages field with the level's language after those it holds (#2569), by the field's key; nothing where the
+ * campaign has no such field, or none was picked. `name` says a pick in words.
+ */
+export function languageField(key: string | undefined, fields: unknown, language: string | null): Record<string, string> {
+  if (!key || !language) return {};
+  const held = isRecord(fields) ? languageList(fields[key]) : [];
+  return { [key]: languageText([...held, language]) };
+}
+
+/** The spells, known powers and languages a level offers (the pickers' plans, `levelUpFor`). */
+export interface OfferedSpells {
+  spells: readonly string[];
+  cantrips: readonly string[];
+  /** The languages to pick from; none: the level asks for none. */
+  languages?: TraitList | null;
+  /** The trait lists of the level's choices by id, and what the character holds of each (`heldTraits`). */
+  traitList?: (listId: string) => TraitList | undefined;
+  traitHeld?: (listId: string) => readonly TraitPick[];
+}
+
+/**
+ * The picks an undone level's record kept, as the preview opens with them again (lu-31). A spell or known power comes
+ * back only while the level still offers it, and no more than its choice asks for (#2607): one the character has since
+ * got another way, or whose choice is gone, would go into the book unseen. So would a language the sheet has since got,
+ * and a trait whose list the level no longer asks for, or that an earlier level's pick has since taken.
+ */
+export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: LevelUpPreview, offered: OfferedSpells): LevelUpPicks {
+  const still = (kind: 'spell' | 'known', kept: unknown, ids: readonly string[]) =>
+    strings(kept)
+      .filter((id) => ids.includes(id))
+      .slice(0, preview.choices.find((c) => c.kind === kind)?.count ?? 0);
   const picks = record.picks;
-  const traits = isRecord(picks.traits) ? Object.fromEntries(Object.entries(picks.traits).map(([id, list]) => [id, traitPicksOf(list)])) : {};
+  const traits: Record<string, TraitPick[]> = {};
+  for (const { listId } of preview.choices.flatMap((c) => (c.kind === 'trait' ? [c] : []))) {
+    const list = offered.traitList?.(listId);
+    const held = offered.traitHeld?.(listId) ?? [];
+    // Each pick against what is held, not against the others: they stood together when the level was taken.
+    const free = (p: TraitPick) => {
+      if (!list) return false;
+      if ('other' in p) return !('problem' in addTraitOther(list, [], p.other, p.note, held));
+      return list.entries.some((e) => e.id === p.entryId) && !('problem' in tapTraitPick(list, [], p.entryId, held));
+    };
+    const back = isRecord(picks.traits) ? traitPicksOf(picks.traits[listId]).filter(free) : [];
+    if (back.length > 0) traits[listId] = back;
+  }
+  const roll = rollOf(picks.roll);
+  const tongues = offered.languages;
+  const language = traitPicksOf(picks.language).filter((p) => !!tongues && ('other' in p ? !('problem' in addTraitOther(tongues, [], p.other, p.note)) : tongues.entries.some((e) => e.id === p.entryId)));
+  // Only where the level still asks for one (the kindred may have changed since).
+  const growth = preview.choices.some((c) => c.kind === 'growth') ? strings(picks.growth)[0] : undefined;
   const hpText = typeof picks.hp === 'string' ? picks.hp : null;
   return {
     hp: preview.hp.kind === 'roll' ? (hpText ? { text: hpText, touched: true } : { text: String(preview.hp.average), touched: false }) : { text: '', touched: false },
     traits,
-    spells: strings(picks.spells),
-    cantrips: strings(picks.cantrips),
+    spells: still('spell', strings(picks.spells).filter((id) => !roll?.added.includes(id)), offered.spells),
+    cantrips: still('known', picks.cantrips, offered.cantrips),
     expertise: isRecord(picks.expertise) ? (picks.expertise as unknown as Expertise) : null,
+    ...(roll ? { roll: roll.steps } : {}),
+    ...(language.length > 0 ? { language } : {}),
+    ...(growth ? { growth } : {}),
   };
 }
 
@@ -211,4 +284,10 @@ export interface LevelUpPicks {
   cantrips: string[];
   /** The expertise points, all of them (the saved ones with the new); null until spent. */
   expertise: Expertise | null;
+  /** The rows tapped of the class's roll (#2569), table by table; left out, not rolled yet. */
+  roll?: LevelRollStep[];
+  /** The language picked (#2569); left out, none yet. */
+  language?: TraitPick[];
+  /** The growth rolled, in its table's words (#2569); left out, not rolled yet. */
+  growth?: string;
 }

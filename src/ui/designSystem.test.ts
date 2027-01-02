@@ -63,6 +63,11 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       // The Selected wash (tf-4): ink and muted text on it, and its edge against it and the pop-up behind.
       for (const fg of ['ink', 'muted']) if (contrast(c[fg]!, c.selected!) < 4.5) short.push(`${fg} on selected`);
       for (const bg of ['selected', 'popup', 'sheet']) if (contrast(c['selected-edge']!, c[bg]!) < 3) short.push(`selected-edge on ${bg}`);
+      // The row of choices (std-51): its quiet words on the track, and the picked ones on the pill.
+      if (contrast(c.muted!, c['choice-track']!) < 4.5) short.push('muted on choice-track');
+      const pill = c['choice-pill'] ?? c.popup!;
+      if (contrast(c.ink!, pill) < 4.5) short.push('ink on choice-pill');
+      for (const tone of ['danger', 'safe', 'spent']) if (contrast(c.ink!, mix(c[tone]!, pill, 0.22)) < 4.5) short.push(`ink on the pill of ${tone}`);
       // Notes: the ramp's quiet fill behind the darkest step (light) or ink (dark).
       for (const tone of ['warning', 'danger', 'info']) {
         const text = theme === 'light' ? c[`${tone}-5`]! : c.ink!;
@@ -114,6 +119,13 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
     // sheet on the page: the lit-light glow reaches 3:1 on all three.
     it(`${theme}: the lit-light glow is at least 3:1 on page, surface and sheet (a light's ring is a graphic)`, () => {
       const short = ['page', 'surface', 'sheet'].filter((bg) => contrast(c['light-glow']!, c[bg]!) < 3).map((bg) => `light-glow on ${bg}: ${contrast(c['light-glow']!, c[bg]!).toFixed(2)}`);
+      expect(short).toEqual([]);
+    });
+
+    // The sign of a row that gives treasure (#2383; Francis, 2026-12-29: the open hand alone) is a graphic on the card and
+    // in a box.
+    it(`${theme}: the open hand of a row that gives is at least 3:1 on the card and in a box`, () => {
+      const short = ['page', 'surface'].filter((bg) => contrast(c['give-hand']!, c[bg]!) < 3).map((bg) => `give-hand on ${bg}: ${contrast(c['give-hand']!, c[bg]!).toFixed(2)}`);
       expect(short).toEqual([]);
     });
 
@@ -198,10 +210,12 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
         ['accent icon and edge on the fill', c.accent!, fill, 3],
         ['a waiting level (blue edge and bar, #1842) on the fill', c['level-waits']!, fill, 3],
         ['a level to take (gold edge and bar, #1842) on the fill', c['level-ready']!, fill, 3],
-        ['the gold group’s icon (#1837) on the fill', c['group-gold']!, fill, 3],
-        ['the red group’s icon (#1837) on the fill', c['group-red']!, fill, 3],
-        ['the blue group’s icon (#1837) on the fill', c['group-blue']!, fill, 3],
-        ...['gold', 'silver', 'copper', 'pale'].map((metal): [string, string, string, number] => [`the ${metal} coin’s icon (#1880) on the fill`, c[`coin-${metal}`]!, fill, 3]),
+        // One colour for each meaning (std-24, std-27; #2455), on a tile and on an opened one.
+        ...['sky-plum', 'sky-rose', 'sky-amber', 'sky-coral', 'sky-green', 'info', 'coin-gold', 'coin-silver', 'coin-copper', 'coin-pale'].flatMap((tone): [string, string, string, number][] => [
+          [`${tone} on the fill`, c[tone]!, fill, 3],
+          [`${tone} on an opened tile`, c[tone]!, c.selected!, 3],
+        ]),
+        ['a heading on the fill (std-23)', c['book-label']!, fill, 4.5],
         ['sun on the page', c['light-glow']!, c.page!, 3],
         ['moon on the page', c.moon!, c.page!, 3],
       ];
@@ -218,6 +232,15 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       const short = Object.entries(grounds).filter(([, bg]) => contrast(c.disfavour!, bg) < 3).map(([name]) => `disfavour on ${name}`);
       for (const [name, bg] of Object.entries(washes)) for (const fg of ['ink', 'muted']) if (contrast(c[fg]!, bg) < 4.5) short.push(`${fg} on ${name}`);
       expect(short).toEqual([]);
+    });
+
+    // Purpose (std-40, #2492): the name on a book's rules tile is ink, at least 4.5:1 on its pale blue, which is the info
+    // blue over the raised tile's fill: 14% in light, 24% in dark, in both of the dark theme's places.
+    it(`${theme}: ink is at least 4.5:1 on a rules tile`, () => {
+      const shares = [...tokensCss.matchAll(/--tile-rule: color-mix\(in srgb, var\(--info\) (\d+)%, var\(--tile-fill\)\);/g)].map((m) => Number(m[1]));
+      expect(shares).toEqual([14, 24, 24]);
+      const tile = theme === 'light' ? c.page! : mix(c.ink!, c.page!, 0.11);
+      expect(contrast(c.ink!, mix(c.info!, tile, shares[theme === 'light' ? 0 : 1]! / 100))).toBeGreaterThanOrEqual(4.5);
     });
 
     // Purpose (MGT4; 104-F1, 104-G1): the headings on the open book's pale band are ink, 4.5:1, and muted words are too.
@@ -537,22 +560,62 @@ function tokenPlaces(sheets: Readonly<Record<string, string>>, token: string): {
   return { defines, uses };
 }
 
-// The one named exception under 14 px (pp-24; plans/dec-15-save-bonus.md row 4; 06, Type): the at-times line's role
-// token is defined once, in tokens.css, and used in exactly one rule, the at-times line's, which a Save tile and the
-// Armour class tile share; no component sets it inline.
-describe('the at-times line, the one exception under 14 px', () => {
-  it('--text-save-line is defined once in tokens.css and used by one rule only, .stat-tile__at-times in parts.css', () => {
-    const { defines, uses } = tokenPlaces(styles, '--text-save-line');
-    expect(defines).toEqual(['/src/ui/tokens.css :root']);
-    expect(uses).toEqual(['/src/ui/parts.css .stat-tile__at-times']);
+/** The type tokens a sheet sets to a size under 14 px, as "--text-12: 12px". */
+const smallTypeTokens = (css: string): string[] =>
+  [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--text-[\w-]+)\s*:\s*(?:calc\(\s*)?(\d+(?:\.\d+)?)px/g)].flatMap(([, name, size]) => (Number(size) < 14 ? [`${name}: ${size}px`] : []));
+
+describe('no :has() on what a part changes while it measures', () => {
+  // Purpose: no sheet asks with `:has()` for an attribute that a part changes while it measures. With such a rule, each
+  // change makes the browser work through the whole page again: two of them made the gallery take 25 s to open in place
+  // of 5, and every page of the app loaded them.
+  // The attributes are those a part sets from what it has measured: ButtonRow's data-shape, RaisedTile's data-measuring
+  // and data-smallest, SceneBand's data-fit, LevelTabs' data-share, data-cut-start and data-cut-end, and GmDungeonMap's
+  // data-scrolled. A new part that measures itself adds its attribute here. Classes that a part toggles while it measures
+  // are not covered.
+  it('no sheet has such a rule', () => {
+    const measured = /\[data-(shape|measuring|smallest|fit|share|cut-start|cut-end|scrolled)(?![\w-])/;
+    /** What stands inside the brackets of each `:has(…)` of a selector, nested brackets included. A bracket in a quoted value is counted too: no sheet has one. */
+    const insideHas = (selector: string): string[] =>
+      [...selector.matchAll(/:has\(/g)].map((has) => {
+        const from = has.index + has[0].length;
+        let depth = 1;
+        let to = from;
+        for (; to < selector.length; to++) {
+          if (selector[to] === '(') depth++;
+          else if (selector[to] === ')' && --depth === 0) break;
+        }
+        return selector.slice(from, to);
+      });
+    const slowRules = (css: string): string[] =>
+      [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].flatMap(([, selector]) => (insideHas(selector!).some((inside) => measured.test(inside)) ? [selector!.trim()] : []));
+    expect(Object.entries(styles).flatMap(([path, css]) => slowRules(css).map((s) => `${path} ${s}`))).toEqual([]);
+    // The check finds one, also past a nested bracket, and leaves a comment, a plain attribute rule, another `:has()`
+    // and an attribute that stands after the `:has()` alone.
+    const slow = ".fen-row:has(> :is([data-shape='two'], [data-shape='list'])) + .fen-tile";
+    const nested = '.fen:has(> :not(.lantern) [data-cut-end])';
+    const harmless = ".fen:has(> .lantern) > [data-shape='list']";
+    expect(
+      slowRules(`/* .old:has([data-shape]) {} */ ${slow} { display: block; } ${nested} { gap: 0; } .fen > [data-shape='list'] + .fen-tile { gap: 0; } .fen:has(> .lantern) { gap: 0; } ${harmless} { gap: 0; }`),
+    ).toEqual([slow, nested]);
+  });
+});
+
+// Nothing is under 14 px (06, Type). The one exception, the at-times line's 12 px token (pp-24), is out since #2574:
+// no sheet sets a smaller type token, and none defines, uses or sets inline the old one.
+describe('no type size under 14 px', () => {
+  it('no type token is under 14 px, and --text-save-line is nowhere', () => {
+    expect(Object.entries(styles).flatMap(([path, css]) => smallTypeTokens(css).map((t) => `${path} ${t}`))).toEqual([]);
+    expect(tokenPlaces(styles, '--text-save-line')).toEqual({ defines: [], uses: [] });
     const inline = Object.entries(screens).flatMap(([path, source]) => (source.includes('--text-save-line') ? [path] : []));
     expect(inline).toEqual([]);
+    // The check finds a small token, scaled or not, and leaves 14 px, a comment and another kind of token alone.
+    expect(smallTypeTokens(':root { --text-12: calc(12px * var(--text-scale, 1)); --text-note: 13.5px; --text-14: calc(14px * 1); /* --text-10: 10px; */ --space-3: 12px; }')).toEqual(['--text-12: 12px', '--text-note: 13.5px']);
   });
 
   it('the check finds a second use, a second definition, and leaves a comment alone', () => {
     const planted = {
       '/a.css': ':root {\n  --text-save-line: calc(12px * var(--text-scale, 1));\n}',
-      '/b.css': '/* --text-save-line is the one exception */\n.stat-tile__at-times {\n  font-size: var(--text-save-line);\n}\n@media (min-width: 40rem) {\n  .bog-lurker__note { font-size: var(--text-save-line); }\n}',
+      '/b.css': '/* --text-save-line was the one exception */\n.stat-tile__at-times {\n  font-size: var(--text-save-line);\n}\n@media (min-width: 40rem) {\n  .bog-lurker__note { font-size: var(--text-save-line); }\n}',
       '/c.css': '.marsh { --text-save-line: 13px; }',
     };
     expect(tokenPlaces(planted, '--text-save-line')).toEqual({

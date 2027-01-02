@@ -14,6 +14,8 @@ import {
   minScale,
   pan,
   partyView,
+  pinAt,
+  pinPoint,
   wheelFactor,
   zoomAbout,
   zoomIn,
@@ -175,6 +177,35 @@ describe('Back to the party, and Fit', () => {
     expect(wandered).not.toEqual(party);
     close(partyView(picture, frame, { x: 600, y: 500 }, 1), party);
     close(fitView(picture, frame), { scale: 0.2, x: 0, y: 0 });
+  });
+});
+
+describe('The pin a tap means (#2389)', () => {
+  const picture = { width: 1000, height: 500 };
+  const pins = [
+    { id: 'a', x: 10, y: 20 },
+    { id: 'b', x: 13, y: 20 },
+  ];
+  const at = (x: number, y: number, view = { scale: 1, x: 0, y: 0 }) => pinAt(pins, { x, y }, view, picture)?.id ?? null;
+
+  // Purpose: a tap area is 44 px across on the screen at each zoom, round the point its percentages give in the view.
+  it('answers within 22 px of the pin on the screen, at each zoom', () => {
+    expect([at(78, 122), at(77, 100), at(100, 77)]).toEqual(['a', null, null]);
+    const near = { scale: 2, x: -50, y: 30 };
+    expect(pinPoint(pins[0]!, near, picture)).toEqual({ x: 150, y: 230 });
+    expect([at(128, 230, near), at(127, 230, near)]).toEqual(['a', null]);
+  });
+
+  // Purpose: where two areas overlap, the nearer pin wins, in whichever order the pack has them.
+  it('takes the nearer of two', () => {
+    expect([at(114, 100), at(116, 100)]).toEqual(['a', 'b']);
+  });
+
+  // Purpose: with no pins, or a picture not measured yet, no tap means anything.
+  it('answers nothing with no pins or no picture', () => {
+    const whole = { scale: 1, x: 0, y: 0 };
+    expect(pinAt([], { x: 1, y: 1 }, whole, picture)).toBeNull();
+    expect(pinAt(pins, { x: 0, y: 0 }, whole, { width: 0, height: 0 })).toBeNull();
   });
 });
 

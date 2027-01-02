@@ -241,6 +241,7 @@ const STAND_IN_FILLS: Partial<Record<TableName, { prefix: string; fill: (at: str
       creation: {},
       weapon_skills: [],
       backstory: '',
+      notes: '',
       created_at: at,
     }),
   },
@@ -270,7 +271,7 @@ const STAND_IN_FILLS: Partial<Record<TableName, { prefix: string; fill: (at: str
       updated_at: at,
     }),
   },
-  places: { prefix: 'place', fill: (at) => ({ description: '', town: {}, undone: false, version: 1, created_at: at, updated_at: at }) },
+  places: { prefix: 'place', fill: (at) => ({ description: '', town: {}, key_shown: false, common_shut: false, undone: false, version: 1, created_at: at, updated_at: at }) },
   expeditions: { prefix: 'expedition', fill: (at) => ({ session_id: null, started_at: 0, ended_at: null, who_went: [], summary: null, started_by: null, undone: false, version: 1, created_at: at, updated_at: at }) },
   group_places: { prefix: 'visit', fill: (at) => ({ shown: false, moved_on: false, undone: false, created_by: null, created_at: at, updated_at: at }) },
   character_statuses: {
@@ -299,7 +300,7 @@ const STAND_IN_FILLS: Partial<Record<TableName, { prefix: string; fill: (at: str
     }),
   },
   scene_votes: { prefix: 'scene-vote', fill: (at) => ({ group_number: 1, called_by: null, paused_seconds: null, length_seconds: 180, state: 'open', result: null, undone: false, created_at: at, updated_at: at }) },
-  exploration_choices: { prefix: 'exploration-choice', fill: (at) => ({ way: null, over_mark: false, undone: false, created_by: null, created_at: at, updated_at: at }) },
+  exploration_choices: { prefix: 'exploration-choice', fill: (at) => ({ way: null, over_mark: false, outdoors: null, undone: false, created_by: null, created_at: at, updated_at: at }) },
   scene_ballots: { prefix: 'scene-ballot', fill: (at) => ({ choice: null, created_at: at, updated_at: at }) },
   assets: { prefix: 'asset', fill: (at) => ({ name: '', visibility: 'gm', visible_to: [], revealed_at: null, uploaded_by: null, created_by: null, created_at: at }) },
 };

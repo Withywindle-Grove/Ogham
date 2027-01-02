@@ -89,10 +89,13 @@
 }
 
 /* The picker in the Portrait sheet (tf-A1; Francis on the built picture, 19 Nov: "top buttons and bottom button
-   should be aligned right. Portrait circle should be centered and larger."). There, and only there, the picker is the
+   should be aligned right. Portrait circle should be centered and larger.", and 29 Dec 2026: "Open as large as
+   the screen allows but no larger than the source image"). There, and only there, the picker is the
    first thing under the pop-up's title (the edit sheet's Who pop-up opens on a line and the name; creation and the
-   sigil hold it in a page). The circle is centred and takes the next size up from `large` that the tokens give,
-   twice the largest space step (`--space-8`: 128 px); Change and Remove sit at the right, ending where Save portrait
+   sigil hold it in a page). The circle is centred and as large as the screen lets the title, Change and Remove, and
+   Save portrait show with it, with no scroll; never larger than the picture's own shorter side (`--portrait-own`,
+   Portrait.tsx), and 128 px, twice the largest space step, until the picture is read or when it can't be; on a screen
+   too low even for that, 128 px, and the pop-up scrolls. Change and Remove fill the row, ending where Save portrait
    ends. With a picture there, the circle and the buttons are one group centred across the pop-up (Francis on the next
    pictures, 19 Nov: "center both popups with the current layout ... keep relative positions and center"): the card
    is three columns, the title and ✕ across all three, and the picker and its foot in the middle one, which is as wide
@@ -121,12 +124,29 @@
 
 .dialog__head + .portrait-picker .portrait-picker__chosen > .portrait {
   align-self: center;
-  width: calc(2 * var(--space-8));
-  height: calc(2 * var(--space-8));
+  /* The screen's height less the pop-up's margins and padding, its title, its two rows of buttons and three gaps. */
+  --portrait-room: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2 * var(--dialog-pad) - 3 * var(--tap-step) - 3 * var(--pad));
+  --portrait-least: calc(2 * var(--space-8));
+  width: min(var(--portrait-own, var(--portrait-least)), 100vw - 2 * var(--gutter) - 2 * var(--dialog-pad-side), max(var(--portrait-least), var(--portrait-room)));
+  height: auto;
+  aspect-ratio: 1;
 }
 
-.dialog__head + .portrait-picker .portrait-picker__actions {
-  justify-content: flex-end;
+/* On a phone the pop-up is the sheet at the foot: the screen's whole width and 90 % of its height. Change and Remove may
+   take two lines there in larger text. */
+@media (max-width: 699px) {
+  .dialog__head + .portrait-picker .portrait-picker__chosen > .portrait {
+    --portrait-room: calc(90dvh - env(safe-area-inset-bottom) - 2 * var(--dialog-pad) - 4 * var(--tap-step) - 3 * var(--pad));
+    width: min(var(--portrait-own, var(--portrait-least)), 100vw - 2 * var(--dialog-pad-side), max(var(--portrait-least), var(--portrait-room)));
+  }
+}
+
+/* Change and Remove fill the row at equal widths under the wide circle (look.md, Button), one under the other where their
+   words need it. */
+.dialog__head + .portrait-picker .portrait-picker__actions > :is(label, button) {
+  flex: 1 1 calc(50% - var(--gap));
+  justify-content: center;
+  min-inline-size: max-content;
 }
 
 /* The real file input stays reachable for screen readers and keyboards, but out of sight. */
@@ -139,6 +159,7 @@
 
 /* Keyboard focus on the hidden input shows on the visible box or button. */
 .portrait-picker:has(.portrait-picker__file:focus-visible) .portrait-picker__add,
+.portrait-picker:has(.portrait-picker__file:focus-visible) .portrait-picker__button,
 .portrait-picker:has(.portrait-picker__file:focus-visible) .portrait-picker__change {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

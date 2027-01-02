@@ -3,7 +3,7 @@
 // account-level, not campaign events, so most aren't logged; attaching a pack to a campaign is (step 3). An Update is
 // logged (#317, ⚑ B-2 A): each campaign using the pack gets its line, and the toast's Undo updates back to the version
 // read before it (`updateWithUndo`).
-import { defineCommand, failed, fromWrite, isGm, notAllowed, ok, requestIdOf, runCommand, stale, type CommandRegistry, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromWrite, isGm, notAllowed, ok, requestIdOf, runCommand, stale, type CommandRegistry, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { refreshesOf } from '../expedition/refreshPlaces.ts';
@@ -14,8 +14,10 @@ import { packWords, requiredIds } from './libraryList.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
 import { packWasUpdated } from './packUpdated.ts';
+import { lostSave, noteSave, sameContents, type BeforeUpdate } from './lostSave.ts';
 import { saveFailed } from './saveFailed.ts';
-import { withStoredLists } from './storedLists.ts';
+import { saveOnce, sendSave } from './sendSave.ts';
+import { optionOrderOf, storedOptionOrder, withStoredLists } from './storedLists.ts';
 import { packDeleteSentence, packUpdateSentence } from './libraryLog.ts';
 
 export interface LibraryPack {
@@ -150,7 +152,7 @@ export async function loadKeptEntries(db: Db, packId: string): Promise<PackEntry
  * writing over its name, data and hidden fields, or drop it; the Undo writes each back as it was, marked removed again.
  * 'missing' when this person can't read the pack; null if it couldn't be read.
  */
-export async function loadBeforeUpdate(db: Db, packId: string): Promise<{ pack: ReadPack; kept: PackEntry[] } | 'missing' | null> {
+export async function loadBeforeUpdate(db: Db, packId: string): Promise<BeforeUpdate | 'missing' | null> {
   const [pack, kept] = await Promise.all([loadStoredPack(db, packId), loadKeptEntries(db, packId)]);
   if (pack === 'missing') return 'missing';
   if (!pack || !kept) return null;
@@ -182,7 +184,8 @@ const toArgs = (
     notes: pack.meta.notes,
     // The pack's parts, groups and downtime ride in its extra meta under the app's own keys (storedLists.ts; review R2), so spec C
     // reads them for a stored pack and an export writes them back. An entry edit passes the stored extra back as it is.
-    extra: withStoredLists(pack.meta.extra, pack) as Json,
+    // The order of its optional rules goes with them (#462): the one a stored pack already has, else the file's.
+    extra: withStoredLists(pack.meta.extra, { ...pack, optionOrder: storedOptionOrder(pack.meta.extra) ?? optionOrderOf(pack.entries) }) as Json,
   },
   entries: [...pack.entries, ...kept].map((entry) => ({
     kind: entry.kind,
@@ -198,12 +201,16 @@ export const importPack = defineCommand({
   log: 'none',
   target: () => ({}),
   allowed: () => true,
-  run: async (db, _user, input: { pack: ReadPack }): Promise<CommandResult<string>> => {
-    const { data, error, status } = await db.rpc('import_pack', toArgs(input.pack));
+  run: async (db, _user, input: { pack: ReadPack }, meta?: RunMeta): Promise<CommandResult<string>> => {
+    const { data, error, status } = await sendSave(saveOnce(db, 'library.import', meta), toArgs(input.pack));
     if (error) return saveFailed(error, status, input.pack.entries, "Couldn't save the setting rules. Nothing was saved; try again.");
     return ok(data);
   },
 });
+
+/** `importPack`, for every screen that imports a file: after a save with no answer, the same pack goes as the same request (lostSave.ts). */
+export const importOnce = async (registry: CommandRegistry, db: Db, user: CurrentUser, pack: ReadPack): Promise<CommandResult<string>> =>
+  noteSave(pack, 'new', await runCommand(registry, db, user, importPack, { pack }, { requestId: lostSave(pack, 'new')?.requestId }));
 
 /**
  * Copies a campaign's homebrew to the GM's Rules library as an independent homebrew pack, "<name> (copy)" (ruled
@@ -216,7 +223,7 @@ export const copyHomebrewToLibrary = defineCommand({
   log: 'none',
   target: (input: { campaignId: string; packId: string; name: string }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
-  run: async (db, _user, input): Promise<CommandResult<string>> => {
+  run: async (db, _user, input, meta?: RunMeta): Promise<CommandResult<string>> => {
     const pack = await db.from('packs').select('id, format_version').eq('id', input.packId);
     if (pack.error) return failed("Couldn't read the homebrew. Nothing was copied; try again.");
     const row = pack.data[0];
@@ -233,7 +240,7 @@ export const copyHomebrewToLibrary = defineCommand({
       warnings: [],
       problems: [],
     };
-    const { data, error, status } = await db.rpc('import_pack', toArgs(copy));
+    const { data, error, status } = await sendSave(saveOnce(db, 'library.copyHomebrew', meta), toArgs(copy));
     if (error) return saveFailed(error, status, entries, "Couldn't copy the homebrew. Nothing was saved; try again.");
     return ok(data);
   },
@@ -251,7 +258,7 @@ export const editPackEntry = defineCommand({
     ownerUserId: input.ownerUserId,
   }),
   allowed: (user, target) => target.ownerUserId === user.id,
-  run: async (db, user, input): Promise<CommandResult<string>> => {
+  run: async (db, user, input, meta?: RunMeta): Promise<CommandResult<string>> => {
     const data: Record<string, unknown> = { ...input.data, id: input.packEntryId };
     const problems = checkEntry(input.kind, data);
     if (problems.length > 0) return failed(problems.join(' '));
@@ -267,7 +274,7 @@ export const editPackEntry = defineCommand({
     const updated: ReadPack = { ...stored, entries };
     const keep = await keepOnSave(db, user, input.packId, entries);
     if (!keep) return failed("Couldn't read the pack. Nothing was changed; try again.");
-    const { error, status } = await db.rpc('import_pack', { ...toArgs(updated, keep), replace_pack_id: input.packId });
+    const { error, status } = await sendSave(saveOnce(db, 'library.editEntry', meta), { ...toArgs(updated, keep), replace_pack_id: input.packId });
     if (error) return saveFailed(error, status, entries, "Couldn't save the change. Nothing was changed; try again.");
     packWasUpdated();
     return ok(input.packEntryId);
@@ -332,7 +339,9 @@ export const updatePack = defineCommand({
       input.undoes ? { undo_places_of: input.undoes } : refreshesOf(db, user.id, input.packId, input.pack.entries).then((list) => list && { places: list }),
     ]);
     if (!keep || uses.error || !places) return failed("Couldn't update the setting rules. Nothing was changed; try again.");
-    const { data, error, status } = await db.rpc('import_pack', { ...toArgs(input.pack, keep, input.kept, places), replace_pack_id: input.packId });
+    // Tagged here again, as its first request: tried again, the reads above can be more or fewer, and the database knows a
+    // request by its id and its part.
+    const { data, error, status } = await sendSave(saveOnce(db, 'library.update', meta), { ...toArgs(input.pack, keep, input.kept, places), replace_pack_id: input.packId });
     if (error) return saveFailed(error, status, [...input.pack.entries, ...(input.kept ?? [])], "Couldn't update the setting rules. Nothing was changed; try again.");
     packWasUpdated();
     return ok({ packId: data, updateId: requestIdOf(meta), otherCampaigns: uses.data.filter((use) => !isGm(user, use.campaign_id)).length });
@@ -347,6 +356,8 @@ export type UpdateUndo = (from: { isBusy: () => boolean; setBusy: (busy: boolean
  * nothing is updated), then `updatePack` saves the new one. The Undo waits for a save under way on its screen, then
  * saves the held version back by the same command, unless the pack was saved again since the Update: then it writes
  * nothing (`stale`). `packs.updated_at` tells: the database stamps it on every save of the pack or of its entries.
+ * Tried again after no answer (lostSave.ts), it is the same request. If the second try wrote nothing, an earlier one was saved:
+ * its Undo goes back to the version an earlier try found, or is `stale` where the pack was saved again since.
  */
 export async function updateWithUndo(
   registry: CommandRegistry,
@@ -355,17 +366,22 @@ export async function updateWithUndo(
   target: Pick<LibraryPack, 'id' | 'ownerUserId'>,
   pack: ReadPack,
 ): Promise<CommandResult<UpdateUndo>> {
-  const save = (input: { pack: ReadPack; kept?: readonly PackEntry[]; undoes?: string }) => runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, ...input });
+  const save = (input: { pack: ReadPack; kept?: readonly PackEntry[]; undoes?: string }, requestId?: string) =>
+    runCommand(registry, db, user, updatePack, { packId: target.id, ownerUserId: target.ownerUserId, ...input }, { requestId });
   const savedAt = () => db.from('packs').select('updated_at').eq('id', target.id).maybeSingle();
-  const before = await loadBeforeUpdate(db, target.id);
-  if (before === null || before === 'missing') return failed("Couldn't update the setting rules. Nothing was changed; try again.");
-  const updated = await save({ pack });
+  const first = lostSave(pack, target.id);
+  const was = first && (await savedAt());
+  const stored = await loadBeforeUpdate(db, target.id);
+  if (was?.error || stored === null || stored === 'missing') return noteSave(pack, target.id, failed("Couldn't update the setting rules. Nothing was changed; try again."));
+  const updated = noteSave(pack, target.id, await save({ pack }, first?.requestId), stored);
   if (!updated.ok) return updated;
   const wrote = await savedAt();
+  const wroteNothing = first && was?.data?.updated_at === wrote.data?.updated_at;
+  const before = !wroteNothing ? stored : sameContents(stored.pack, pack) ? first.before : undefined;
   const undo = async (): Promise<CommandResult<string>> => {
     const now = await savedAt();
     if (wrote.error || now.error) return failed("Couldn't undo that. Check your connection and try again.");
-    if (now.data?.updated_at !== wrote.data?.updated_at) return stale();
+    if (!before || now.data?.updated_at !== wrote.data?.updated_at) return stale();
     // It names the Update it undoes, so the places that Update refreshed get their old words back (`undoes`, #382).
     const undone = await save({ ...before, undoes: updated.value.updateId });
     return undone.ok ? ok(undone.value.packId) : undone;

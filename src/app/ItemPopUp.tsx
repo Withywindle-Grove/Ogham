@@ -7,14 +7,17 @@ import { Fragment, type ReactNode } from 'react';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { rangeWords, type InflictedCondition, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import type { ItemFields } from '../modules/library/itemFields.ts';
+import type { LightRule } from '../modules/library/lightRule.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { HandRowAct } from '../ui/HandRow.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
 import { Breakdown, ButtonRow, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { PlaceTiles, type PlaceTile } from '../ui/PlaceTiles.tsx';
+import { RuleBook } from '../ui/RuleBook.tsx';
 import { ThingPopUp } from '../ui/ThingPopUp.tsx';
-import { rollFace } from './WeaponInHand.tsx';
+import { OnlyAtTimes } from '../ui/AtTimes.tsx';
+import { atTimesRows, FaceFigure, rollFace } from './WeaponInHand.tsx';
 import './ItemPopUp.css';
 
 /** How a weapon is used now, one side for each way (its grip, its stance, the kinds of arrow it has). */
@@ -49,6 +52,8 @@ export interface ItemPopUpPart {
   weapon: WeaponPart | null;
   /** The burning light's own rows (Refill, Use a charge; lsc-3, 91-R5). */
   rows: ReactNode;
+  /** The book's words on the light it is (#2463), behind the open book in the head; null or left out for none. */
+  rule?: LightRule | null;
 }
 
 /** What the Pack tab adds (#1875; docs/specs/pack-tab.md, PKT5; 100-P5 to P8, P27). */
@@ -63,6 +68,8 @@ export interface PackPart {
   price: { label: string; value?: string | undefined } | null;
   /** A bag's Empty; null for a thing that holds nothing, or where the reader may not. */
   onEmpty: ((button: Element) => void) | null;
+  /** What a service in a town answered on it (#2682), after the words. */
+  answers: ReactNode;
   /** The GM's own rows and what a starting count is rolled with, between the words and the places. */
   rows: ReactNode;
   places: readonly PlaceTile[];
@@ -127,7 +134,16 @@ export function ItemPopUp({
       icon={draw && !part.inHand ? 'cards' : part.icon}
       look={draw && look === 'item' ? 'spell' : look}
       spark={spark}
-      star={star}
+      star={
+        part.rule ? (
+          <>
+            {star}
+            <RuleBook {...part.rule} />
+          </>
+        ) : (
+          star
+        )
+      }
       count={pack?.count}
       left={
         left.length > 0 && (
@@ -155,6 +171,7 @@ export function ItemPopUp({
           <>
             {weapon.choice && <WaySwitch choice={weapon.choice} />}
             <WeaponRolls rolls={weapon.rolls} figure={weapon.figure} />
+            <OnlyAtTimes rows={atTimesRows(weapon.rolls)} />
           </>
         )
       }
@@ -163,6 +180,7 @@ export function ItemPopUp({
       places={
         pack && (
           <>
+            {pack.answers}
             {pack.rows}
             {pack.places.length > 0 && <PlaceTiles label={`Move ${name} to`} places={pack.places} />}
           </>
@@ -243,7 +261,10 @@ function WeaponRolls({ rolls, figure }: { rolls: readonly AttackRoll[]; figure: 
         return (
           <section key={n} className="tile-surface item-popup__roll" aria-label={roll.line}>
             <p className="item-popup__figure">
-              <b>{face.figure}</b> {face.label}
+              <FaceFigure face={face} size={24}>
+                <b>{face.figure}</b>
+              </FaceFigure>{' '}
+              {face.label}
             </p>
             {roll.lineNote && <p className="item-popup__note">{roll.lineNote}</p>}
             {/* One die reads "d6", as the figure above it does (99-P18). */}

@@ -23,10 +23,13 @@ import { MAGIC_STATE_COMMANDS } from './magicState.ts';
 import { clearPortrait, setPortrait } from './portraits.ts';
 import { SPELL_BOOK_COMMANDS } from './spellBook.ts';
 import { redoCreation } from './redo.ts';
+import { pickPatron, undoPickPatron } from './patronPick.ts';
+import { setSpellList } from './spellListSet.ts';
 import { SHEET_CHANGE_COMMANDS } from './sheetChanges.ts';
 import { CHARACTER_SWITCH_COMMANDS } from './characterSwitch.ts';
 import { FINDS_SEEN_COMMANDS } from './findsSeen.ts';
 import { PARTY_XP_COMMANDS } from './partyXp.ts';
+import { rollEarlier } from './earlierRoll.ts';
 import { LEVEL_UP_DATA_COMMANDS } from './levelUpData.ts';
 import { PATRON_STANDING_COMMANDS } from './patronStanding.ts';
 
@@ -55,6 +58,9 @@ export function registerCharacters(registry: CommandRegistry): void {
     grantBonusHp,
     ...SPELL_BOOK_COMMANDS,
     redoCreation,
+    setSpellList,
+    pickPatron,
+    undoPickPatron,
     arrangeScreen,
     prepareSpells,
     setAc,
@@ -68,6 +74,7 @@ export function registerCharacters(registry: CommandRegistry): void {
     ...FINDS_SEEN_COMMANDS,
     ...PARTY_XP_COMMANDS,
     ...LEVEL_UP_DATA_COMMANDS,
+    rollEarlier,
     ...PATRON_STANDING_COMMANDS,
   ]) {
     registry.register(command);

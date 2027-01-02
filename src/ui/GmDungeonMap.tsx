@@ -9,14 +9,14 @@
 //   * A door takes a tap (or the keyboard, by a button of its own) and has a ring while its pop-up is open; the picture
 //     moves up in its frame where the pop-up would stand over it (97-G63, 97-H24; #1793).
 //   * Where a plan ends on a stair, a small group at the stair picks the level it leads to.
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { LevelNow } from '../modules/expedition/doorsStanding.ts';
 import { doorBox } from '../modules/expedition/doorShape.ts';
 import type { Square } from '../modules/expedition/dungeonMaps.ts';
 import type { LevelRoom } from '../modules/expedition/levelMap.ts';
 import type { Point } from '../modules/expedition/mapView.ts';
 import type { DrawnLine } from '../modules/expedition/planLine.ts';
-import { BIG_MAP_WORDS } from '../modules/expedition/bigMapWords.ts';
+import { BIG_MAP_WORDS, type MapFoot } from '../modules/expedition/bigMapWords.ts';
 import { Dialog } from './Dialog.tsx';
 import { lookOf, MapGround, middleOf, screenAt, useMapFrame, type MapGrid, type MapMarker } from './DungeonMapFrame.tsx';
 import { Icon } from './icons.tsx';
@@ -98,6 +98,7 @@ export function GmDungeonMap({
   notes = [],
   onClear,
   nextLabel = BIG_MAP_WORDS.nextTurn,
+  nextHeld,
   onNext,
   onClose,
   onRetry,
@@ -127,20 +128,24 @@ export function GmDungeonMap({
   doors?: MapDoors | null;
   /** A tap goes to `onTap` at Fit too (the group has no marker here to drag). */
   tapAnyZoom?: boolean;
-  keyRows: readonly { number: string | null; name: string; eye: MapEye | null }[];
+  keyRows: readonly { number: string | null; name: string; eye: MapEye | null; /** The row's tap: its place read ahead (#2387). */ onOpen?: () => void }[];
   /** Players' view and Familiar ground, at the foot of the key's column. */
   switches?: ReactNode;
-  foot: string | null;
+  /** The feet left this turn, or why there is no figure; null: the level keeps no grid. */
+  foot: MapFoot | null;
   /** Quiet lines under it. */
   notes?: readonly string[];
   /** Absent: there is nothing to clear, and no button. */
   onClear?: () => void;
   nextLabel?: string;
+  /** Why Next turn can't run now (the group's night, #2424): it looks inactive, a screen reader hears this, and `onNext` says it. */
+  nextHeld?: string | undefined;
   onNext: (button: Element) => void;
   onClose: () => void;
   onRetry?: () => void;
   preview?: boolean;
 }) {
+  const heldId = useId();
   const zoomRef = useRef<HTMLDivElement>(null);
   const frame = useMapFrame({ source, onRetry, preview, below: zoomRef });
   const { map, frameRef, shown, retry } = frame;
@@ -266,7 +271,7 @@ export function GmDungeonMap({
             <section className="map-key gm-map__key" aria-label="Key" tabIndex={0}>
               <PlaceRows>
                 {keyRows.map((row, at) => (
-                  <PlaceRow key={`${row.number}:${at}`} number={row.number} name={row.name} end={row.eye ? <EyeButton eye={row.eye} /> : undefined} />
+                  <PlaceRow key={`${row.number}:${at}`} number={row.number} name={row.name} onOpen={row.onOpen} end={row.eye ? <EyeButton eye={row.eye} /> : undefined} />
                 ))}
               </PlaceRows>
             </section>
@@ -275,9 +280,10 @@ export function GmDungeonMap({
         </div>
         <div className="gm-map__foot">
           <div className="gm-map__words">
-            {foot && (
+            {foot && (foot.figure || foot.beside) && (
               <p className="gm-map__feet" role="status">
-                {foot}
+                {foot.figure && <span>{foot.figure}</span>}
+                {foot.beside && <span className="gm-map__beside"> {foot.beside}</span>}
               </p>
             )}
             {notes.map((note) => (
@@ -293,9 +299,21 @@ export function GmDungeonMap({
                 {BIG_MAP_WORDS.clear}
               </button>
             )}
-            <button type="button" className="button-primary gm-map__next" onClick={(event) => onNext(event.currentTarget)}>
+            <button
+              type="button"
+              className={`${nextHeld ? 'button-secondary button--unavailable' : 'button-primary'} gm-map__next`}
+              aria-disabled={nextHeld ? true : undefined}
+              aria-describedby={nextHeld ? heldId : undefined}
+              onClick={(event) => onNext(event.currentTarget)}
+            >
               <Icon name="hourglass" size={24} />
               {nextLabel}
+              {/* `hidden`: no part of the button's name, and the description may still point at it. */}
+              {nextHeld && (
+                <span id={heldId} hidden>
+                  {nextHeld}
+                </span>
+              )}
             </button>
           </div>
         </div>

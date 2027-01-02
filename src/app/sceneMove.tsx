@@ -5,6 +5,7 @@
 // sceneCard.tsx: without a listener (a players' screen, a test with the sheet alone) nothing is sent and the caller
 // says so.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { ChangeTarget } from '../core/undo.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { timeWords, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
@@ -12,6 +13,7 @@ import type { WayTaken } from '../modules/expedition/placeMove.ts';
 import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
 import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import type { RestLength } from '../modules/expedition/sceneSuggestions.ts';
+import type { ResolvedLoad } from '../modules/expedition/encounterPlay.ts';
 import type { TableTap } from './EncounterTables.tsx';
 
 /** One move, as Move on asks the strip to make it. */
@@ -58,6 +60,8 @@ export interface MoveRequest {
    * the move's own request and every other waiting ask No. Absent: a move of the GM's own.
    */
   ask?: string | null;
+  /** Run once the party has moved (#2387: the marker set down in the room); the toast's Undo takes it back first. */
+  after?: () => Promise<{ name: string; target: ChangeTarget | null } | null>;
 }
 
 /**
@@ -97,8 +101,8 @@ export interface SceneMover {
    * dungeon map run it. False when it didn't run (the strip says why, from the tapped button).
    */
   next: (button?: Element | null) => boolean;
-  /** The setting's tables and a row's one-line description, for the Encounter tile's sheet (#1678). */
-  encounterTables: () => { tables: ReadonlyMap<string, ReadTable>; describe: (row: TableRow) => string | null };
+  /** The setting's tables, a row's one-line description and the read of the resolved rows (#2368), for the Encounter tile's sheet (#1678). */
+  encounterTables: () => { tables: ReadonlyMap<string, ReadTable>; describe: (row: TableRow) => string | null; loadResolved: ResolvedLoad };
   /** The Encounter tile's tap where no table is in play (#1678): opens the check that is due where it waits. False with none due, or with a table for the tile's sheet. */
   openCheckWithNoTable: (group: number) => boolean;
   /**
@@ -109,9 +113,11 @@ export interface SceneMover {
   rollEncounter: (group: number, tap: TableTap, from: string, row?: Element | null) => boolean;
   /** The Move on tile while no session runs (97-G40): Start or Resume session, one tap. */
   beginSession: () => void;
+  /** Start expedition from a town's page (#2254): the sheet that the ⋯ menu's row opens, by its rule (`GmSceneNow.depart`). */
+  depart: () => void;
   /** The Weather tile (#1669): the weather's sheet. */
   weather: () => void;
-  /** The GM takes a player's suggestion of a rest (SB26, #1805): until morning starts the group's night, the shorter one opens the Rest sheet. */
+  /** The GM takes a player's suggestion of a rest (SB26, #1805): a sleep starts the group's night, the shorter one opens the Rest sheet. */
   rest: (group: number, length: RestLength) => void;
 }
 

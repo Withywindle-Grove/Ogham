@@ -1,0 +1,394 @@
+/* The tables a player rolls on: the Table sheet, the tapped table and the Roll sequence. Loaded by creation.css, in its order. Tokens only. */
+/* A marked row keeps its height: the tick's line is no taller than the row's words, so no row under it moves (#2741). */
+:is(.table-sheet__rows, .table-sheet__long) .row-check {
+  line-height: 1;
+}
+
+/* A table opened at creation (cs-1, TableSheet): its rows under the table's line, like a kit roll's. */
+.table-sheet__rows {
+  margin-block-start: var(--space-3);
+}
+
+/* The player's own words as the marked answer (cts-4, frame TS6): the box as a marked row, the selected wash, the
+   accent edge, bold and its tick at the right, the words kept clear of the tick. */
+.table-sheet__own-box {
+  position: relative;
+  display: block;
+}
+
+/* The box's own measure, as the app's fields have it (SignIn.css), so the tick sits inside it wherever it is drawn
+   (the component gallery loads no sign-in styles). */
+.table-sheet__own-box .field__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--tap-step);
+  padding-inline: var(--pad);
+  border: var(--line-hair) solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: var(--text-item);
+}
+
+.table-sheet__own--marked .field__input {
+  border-color: var(--selected-edge);
+  box-shadow: inset 0 0 0 calc(var(--line-selected) - var(--line-hair)) var(--selected-edge);
+  background: var(--selected);
+  color: var(--ink);
+  font-weight: 700;
+  padding-inline-end: calc(var(--space-5) + var(--space-3));
+}
+
+.table-sheet__own-box .row-check {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* The long variant's strip (m5b-long-tables; mockup creation/final/13, B with C's field; #571 rounds 2 and 3): the
+   typed roll, then the range bar beside it in the same row (Francis, 2026-12-28), or on the next one where the two don't
+   fit (a phone, many ranges); it stays at the top of the scroll on the sheet's own colour so the rows pass under it. In a sheet its padding is taken back (the sticky edge is inside it), so the strip sits at the sheet's
+   top edge and its own padding keeps the gap. */
+.table-sheet__bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap);
+  padding-block: var(--space-2);
+  background: var(--popup);
+}
+
+.dialog .table-sheet__bar {
+  top: calc(0px - var(--dialog-pad));
+}
+
+/* In an open pop-up it sticks under the pop-up's head, which stays in view too (FX2-7; `--dialog-head-block`,
+   Dialog.tsx). */
+.dialog:not(.dialog--preview) .table-sheet__bar {
+  top: calc(var(--dialog-head-block, 0px) - var(--dialog-pad));
+}
+
+/* Beside the step (a name table drawn as a panel, the gallery's): no scroll of its own, so the strip stays in its
+   place rather than sticking to the page; the panel's own colour. The app opens name tables as sheets. */
+.entry-panel .table-sheet__bar {
+  position: static;
+  background: var(--surface);
+}
+
+.table-sheet__bar > * {
+  margin: 0;
+  min-inline-size: 0;
+}
+
+/* The ranges take what the row has left: the rest of the typed roll's row, or a row of their own. */
+.table-sheet__bar > .button-row {
+  flex: 1 1 auto;
+}
+
+/* The typed roll (round 3): "What you rolled", a box two taps wide (88 px, from the tap token) and Show, one line. */
+.table-typed {
+  display: flex;
+  flex-wrap: wrap; /* only at the larger text sizes, the label above: at Standard it is one line on a 375 px phone */
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.table-typed .label {
+  flex: none;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.table-typed .table-typed__box {
+  flex: none;
+  width: calc(var(--tap) * 2);
+  min-height: var(--tap);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  font-size: var(--text-item);
+  text-align: center;
+}
+
+/* The box and Show: one group that never wraps. */
+.table-typed__entry {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.table-typed__entry > button {
+  flex: none;
+}
+
+.table-typed__line {
+  margin: 0;
+}
+
+/* Show every row, under the one row a shown number lands on. */
+.table-typed__all {
+  margin-block-start: var(--space-3);
+}
+
+/* One band's rows: one column on a phone; on a tablet two from 24 rows, filled down the left first (1–13, then 14–25). */
+.table-sheet__long + .table-sheet__long {
+  margin-block-start: var(--space-3);
+}
+
+.table-sheet__cell {
+  break-inside: avoid;
+}
+
+@media (min-width: 700px) {
+  .table-sheet__long--columns {
+    columns: 2;
+    column-gap: var(--space-5);
+  }
+}
+
+/* The Roll sequence (Dialog variant, cw-11): the step line under the head, the rows, then a foot of the status line
+   and Back · Next, one row when it fits. */
+.roll-sequence__line {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* A roll row rolled more than once (R3-8, retest 4 T3): the row, then the 44 px − square that puts one back. */
+.roll-sequence__counted {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.roll-sequence__counted > .option-row {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* The status on its own line, then the shared foot of a pop-up (Dialog.css; #2401). */
+.roll-sequence__foot {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.roll-sequence__status {
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+  overflow-wrap: anywhere;
+}
+
+/* A table a player rolls on and taps, in the book's style (cs-7, dec-10 D; picture creation/final 19-D2): the rows one
+   block, ruled between and banded, whatever draws them (an option row, a pick row, a long table's cell, a counted row's
+   wrapper); each row still a 44 px tap; the picked row the selected wash, the accent edge, bold and its tick. */
+.book-type :is(.table-sheet__rows, .table-sheet__long) > * {
+  border-bottom: var(--line-hair) solid var(--rule);
+  background: var(--sheet);
+}
+
+.book-type :is(.table-sheet__rows, .table-sheet__long) > :nth-child(even) {
+  background: var(--book-band);
+}
+
+.book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row, .pick-row) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* A row inside a cell or a counted row's wrapper takes the band of its wrapper; a row that is itself the table's child
+   keeps its own band (dec-10 E: the band was cleared on the name table's and the knacks' rows). */
+.book-type :is(.table-sheet__rows, .table-sheet__long) > * :is(.option-row, .pick-row) {
+  background: transparent;
+}
+
+/* A row of a roll table that is its name alone (#2402): the name's line in the middle of the row's 44 px. */
+.book-tap-table .option-row--compact:not(:has(.option-row__name ~ *)) {
+  padding-block: calc((var(--tap) - var(--text-16) * var(--line-body)) / 2);
+}
+
+/* Its ✓, larger than the name, makes the row no taller when it is picked. */
+.book-tap-table .option-row--compact:not(:has(.option-row__name ~ *)) > .row-check {
+  margin-block: calc((var(--text-16) - var(--text-20)) * var(--line-body) / 2);
+}
+
+.book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row + .option-row, .pick-row + .pick-row) {
+  margin-block-start: 0;
+}
+
+.book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row:is([aria-checked='true'], :has(> [aria-checked='true'])), .pick-row--picked) {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+}
+
+.book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row:is([aria-checked='true'], :has(> [aria-checked='true'])) .option-row__name, .pick-row--picked .pick-row__name) {
+  font-weight: 700;
+}
+
+/* The name table's head (19-D2): the part's filled title bar, then the die and the column over a strong rule. */
+.book-tap-head {
+  margin-block-start: var(--space-3);
+}
+
+.book-tap-head + .table-sheet__rows,
+.book-tap-head + div > .table-sheet__rows:first-child {
+  margin-block-start: 0;
+}
+
+/* A part's name keeps its own case (a caption's title is set in capitals). */
+.book-tap-head__bar {
+  margin: 0;
+  text-align: center;
+  text-transform: none;
+}
+
+.book-tap-head__row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+}
+
+.book-tap-head__die {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-inline-size: 6ch;
+}
+
+/* The head's last column at the row's end (dec-12 E: the crossed eye and "Truth" over the GM's own column). */
+.book-tap-head__aside {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+/* Variant "Effect column" (#1677; 97-G10): the name and its effect side by side, the head's names over them. The two take
+   the same shares in the head as in a row, so they stand in line; the head keeps the row's inset and its tick's room. */
+.book-tap-table--effect .option-row__body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  column-gap: var(--space-2);
+}
+
+.book-tap-table--effect .option-row__summary {
+  overflow-wrap: anywhere;
+}
+
+.book-tap-table--effect .book-tap-head__row {
+  padding-inline: var(--space-3) calc(var(--space-3) + var(--space-2) + var(--space-5));
+  /* Small capitals in the muted ink, as a place's table has them (97-G10, 97-G34; `.place-table-head`). */
+  color: var(--muted);
+  font-family: var(--font-book-descriptor);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-name);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The rows' own type, so its width in figures is theirs; the word in it keeps the head's. */
+.book-tap-table--effect .book-tap-head__die,
+.book-tap-table--effect .option-row__range {
+  flex: none;
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  font-weight: 700;
+  letter-spacing: normal;
+}
+
+.book-tap-table--effect .option-row__range {
+  color: var(--ink);
+}
+
+.book-tap-table--effect .book-tap-head__die-name {
+  font-family: var(--font-book-descriptor);
+  font-size: var(--text-16);
+  letter-spacing: 0.06em;
+}
+
+.book-tap-table--effect .book-tap-head__die + span {
+  flex: 2;
+  min-inline-size: 0;
+}
+
+.book-tap-table--effect .book-tap-head__die + span + span {
+  flex: 3;
+  min-inline-size: 0;
+}
+
+/* On a phone the name's column is as wide as a long name of one word, picked and bold ("Thunderstorm"; #2108), and the
+   effect takes the rest; where there is too little room for both the name gives way, not the effect. The same in the head. */
+@media (max-width: 599px) {
+  .book-tap-table--effect .option-row__body {
+    grid-template-columns: minmax(0, var(--weather-name)) minmax(var(--weather-effect-floor), 1fr);
+  }
+
+  .book-tap-table--effect .book-tap-head__die + span {
+    flex: 0 1 var(--weather-name);
+  }
+
+  .book-tap-table--effect .book-tap-head__die + span + span {
+    flex: 1 0 var(--weather-effect-floor);
+  }
+}
+
+/* A tapped table's counted row, its − square at the right, or a row found by its number. */
+.book-tap-table__cell {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.book-tap-table__cell > .option-row {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* A row found by "Go to number" (page 44, EN7 F; N2): a rule at its leading edge and its range in bold; no wash, which
+   stays the picked row's. */
+.book-tap-table__cell--found {
+  box-shadow: inset var(--space-1) 0 0 var(--ink);
+}
+
+.book-tap-table__cell--found .option-row__range {
+  font-weight: 700;
+}
+
+/* What is marked: two lines at most, then "…" (the words whole for a screen reader). */
+.table-sheet__pick-line {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* What is picked in a name table (#2741): three lines at most, then "…", so the rows keep their room (the words whole
+   for a screen reader). What a tap without a pick is told is never cut. */
+.name-sheet__picked:not(.name-sheet__picked--whole) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}

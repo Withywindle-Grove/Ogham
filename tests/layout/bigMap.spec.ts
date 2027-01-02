@@ -8,7 +8,7 @@
 //      level lies under the zoom buttons.
 //   3. 97-G61, 97-H23: the caller's line is a guide with the caller's letter at its end.
 //   4. 97-G62: a drag draws the finger's own line; it ends at a wall or a shut door, the foot says so, the marker stays.
-//   5. 97-G100, 97-H50: with no plan, how far the party may go, and no Clear.
+//   5. 97-G100, 97-H50: with no plan, all the turn's feet left, and no Clear. (The foot's other states: mapFeet.spec.ts.)
 //   6. 97-G64, 97-H25: the stair's group stands clear of the stair and of the zoom buttons.
 //   7. 97-G103, 97-H52: levels that don't fit slide, open on the level shown, and leave the eye and the ✕ in place.
 //   8. Messy data: a split party, long names and six levels, a 40 by 30 grid, a level with no map file.
@@ -37,6 +37,8 @@ const meet = (a: Awaited<ReturnType<typeof box>>, b: Awaited<ReturnType<typeof b
 
 const levelsOf = (sheet: Locator) => sheet.getByRole('group', { name: 'Levels' });
 const zoomOf = (sheet: Locator) => sheet.getByRole('group', { name: 'Zoom' });
+/** The foot: the feet left, and what stands beside them (tsr-55, #2454). */
+const feetOf = (sheet: Locator) => sheet.locator('.gm-map__feet');
 
 for (const size of SIZES) {
   for (const scheme of SCHEMES) {
@@ -59,7 +61,7 @@ for (const size of SIZES) {
         await expect(sheet.getByRole('switch', { name: 'Gate hall shown to the players' })).toHaveAttribute('aria-checked', 'true');
         await expect(sheet.getByRole('switch', { name: 'Cistern shown to the players' })).toHaveAttribute('aria-checked', 'false');
         await expect(partyMarker(page)).toBeVisible();
-        await expect(sheet.getByText('60 ft this turn, 20 ft next turn')).toBeVisible();
+        await expect(feetOf(sheet)).toHaveText('0 of 60 ft left 20 ft next turn');
         for (const name of ['Clear', 'Next turn']) await expect(sheet.getByRole('button', { name })).toBeInViewport();
         for (const target of await allOf(sheet.getByRole('button'), { atLeast: 8 })) expect((await box(target)).height).toBeGreaterThanOrEqual(44);
         const familiar = sheet.getByRole('switch', { name: 'Familiar ground' });
@@ -108,7 +110,7 @@ for (const size of SIZES) {
       // Purpose 3 (97-G61, 97-H23): the caller's line beside the GM's plan.
       test('97-G61, 97-H23: the caller’s suggestion as a guide', async ({ page }) => {
         const sheet = await openGmMap(page, 'guide');
-        await expect(sheet.getByText('60 ft this turn', { exact: true })).toBeVisible();
+        await expect(feetOf(sheet)).toHaveText('0 of 60 ft left');
         await expect(sheet.locator('.gm-map__line--guide')).toHaveCount(1);
         await expect(sheet.locator('.gm-map__line--now')).toHaveCount(1);
         await expect(sheet.locator('.gm-map__caller text')).toHaveText('B');
@@ -120,25 +122,40 @@ for (const size of SIZES) {
         const sheet = await openGmMap(page, 'wall');
         const before = await box(partyMarker(page));
         await dragMarker(page, [[11, 9], [13, 9], [13, 8], [13, 5]]);
-        await expect(sheet.getByText('Stops at a wall after 40 ft, 20 ft left')).toBeVisible();
+        await expect(feetOf(sheet)).toHaveText('20 of 60 ft left Stops at a wall');
         expect(await box(partyMarker(page))).toEqual(before);
         await pictured(page, `97-G62-gm-map-wall-${size.name}-${scheme}`);
         await dragMarker(page, [[15, 8], [15, 5]]);
-        await expect(sheet.getByText('Stops at a door after 40 ft, 20 ft left')).toBeVisible();
+        await expect(feetOf(sheet)).toHaveText('20 of 60 ft left Stops at a door');
         await expect(sheet.locator('.gm-map__line--now')).toHaveCount(1);
       });
 
       // Purpose 5 (97-G100, 97-H50): no plan yet; Clear brings the map back to it.
       test('97-G100, 97-H50: no line drawn yet', async ({ page }) => {
         const sheet = await openGmMap(page, 'noplan');
-        await expect(sheet.getByText('No move yet, up to 60 ft this turn')).toBeVisible();
+        await expect(feetOf(sheet)).toHaveText('60 of 60 ft left');
         await expect(sheet.getByRole('button', { name: 'Clear' })).toHaveCount(0);
         await expect(sheet.getByRole('button', { name: 'Next turn' })).toBeVisible();
         await pictured(page, shot('97-G100-gm-map-no-plan', '97-H50-gm-map-no-plan'));
         await dragMarker(page, [[14, 8]]);
-        await expect(sheet.getByText('30 ft this turn', { exact: true })).toBeVisible();
+        await expect(feetOf(sheet)).toHaveText('30 of 60 ft left');
         await sheet.getByRole('button', { name: 'Clear' }).click();
-        await expect(sheet.getByText('No move yet, up to 60 ft this turn')).toBeVisible();
+        await expect(feetOf(sheet)).toHaveText('60 of 60 ft left');
+      });
+
+      // Purpose (Francis, 29 Dec 2026, #2424): while the group sleeps Next turn looks inactive, in the place and at the
+      // height it has awake, and says why to a screen reader.
+      test('Next turn waits for the night', async ({ page }) => {
+        const next = (sheet: Locator) => sheet.getByRole('button', { name: 'Next turn', exact: true });
+        const awake = await box(next(await openGmMap(page, 'plain')));
+        const held = next(await openGmMap(page, 'asleep'));
+        await expect(held).toHaveAttribute('aria-disabled', 'true');
+        await expect(held).toHaveAccessibleDescription('End the night first.');
+        await expect(held).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(held).toHaveCSS('box-shadow', 'none');
+        const asleep = await box(held);
+        expect(Math.abs(asleep.y - awake.y) + Math.abs(asleep.height - awake.height)).toBeLessThanOrEqual(1);
+        await pictured(page, `2424-map-asleep-${size.name}-${scheme}`);
       });
 
       // Purpose 6 (97-G64, 97-H25): the stair's group, clear of the stair and of the zoom buttons.

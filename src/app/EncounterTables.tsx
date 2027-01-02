@@ -16,13 +16,16 @@
 //   * TableRollPopUp: "Roll…" on a check that is a roll on its table (sf-5; page 44, EN2, EN4 B, EN7 D to F): the table in
 //     a pop-up, a tap on a row the answer; opened again from "Change…" with the picked row ticked.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { rollWords } from '../modules/characters/kindredTables.ts';
 import { tableTag, type TableListRow } from '../modules/expedition/tableList.ts';
+import type { ResolvedLoad, ResolvedRow } from '../modules/expedition/encounterPlay.ts';
 import { missingWords } from '../modules/expedition/rowLinks.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { linkedTables, pickColumns, resultWords, rowCountShown, rowFor, rowLabel, rowLeadsTo, rowMarked, rowNextChoices, rowText, tableLookup, type ReadTable, type RowReading, type TableRow, type TerrainKey } from '../modules/expedition/tables.ts';
 import { BookTapTable, BookType, CreationLoading } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { DiceWords, RollRow, dieOf } from '../ui/dice.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { Chip } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { searchDone } from '../ui/searchDone.ts';
@@ -74,7 +77,7 @@ export function TableRoll({
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
         />
-        <button type="submit" className="button-secondary">
+        <button type="submit" className="button-primary">
           Read the row
         </button>
       </div>
@@ -133,6 +136,27 @@ export function TableListItem({ table, tag, onOpen, pin, page = false }: { table
   );
 }
 
+/**
+ * Whether a table's row had its encounter played and ended (#2368). Read once, when the table's pop-up opens; until it
+ * is read, or when it can't be, no row is marked. A row with no numbers is never marked: the result keeps none to know
+ * it by.
+ */
+export function useResolvedRows(load: ResolvedLoad | undefined): (table: ReadTable, row: TableRow) => boolean {
+  const [rows, setRows] = useState<readonly ResolvedRow[]>([]);
+  const first = useRef(load);
+  useEffect(() => {
+    let live = true;
+    void first.current?.().then((read) => live && read && setRows(read));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (table, row) => rows.some((r) => r.tableId === table.id && r.roll === rowLabel(row));
+}
+
+/** A row's words as the pack marks them, with the group's count as `tapOf` says it. */
+const markedWords = (table: ReadTable, row: TableRow, column: string | null) => resultWords(rowMarked(table, row, column), rowCountShown(row) ? row.count : null);
+
 /** What a tapped row recorded, for the caller to log: the tables it went through, the row's range and its words. */
 export interface TableTap {
   table: ReadTable;
@@ -181,6 +205,8 @@ export function TableRows({
   book = false,
   sheet = false,
   links,
+  resolved = () => false,
+  onRead,
 }: {
   table: ReadTable;
   trail: string[];
@@ -206,6 +232,10 @@ export function TableRows({
    * read opens it. Without it, and in a row that is itself a tap, a link is its label.
    */
   links?: LinkDetails | null;
+  /** With `book`: whether a row's encounter is resolved (`useResolvedRows`). */
+  resolved?: (table: ReadTable, row: TableRow) => boolean;
+  /** With `book`: what reads a row's creature (#2277), an ⓘ beside the row, whose own tap is the roll; undefined for a row with none. */
+  onRead?: (row: TableRow) => (() => void) | undefined;
 }) {
   const columns = pickColumns(table);
   const [column, setColumn] = useState<string | null>(columns.length ? (startColumn && columns.includes(startColumn) ? startColumn : columns[0]!) : (table.columns[0] ?? null));
@@ -226,12 +256,10 @@ export function TableRows({
     radio?.focus({ preventScroll: true });
   }, [found]);
 
-  const lead = [context, table.description].filter(Boolean).join(', ');
   const linked = (words: string) => <LinkedNote text={words} home={table.packId ?? null} links={onTap ? null : links} />;
   return (
-    <div className="table-rows">
-      {lead && !sheet && <p className="table-rows__lead">{linked(lead)}</p>}
-      {table.note && !sheet && <p className="table-rows__lead">{linked(table.note)}</p>}
+    <div className="table-rows book-faces">
+      {!sheet && <TableLead table={table} context={context} links={onTap ? null : links} />}
       {switchTable && switchTable.choices.length > 1 && (
         <div className="table-rows__chips" role="group" aria-label="Table by terrain">
           {switchTable.choices.map((c) => (
@@ -264,10 +292,16 @@ export function TableRows({
       )}
       {inBook && onTap ? (
         <div ref={bookRows} className={sheet ? 'table-rows__sheet roll-pop--place' : 'table-rows__book'}>
-          {sheet ? <PlaceTableHead die={table.die ?? ''} name={table.name} /> : <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>}
+          {sheet ? (
+            <>
+              <PlaceTableHead die={table.die ?? ''} name={table.name} />
+              <TableLead table={table} />
+            </>
+          ) : (
+            <RollRow die={die}>{rollWords({ die: table.die ?? '' })}</RollRow>
+          )}
           <BookType>
             <BookTapTable
-              dash
               head={!sheet}
               title={table.name}
               die={table.die ?? ''}
@@ -280,11 +314,13 @@ export function TableRows({
                 return {
                   key: String(index),
                   range: rowLabel(row),
-                  name: tap.words,
-                  ...(line ? { line: plainLinks(line) } : {}),
+                  name: markedWords(table, row, column),
+                  ...(line ? { line } : {}),
+                  resolved: resolved(table, row),
                   picked: index === lit,
                   found: index === found?.index,
                   onPick: () => onTap(tap, column),
+                  ...(onRead?.(row) ? { onOpen: onRead(row) } : {}),
                 };
               })}
             />
@@ -337,6 +373,12 @@ export function TableRows({
       )}
     </div>
   );
+}
+
+/** The table's own words over its rows: where it is open from, its description and its note, as the pack marks them. */
+function TableLead({ table, context, links = null }: { table: ReadTable; context?: string | null; links?: LinkDetails | null }) {
+  const lead = [context, table.description].filter(Boolean).join(', ');
+  return [lead, table.note].map((words, i) => words && <p key={i} className="table-rows__lead"><LinkedNote text={words} home={table.packId ?? null} links={links} /></p>);
 }
 
 /** A number can find a row of this table (a lookup's rows by key alone have none). */
@@ -405,6 +447,7 @@ export function TableRollPopUp({
   picked = null,
   atPlace = false,
   trail,
+  loadResolved,
   onBack,
   onRow,
   onClose,
@@ -418,10 +461,13 @@ export function TableRollPopUp({
   atPlace?: boolean;
   /** The tables from the first to this one; this one alone without it. */
   trail?: readonly string[];
+  /** The rows whose encounter is resolved (#2368); absent for a table that makes none. */
+  loadResolved?: ResolvedLoad;
   onBack?: () => void;
   onRow: (tap: TableTap, column: string | null) => void;
   onClose: () => void;
 }) {
+  const resolved = useResolvedRows(loadResolved);
   const [found, setFound] = useState<number | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const columns = table ? pickColumns(table) : [];
@@ -431,7 +477,7 @@ export function TableRollPopUp({
   const lineOf = (row: TableRow) => {
     const id = table ? rowLeadsTo(table, row, column, known) : null;
     const next = id ? (tables.get(id)?.name ?? id) : null;
-    return plainLinks([next ? `opens ${next} ›` : null, describe(row), atPlace && row.missing?.length ? missingWords(row.missing) : null].filter(Boolean).join(' ')) || null;
+    return [next ? `opens ${next} ›` : null, describe(row), atPlace && row.missing?.length ? missingWords(row.missing) : null].filter(Boolean).join(' ') || null;
   };
   const die = table?.die ? dieOf(table.die) : null;
   const goes = !!table && findsByNumber(table) && (table.rows.length > 20 || (die ?? 0) > 20);
@@ -467,8 +513,9 @@ export function TableRollPopUp({
     <SheetScope.Provider value>
       <Dialog label={table?.name ?? title} firstRow={atPlace ? <PlaceTableHead die={table?.die ?? ''} name={table?.name ?? title} /> : undefined} onBack={onBack} onClose={onClose}>
         {table ? (
-          <div ref={body} className={atPlace ? 'roll-pop roll-pop--place' : 'roll-pop'}>
-            {!atPlace && <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>}
+          <div ref={body} className={atPlace ? 'roll-pop roll-pop--place book-faces' : 'roll-pop book-faces'}>
+            <TableLead table={table} />
+            {!atPlace && <RollRow die={die}>{rollWords({ die: table.die ?? '' })}</RollRow>}
             {atPlace && columns.length > 0 && (
               <div className="table-rows__chips" role="group" aria-label="Column">
                 {columns.map((c) => (
@@ -482,15 +529,15 @@ export function TableRollPopUp({
             <BookType>
               <BookTapTable
                 head={!atPlace}
-                dash={atPlace}
                 die={table.die ?? ''}
                 column={column ?? 'Encounter'}
                 label={table.name}
                 rows={table.rows.map((row, index) => ({
                   key: String(index),
                   range: rowLabel(row),
-                  name: atPlace ? tapOf(table, [], row, column).words : rowText(table, row, column),
+                  name: atPlace ? markedWords(table, row, column) : rowMarked(table, row, column),
                   ...(lineOf(row) ? { line: lineOf(row)! } : {}),
+                  resolved: resolved(table, row),
                   picked: index === picked,
                   found: index === found,
                   onPick: () => onRow(tapOf(table, trail ?? [table.name], row, column), column),
@@ -516,6 +563,14 @@ function PlaceTableHead({ die, name }: { die: string; name: string }) {
   );
 }
 
+/** The place's pack entry couldn't be read, so a second region's table may be missing from what is offered (#2434). */
+export const REGIONS_UNREAD = 'Couldn’t read this place in your setting rules. It may have a second table.';
+
+/** The tables offered that no pack of the campaign has, named apart from the list; nothing where it has them all. */
+export function MissingTables({ ids }: { ids: readonly string[] }) {
+  return ids.length > 0 && <p className="table-rows__lead">{`Not in your setting rules: ${ids.join(', ')}. Read ${ids.length === 1 ? 'it' : 'them'} from your book.`}</p>;
+}
+
 /**
  * The two full screens a hit (or Explore's row) opens. `onTap` records the row (the caller logs it, shows the toast
  * with Undo, and calls `unlight` if it's undone); a row leading to another table then opens it.
@@ -526,10 +581,12 @@ export function EncounterTables({
   context,
   list,
   missing,
+  regionsUnread = false,
   tables,
   column,
   describe,
   terrain = null,
+  loadResolved,
   onTap,
   onClose,
 }: {
@@ -541,14 +598,19 @@ export function EncounterTables({
   list: TableListRow[];
   /** Candidates and pins the setting rules don't have. */
   missing: string[];
+  /** The place couldn't be read, so a second region's table may be missing (#2434). */
+  regionsUnread?: boolean;
   tables: ReadonlyMap<string, ReadTable>;
   column: string | null;
   describe: (row: TableRow) => string | null;
   /** Where the party is: a row splitting by terrain opens this terrain's table (ga-2). */
   terrain?: TerrainKey | null;
+  /** The rows whose encounter is resolved (#2368). */
+  loadResolved?: ResolvedLoad;
   onTap: (tap: TableTap, unlight: () => void) => void;
   onClose: () => void;
 }) {
+  const resolved = useResolvedRows(loadResolved);
   // Each table opened, with the tables the row that opened it could have opened (ga-2; empty unless it splits by terrain).
   const [steps, setSteps] = useState<{ id: string; choices: string[] }[]>([]);
   const path = steps.map((s) => s.id);
@@ -576,6 +638,7 @@ export function EncounterTables({
           context={context}
           column={column}
           lit={lit.get(key) ?? null}
+          resolved={resolved}
           describe={describe}
           leadsTo={leadsTo(table)}
           switchTable={
@@ -620,7 +683,8 @@ export function EncounterTables({
             {`All ${tables.size} tables ›`}
           </button>
         )}
-        {missing.length > 0 && <p className="table-rows__lead">{`Not in your setting rules: ${missing.join(', ')}. Read ${missing.length === 1 ? 'it' : 'them'} from your book.`}</p>}
+        <MissingTables ids={missing} />
+        {regionsUnread && <ErrorLine>{REGIONS_UNREAD}</ErrorLine>}
       </div>
     </Dialog>
   );

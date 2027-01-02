@@ -1,7 +1,8 @@
 // What players still see of a pack that the pack no longer has (#2083; "The list", Francis, 23 Dec 2026): an Update
 // dropped the place, the row, the table's row or the picture, or the pack was taken off the campaign. The GM is told each,
 // in the words as they were shown, for each group (one that split off later too), and hides it by the command its eye had.
-// What the pack still has is not told: its card has the eye. The list is the GM's alone (hard rule 5). Every name is invented.
+// What the pack still has is not told: its card has the eye. The one exception is an old look of a hazard, which no card
+// draws any more (#2364): it is told where the group is. The list is the GM's alone (hard rule 5). Every name is invented.
 import { expect } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { stillShownBook } from '../../app/stillShownBook.ts';
@@ -9,12 +10,14 @@ import { runCommand } from '../../core/commands.ts';
 import { hideBookRow, loadShownBookRows, showBookRow } from '../../modules/expedition/bookRowShows.ts';
 import { chooseGroup } from '../../modules/expedition/groupPlay.ts';
 import { hidePicture, type PictureInput } from '../../modules/expedition/pictureShows.ts';
+import { addPiece, showPiece } from '../../modules/expedition/placePlay.ts';
 import { hideStillShown, loadStillShown, type LiveShow } from '../../modules/expedition/stillShown.ts';
 import { attachPack, detachPack, loadCampaignEntries, loadCampaignPacks } from '../../modules/library/campaignPacks.ts';
 import { updatePack } from '../../modules/library/library.ts';
 import { alts, fenPack, inTheFen, keepPicture, refusal, show, type Fen } from './pictureFen.ts';
 import type { PlaceHandle, Row } from './sceneBuilder.ts';
-import { logRead, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { arrive, atTheHeron, heron, moveOn } from './heron.ts';
+import { logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
   rule: 'the hides of public.show_place_row (20261226021613_fix_1956_split_shows.sql) and public.hide_picture (20261226021551_m3_1664_shown_picture.sql), and the policies of their stores',
@@ -90,7 +93,7 @@ async function atTheStore(ctx: ScenarioContext): Promise<Store> {
 const row = (f: Store, place: PlaceHandle, rowId: string, tableRow?: number, group = 1) => ({ campaignId: f.campaign.id, placeId: place.id, group, rowId, ...(tableRow === undefined ? {} : { tableRow }) });
 
 /** What the GM's list holds, as that person reads it. */
-const listOf = (ctx: ScenarioContext, who: Who, f: Store, fromPack?: string) =>
+const listOf = (ctx: ScenarioContext, who: Who, f: Pick<Store, 'campaign'>, fromPack?: string) =>
   ctx.read(who, (db) =>
     loadStillShown(
       db,
@@ -153,6 +156,42 @@ export const scenarios: Scenario[] = [
       for (const one of both!.filter((s) => s.group === 1)) expect(refusal(await hide(ctx, 'gm', one)), `${one.words} (${ctx.side})`).toBe('');
       expect(await listOf(ctx, 'gm', f), `nothing is left to hide (${ctx.side})`).toEqual([]);
       expect([await rowsRead(ctx, 'playerA', f), (await alts(ctx, 'playerA', f)).sort()], `what the cards draw stays shown (${ctx.side})`).toEqual([2, kept]);
+    },
+  },
+  {
+    says: 'the old look of a hazard that players still read where their group is, is told to the GM alone, hidden from there and brought back by its Undo; not once the group has moved on, nor one that the pack has no hazard for',
+    mirrors: { rule: 'private.piece_has_eye and public.show_place_piece in the migration of #2019 (…_scene_2019_return_visits.sql)', test: mirrors.test },
+    async run(ctx) {
+      // The pack gives the gate a hazard with a look. The place has it as an old piece, and one the GM wrote by hand.
+      const LOOK = 'One post leans more than the other.';
+      const h = await atTheHeron(ctx, heron().map((l) => (l.id === 'gate' ? { ...l, hazards: [{ name: 'Loose post', appearance: LOOK, trigger: 'Leaned on' }] } : l)));
+      const campaignId = h.campaign.id;
+      const [gate, hut] = [await h.place('gate'), await h.place('hut')];
+      const here = await arrive(ctx, gate);
+      const [look, own] = [await ctx.as('gm', addPiece, { campaignId, placeId: gate.id, kind: 'hazard', text: LOOK }), await ctx.as('gm', addPiece, { campaignId, placeId: gate.id, kind: 'hazard', text: 'A wasp nest hums.' })];
+      for (const id of [look, own]) await ctx.as('gm', showPiece, { campaignId, row: { id: here.id }, piece: { id } });
+      const playerHas = () => ctx.read('playerA', async (db) => ((await db.rpc('scene_pieces', { campaign: campaignId })).data ?? []).map((p) => (p as Row).body));
+      const listed = [[1, LOOK, gate.name]];
+      expect(await playerHas(), ctx.side).toEqual([LOOK]);
+      expect(told(await listOf(ctx, 'gm', h)), ctx.side).toEqual(listed);
+      expect(await listOf(ctx, 'gm', h, h.packId), `the pack did not lose it (${ctx.side})`).toEqual([]);
+      const [one] = (await listOf(ctx, 'gm', h))!;
+      expect(await listOf(ctx, 'playerA', h), ctx.side).toEqual([]);
+      expect((await hide(ctx, 'playerA', one!)).ok, `a player hides it (${ctx.side})`).toBe(false);
+
+      // Where the group is no more the database hides no piece, and players read none there; back at the gate, both again.
+      await moveOn(ctx, h, hut, 1);
+      expect([await playerHas(), await listOf(ctx, 'gm', h)], `moved on (${ctx.side})`).toEqual([[], []]);
+      await moveOn(ctx, h, gate, 1);
+      expect([await playerHas(), told(await listOf(ctx, 'gm', h))], `back at the gate (${ctx.side})`).toEqual([[LOOK], listed]);
+
+      const [again] = (await listOf(ctx, 'gm', h))!;
+      const hidden = await hide(ctx, 'gm', again!);
+      expect(refusal(hidden), ctx.side).toBe('');
+      expect([await playerHas(), await listOf(ctx, 'gm', h)], `hidden (${ctx.side})`).toEqual([[], []]);
+      const [show] = await ctx.stored('piece_shows', { campaign_id: campaignId, piece_id: look, shown: false });
+      await ctx.undo('gm', { campaignId, eventId: await newestLine(ctx, { campaignId, table: 'piece_shows', id: String(show!.id) }, 'place.hidePiece') });
+      expect([await playerHas(), told(await listOf(ctx, 'gm', h))], `its Undo (${ctx.side})`).toEqual([[LOOK], listed]);
     },
   },
   {

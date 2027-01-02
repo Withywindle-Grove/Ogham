@@ -20,12 +20,13 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { sayFailed } from '../ui/onScreen.ts';
 import { tappedButton } from '../ui/refusal.tsx';
 import { InfoButton } from '../ui/parts.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { FieldForm } from './FieldForm.tsx';
 
 /**
  * The explainer words, each behind an ⓘ (#1133 c; Francis's pick of 2026-12-19): `about` in the heading's ⓘ before how
- * to move a field (R4-20); `empty` beside + Add a field (R4-21); `hidden` beside Hidden fields (R4-22).
+ * to move a field (R4-20); `empty` beside Add a field (R4-21); `hidden` beside Hidden fields (R4-22).
  */
 export const FIELDS_WORDS = {
   about: 'Every character in this campaign has these. Players fill them in when they make a character.',
@@ -54,6 +55,7 @@ export function FieldsEditor({
   const [used, setUsed] = useState<Set<string>>(new Set());
   const [version, setVersion] = useState(0);
   const logVersion = useLogVersion();
+  const [hiddenOpen, setHiddenOpen] = useState(false);
   const [editing, setEditing] = useState<FieldDefinition | 'new' | null>(null);
   // A save says itself in the quiet "Saved" beside the screen's heading (`onChanged`; page 92 part 2, ⚑ 11; review
   // Important 4): no toast. A refusal is the pop-up from the tapped button, else the error toast (table 92-T).
@@ -104,21 +106,12 @@ export function FieldsEditor({
 
   return (
     <div className="fields">
-      <div className="fields__head">
-        {/* Setting rules → the homebrew's "Edit character fields" brings the GM here. */}
-        {/* The group's toggle names it ("Character fields"), so no heading here. "Hold to move" lives behind an ⓘ
-            (ruled 2026-10-25: reorderable lists explain it there). */}
-        {/* #1133 c, R4-20: the line moved into the ⓘ that held "Hold to move". */}
-        <div className="campaign-fields__label">
-          <InfoButton label="character fields" onOpen={() => blocked.explain('Character fields', `${FIELDS_WORDS.about} ${FIELDS_WORDS.move}`, tappedButton())} />
-        </div>
-      </div>
+      {/* Setting rules → the homebrew's "Edit character fields" brings the GM here. The group's toggle names it, and its ⓘ
+          (`FIELDS_WORDS.about` and `.move`, #1133 c, R4-20) stands after that name (RulesForCampaign; #2456). */}
       {fields === null && <p role="status">Opening…</p>}
       {fields === 'error' && (
         <>
-          <p className="form-error" role="alert">
-            Couldn't load the fields. Check your connection and try again.
-          </p>
+          <ErrorLine>Couldn't load the fields. Check your connection and try again.</ErrorLine>
           <button type="button" className="button-secondary" onClick={() => reload()}>
             Try again
           </button>
@@ -159,7 +152,7 @@ export function FieldsEditor({
                   <span className="gm__row-name">{field.label}</span>
                   <span className="gm__meta">{describeField(field)}</span>
                 </button>
-                <span className="gm__actions">
+                <span className="fields__actions">
                   <button type="button" className="button-secondary button-secondary--small" aria-label={`Edit ${field.label}`} onClick={() => setEditing(field)}>
                     <Icon name="edit" size={20} />
                     Edit
@@ -195,10 +188,11 @@ export function FieldsEditor({
         />
       ) : (
         Array.isArray(fields) && (
-          // #1133 c, R4-21: with no field yet, what to add opens from the ⓘ beside + Add a field.
+          // #1133 c, R4-21: with no field yet, what to add opens from the ⓘ beside Add a field.
           <div className="fields__add-row">
-            <button type="button" className="picker__new" onClick={() => setEditing('new')}>
-              + Add a field
+            <button type="button" className="button-secondary" onClick={() => setEditing('new')}>
+              <Icon name="plus" size={20} />
+              Add a field
             </button>
             {shown.length === 0 && <InfoButton label="adding a field" onOpen={() => blocked.explain('Add a field', FIELDS_WORDS.empty, tappedButton())} />}
           </div>
@@ -206,12 +200,16 @@ export function FieldsEditor({
       )}
 
       {hidden.length > 0 && (
-        // The ⓘ stands beside the fold, never inside its summary: a tap there would also open or close it (review of
-        // PR 1446, nit 6).
-        <div className="fields__hidden">
-        <InfoButton label="hidden fields" onOpen={() => blocked.explain('Hidden fields', FIELDS_WORDS.hidden, tappedButton())} />
-        <details className="archived">
-          <summary className="archived__summary">Hidden fields ({hidden.length})</summary>
+        // The ⓘ stands after the fold's words, never inside its tap: a tap there would also open or close it (review of
+        // PR 1446, nit 6; #2456).
+        <div className="archived">
+          <div className="fields__hidden">
+            <button type="button" className="archived__summary fields__hidden-fold" aria-expanded={hiddenOpen} onClick={() => setHiddenOpen((o) => !o)}>
+              Hidden fields ({hidden.length})
+            </button>
+            <InfoButton label="hidden fields" onOpen={() => blocked.explain('Hidden fields', FIELDS_WORDS.hidden, tappedButton())} />
+          </div>
+          {hiddenOpen && (
           <ul className="gm__list">
             {hidden.map((field) => (
               <li key={field.id} className="gm__row">
@@ -219,7 +217,7 @@ export function FieldsEditor({
                   <span className="gm__row-name">{field.label}</span>
                   <span className="gm__meta">{describeField(field)}</span>
                 </span>
-                <span className="gm__actions">
+                <span className="fields__actions">
                   <button type="button" className="button-secondary button-secondary--small" aria-label={`Show ${field.label}`} onClick={() => hide(field, false)}>
                     <Icon name="eye" size={20} />
                     Show
@@ -234,7 +232,7 @@ export function FieldsEditor({
               </li>
             ))}
           </ul>
-        </details>
+          )}
         </div>
       )}
     </div>

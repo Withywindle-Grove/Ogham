@@ -67,14 +67,14 @@ describe("the players' place card", () => {
   });
 
   // Purpose (97-P2, #2081): a person's, an item's or a creature's box sets its title as an entry's name, a dash and its
-  // words in italics, and a name left alone reads as the name; a rule's and a trap's box keep the bold title, both alike.
+  // words, in no italics that the book does not have (#2366), and a name left alone reads as the name; a rule's and a trap's box keep the bold title, both alike.
   it('sets the name of a person, an item and a creature as an entry’s', () => {
     const box = (showId: string, title: string, text: string): ShownBookPlace['rows'][number] => ({ showId, aloud: false, block: { kind: 'box', title, blocks: [{ kind: 'p', text }] } });
     const rows = [{ ...box('o', 'Odo Marsh', 'A tired smuggler.'), named: true as const }, { showId: 'k', aloud: false, block: { kind: 'h' as const, text: 'Tide crab' }, named: true as const }, box('t', 'Rotten board', 'It gives way.')];
     render(cardOf({ bookRows: [{ ...JETTY, rows: [...JETTY.rows, ...rows] }] }));
     const card = theCard();
     expect([...card.querySelectorAll('.book-rows__entry')].map((name) => name.parentElement!.textContent)).toEqual(['Odo Marsh – A tired smuggler.', 'Tide crab']);
-    expect(card.querySelector('.book-rows__descriptor')!.textContent).toBe(' – A tired smuggler.');
+    expect(card.querySelector('em, i')).toBeNull();
     expect([...card.querySelectorAll('strong:not(.book-rows__name)')].map((title) => title.textContent)).toEqual(['Ferryman.', 'Slick planks.', 'Rotten board.']);
     expect(within(card).queryByRole('heading', { name: 'Tide crab' })).toBeNull();
   });
@@ -131,6 +131,12 @@ describe('Knowledge and rules in the card (rgs-2)', () => {
     const rows = card.querySelector('.book-rows')!;
     expect(rows.compareDocumentPosition(card.querySelector('.headed-piece')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(card).queryByRole('button', { name: /Knowledge|Rules|Someone fell in/ })).toBeNull();
+  });
+
+  // Purpose (#2361): a rule's name is read once: its only lead-in goes when it says the name again.
+  it('says a rule’s name once', () => {
+    render(cardOf({ rules: [{ ...rule('Bell fog'), blocks: [{ kind: 'p', lead: 'Bell fog', text: 'Sounds carry.' }] }] }));
+    expect(theCard().querySelector('.headed-piece')!.textContent).toBe('Bell fogSounds carry.');
   });
 
   // Purpose (sl-11): a section the book gives no heading is headed "Knowledge".

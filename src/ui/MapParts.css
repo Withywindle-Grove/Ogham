@@ -1,11 +1,12 @@
 /* The map tile and the map pop-up (dec-7 piece 5a; mc-43, mc-43a; mockup december/01, frames 2 to 6,
-   M1 to M6, 14 and 14c). The picture is the pack's own: nothing here draws on it, tints it or crops it. */
+   M1 to M6, 14 and 14c). The picture is the pack's own: nothing here tints it or crops it, and only the caller's rings
+   (#2390) stand over it. */
 
 /* The frame the picture sits in: the picture moved and scaled as a whole inside it, never past its edges. */
 .map-picture {
   position: relative;
   display: block;
-  overflow: hidden;
+  overflow: clip; /* not hidden: the focus on a ring outside the frame would scroll the picture under its taps */
   padding: 0;
   border: var(--line-control) solid var(--control);
   border-radius: 0;
@@ -30,6 +31,67 @@
 /* Until the picture has come, the still block shows in its place. */
 .map-picture__img:not([data-ready]) {
   visibility: hidden;
+}
+
+/* A place the caller may suggest (#2390; frames C1 and C2): a ring in the main color between two light edges, so it
+   reads on any picture, in a tap of 44 px or more round the number. The open one is thicker. */
+.map-ring {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inline-size: max(var(--tap), var(--map-ring));
+  block-size: max(var(--tap), var(--map-ring));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.map-ring::before {
+  content: '';
+  box-sizing: border-box;
+  inline-size: var(--map-ring);
+  block-size: var(--map-ring);
+  border: var(--line-selected) solid var(--map-plan);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 var(--line-selected) var(--map-mark-edge),
+    inset 0 0 0 var(--line-hair) var(--map-mark-edge);
+}
+
+/* The party's own place, in amber: it is no tap, and never over a ring that is one. */
+.map-ring--here {
+  pointer-events: none;
+}
+
+.map-ring--here::before {
+  border-color: var(--map-here);
+}
+
+.map-ring[data-open]::before {
+  inline-size: calc(var(--map-ring) + var(--space-2));
+  block-size: calc(var(--map-ring) + var(--space-2));
+  border-width: calc(2 * var(--line-selected));
+}
+
+.map-ring:focus-visible {
+  outline: 3px solid var(--outline);
+  outline-offset: calc(0px - var(--space-1));
+}
+
+/* The way's words, or the ways to pick from, and the button. */
+.map-ring__pop-up {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.map-ring__words {
+  margin: 0;
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
 }
 
 /* A square tool button: 44 px, its icon only. */
@@ -103,6 +165,12 @@
   cursor: pointer;
 }
 
+.map-tile__open--failed {
+  padding: var(--space-3);
+  background: var(--popup);
+  color: var(--ink);
+}
+
 @media (max-width: 599px) {
   .map-tile__open {
     block-size: var(--map-tile-height-phone);
@@ -148,6 +216,15 @@
   background: color-mix(in srgb, var(--popup) 88%, transparent);
 }
 
+/* The eye of the map itself, on its corner (#2250). */
+.map-popup__corner {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--popup);
+}
+
 /* The GM's key (FX3-6): a column at the right of the picture (97-G38), its rows scrolling inside it when they don't
    fit; words only. */
 .map-popup__body > .map-key {
@@ -185,6 +262,16 @@
   .map-popup__body--keyed .map-picture {
     aspect-ratio: var(--map-shape, 4 / 3);
     max-block-size: 45dvh;
+  }
+
+  /* A town's map without its key (M111): the sheet is as high as the picture. */
+  .dialog--picture:not(.dialog--preview):has(> .map-popup__body--alone) {
+    height: auto;
+  }
+
+  .map-popup__body--alone .map-picture {
+    aspect-ratio: var(--map-shape, 4 / 3);
+    max-block-size: 60dvh;
   }
 
   .map-popup__body--keyed > .map-key {
@@ -275,18 +362,38 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3);
+  padding: var(--space-4);
   margin-block-start: var(--space-2);
-  background: var(--surface);
-  border-radius: var(--radius-card);
   min-width: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+}
+
+/* "Feet in one square" and its − [ ] + (#2429): the words at the left, the pill at the right; on a phone under them. */
+.square-feet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-block: var(--space-3);
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+}
+
+.level-file .square-feet {
+  margin-block: var(--space-2);
+}
+
+@media (max-width: 599px) {
+  .square-feet {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .level-file__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -303,7 +410,7 @@
 .level-file__sending {
   margin-block-end: 0;
   color: var(--muted);
-  font-size: var(--text-14);
+  font-size: var(--text-16);
 }
 
 .level-file__info {
@@ -314,6 +421,7 @@
 .level-file__found {
   margin: 0;
   padding-inline-start: var(--space-5);
+  font-family: var(--font-book-text);
 }
 
 .level-file__found li {

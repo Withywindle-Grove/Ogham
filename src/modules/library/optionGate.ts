@@ -373,6 +373,14 @@ export function fieldForCharacter(gate: FieldFor | undefined, who: FieldWho | nu
 }
 
 /**
+ * Whether nothing says yet if a field is this character's (#2658): it is for some classes or kindreds only, and theirs
+ * isn't known (a freeform character). It stays on the page and may stay empty, though its layout asks for it.
+ */
+export function fieldUnsure(gate: FieldFor | undefined, who: FieldWho): boolean {
+  return !!gate && ((gate.classes.length > 0 && !who.classRef) || (gate.races.length > 0 && !who.raceRef));
+}
+
+/**
  * The sheet fields hidden for one character, by key: those whose option is off (of-9) and those not for their class
  * or kindred (cs-3). Hidden everywhere (creation, the full sheet, the Player screen, the cards), their values kept and
  * shown again when they apply (a change of class back). Pass it to `fieldsInPlay`.

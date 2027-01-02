@@ -14,8 +14,9 @@ import { CreationStep, nextIconOf, RollSequence, StartOverCallout, TableSheet } 
 import { SheetChangeCard } from './SheetChangeCards.tsx';
 import { SignedIn } from './SignedIn.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { ICON_SET } from '../ui/iconSet.ts';
 import { Stepper, Toast, TypedStepper } from '../ui/parts.tsx';
-import { START_WORDS, StartTimeForm, WhichSeason } from './CalendarStart.tsx';
+import { START_WORDS, StartTimeForm, StartTimeHeading, WhichSeason } from './CalendarStart.tsx';
 import { InviteCodeBox } from './Campaigns.tsx';
 import { PatronFirstDialog } from './GuidedCreation.tsx';
 
@@ -116,11 +117,14 @@ describe('#1133 group c: icons left of the words (rule 3)', () => {
     expect(back.textContent).toBe('Back');
   });
 
-  // Purpose: a table sheet's Take it, Done and Clear each draw their icon left of the word (R3-13).
-  it('a table sheet: Take it, Done and Clear draw their icons', () => {
+  // Purpose: a table sheet's Take it, Done and Clear each draw their icon left of the word (R3-13); Take it's is the
+  // tick, not the grabbing hand (Francis's pick, 2026-12-28, #2377).
+  it('a table sheet: Take it, Done and Clear draw their icons, Take it the tick', () => {
     const rows = [{ key: '1', text: 'A heron feather', picked: false, onPick: noop }];
     const { unmount } = render(<TableSheet label="Keepsake" groups={[{ rows }]} onDone={noop} onClear={noop} take={{ marked: false, onTake: noop }} preview />);
-    expect(hasIcon(screen.getByRole('button', { name: 'Take it' }))).toBe(true);
+    const takeIt = screen.getByRole('button', { name: 'Take it' });
+    expect(hasIcon(takeIt)).toBe(true);
+    expect(takeIt.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
     expect(hasIcon(screen.getByRole('button', { name: 'Clear' }))).toBe(true);
     unmount();
     render(<TableSheet label="Keepsake" groups={[{ rows }]} onDone={noop} preview />);
@@ -177,15 +181,25 @@ describe('#1133 group c: how-to lines behind an ⓘ (rule 4)', () => {
     expect(screen.getByText(START_WORDS.season)).toBeTruthy();
   });
 
-  // Purpose: the start time's how-to, before and after the clock moved, opens from its ⓘ (R4-7, R4-8).
-  it('the start time: its how-to opens from the ⓘ, moved or not', async () => {
+  // Purpose: the start time's how-to, before and after the clock moved, opens from the ⓘ after its words (R4-7, R4-8;
+  // std-21, #2456); the form under them has no ⓘ of its own, and with no clock read yet the words stand alone. They are
+  // plain words, not a heading, on the tile (#2509).
+  it('the start time: its how-to opens from the ⓘ after the words, moved or not', async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<StartTimeForm start={{ hour: 6, minute: 0 }} moved={false} hoursInDay={24} minutesInHour={60} onSave={noop} />);
+    const form = render(<StartTimeForm start={{ hour: 6, minute: 0 }} moved={false} hoursInDay={24} minutesInHour={60} onSave={noop} />);
+    expect(screen.queryByRole('button', { name: 'About Start time' })).toBeNull();
+    form.unmount();
+    const unread = render(<StartTimeHeading moved={null} />);
+    expect(screen.getByText('Start time')).toBeTruthy();
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'About Start time' })).toBeNull();
+    unread.unmount();
+    const { unmount } = render(<StartTimeHeading moved={false} />);
     expect(screen.queryByText(START_WORDS.notMoved)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'About Start time' }));
     expect(within(screen.getByRole('dialog', { name: 'Start time' })).getByText(START_WORDS.notMoved)).toBeTruthy();
     unmount();
-    render(<StartTimeForm start={{ hour: 6, minute: 0 }} moved hoursInDay={24} minutesInHour={60} onSave={noop} />);
+    render(<StartTimeHeading moved />);
     expect(screen.queryByText(START_WORDS.moved)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'About Start time' }));
     expect(within(screen.getByRole('dialog', { name: 'Start time' })).getByText(START_WORDS.moved)).toBeTruthy();

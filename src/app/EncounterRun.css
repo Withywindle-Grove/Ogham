@@ -53,7 +53,7 @@
   display: block;
 }
 
-/* The box at the left of the rest (97-G14, 97-G15), and the boxes side by side (97-G16, 97-G17). */
+/* Distance's box at the left of the rest (97-G15), and the boxes side by side (97-G16, 97-G17). */
 .encounter-run__beside {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 4fr);
@@ -91,6 +91,17 @@
   gap: var(--space-2);
   align-items: center;
   margin-block-start: var(--space-1);
+}
+
+/* Words that wrap stay beside their circle; many circles wrap among themselves over them, nearer than the next line. */
+.encounter-run__who--words {
+  row-gap: var(--space-1);
+  margin-block-start: var(--space-2);
+}
+
+.encounter-run__who--words > span:last-child {
+  flex: 1 1 8em;
+  min-inline-size: 0;
 }
 
 .encounter-run__initials {
@@ -198,6 +209,13 @@
 
 @media (max-width: 699px) and (max-height: 719px) {
   .encounter-run__foot:has(> .button-row--reaction) {
+    position: static;
+  }
+}
+
+/* A third box needs more room over the rows (#2599). */
+@media (max-width: 699px) and (max-height: 811px) {
+  .encounter-run__box:has(> .encounter-run__who--words) ~ .encounter-run__foot:has(> .button-row--reaction) {
     position: static;
   }
 }

@@ -2,14 +2,16 @@
 // 97-G29, approved 2026-12-21 and 22): the picture with its eye, the pack's box, and the buttons at the foot. No title
 // says again what was tapped (Francis, 2026-12-22; #1745): the ✕ stands at the right of the first row, and stays in view
 // as a long box scrolls.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadPackPicture } from '../modules/expedition/placeMap.ts';
 import { Dialog } from '../ui/Dialog.tsx';
+import { TILE_KIND_ICON } from '../ui/BookTile.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { EyeToggle, SourceLine } from '../ui/parts.tsx';
 import { NO_STAT_LINE } from './BookDetail.tsx';
+import type { SheetHeld } from './bookStanding.ts';
 import type { EntryWords } from './entryWords.ts';
 import { PictureFailed } from './PlaceCard.tsx';
 import { StatBlock } from './StatBlock.tsx';
@@ -17,22 +19,22 @@ import { usePictureEye } from './usePictureEye.tsx';
 import '../ui/BookRows.css';
 import './EntrySheet.css';
 
+const PERSON_ICON = TILE_KIND_ICON.person;
+
 type Explain = (title: string, why: string, button?: Element | null) => void;
 
 /** Where the sheet stands: whose campaign, the group on the page, and what says why nothing here can be done. */
-export interface EntrySheetAt {
+export interface EntrySheetAt extends SheetHeld {
   db: Db;
   user: CurrentUser;
   campaignId: string;
   group: number;
   explain: Explain;
-  /** Reading ahead: the buttons say that the party isn't here. Null: they work. */
-  held: ((button: Element | null) => void) | null;
   /**
-   * The closed eye's own: as `held`, and between expeditions, when nothing new is shown to players (town-rest, story 50).
-   * A picture they still see has its eye open, and its tap hides it.
+   * A person's sheet in a town (#2246; M36): their icon and name as its title, the picture beside the words, and a slot
+   * beside the ✕ for the eye of their row on the page: called with the slot as the sheet opens, and with null as it goes.
    */
-  eyeHeld: ((button: Element | null) => void) | null;
+  titled?: (personId: string, slot: HTMLElement | null) => void;
 }
 
 export const EYE_UNREAD = 'Couldn’t read whether the picture is shown.';
@@ -86,19 +88,23 @@ function EntryPicture({ at, words }: { at: EntrySheetAt; words: EntryWords & { p
 }
 
 /** The pack's box: the name, then its own words, a person's lines, the stat block and the source, each once. */
-function EntryBox({ words }: { words: EntryWords }) {
+function EntryBox({ words, titled = false }: { words: EntryWords; titled?: boolean }) {
   const { name, lead, paragraphs, lines, shown, uses, source } = words;
   return (
-    <div className="entry-box">
-      <p>
-        <span className="book-rows__entry">{name}</span>
-        {lead && (
-          <>
-            {' – '}
-            <em className="book-rows__descriptor">{lead}</em>
-          </>
-        )}
-      </p>
+    <div className={titled ? 'entry-box entry-box--titled' : 'entry-box'}>
+      {titled ? (
+        lead && <p>{lead}</p>
+      ) : (
+        <p>
+          <span className="book-rows__entry">{name}</span>
+          {lead && (
+            <>
+              {' – '}
+              {lead}
+            </>
+          )}
+        </p>
+      )}
       {paragraphs.map((paragraph, n) => (
         <p key={n}>{paragraph}</p>
       ))}
@@ -117,6 +123,30 @@ function EntryBox({ words }: { words: EntryWords }) {
 /** The sheet both are: the picture, the box, `children` under it, `foot` its buttons. */
 export function EntrySheet({ at, words, children, foot, onClose }: { at: EntrySheetAt; words: EntryWords; children?: ReactNode; foot: ReactNode; onClose: () => void }) {
   const { picture } = words;
+  const { titled } = at;
+  const { entryId } = words.entry;
+  const eyeSlot = useCallback((el: HTMLElement | null) => titled?.(entryId, el), [titled, entryId]);
+  if (titled)
+    return (
+      <Dialog label={words.name} titleIcon={<span className="entry-sheet__person"><Icon name={PERSON_ICON} size={24} /></span>} headAction={<span ref={eyeSlot} className="entry-sheet__eye" />} onClose={onClose}>
+        <div className="entry-sheet entry-sheet--titled" data-toast-above>
+          <div className="entry-sheet__beside">
+            {picture ? (
+              <EntryPicture at={at} words={{ ...words, picture }} />
+            ) : (
+              <div className="entry-picture entry-picture--none" aria-hidden="true">
+                <Icon name={PERSON_ICON} size={96} />
+              </div>
+            )}
+          </div>
+          <div className="entry-sheet__words">
+            <EntryBox words={words} titled />
+            {children}
+          </div>
+        </div>
+        <div className="dialog__actions">{foot}</div>
+      </Dialog>
+    );
   return (
     <Dialog label={words.name} firstRow={null} onClose={onClose}>
       <div className="entry-sheet" data-toast-above>

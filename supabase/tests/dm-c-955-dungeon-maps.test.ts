@@ -35,6 +35,7 @@ import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { shareMap } from '../../src/modules/expedition/placeMap.ts';
 import { addPiece, loadGroupPlaces, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { setGridFeet } from '../../src/modules/expedition/setGridFeet.ts';
 import { readPathAsk } from '../../src/modules/requests/moveOnAsk.ts';
 import { loadRequests, sendRequest } from '../../src/modules/requests/requests.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
@@ -52,12 +53,14 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
   return done.value;
 }
 
-// The Reed Stair's level: 10 by 8 squares of 5 ft. Each wall and door names the squares it touches.
+// The Reed Stair's level: 10 by 8 squares of 5 ft. Each wall and door names the squares it touches. A wall lies along the
+// foot of the first of them, for players are sent a wall by the squares that its line parts (#1590).
 const wall = (squares: [number, number][]): GridWall => ({ line: [[squares[0]![0], squares[0]![1]], [squares[0]![0] + 1, squares[0]![1]]], squares });
+const foot = (squares: [number, number][]): GridWall => ({ line: [[squares[0]![0], squares[0]![1] + 1], [squares[0]![0] + 1, squares[0]![1] + 1]], squares });
 const WALLS: GridWall[] = [
-  wall([[2, 0], [2, 1]]), // touches the corridor the party walks
-  wall([[6, 6]]), // far off, never seen
-  wall([[9, 7]]), // inside the room revealed below
+  foot([[2, 0], [2, 1]]), // touches the corridor the party walks
+  foot([[6, 6]]), // far off, never seen
+  foot([[9, 7]]), // inside the room revealed below
 ];
 const DOORS: GridDoor[] = [
   { ...wall([[3, 1], [4, 1]]), closed: true }, // on the corridor
@@ -190,6 +193,17 @@ describe("a level's grid (DM3) and its picture (sb-1)", () => {
     await undo(world.gm, t.campaignId, await madeEvent('level_grids', second));
     expect(await live()).toEqual([first]);
     expect(must(await world.admin.from('level_grids').select('id').eq('place_id', t.placeId))).toHaveLength(2);
+  });
+
+  it('a changed square size is put back from the log, on the same grid', async () => {
+    // Purpose: Undo from the log puts back the feet in one square (tsr-34, #2429), and makes no second grid.
+    const t = await freshTable();
+    const grid = (await keepGrid(t)).id;
+    const feet = async () => must(await world.admin.from('level_grids').select('id, feet').eq('place_id', t.placeId));
+    await ok(as(world.gm, setGridFeet, { campaignId: t.campaignId, gridId: grid, feet: 10 }));
+    expect(await feet()).toEqual([{ id: grid, feet: 10 }]);
+    await undo(world.gm, t.campaignId, await changeEvent('level_grids', grid));
+    expect(await feet()).toEqual([{ id: grid, feet: 5 }]);
   });
 });
 

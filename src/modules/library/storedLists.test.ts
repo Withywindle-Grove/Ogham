@@ -8,10 +8,11 @@ import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { loadCurrentUser } from '../../core/currentUser.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { aboutFile } from './aboutFile.ts';
-import { loadPackFile } from './exportPack.ts';
+import { ruleSourcesOf } from './attachedPacks.ts';
+import { loadPackFile, packFile } from './exportPack.ts';
 import { editPackEntry, importPack } from './library.ts';
-import { readPackJson } from './packFile.ts';
-import { STORED_GROUPS, STORED_PARTS, storedGroups, storedParts } from './storedLists.ts';
+import { readPackJson, type PackEntry } from './packFile.ts';
+import { STORED_GROUPS, STORED_OPTION_ORDER, STORED_PARTS, storedGroups, storedOptionOrder, storedParts } from './storedLists.ts';
 
 const PARTS = [
   { id: 'mire-beasts', name: 'Beasts of the mire', kind: 'toolkit' },
@@ -32,6 +33,10 @@ const zine = (lists: Record<string, unknown> = { parts: PARTS, groups: GROUPS })
     ],
     options: [{ id: 'chapel-tide', name: 'Chapel tide', part: 'drowned-chapel', choices: [{ id: 'on' }, { id: 'off' }] }],
   });
+
+/** The zine with three optional rules, in an order that neither their ids nor their names give. */
+const rulesZine = () =>
+  JSON.stringify({ ...(JSON.parse(zine()) as object), options: ['tides', 'bells', 'ash'].map((id) => ({ id, name: id, choices: [{ id: 'on' }, { id: 'off' }] })) });
 
 const read = (text: string) => {
   const result = readPackJson(text);
@@ -104,6 +109,41 @@ describe("a pack's parts and groups, stored (R2)", () => {
     expect(edited).toMatchObject({ ok: true });
     expect(storedParts(stored())).toEqual(read(zine()).parts);
     expect(storedGroups(stored())).toEqual(read(zine()).groups);
+  });
+
+  // Purpose (#462): the file's order of its optional rules is stored with the pack, because the database gives its entries
+  // back in no set order; a campaign's list, its supplement's entries among them, then draws the rules in that order. A
+  // rule the order does not name comes after those it names, and every other entry stays where it was.
+  it("keeps the file's order of its optional rules, and the lists draw them in it", async () => {
+    const { stored } = await imported(rulesZine());
+    expect(storedOptionOrder(stored())).toEqual(['tides', 'bells', 'ash']);
+    const scrambled = ['ash', 'new-rule', 'bells', 'tides'].map((id): PackEntry => ({ kind: 'option', packEntryId: id, name: id, data: { id, choices: [{ id: 'on' }, { id: 'off' }] } }));
+    const lure: PackEntry = { kind: 'item', packEntryId: 'eel-lure', name: 'Eel lure', data: {} };
+    const link = { packId: 'p-fen', name: 'Fen Zine', shortName: 'Fen Zine', kind: 'setting' as const, optionChoices: {}, priority: 1, parts: [] };
+    const drawn = (optionOrder?: string[]) => ruleSourcesOf([{ ...link, ...(optionOrder ? { optionOrder } : {}) }], () => [scrambled[0]!, lure, ...scrambled.slice(1)])[0]!;
+    const source = drawn(storedOptionOrder(stored()));
+    expect(source.rules.map((r) => r.id)).toEqual(['tides', 'bells', 'ash', 'new-rule']);
+    expect(source.supplement?.entries.map((e) => e.packEntryId)).toEqual(['tides', 'eel-lure', 'bells', 'ash', 'new-rule']);
+    // A pack stored before the order was kept draws as it did.
+    expect(drawn().rules.map((r) => r.id)).toEqual(['ash', 'new-rule', 'bells', 'tides']);
+  });
+
+  // Purpose (#462): an entry edit keeps the stored order, an export writes the rules in it and never the key itself, and
+  // "About this file" does not show it. A pack with one rule stores none.
+  it('keeps the order through an entry edit and an export', async () => {
+    const { world, user, packId, stored } = await imported(rulesZine());
+    const edited = await runCommand(createAppRegistry(), world.db, user, editPackEntry, {
+      packId, ownerUserId: user.id, kind: 'option', packEntryId: 'bells', data: { name: 'Bells at dusk', default: 'off', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] },
+    });
+    expect(edited).toMatchObject({ ok: true });
+    expect(storedOptionOrder(stored())).toEqual(['tides', 'bells', 'ash']);
+    world.tables.library_entries.reverse();
+    const entries = ['ash', 'bells', 'tides'].map((id) => ({ kind: 'option' as const, packEntryId: id, name: id, data: { id, choices: [{ id: 'on' }] } }));
+    const { file } = packFile({ name: 'Fen Zine', version: '1', kind: 'setting', extra: stored() }, entries);
+    expect((file.options as { id: string }[]).map((o) => o.id)).toEqual(['tides', 'bells', 'ash']);
+    expect(file.meta).not.toHaveProperty(STORED_OPTION_ORDER);
+    expect(aboutFile(stored()).map((line) => line.label)).toEqual(['Made by', 'Id']);
+    expect((await imported(zine())).stored()).not.toHaveProperty(STORED_OPTION_ORDER);
   });
 
   // Purpose: "About this file" shows what the file said about itself, never the stored lists (no visible change).

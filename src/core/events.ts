@@ -125,6 +125,11 @@ export interface LogNames {
    */
   modeNames?: Map<string, string>;
   /**
+   * What the setting calls a character's patron inside a sentence ("circle"), by the character's id, for the characters
+   * whose patron a line on the page names (#2190); without one the line says "patron".
+   */
+  patronWords?: Map<string, string>;
+  /**
    * Player Actions closed by a Next turn (#948, DT2), by the line's id, read for the page (`loadTurnLineNames`): a
    * close logs only `closed`, so the Next turn line names each character's action from these.
    */
@@ -152,12 +157,12 @@ export function turnLineIds(events: readonly LogEvent[]): string[] {
   return events.flatMap((e) => (e.targetTable === 'turn_actions' && e.targetId && e.after?.closed === 'turn' ? [e.targetId] : []));
 }
 
-const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };
+const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.takeBack': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };
 
 /** No undo lists: what a join is read against when the caller passes no registry (a test's own words; LW12). */
 const NO_UNDO_KINDS: UndoKinds = { makings: [], deletions: [], split: null };
 
-const PAGE = 60;
+export const LOG_PAGE = 60;
 
 const EVENT_COLUMNS = 'id, seq, type, level, actor_user_id, target_table, target_id, before, after, fiat, reason, reverts_event_id, request_id, created_at, group_number';
 
@@ -182,7 +187,7 @@ type EventRow = {
 const asRecord = (value: unknown) =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 
-function toLogEvent(row: EventRow): LogEvent {
+export function toLogEvent(row: EventRow): LogEvent {
   return {
     id: row.id,
     seq: row.seq,
@@ -203,24 +208,33 @@ function toLogEvent(row: EventRow): LogEvent {
 }
 
 /**
- * The newest events this person may see, newest first: simple ones only, or every one with `verbose`.
- * `olderThan` (a seq) loads the page before it. Null if they couldn't be loaded.
+ * The newest events this person may see, newest first: simple ones only, or every one with `verbose`; `count` of them
+ * (one page, LOG_PAGE, when left out), and whether there are more. Null if they couldn't be loaded.
  */
 export async function loadLog(
   db: Db,
   campaignId: string,
-  options: { verbose?: boolean; olderThan?: number } = {},
+  { verbose = false, count = LOG_PAGE }: { verbose?: boolean; count?: number } = {},
 ): Promise<{ events: LogEvent[]; more: boolean } | null> {
-  let query = db
-    .from('events')
-    .select(EVENT_COLUMNS)
-    .eq('campaign_id', campaignId)
-    .in('level', options.verbose ? ['simple', 'verbose'] : ['simple']);
-  if (options.olderThan !== undefined) query = query.lt('seq', options.olderThan);
-  const { data, error } = await query.order('seq', { ascending: false }).limit(PAGE + 1);
-  if (error) return null;
-  const rows = data as EventRow[];
-  return { events: rows.slice(0, PAGE).map(toLogEvent), more: rows.length > PAGE };
+  const events: LogEvent[] = [];
+  for (;;) {
+    let query = db
+      .from('events')
+      .select(EVENT_COLUMNS)
+      .eq('campaign_id', campaignId)
+      .in('level', verbose ? ['simple', 'verbose'] : ['simple'])
+      // A grid the app drew itself (place.drawGrid) is an event with no line: nothing in the game changed. A map file's
+      // grid is named place.addGrid.
+      .neq('type', 'level_grids.insert');
+    const last = events.at(-1);
+    if (last) query = query.lt('seq', last.seq);
+    // One more than asked for tells whether there are more.
+    const limit = Math.min(count + 1 - events.length, MAX_ROWS);
+    const { data, error } = await query.order('seq', { ascending: false }).limit(limit);
+    if (error) return null;
+    events.push(...(data as EventRow[]).map(toLogEvent));
+    if (data.length < limit || events.length > count) return { events: events.slice(0, count), more: events.length > count };
+  }
 }
 
 /** The most rows the database sends for one request (Supabase's max_rows): a longer read goes a page at a time. */
@@ -312,6 +326,7 @@ export async function loadTargetEnds(db: Db, campaignId: string, targetTable: st
 /** One read of public.log_names: each key one table's rows as loadLogNames used to read them on their own. */
 type LogNameRows = {
   members: { user_id: string; base_role: string; profiles: { display_name: string } | null }[];
+  removed_players: { user_id: string; name: string }[];
   actors: { id: string; name: string }[];
   companies: { id: string; name: string }[];
   field_definitions: { id: string; label: string }[];
@@ -348,7 +363,8 @@ export async function loadLogNames(db: Db, campaignId: string, me: string): Prom
   const lines = itemLinesWithGone(rows('inventory_lines'), rows('gone_lines'));
   return {
     me,
-    people: new Map(rows('members').map((m) => [m.user_id, m.profiles?.display_name ?? 'Someone'])),
+    // One the GM removed keeps the name of that day (#2453); a member's own name wins.
+    people: new Map([...rows('removed_players').map((r) => [r.user_id, r.name] as const), ...rows('members').map((m) => [m.user_id, m.profiles?.display_name ?? 'Someone'] as const)]),
     gms: new Set(rows('members').filter((m) => m.base_role === 'gm').map((m) => m.user_id)),
     characters,
     companies: new Map(rows('companies').map((c) => [c.id, c.name])),
@@ -580,8 +596,8 @@ const COLUMN_WORDS: Record<string, string> = {
   name: 'name',
   level: 'level',
   hp_current: 'HP',
-  // pp-32: undoing a grant, or a blow the bonus took ("undid a change to Wren's HP and bonus HP").
-  bonus_hp: 'bonus HP',
+  // pp-32: undoing a grant, or a blow the bonus took ("undid a change to Wren's HP and temporary HP").
+  bonus_hp: 'temporary HP',
   hp_max: 'HP max',
   backstory: 'backstory',
   notes: 'notes',

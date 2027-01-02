@@ -10,7 +10,7 @@
 //   fill: the only derived mark; creation never asks for a field that has one (cr-23).
 import { inRange, scoreRange } from '../library/fills.ts';
 import { traitNoteWords } from '../library/ruleText.ts';
-import { plainTrimmed } from '../library/linkMarks.ts';
+import { plainTrimmed, styledTrimmed } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -178,7 +178,7 @@ export function adjustmentRule(rulesSets: readonly Record<string, unknown>[]): A
   const classExceptions = (Array.isArray(raw.classExceptions) ? raw.classExceptions : [])
     .filter(isRecord)
     .flatMap((e) => (text(e.classId) ? [{ classId: text(e.classId), cannotLower: ids(e.cannotLower) }] : []));
-  return { lowerBy, raiseBy, lowerable, raise: 'prime', floor, cap: whole(raw.cap), classExceptions, note: plainTrimmed(raw.note), source: text(raw.source) };
+  return { lowerBy, raiseBy, lowerable, raise: 'prime', floor, cap: whole(raw.cap), classExceptions, note: styledTrimmed(raw.note), source: text(raw.source) };
 }
 
 // Languages ---------------------------------------------------------------------------------------------------------
@@ -191,8 +191,11 @@ export interface Language {
   source: string;
   /** Its range on the die extra languages are rolled on (cs-6, G-90: `roll { die, min, max }`); left out when it isn't rolled. */
   roll?: { die: string; min: number; max: number };
-  /** Who may learn it (cs-6, G-90 `learnableBy`): creature types; soft = with the GM's leave (special approval). Left out: anyone. */
-  learnableBy?: { types: string[]; soft: boolean };
+  /**
+   * Who may learn it (cs-6, G-90 `learnableBy`): creature types; soft = the others with the GM's leave (special
+   * approval); leave = the types alone, and they too with the GM's leave (#2659). Left out: anyone.
+   */
+  learnableBy?: { types: string[]; soft: boolean; leave?: true };
 }
 
 /** A language's `roll`: a die and a whole range; null when it isn't one. */
@@ -204,11 +207,11 @@ function languageRoll(value: unknown): Language['roll'] | null {
 }
 
 /**
- * A language's `learnableBy`: a list of types (hard), or `{ types, soft }` (`types: []` and soft = anyone, with the
- * GM's leave). A hard limit naming no type limits nothing (it would hide the language from everyone; pack:check says so).
+ * A language's `learnableBy`: a list of types (hard), `{ types, soft }` (`types: []` and soft = anyone, with the GM's
+ * leave), or `{ types, leave: true }` (the types alone, with the GM's leave; `soft` beside it is not read). A hard limit naming no type limits nothing (it would hide the language from everyone; pack:check says so).
  */
 function learnable(value: unknown): Language['learnableBy'] | null {
-  const by = Array.isArray(value) ? { types: ids(value), soft: false } : isRecord(value) ? { types: ids(value.types), soft: value.soft === true } : null;
+  const by = Array.isArray(value) ? { types: ids(value), soft: false } : isRecord(value) ? { types: ids(value.types), ...(value.leave === true ? { soft: false, leave: true as const } : { soft: value.soft === true }) } : null;
   return by && (by.soft || by.types.length > 0) ? by : null;
 }
 

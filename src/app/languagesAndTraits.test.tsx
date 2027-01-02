@@ -132,7 +132,7 @@ describe('Languages on the shell (cr-15)', () => {
     // The pack requires the step: no Decide later. Next says what's missing.
     expect(screen.queryByRole('button', { name: 'Decide later' })).toBeNull();
     await next(user);
-    // Said from Next (92-8); its pop-up takes the next tap, so it is closed before the walk goes on.
+    // Said from Next (92-8); Escape closes its pop-up before the walk goes on.
     expect(await tipSays('Pick 1 more.')).toBeTruthy();
     await closeTip(user);
     // A given one is marked Given, with no Pick (final drafts D).
@@ -151,6 +151,17 @@ describe('Languages on the shell (cr-15)', () => {
     await next(user);
     await screen.findByRole('heading', { name: 'Bog folk backgrounds' });
     expect((tam().fields as { languages: string }).languages).toBe('Fen common, Reed, Deep croak, Old lantern, Reedspeak');
+  });
+
+  // Purpose (#2594): for a class that cannot read, the literacy line says the class, never the score.
+  it('names the class on the literacy line where the class gives its own', async () => {
+    fenWorld({ background: true });
+    const warden = world.tables.library_entries.find((e) => e.kind === 'class' && e.name === 'Lantern Warden')!;
+    warden.data = { ...(warden.data as Record<string, unknown>), literacy: { value: 'Cannot read', toLevel: 3 } };
+    const user = openApp();
+    await pastWho(user);
+    await screen.findByRole('heading', { name: 'Languages' });
+    expect(screen.getByText('Cannot read').closest('p')!.textContent).toBe('Literacy: Cannot read, from Lantern Warden (Derived values)');
   });
 
   it('a WIT giving 0 extra skips the step; the given languages still go on the sheet', async () => {
@@ -284,7 +295,7 @@ describe('a trait list rolled twice (pf-16)', () => {
     await next(user);
     expect(await tipSays('Pick 1 more, or Decide later.')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Birth omens' })).toBeTruthy();
-    // Its pop-up takes the next tap (92-8): closed before the walk goes on.
+    // Escape closes its pop-up (92-8) before the walk goes on.
     await closeTip(user);
     await pick(user, '3–4: Frog in frost');
     expect(hint()).toBe('Heron at dawn, Frog in frost picked');
@@ -340,6 +351,64 @@ describe('a trait list rolled twice (pf-16)', () => {
     expect((tam().creation as { toFinish?: string[] }).toFinish).toContain('fen-omens');
     expect(within(screen.getByRole('region', { name: 'Birth omens' })).getByText('Frog in frost')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Birth omens, Do it now' })).toBeTruthy();
+  });
+});
+
+// A row of a list rolled once that says to roll for two (07 `instruction`, #2571).
+describe('a row that says to roll for two, through to the review', () => {
+  const omensWithRow = {
+    entries: [
+      { id: 'heron-at-dawn', name: 'Heron at dawn', min: 1, max: 1 },
+      { id: 'frog-in-frost', name: 'Frog in frost', min: 2, max: 2 },
+      { id: 'two-omens', name: 'Roll for two omens', min: 3, max: 4, instruction: true },
+    ],
+  };
+  async function toOmens(user: User) {
+    await pastWho(user, { wit: '6' });
+    await screen.findByRole('heading', { name: 'Bog folk backgrounds' });
+    await pick(user, '4–5: Reed cutter');
+    await next(user);
+    await screen.findByRole('heading', { name: 'Birth omens' });
+    await pick(user, '3–4: Roll for two omens');
+  }
+
+  // Purpose: the field keeps the two results without the row, and the review lists each.
+  it('the field and the review hold the two results alone', async () => {
+    fenWorld({ omens: true, background: true, omenRolls: omensWithRow });
+    const user = openApp();
+    await toOmens(user);
+    await pick(user, '1: Heron at dawn');
+    await pick(user, '2: Frog in frost');
+    await next(user);
+    await screen.findAllByRole('button', { name: 'Send to the GM' });
+    expect((tam().fields as { omen?: string }).omen).toBe('heron-at-dawn; frog-in-frost');
+    const omens = screen.getByRole('region', { name: 'Birth omens' });
+    expect(within(omens).getByText('Heron at dawn')).toBeTruthy();
+    expect(within(omens).getByText('Frog in frost')).toBeTruthy();
+    expect(within(omens).queryByText(/Roll for two/)).toBeNull();
+  });
+
+  // Purpose: a draft saved before #2571 with the row as its pick can't be sent as if it were done: two are still asked.
+  it('a draft that holds the row alone is not sent', async () => {
+    fenWorld({ omens: true, background: true, omenRolls: omensWithRow });
+    const user = openApp();
+    await toOmens(user);
+    await user.click(screen.getByRole('button', { name: 'Decide later' }));
+    await screen.findAllByRole('button', { name: 'Send to the GM' });
+    await waitFor(() => expect((tam().fields as { omen?: string }).omen).toBe('two-omens'));
+    expect(screen.getByRole('button', { name: 'Birth omens, Do it now' })).toBeTruthy();
+    // As the older app left it: the row picked, nothing put off.
+    const creation = tam().creation as { toFinish?: string[] };
+    creation.toFinish = [];
+    cleanup();
+    const again = openApp();
+    await again.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await again.click(await screen.findByRole('button', { name: 'Open Tam' }));
+    await again.click((await screen.findAllByRole('button', { name: 'Send to the GM' }))[0]!);
+    // Send opens the step that still asks, and nothing is sent.
+    expect(await screen.findByRole('checkbox', { name: 'Pick 1: Heron at dawn' })).toBeTruthy();
+    expect(hint()).toBe('0 of 2 picked. Pick 2 more, or Decide later');
+    expect(tam().approval).toBe('draft');
   });
 });
 
@@ -439,9 +508,10 @@ describe('rolled and limited languages, and a background that gives coins', () =
     expect(screen.queryByRole('checkbox', { name: /Stone hum/ })).toBeNull();
     // The rolled ones are the book's tapped table (dec-10 E, picture 20-E3): a row needing the GM's leave keeps its place
     // in the die's order, its range in its own column, the sign its ▲ line, and is picked all the same.
-    const row = within(screen.getByRole('group', { name: 'Rolled on d6' })).getByRole('radio', { name: /^1 to 3 Reedspeak/ });
+    const row = within(screen.getByRole('group', { name: 'Rolled on d6' })).getByRole('radio', { name: /^1–3 Reedspeak/ });
     expect(row.closest('details.creation-fold')).toBeNull();
-    expect(row.querySelector('.option-row__not-allowed')?.textContent).toContain("Needs the GM's special approval");
+    expect(row.closest('.option-row')?.querySelector('.option-row__not-allowed')?.textContent).toContain("Needs the GM's special approval");
+    expect(row.getAttribute('aria-label')).toContain("Needs the GM's special approval");
     await user.click(row);
     expect(row.getAttribute('aria-checked')).toBe('true');
     await next(user);

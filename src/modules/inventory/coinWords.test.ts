@@ -2,7 +2,7 @@
 // Invented coins only: crowns, herons, bits.
 import { describe, expect, it } from 'vitest';
 import { coinsOf } from '../characters/startingGear.ts';
-import { amountWords, coinLine, denominationsOf, priceText, worthWords, type Denomination } from './coinWords.ts';
+import { amountWords, coinLine, denominationsOf, inCoins, metalHeld, priceText, worthWords, type Denomination } from './coinWords.ts';
 
 const crowns: Denomination = { key: 'cr', label: 'crowns' };
 const herons: Denomination = { key: 'he', label: 'herons' };
@@ -151,6 +151,18 @@ describe('a price as the pack writes it', () => {
   });
 });
 
+describe('a worth written in the setting’s coins (#2360)', () => {
+  const worth = [{ ...bits, valueInBase: 1 }, { ...crowns, valueInBase: 100 }, { ...herons, valueInBase: 20 }];
+
+  // Purpose: the dearest coins come first and none is dearer than the price's own; what the coins can't write is null.
+  it('uses the dearest coins it may, and says when it cannot', () => {
+    expect(inCoins(worth, 135, 100)).toEqual({ cr: 1, he: 1, bi: 15 });
+    expect(inCoins(worth, 135, 20)).toEqual({ he: 6, bi: 15 });
+    expect(inCoins(worth.slice(1), 135, 100)).toBeNull();
+    expect(inCoins(fen, 135, 100)).toBeNull();
+  });
+});
+
 describe('the setting’s coins as listed', () => {
   // Purpose: the coins are read from the top rules set that names any, in the order it lists them (not sorted by value).
   it('reads the top rules set’s currency in its own order', () => {
@@ -206,6 +218,16 @@ describe('the setting’s coins as listed', () => {
       ],
     };
     expect(denominationsOf([rules]).map((c) => [c.key, 'metal' in c, c.metal])).toEqual([['cr', true, 'gold'], ['he', true, 'pale'], ['el', false, undefined], ['bi', false, undefined]]);
+  });
+
+  // Purpose (std-27, #2455): a purse's icon has the metal of the largest coin held, by worth and not by the pack's order;
+  // a largest coin of no metal gives none, though a smaller one held has a metal, and so does an empty purse.
+  it('finds the metal of the largest coin held', () => {
+    const coins: Denomination[] = [{ ...bits, valueInBase: 1, metal: 'copper' }, { ...crowns, valueInBase: 100, metal: 'gold' }, { ...herons, valueInBase: 10 }];
+    expect(metalHeld(coins, { cr: 1, he: 5, bi: 40 })).toBe('gold');
+    expect(metalHeld(coins, { cr: 0, bi: 40 })).toBe('copper');
+    expect(metalHeld(coins, { he: 5, bi: 40 })).toBeUndefined();
+    for (const none of [{}, { cr: 0 }, null, undefined]) expect(metalHeld(coins, none)).toBeUndefined();
   });
 
   // Purpose: a coin is valid only with a whole valueInBase, as coinsOf counts it, so the two agree.

@@ -131,7 +131,7 @@ for (const size of SIZES) {
       // Purpose 3 (86-A4; lu-36).
       test('the XP tab with messy data', async ({ page }) => {
         const pop = await openResolve(page, 'foesXp=messy');
-        await expect(pop.getByText('Average of 1d4. Set it to how many.')).toBeVisible();
+        await expect(pop.getByText(/Set it to how many/)).toHaveCount(0);
         await expect(pop.getByText('Bartholomew Reedwater-Finch of the Lower Fens')).toBeVisible();
         await expect(pop.getByText('1,248,750')).toBeVisible();
         await expect(pop.getByText('No XP in the pack', { exact: true })).toBeVisible();
@@ -144,13 +144,13 @@ for (const size of SIZES) {
       });
 
       // Purpose 8 (#2477): on a phone each pill is whole, the foe's name over it and the XP beside it at the right edge; on
-      // a tablet and the PC the name, the pill and the XP keep one line. The table still reads Foe, Defeated, XP.
+      // a tablet and the PC the name, the pill and the XP keep one line. The table still reads Foe, Defeated (its ⓘ beside it, #2456), XP.
       for (const text of ['normal', 'larger'] as const) {
         test(`every pill of the XP rows stands whole, with 0, 999 and a large sum (${text} text)`, async ({ page }) => {
           await page.addInitScript((chosen) => localStorage.setItem('grimoire.textSize', chosen), text);
           const pop = await openResolve(page, 'foesXp=messy');
           const table = pop.getByRole('table', { name: 'XP' });
-          await expect(table.locator('[role=columnheader]')).toHaveText(['Foe', 'Defeated', 'XP']);
+          await expect(table.locator('[role=columnheader]')).toHaveText(['Foe', 'Defeatedⓘ', 'XP']);
           await expect(table.locator('[role=row]')).toHaveCount(5);
           await pop.getByRole('textbox', { name: 'Defeated Bog lurker' }).fill('0');
           await pop.getByRole('textbox', { name: 'Additional XP' }).fill('999');

@@ -5,7 +5,7 @@ import { priceWords, type Denomination } from '../inventory/coinWords.ts';
 import type { LogEvent } from '../../core/events.ts';
 import { liveSends, rowKey } from './findSend.ts';
 import { leftOf, unitKey, type GoneUnits, type RowUnits, type Take } from './hoardUnits.ts';
-import { leftWorth, thingPieces, type CoinRow, type HoardRow, type ThingRow } from './hoard.ts';
+import { leftWorth, pickedWorth, shareOf, thingPieces, thingWorth, type CoinRow, type HoardRow, type ThingRow } from './hoard.ts';
 
 interface StackBase {
   id: string;
@@ -95,12 +95,31 @@ export function theStack(stack: GivableStack, n: number = stack.left): string {
 }
 
 /**
- * What a stack is worth, the GM's alone (pg-1), in the setting's coin words: each one's worth times what is left, or the
- * lot's while all of it is here. Null when the pack gives none, or when part of a lot has gone: its worth isn't known.
+ * What a stack is worth, the GM's alone (pg-1), in the setting's coin words (#2360): one thing, its worth; two or more,
+ * each one's and then all that is left, "50 herons each, 400 herons in all". Each is what the stack's words count
+ * (`stackWords`): a bundle while it is whole, a single piece once it is broken. A lot whose price does not divide says
+ * only what all of it was worth, so no wrong price is told. Null when the pack gives none.
  */
 export function stackWorth(stack: TreasureStack, coins: readonly Denomination[]): string | null {
-  const worth = stack.kind === 'thing' ? leftWorth(stack.row, stack.left) : null;
-  return worth && (priceWords(coins, worth) || null);
+  if (stack.kind !== 'thing') return null;
+  const { row, left } = stack;
+  const all = thingWorth(row);
+  const said = all && priceWords(coins, all);
+  if (!said) return null;
+  const pieces = thingPieces(row);
+  const worth = leftWorth(row, left, coins);
+  if (!worth) return `${pieces} of them were worth ${said}`;
+  const whole = left === pieces;
+  const count = whole ? row.qty : left;
+  if (count === 1) return priceWords(coins, worth);
+  const each = shareOf(all, whole ? row.qty : pieces, 1, coins);
+  return `${each ? `${priceWords(coins, each)} each, ` : ''}${priceWords(coins, worth)} in all`;
+}
+
+/** What `n` picked of a stack are worth ("150 herons"; #2384), the GM's alone; null for coin, and where one's worth is not known. */
+export function someWorth(stack: TreasureStack, n: number, coins: readonly Denomination[]): string | null {
+  const worth = stack.kind === 'thing' ? pickedWorth(stack.row, n, coins) : null;
+  return (worth && priceWords(coins, worth)) || null;
 }
 
 /** One live send from this place, in words: what went, to whom (null: the party stash), and its line, for Take it back. */
@@ -117,6 +136,22 @@ export interface TreasureGone {
   sends: SendHere[];
   /** Each row with nothing left, by `rowKey`: who got it, each once (null: the party stash); `none` when some of it was destroyed or given outside the party, which has no taker here. */
   gone: ReadonlyMap<string, readonly (string | null)[] | 'none'>;
+  /** The rows of which something went to the party, by `rowKey`, whatever is left of them. */
+  toParty: ReadonlySet<string>;
+}
+
+/**
+ * What a tap in the book's words can give (#2383): something now; nothing more, and some of it went to the party (`given`);
+ * or nothing, and none of it did. `unread`: what went from the place is not read yet.
+ */
+export type Giving = 'toGive' | 'given' | 'none' | 'unread';
+
+/** What these rows can give: `left` the place's stacks still here. Coin the setting has no word for can't be given. */
+export function givingOf(rows: readonly HoardRow[], left: readonly TreasureStack[], { toParty }: Pick<TreasureGone, 'toParty'>): Giving {
+  const keys = new Set(rows.map(rowKey));
+  const here = left.filter((stack) => keys.has(rowKey(stack.row)));
+  if (here.some(canGive)) return 'toGive';
+  return here.length === 0 && [...keys].some((key) => toParty.has(key)) ? 'given' : 'none';
 }
 
 /** Reads what went of these rows, from the GM's log of sends. A row the book writes with nothing in it is never "gone". */
@@ -147,5 +182,5 @@ export function treasureGone(rows: readonly HoardRow[], gone: GoneUnits, coins: 
     const allSent = (sentOf.get(stack.id) ?? 0) >= stack.left;
     out.set(key, allSent && out.get(key) !== 'none' ? [...takers.get(key)!] : 'none');
   }
-  return { sends, gone: out };
+  return { sends, gone: out, toParty: new Set(takers.keys()) };
 }

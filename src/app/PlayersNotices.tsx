@@ -1,6 +1,7 @@
 // The players' notices drawn (scene-build SB14, "Notifications"; #1689; page 97, 97-P1, 97-P23, 97-Q4, approved
 // 2026-12-21): `PlayersNotices`, one glowing tile each above the place's card, and `NotificationsPopUps`, the menu under
-// the bar's Notices with a row for each one put away, and the hook or the rumour a row reads again. What they hold and
+// the Player and Pack tabs' Notices with a row for each one that waits, and the hook or the rumour a row opens (#2372:
+// once those details are closed, or it is put away, it is gone). What they hold and
 // what a tap does is playersNotices.ts.
 // The pictures the GM shows the group stand above the notices in the same box (SB4 "Pictures"; #1673; 97-P21): `PictureTile`.
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -11,8 +12,12 @@ import { noticeKey } from '../modules/expedition/playerMarks.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
+import { PlayersInnContext } from './InnNotices.tsx';
+import { TurnButton } from './accentTurn.tsx';
 import { noticesWords } from './player/PlayerNotices.tsx';
 import { PictureFailed } from './PlaceCard.tsx';
+import { PlayersAnswersContext } from './playersAnswers.ts';
+import { AnswerTiles } from './PlayersAnswerTiles.tsx';
 import { PlayersRestContext, PlayersRestTile } from './PlayersRestTile.tsx';
 import { PlayersVoteContext } from './playersVote.ts';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
@@ -26,10 +31,10 @@ import './PlayersNotices.css';
 
 const MARK = { hook: 'stabbed-note', rumour: 'beer-stein', level: 'crown', vote: 'vote', trap: 'pit-trap' } as const;
 
-/** A notice's mark, in its colour: a call's, a rumour's or a vote's in the accent, a level's crown in the light's gold, a trap's pit in red. */
+/** A notice's mark: a call, a rumour, a vote and a level are about people (std-24); a trap's pit is red. */
 export function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
   return (
-    <span className={`notice-mark${kind === 'level' || kind === 'trap' ? ` notice-mark--${kind}` : ''}`} aria-hidden="true">
+    <span className={`notice-mark notice-mark--${kind === 'trap' ? 'trap' : 'people'}`} aria-hidden="true">
       <Icon name={MARK[kind]} size={kind === 'vote' || kind === 'trap' ? 36 : 32} />
     </span>
   );
@@ -67,7 +72,7 @@ export const Origin = ({ told }: { told: ToldWords }) =>
  * line, whose tap opens its pop-up, and ✕. A vote's result (97-P8): its one line, which opens nothing, and ✕. Got it and ✕
  * do the same: they put the tile away. What a trap did (97-P36): the whole tile is one tap that puts it away, its ✕ drawn.
  */
-export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPutAway: () => void }) {
+export function NoticeTile({ notice, only = true, onPutAway }: { notice: PlayersNotice; /** The one tile with a Got it on the page. */ only?: boolean; onPutAway: () => void }) {
   // The accent's edge and the glow are the raised tile's own.
   const look = 'notice-tile raised-tile--glowing';
   if (notice.kind === 'trap') {
@@ -115,10 +120,11 @@ export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPut
       <Told told={notice.told} />
       <div className="notice-tile__foot">
         <Origin told={notice.told} />
-        <button type="button" className="button-secondary notice-tile__away" aria-label={`Got it: ${notice.title}`} onClick={onPutAway}>
+        {/* Several that stand together are a list: none has the main color (std-26). */}
+        <TurnButton wants={only} className="notice-tile__away" aria-label={`Got it: ${notice.title}`} onClick={onPutAway}>
           <Icon name="check-mark" size={20} />
           Got it
-        </button>
+        </TurnButton>
       </div>
     </section>
   );
@@ -166,10 +172,9 @@ export function PictureTile({ db, picture, onPutAway }: { db: Db; picture: Shown
 
 /**
  * The tiles, where the players' page puts them: an open vote's first (97-P24), then a rest's (97-P19), then the GM's
- * timer (97-P26), then what the players suggest to the caller (97-P17), then `group`'s pictures, then the notices;
+ * timer (97-P26), then what the players suggest to the caller (97-P17), then a town's shop's answers (#2261), then a room or a day of living that waits (#2271), then `group`'s pictures, then the notices;
  * nothing outside the contexts. The box stays in the page with no tile in it, without room, so a notice that arrives is
- * announced. When a tile goes with the focus, it moves to the next one's button, else to the bar's Notices, which now
- * holds it.
+ * announced. When a tile goes with the focus, it moves to the next one's button, else to the bar's Notices.
  */
 export function PlayersNotices({ group }: { group?: number | undefined }) {
   const view = useContext(PlayersNoticesContext);
@@ -177,8 +182,11 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
   const pictures = (group !== undefined && shown?.of(group)) || [];
   const box = useRef<HTMLDivElement>(null);
   const left = useRef(false);
+  const answers = view?.open.filter((n) => n.kind === 'hook' || n.kind === 'rumour').length ?? 0;
   const suggested = useContext(PlayersSuggestionsContext)?.asked.length;
-  const count = (view?.open.length ?? 0) + pictures.length + (suggested ?? 0);
+  const shopAnswers = useContext(PlayersAnswersContext)?.length;
+  const inn = useContext(PlayersInnContext);
+  const count = (view?.open.length ?? 0) + pictures.length + (suggested ?? 0) + (shopAnswers ?? 0);
   const vote = useContext(PlayersVoteContext)?.vote?.held.id;
   const rest = useContext(PlayersRestContext)?.asks.join();
   const timerClosed = useContext(PlayersTimerContext)?.closed;
@@ -193,13 +201,15 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
     const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? document.querySelector<HTMLElement>('.notices-button');
     next?.focus({ preventScroll: true });
   }, [count, vote, rest, timerClosed]);
-  if (!view && !shown && suggested === undefined) return null;
+  if (!view && !shown && suggested === undefined && shopAnswers === undefined && !inn) return null;
   return (
     <div ref={box} className="players-notices" aria-live="polite" aria-relevant="additions">
       <PlayersVoteTile onGone={leaves} />
       <PlayersRestTile onGone={leaves} />
       <PlayersTimerTile onClose={leaves} />
       <SuggestionTiles onGone={leaves} />
+      <AnswerTiles onGone={leaves} />
+      {inn}
       {shown &&
         pictures.map((picture) => (
           <PictureTile
@@ -216,6 +226,7 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
         <NoticeTile
           key={noticeKey(notice.ref)}
           notice={notice}
+          only={answers === 1}
           onPutAway={() => {
             left.current = true;
             view.putAway(notice);
@@ -226,71 +237,108 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
   );
 }
 
-/** What the bar's Notices shows on the Scene: its menu, or the hook or the rumour a row reads again. */
+/** What the bar's Notices shows on the Player and Pack tabs: its menu, or the hook or the rumour a row opened. */
 export type NotificationsAt = 'menu' | Extract<PlayersNotice, { kind: 'hook' | 'rumour' }> | null;
 
 /**
- * The Notifications menu (97-P23): a row for each notice put away, its tap the same details as the tile. `others`: the
- * Player tab's own notices, still in that tab's sheet (#1670), one row that goes there.
+ * The Notifications menu (97-P23; #2372): a row for each notice that still waits. A tap on a hook, a rumour or a level
+ * opens the same details as the tile, and closing them puts it away; a vote's result and what a trap did are all in the
+ * row, so a tap puts it away. Both have the toast and its Undo. `levelOpen`: the level's pop-up is open. `others`: the Player tab's own notices,
+ * still in that tab's sheet (#1670), one row that goes there.
  */
-export function NotificationsPopUps({ view, at, setAt, others, onOthers, othersTitle = 'On the Player tab' }: { view: PlayersNoticesView; at: NotificationsAt; setAt: (at: NotificationsAt) => void; others: number; onOthers: () => void; /** That row's words, where the Player tab itself opens the menu (#1833). */ othersTitle?: string }): ReactNode {
+export function NotificationsPopUps({ view, at, setAt, levelOpen, others, onOthers }: { view: PlayersNoticesView; at: NotificationsAt; setAt: (at: NotificationsAt) => void; levelOpen: boolean; others: number; onOthers: () => void }): ReactNode {
+  const list = useRef<HTMLDivElement>(null);
+  const left = useRef(false);
+  const count = view.open.length;
+  // A row put away here takes the focus with it: it moves to the first row left, else to the words that say none is.
+  useLayoutEffect(() => {
+    if (!left.current) return;
+    left.current = false;
+    if (document.activeElement === document.body) (list.current?.querySelector('button') ?? list.current)?.focus({ preventScroll: true });
+  }, [count]);
+  // The level's pop-up is the screen's own: the row that opened it goes once it is closed, unless the level was taken.
+  const level = useRef<PlayersNotice | null>(null);
+  useEffect(() => {
+    if (levelOpen || !level.current) return;
+    const key = noticeKey(level.current.ref);
+    level.current = null;
+    const waits = view.open.find((n) => noticeKey(n.ref) === key);
+    if (waits) view.read(waits);
+    // Asked only as the pop-up opens or closes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [levelOpen]);
   if (at === null) return null;
   const close = () => setAt(null);
   if (at !== 'menu') {
     return (
-      <Dialog label={at.title} reading onClose={close}>
+      <Dialog
+        label={at.title}
+        reading
+        onClose={() => {
+          close();
+          view.read(at);
+        }}
+      >
         <Told told={at.told} />
         <Origin told={at.told} />
       </Dialog>
     );
   }
+  const tapped = (notice: PlayersNotice) => {
+    if (notice.kind === 'vote' || notice.kind === 'trap') {
+      left.current = true;
+      view.putAway(notice);
+      return;
+    }
+    if (notice.kind === 'level') {
+      level.current = notice;
+      close();
+      notice.open();
+    } else setAt(notice);
+  };
   return (
     <Dialog label="Notifications" menu noClose onClose={close}>
-      {view.closed.length === 0 && others === 0 ? (
-        <p className="notifications__none">No closed notifications.</p>
-      ) : (
-        <RowList>
-          {view.closed.map((notice) => (
-            <ListRow
-              key={noticeKey(notice.ref)}
-              icon={<Mark kind={notice.kind} />}
-              title={notice.title}
-              {...('told' in notice && notice.told.origin.length > 0
-                ? {
-                    sub: notice.told.origin.map((line, n) => (
-                      <span key={n} className="notifications__origin">
-                        {line}
-                      </span>
-                    )),
-                    // Heard with a comma between the lines, as a row's plain words are.
-                    openLabel: [notice.title, ...notice.told.origin].join(', '),
-                  }
-                : {})}
-              {...(notice.kind === 'trap' && notice.did ? { sub: notice.did } : {})}
-              chevron={false}
-              // A vote's result and what a trap did are all in the row: it opens nothing.
-              {...(notice.kind !== 'vote' && notice.kind !== 'trap' && {
-                onOpen: () => {
-                  if (notice.kind === 'level') {
-                    close();
-                    notice.open();
-                  } else setAt(notice);
-                },
-              })}
-            />
-          ))}
-          {others > 0 && (
-            <ListRow
-              title={othersTitle}
-              sub={noticesWords(others)}
-              onOpen={() => {
-                close();
-                onOthers();
-              }}
-            />
-          )}
-        </RowList>
-      )}
+      <div ref={list} className="notifications" tabIndex={-1}>
+        {count === 0 && others === 0 ? (
+          <p className="notifications__none">Nothing new.</p>
+        ) : (
+          <RowList>
+            {view.open.map((notice) => (
+              <ListRow
+                key={noticeKey(notice.ref)}
+                icon={<Mark kind={notice.kind} />}
+                title={notice.title}
+                {...('told' in notice && notice.told.origin.length > 0
+                  ? {
+                      sub: notice.told.origin.map((line, n) => (
+                        <span key={n} className="notifications__origin">
+                          {line}
+                        </span>
+                      )),
+                      // Heard with a comma between the lines, as a row's plain words are.
+                      openLabel: [notice.title, ...notice.told.origin].join(', '),
+                    }
+                  : {})}
+                {...(notice.kind === 'trap' && notice.did ? { sub: notice.did } : {})}
+                {...(notice.kind === 'vote' ? { openLabel: `Put away: ${notice.title}` } : {})}
+                {...(notice.kind === 'trap' ? { openLabel: `Put away: ${[notice.title, notice.did].join(' ').trim()}` } : {})}
+                chevron={false}
+                onOpen={() => tapped(notice)}
+              />
+            ))}
+            {others > 0 && (
+              <ListRow
+                title="More notices"
+                sub={noticesWords(others)}
+                onOpen={() => {
+                  close();
+                  onOthers();
+                }}
+              />
+            )}
+          </RowList>
+        )}
+      </div>
     </Dialog>
   );
 }

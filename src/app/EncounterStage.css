@@ -5,13 +5,14 @@
 .encounter-stage__bar {
   border: 0;
   border-radius: var(--radius-card);
-  background: var(--surface);
+  background: var(--tile-fill);
   color: var(--ink);
   box-shadow:
     inset 0 0 0 var(--line-selected) var(--selected-edge),
     var(--tile-glow);
 }
 
+/* As tall as its words at every width: the page scrolls, never the panel (#2358). */
 .encounter-stage__panel {
   padding: 0 var(--space-5) var(--space-4);
 }
@@ -20,14 +21,14 @@
   position: sticky;
   z-index: 1;
   inset-block-start: var(--top-row-h, 0px);
-  /* The words scroll under the head, inside the panel's edge. */
+  /* The page's words scroll under the head, inside the panel's edge. */
   margin-inline: calc(var(--line-selected) - var(--space-5));
   padding-block-start: var(--space-3);
   padding-inline: calc(var(--space-5) - var(--line-selected));
   border-block-start: var(--line-selected) solid var(--selected-edge);
   border-start-start-radius: var(--radius-card);
   border-start-end-radius: var(--radius-card);
-  background: var(--surface);
+  background: var(--tile-fill);
 }
 
 .encounter-stage__place {
@@ -105,19 +106,6 @@
 .encounter-stage__bar:focus-visible {
   outline: var(--line-strong) solid var(--outline);
   outline-offset: calc(-1 * var(--line-strong));
-}
-
-/* Beside the tiles (97-G13, 97-G81) the panel scrolls by itself, so the shrunk card under it stays in view: what is
-   left of the screen under the top row (two 64 px steps) and over the shrunk card, with the gaps. */
-@media (min-width: 1024px) {
-  .encounter-stage__panel {
-    max-block-size: max(var(--space-8) * 4, 100dvh - var(--space-8) * 5 - var(--space-4));
-    overflow-y: auto;
-  }
-
-  .encounter-stage__panel .encounter-panel__head {
-    inset-block-start: 0;
-  }
 }
 
 /* A phone, upright or on its side: the bars stand over the bottom tabs (the room GmCampaign.css leaves for them). */

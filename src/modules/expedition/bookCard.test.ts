@@ -4,7 +4,7 @@
 //     people, the items, the tables; two rows of one kind keep the book's order;
 //   * a heading starts its own section (#2038): no row leaves its heading, and what stands before the first is no section's;
 //   * a section counts its rows that players see: its own, the lists under them and each row of a table;
-//   * a list stands under the row it belongs to; after a box it stands next to it; first of all, on its own;
+//   * a list, or a row with the small arrow, stands under the row it belongs to; after a box it stands next to it; first of all, on its own;
 //   * a picture (#2043) belongs to the part of the text it stands in, and is drawn only as the import kept it;
 //   * the page is at the foot;
 //   * a table's rows keep the number they have in the pack's own list, a row the app can't read counted too;
@@ -44,6 +44,14 @@ describe('the order of a place’s rows', () => {
   it('keeps a list with the words before it', () => {
     const rows = rowsOf({ list: ['First'] }, { lead: 'Desk', text: 'Words.' }, { list: ['Ink'] }, { list: ['Quill'] }, box('Mother Sedge', { npc: 'sedge' }), { list: ['Her keys'] }, { p: 'Last.' }, { h: 'Loft' }, { list: ['Nets'] });
     expect(nameOf(bookCardOf(rows))).toEqual(['First', 'Desk > Ink > Quill', 'Last.', 'Mother Sedge', 'Her keys', 'Loft', 'Nets']);
+  });
+
+  // Purpose (#2415): a small-arrow row belongs to the words before it as a list does, and takes its own list; one small row
+  // never holds another. Read-aloud words have no arrow, so there the mark changes nothing.
+  it('keeps a small-arrow row with the words before it', () => {
+    const small = (p: string) => ({ p, sub: true });
+    const rows = rowsOf(small('First.'), small('Second.'), { list: ['Ink'] }, { lead: 'Desk', text: 'Words.' }, { lead: 'Drawer', text: 'Shut.', sub: true, tap: { hoard: 'Drawer' } }, small('Dust.'), { list: ['Quill'] }, box('Mother Sedge', { npc: 'sedge' }), small('Her keys.'), { p: 'Last.' }, { ...small('Aloud.'), aloud: true });
+    expect(nameOf(bookCardOf(rows))).toEqual(['Aloud.', 'First.', 'Second. > Ink', 'Desk > Drawer > Dust. > Quill', 'Last.', 'Mother Sedge', 'Her keys.']);
   });
 
   // Purpose: the page is the card's foot, wherever the pack writes it.
@@ -136,10 +144,11 @@ describe('a table’s rows', () => {
     expect(bookCardTable(named!.block, () => null)).toBeNull();
   });
 
-  // Purpose: a table written in the text itself is drawn as written, its marked names as plain words.
-  it('draws the text’s own table', () => {
+  // Purpose: a table written in the text itself is drawn as written, a link mark in a cell kept for the
+  // screen to draw (#2355; bookRowsLinks.test.tsx: never raw).
+  it('draws the text’s own table, its cells’ links kept', () => {
     const [row] = rowsOf({ table: { title: 'Drift', columns: ['d6', 'Found'], rows: [['1', '[[item:rope|Rope]]'], ['2', 'Tar']] } });
-    expect(bookCardTable(row!.block, () => null)).toMatchObject({ title: 'Drift', byRoll: true, rows: [{ at: 0, cells: ['1', 'Rope'] }, { at: 1, cells: ['2', 'Tar'] }] });
+    expect(bookCardTable(row!.block, () => null)).toMatchObject({ title: 'Drift', byRoll: true, rows: [{ at: 0, cells: ['1', '[[item:rope|Rope]]'] }, { at: 1, cells: ['2', 'Tar'] }] });
   });
 });
 

@@ -39,6 +39,24 @@ describe('message toasts', () => {
     );
     expect(screen.getByRole('status').textContent).toBe('Moved Oath.');
   });
+
+  // Purpose (#2455): a toast is drawn outside the page, so it takes the typefaces of the page under it: the standard
+  // look's over a page in it, the older ones over an older page, and over one whose standard page is hidden behind it.
+  it.each([
+    ['a page in the standard look', <div className="top-row book-faces" />, true],
+    ['an older page', <div className="top-row" />, false],
+    ['an older page over a hidden standard one', <div hidden><div className="top-row book-faces" /></div>, false],
+  ])('over %s it takes that page’s typefaces', (_, page, standard) => {
+    const host = (message: string | null) => (
+      <ToastHost>
+        {page}
+        <NoticeToast message={message} />
+      </ToastHost>
+    );
+    const { rerender } = render(host(null));
+    rerender(host('Moved Oath.'));
+    expect(screen.getByRole('status').closest('.toast-host')!.classList.contains('book-faces')).toBe(standard);
+  });
 });
 
 describe('how long a toast lasts', () => {

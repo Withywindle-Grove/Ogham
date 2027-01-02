@@ -13,8 +13,8 @@ import { basename, dirname } from 'node:path';
 import { checkEntry, EDITABLE } from '../src/modules/library/editor.ts';
 import { readPackFile } from '../src/modules/library/packMarkdown.ts';
 import { conditionLookNotes, conditionNoteNotes, tablesWithoutDescription } from './pack-descriptions.mjs';
-import { entrySizeErrors, entrySizeNotes } from './pack-entry-size.mjs';
-import { FORMAT_ONLY_PARTS, USES_PER, formatCounts, formatNotes, rumourWeatherErrors, rumourWeatherLibraryErrors } from './pack-format.mjs';
+import { entrySizeNotes } from './pack-entry-size.mjs';
+import { FORMAT_ONLY_PARTS, USES_PER, formatCounts, formatNotes, rumourWeatherLibraryErrors } from './pack-format.mjs';
 import { kitDiceFinding } from './pack-additions.mjs';
 import { bundlePictures, readPackOrBundle } from './pack-bundle.mjs';
 import { accepter, readAccepts } from './pack-accepts.mjs';
@@ -23,7 +23,8 @@ import { weaponBarAndArmourLibraryNotes } from './pack-weapon-bars.mjs';
 import { repeatedSentenceNotes } from './pack-repeated-sentence.mjs';
 import { itemClashNotes, sameNameOptionNotes, sameNamePairLines } from './pack-library.mjs';
 import { manualAppliedNotes, manualNotes, manualOptions } from './pack-manual.mjs';
-import { fieldGateNotes, optionGateNotes, patchLibraryErrors, patchLibraryNotes, patchPathErrors } from './pack-option-gates.mjs';
+import { noDefaultLines, noDefaultNotes } from './pack-no-default.mjs'; // PB1 (#2545)
+import { fieldGateNotes, optionGateNotes, patchLibraryErrors, patchLibraryNotes } from './pack-option-gates.mjs';
 import { homelessFields, isOverlay, layoutKeys, sheetFieldNotes, sheetFieldsOf, ungatedHomes } from './pack-sheet-fields.mjs';
 import { carriesAsList, carryBonusBandNotes } from './pack-carry-as.mjs';
 import { uncommonReferenceNotes } from './pack-uncommon-spells.mjs';
@@ -38,25 +39,19 @@ import { weaponModeDrawsNotes } from './pack-weapon-modes.mjs';
 import { monsterOverlayLibrary } from './pack-monster-overlay.mjs';
 import { requiredIds, todayShapeLibraryNotes } from './pack-today-shapes.mjs';
 import { statBlockLayoutFindings } from './pack-stat-block-layout.mjs';
-import { holdsRefNotes, ruledFieldFindings } from './pack-ruled-fields.mjs'; import { magicTabNotes } from './pack-magic-tab.mjs'; // #1738; one line: the file is at its 400
-import { procedureErrors } from './pack-procedure.mjs';
-import { ruleTextErrors } from './pack-rule-text.mjs';
-import { rollsErrors } from './pack-rolls.mjs';
-import { abilityRollErrors } from './pack-ability-rolls.mjs';
-import { shopPlaceErrors } from './pack-town.mjs';
-import { groupReplacesErrors, replacesErrors } from '../src/modules/library/replaces.ts';
+import { holdsRefNotes, ruledFieldFindings } from './pack-ruled-fields.mjs'; import { magicTabNotes } from './pack-magic-tab.mjs'; import { hiddenWeaponNotes } from './pack-hidden-weapon.mjs'; // #1738, #2669; one line: the file is at its 400
+import { packFormatErrors } from './pack-format-errors.mjs'; import { betweenAdventuresFindings } from './pack-between-adventures.mjs'; // #2241; one line: the file is at its 400
 import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from './pack-built-shapes.mjs';
-import { tableRowErrors } from './pack-stack.mjs';
 import { printStack } from './pack-stack-report.mjs';
-import { treasureItemNotes } from './pack-treasure-items.mjs';
-import { areaAddedLinks, areaEntrances, areaNotes, explorationErrors } from './pack-areas.mjs';
+import { treasureItemNotes } from './pack-treasure-items.mjs'; import { foundLookNotes } from './pack-found-look.mjs'; // #2285; one line, as above
+import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
 import { arrivalPlaceNotes, beingTwiceNotes, placeActionNotes } from './pack-place-notes.mjs';
-import { classMarkErrors, classMarkNotes } from './pack-class-marks.mjs';
+import { classMarkNotes, patchedMarkNotes } from './pack-class-marks.mjs';
 import { adventureMarkNotes } from './pack-adventure-marks.mjs';
 import { kitAddedCount, kitAddedLines, kitAddedNotes } from './pack-kit-added.mjs';
 import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
 import { expectedNotesHead, groupImportNotes } from '../src/modules/library/expectedNotes.ts';
-import { listFormLines, listFormNotes, memberChangeErrors } from './pack-patch-lists.mjs';
+import { listFormLines, listFormNotes } from './pack-patch-lists.mjs';
 import { twoGateNotes } from './pack-part-gates.mjs';
 import { CHECKOUT } from './pack-paths.mjs';
 import { crossPart } from './pack-stack-names.mjs';
@@ -141,8 +136,8 @@ async function checkOne(path) {
   // Sheet fields for some classes or kindreds only (cs-3), and a field from a table players can't read.
   // (An overlay's field for a class of the pack it requires isn't wrong alone: only the stack shows the class.)
   notes.push(...fieldGateNotes(entries, false, requiredIds(file).length > 0));
-  // An option's `manual` that isn't true or false (ex-7).
-  notes.push(...manualNotes(entries), ...manualAppliedNotes([{ entries, file }]));
+  // An option's `manual` that isn't true or false (ex-7); its `noDefault` mark (PB1, #2545).
+  notes.push(...manualNotes(entries), ...noDefaultNotes(entries), ...manualAppliedNotes([{ entries, file }]));
   // The printed sheet's fields (sr-10): the list's shape and its option gates.
   notes.push(...sheetFieldNotes(file, entries.filter((e) => e.kind === 'option')));
   // A gated printed field homed in a layout field with no gate: the sheet would show it with the option off (of-9).
@@ -156,12 +151,12 @@ async function checkOne(path) {
   // Format notes, in order (each module's head says what it finds): F9, F13; a source list (A-F6, #374); a treasure line
   // with no itemId (A-I1, #376); an Area (lb-19, #372); the #373 marks; a core entry naming the toolkit (lb-14); A-D16.
   notes.push(...countNotes(file), ...sourceCodeNotes(file), ...sourceListNotes(file), ...treasureItemNotes([{ name: meta.name, file, entries }]));
-  notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file), ...classMarkNotes(entries), ...placeActionNotes(file)); // fxl-4, fxl-8 (FX6); fxb-5 (FX7); SC4 (#912)
+  notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file), ...classMarkNotes(entries), ...(paths.length > 1 ? [] : patchedMarkNotes([{ name: meta.name, file, entries }])), ...placeActionNotes(file)); // fxl-4, fxl-8 (FX6); fxb-5 (FX7; #684: several files, together below); SC4 (#912)
   notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
-  notes.push(...listFormNotes(file), ...twoGateNotes(file, entries), ...magicTabNotes(file)); // and the Magic tab's fields (#1738)
+  notes.push(...listFormNotes(file), ...twoGateNotes(file, entries), ...magicTabNotes(file), ...hiddenWeaponNotes(file), ...betweenAdventuresFindings(file).notes); // and the Magic tab's fields (#1738); magic gear with attack numbers (#2669); the town's (#2241)
   // A kit line's `added` that is not a plain true (cl-5, #610).
-  notes.push(...kitAddedNotes(file), ...sceneFormatNotes(file, { stacked, previous: previousFile, picture: picked.picture })); // and the new Scene's (PF1 on)
+  notes.push(...kitAddedNotes(file), ...sceneFormatNotes(file, { stacked, previous: previousFile, picture: picked.picture, several: paths.length > 1 })); // and the new Scene's (PF1 on)
   const shownNotes = accepts.fold(notes);
   if (shownNotes.length > 0)
     console.log(
@@ -190,9 +185,8 @@ async function checkOne(path) {
   // Every option the app doesn't apply yet (ex-7): listed, not a fault; the app shows them as "Run by hand".
   const manual = manualOptions(entries);
   if (manual.length > 0)
-    console.log(
-      `\nRun by hand, the app doesn't apply these yet (${manual.length}):\n${manual.map((m) => `  - ${m}`).join("\n")}`,
-    );
+    console.log(`\nRun by hand, the app doesn't apply these yet (${manual.length}):\n${manual.map((m) => `  - ${m}`).join("\n")}`);
+  for (const line of noDefaultLines(entries)) console.log(line); // The options a new campaign must pick (brl-3): listed, not a fault.
 
   // Tables with no description (07, G-44; #592): a list, so the Pack Creator fills each; the GM's list shows a bare name.
   const bare = tablesWithoutDescription(file);
@@ -247,17 +241,8 @@ async function checkOne(path) {
     const lines = [...real.map((w) => `  - ${w}`), ...(expected.length > 0 ? [`  ${expectedNotesHead(expected.length)}:`, ...expected.map((w) => `    - ${w}`)] : [])];
     console.log(`\nGood to know (${warnings.length}):\n${lines.join('\n')}`);
   }
-  // Shapes the app can't read: a procedure on a place or the rules set (pf-14) and rule text (pf-18). Errors, so the
-  // exit code is 1.
-  // A patch path that can never be followed (pf-19: a forbidden or empty step) is an error too.
-  // So is a rules set's `rolls` with a die the app can't draw or a pass it doesn't know (pf-20).
-  // A weather table that is a table of rumours (dec-12 E follow-up): a player rolling the weather would read rumours.
-  // An ability's `roll` that isn't a skill's shape (plf-6): the app passes it over, so its row would show no chance.
-  // A shop naming no location of its pack (tsn-5): the app can't find it, nor its map number.
-  // An entry's `replaces` that would make a rename ambiguous (F4, story 19): an old id still present, its own id, an id
-  // two entries claim. A group's `replaces` the same (07 groups[].replaces).
-  // A table whose rows the app can't all show (T9), by pack and table id; a place's unknown `exploration` (SB1).
-  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...classMarkErrors(entries), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file), ...explorationErrors(file), ...entrySizeErrors(entries)]);
+  // Shapes the app can't read (pack-format-errors.mjs): errors, so the exit code is 1.
+  const formatErrors = accepts.errors(packFormatErrors(meta.name, file, entries));
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
   accepts.errors(problems);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);
@@ -316,10 +301,10 @@ const libraryErrors = [];
 // Weapon modes' draws.itemId against the items of every file given (G-211): notes, the exit code stays.
 const drawNotes = accepts.fold(weaponModeDrawsNotes(packs));
 if (drawNotes.length > 0) console.log(`\nWeapon mode notes (${drawNotes.length}):\n${drawNotes.map((n) => `  - ${n}`).join('\n')}`);
-// A person's holds naming another file given here by its meta id, checked against its items (G-228, #192): warnings,
-// the exit code stays.
-const heldNotes = accepts.fold(holdsRefNotes(packs).map((n) => `Warning: ${n}`));
-if (heldNotes.length > 0) console.log(`\nWhat people carry (${heldNotes.length}):\n${heldNotes.map((n) => `  - ${n}`).join('\n')}`);
+// Warnings of all the files together, the exit code stays: a held line naming another file's item (G-228, #192), and words that tell a hidden item (#2285).
+const printWarnings = (head, notes) => notes.length > 0 && console.log(`\n${head} (${notes.length}):\n${notes.map((n) => `  - ${n}`).join('\n')}`);
+printWarnings('What people carry', accepts.fold(holdsRefNotes(packs).map((n) => `Warning: ${n}`)));
+printWarnings('Words that tell a hidden item', accepts.fold(foundLookNotes(packs).map((n) => `Warning: ${n}`)));
 if (packs.length > 1) {
   // Same-named options across packs without a ruleKey (07, ruleKey; ruled 2026-11-02). A warning: the exit code stays.
   // A class's raceMaxLevels against every pack's races (pg-2): notes the files alone couldn't show (a race in another
@@ -355,7 +340,7 @@ if (packs.length > 1) {
   // A manual option a patch in the stack applies (the patch may sit in another pack): only what checking alone didn't say.
   const manualAlone = new Set(packs.flatMap((p) => manualAppliedNotes([p])));
   const manualApplied = manualAppliedNotes(packs).filter((n) => !manualAlone.has(n));
-  const library = accepts.fold([...sameNameOptionNotes(packs), ...manualApplied, ...itemClashNotes(packs), ...classReachNotes(all, true).filter((n) => !alone.has(n)), ...unknownOptions, ...gates, ...fieldGates, ...patchLibraryNotes(packs), ...sheet, ...bands, ...uncommon, ...minor, ...caps, ...thingReferenceNotes(packs.map((p) => p.file), true), ...raceFields, ...exceptClassNotes(packs.map((p) => p.file)), ...weaponBarAndArmourLibraryNotes(packs.map((p) => p.file))]);
+  const library = accepts.fold([...sameNameOptionNotes(packs), ...manualApplied, ...itemClashNotes(packs), ...classReachNotes(all, true).filter((n) => !alone.has(n)), ...unknownOptions, ...gates, ...fieldGates, ...patchLibraryNotes(packs), ...patchedMarkNotes(packs), ...sheet, ...bands, ...uncommon, ...minor, ...caps, ...thingReferenceNotes(packs.map((p) => p.file), true), ...raceFields, ...exceptClassNotes(packs.map((p) => p.file)), ...weaponBarAndArmourLibraryNotes(packs.map((p) => p.file))]);
   console.log(`\n=== The ${packs.length} packs together`);
   console.log(
     library.length > 0

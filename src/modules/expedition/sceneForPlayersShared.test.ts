@@ -10,6 +10,7 @@
 //   6. What the player was shown of a magic item is laid over its line (#1953).
 //   7. A whole answer takes from the small one of the same tick the pieces that a screen reads something beside, and only
 //      those: the time, the lights and the finds' reader, which hold no part that the small one leaves out (#2318).
+//   8. Each carrier has its portrait, which only the marchers' part sends; one with no portrait has none.
 import { describe, expect, it } from 'vitest';
 import { findsStoredOf } from '../characters/findsSeen.ts';
 import { carriersOf, inventoryOf } from '../inventory/inventory.ts';
@@ -46,6 +47,19 @@ describe("the shared readers' parts (P3b)", () => {
   it('picks the carriers as loadCarriers does', () => {
     const actors = [actor('ash', 'Ash'), actor('moss', 'Moss', { status: 'archived' }), actor('reed', 'Reed', { approval: 'draft' })];
     expect(carriersOf('c1', actors, [{ id: 'stash', name: 'Party stash' }]).map((c) => c.name)).toEqual(['Ash', 'Party Stash']);
+  });
+
+  // Purpose 8.
+  it('gives each carrier its portrait from the marchers’ part, and none where it has none', () => {
+    const parts = {
+      messages: [],
+      // An animal is not among the marchers, so it has none.
+      actors: [actor('ash', 'Ash'), actor('burr', 'Burr', { kind: 'animal' }), actor('pike', 'Pike', { kind: 'hireling' }), actor('wren', 'Wren')],
+      marchers: [actor('wren', 'Wren', { portrait_asset_id: 'asset-wren' }), actor('pike', 'Pike', { kind: 'hireling', portrait_asset_id: 'asset-pike' }), actor('ash', 'Ash', { portrait_asset_id: null })],
+      stashes: [{ id: 'stash', name: 'Party stash' }],
+    };
+    const { carriers } = playersSceneOf({ role: 'player', campaign: {}, parts }, 'c1').shared!;
+    expect(carriers.map((c) => [c.name, c.portraitAssetId])).toEqual([['Ash', undefined], ['Burr', undefined], ['Pike', 'asset-pike'], ['Wren', 'asset-wren'], ['Party Stash', undefined]]);
   });
 
   // Purpose 4.
@@ -96,7 +110,7 @@ describe("the shared readers' parts (P3b)", () => {
   it('takes the time, the lights and the finds’ reader from the small answer of the same tick, and nothing else', () => {
     const small = { messages: [], stashes: [], actors: [actor('wren', 'Wren')], purses: [{ id: 'purse-wren', actor_id: 'wren' }], scene_time: { clock: { seconds: 600 } } };
     const answer = (more: Record<string, unknown>) => playersSceneOf({ role: 'player', campaign: {}, parts: { ...small, ...more } }, 'c1', 0);
-    // Each of the eight parts that the small read leaves out has a row here.
+    // Each part that the small read leaves out has a row here, but the town's lists (townForPlayers.test.ts).
     const left = {
       inventory_lines: [lineRow('l1', 'Reed rope')],
       stashes: [{ id: 'stash-1', name: 'Party stash' }],

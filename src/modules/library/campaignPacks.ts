@@ -4,7 +4,7 @@
 // exceptions, and each campaign can have its own homebrew pack. Every change here is logged in the campaign.
 import { readSourceTitles, type SourceTitles } from './sourceTitles.ts';
 import { readStatBlockLayout, type StatBlockLayout } from './statBlockLayout.ts';
-import { storedDowntime, storedGroups, storedParts } from './storedLists.ts';
+import { storedDowntime, storedGroups, storedOptionOrder, storedParts } from './storedLists.ts';
 import { storedPrefers } from './supplementList.ts';
 import { requiredIds } from './libraryList.ts';
 import type { SupplementGroup } from './supplementGroups.ts';
@@ -66,6 +66,8 @@ export interface CampaignPack {
   groups?: SupplementGroup[];
   /** The pack's `downtime` section (07, Downtime; storedLists.ts), when its file has one: its activities (magicLists.ts). */
   downtime?: Record<string, unknown>;
+  /** Its optional rules by id, in its file's order (#462; storedLists.ts); absent for a pack stored without it. */
+  optionOrder?: string[];
   /** The setting a supplement or add-on was written for (`meta.prefers`, sp-9, else the first pack it `requires`): a pack id, words only ("Written for …"); absent without one. */
   prefers?: string;
   /** The packs it needs (`meta.requires`, by meta id): an add-on's setting; absent for a pack that needs none. */
@@ -116,12 +118,13 @@ const shortNameOf = (meta: unknown): string | null => {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 };
 
-/** A pack's stored `parts`, `groups` and `downtime` (storedLists.ts), each only when its file has one. */
-const listsOf = (meta: unknown): Pick<CampaignPack, 'parts' | 'groups' | 'downtime'> => {
+/** A pack's stored `parts`, `groups`, `downtime` and order of its rules (storedLists.ts), each only when its file has one. */
+const listsOf = (meta: unknown): Pick<CampaignPack, 'parts' | 'groups' | 'downtime' | 'optionOrder'> => {
   const parts = storedParts(meta);
   const groups = storedGroups(meta);
   const downtime = storedDowntime(meta);
-  return { ...(parts ? { parts } : {}), ...(groups ? { groups } : {}), ...(downtime ? { downtime } : {}) };
+  const optionOrder = storedOptionOrder(meta);
+  return { ...(parts ? { parts } : {}), ...(groups ? { groups } : {}), ...(downtime ? { downtime } : {}), ...(optionOrder ? { optionOrder } : {}) };
 };
 
 /** The setting rules attached to a campaign, top of the stack first. Null if they couldn't be loaded. */
@@ -194,6 +197,20 @@ export async function loadRulesStamps(db: Db, campaignId: string): Promise<{ see
   const { data, error } = await db.from('campaign_rules_revs').select('seen_rev, known_rev').eq('campaign_id', campaignId).maybeSingle();
   if (error) return null;
   return { seenRev: data?.seen_rev ?? 0, knownRev: data?.known_rev ?? 0 };
+}
+
+/**
+ * The ids of the items that the party knows (it has held them): what decides, with the shop's list, which items a
+ * player's own read of the library holds. Null if they couldn't be loaded.
+ */
+export async function loadKnownItems(db: Db, campaignId: string): Promise<ReadonlySet<string> | null> {
+  const ids = new Set<string>();
+  for (let from = 0; ; from += LIBRARY_PAGE) {
+    const { data, error } = await db.from('known_items').select('item_id').eq('campaign_id', campaignId).order('item_id').range(from, from + LIBRARY_PAGE - 1);
+    if (error) return null;
+    for (const { item_id } of data) ids.add(item_id);
+    if (data.length < LIBRARY_PAGE) return ids;
+  }
 }
 
 /** How many entries one request for the campaign's library asks for (the database sends at most 1,000). */

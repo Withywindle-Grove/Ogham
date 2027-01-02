@@ -106,6 +106,9 @@ async function raisedBy(statements: string) {
 }
 
 type Kept = { tick: number; parts: Record<string, unknown> };
+/** The members by their id: the read sends them in no fixed order until #2443, and two reads of one state can differ in it. */
+const inOrder = (part: string, rows: unknown): unknown =>
+  part === 'members' && Array.isArray(rows) ? [...(rows as { user_id: string }[])].sort((a, b) => a.user_id.localeCompare(b.user_id)) : rows;
 /** A player's page as the store keeps it (src/core/storeFirst.ts): the last complete answer, and what each change makes it read. */
 class Page {
   held!: Kept;
@@ -140,7 +143,7 @@ class Page {
       this.held = over(null).kept as Kept;
     }
     const fresh = await this.whole();
-    for (const part of Object.keys(fresh.parts)) expect(this.held.parts[part], `${part}, after ${read}`).toEqual(fresh.parts[part]);
+    for (const part of Object.keys(fresh.parts)) expect(inOrder(part, this.held.parts[part]), `${part}, after ${read}`).toEqual(inOrder(part, fresh.parts[part]));
     expect(this.held.tick).toBe(fresh.tick);
     return read;
   }
@@ -217,8 +220,8 @@ describe('the kinds are safe (the catalogue)', () => {
     const [clocks, places, places2, events] = lists() as [ReturnType<typeof lists>[number], ReturnType<typeof lists>[number], ReturnType<typeof lists>[number], ReturnType<typeof lists>[number]];
     expect(lists()).toHaveLength(4);
     expect(clocks).toMatchObject({ insertOnly: false });
-    expect(clocks.tables).toEqual(expect.arrayContaining(['campaign_clocks', 'requests', 'scene_suggestions', 'scene_suggestions_put_away']));
-    expect(places.tables).toEqual(expect.arrayContaining(['group_places', 'place_moves']));
+    expect(clocks.tables).toEqual(expect.arrayContaining(['campaign_clocks', 'requests', 'scene_suggestions', 'scene_suggestions_put_away', 'town_shop_marks']));
+    expect(places.tables).toEqual(expect.arrayContaining(['group_places', 'place_moves', 'character_settlements']));
     expect(places2).toEqual({ tables: ['places', 'place_pieces'], insertOnly: true });
     expect(events).toEqual({ tables: ['events'], insertOnly: true });
     const [items, ways] = [ITEMS, WAYS].map((parts) => new Set(names(reached(parts).filter((r) => r.is_table)))) as [Set<string>, Set<string>];
@@ -228,12 +231,15 @@ describe('the kinds are safe (the catalogue)', () => {
 
     const harmless = [...clocks.tables, ...places.tables, ...places2.tables, ...events.tables];
     expect(harmless.filter((table) => items.has(table)).sort()).toEqual([
+      'character_settlements', // Only through private.in_my_group, for one who stayed: an expedition changes that answer (the rest), a move in a town does not.
       'events', // public.item_truths: the lines of items and those that take one back, which count as the rest.
       'group_places', // Only by the read rule of `events`, which public.item_truths does not go through (its owner's rights).
       'place_pieces', // A new piece alone counts as the place's; it names an item only once shown (piece_shows, the rest).
       'places', // A new place alone counts as the place's; nothing of it is shown yet (piece_shows, the rest).
     ]);
-    expect([...clocks.tables, ...events.tables].filter((table) => ways.has(table))).toEqual([]);
+    expect([...clocks.tables, ...events.tables].filter((table) => ways.has(table))).toEqual([
+      'events', // Only by private.place_called (#2683): the lines of a place's new name, and that change of the place itself counts as the rest.
+    ]);
   });
 
   it('#2336:item_truths asks the log for nothing but lines of items and those that take one back', () => {

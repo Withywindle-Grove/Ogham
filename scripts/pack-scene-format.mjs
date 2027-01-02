@@ -11,17 +11,21 @@ import { bookMarkNotes, bookMarkStackNotes } from './pack-book-marks.mjs';
 import { characterRuleNotes } from './pack-character-rules.mjs';
 import { levelNotes } from './pack-levels.mjs';
 import { magicRowNotes } from './pack-magic-rows.mjs';
+import { nothingNamedNotes, nothingNamedStackNotes } from './pack-names-nothing.mjs';
 import { packPaths } from './pack-paths.mjs';
 import { pictureNotes } from './pack-pf6-pictures.mjs';
 import { personBoxNotes } from './pack-person-boxes.mjs';
 import { hookRumourNotes } from './pack-pf7-hooks-rumours.mjs';
+import { printedSheetNotes } from './pack-printed-sheet.mjs';
+import { quietPartNotes } from './pack-quiet-parts.mjs';
 import { ruleHitNotes, ruleHitStackNotes } from './pack-rule-hits.mjs';
+import { tableCreatureNotes } from './pack-table-creatures.mjs';
 import { tableTitleNotes } from './pack-table-titles.mjs';
 import { waysStacksGearNotes } from './pack-ways-stacks-gear.mjs';
 
 /** One file's notes on the new Scene's format. `stacked`: one of a stack; `previous`: its earlier version, as JSON;
  *  `picture`: the bundle's picture reader, null for a plain file (PF6). */
-export function sceneFormatNotes(file, { stacked = false, previous = null, picture = null } = {}) {
+export function sceneFormatNotes(file, { stacked = false, previous = null, picture = null, several = false } = {}) {
   return [
     ...bookMarkNotes(file, { stacked, previous }),
     ...levelNotes(file),
@@ -29,10 +33,14 @@ export function sceneFormatNotes(file, { stacked = false, previous = null, pictu
     ...waysStacksGearNotes(file), // PF3, PF4 (#1560)
     ...personBoxNotes(file), // spb-1 (#2058)
     ...tableTitleNotes(file), // the title over a shown table row (#2092)
+    ...tableCreatureNotes(file), // a row's creature with no stat block (#2368)
     ...magicRowNotes(file), // PF5
     ...pictureNotes(file, { picture }), // PF6: a creature's or a person's picture; `picture`, a bundle's reader
     ...hookRumourNotes(file), // PF7
     ...characterRuleNotes(file), // PLT6 of spec player-tab (#1829)
+    ...nothingNamedNotes(file, { several, stacked }), // an id that names nothing (#2094)
+    ...quietPartNotes(file), // small faults that passed unsaid (#2094, #1289)
+    ...printedSheetNotes(file, { picture }), // PRS2 of spec print-sheets (#1976): the setting's printed character sheet
   ];
 }
 
@@ -42,6 +50,7 @@ export function printSceneStack(packs, accepts) {
   const print = (title, notes) => notes.length > 0 && console.log(`\n${title} across the stack (${notes.length}):\n${notes.map((n) => `  - ${n}`).join('\n')}`);
   print('Book-text marks', accepts.fold(bookMarkStackNotes(files)));
   print('Place rules', accepts.fold(ruleHitStackNotes(files)));
+  print('Ids that name nothing', accepts.fold(nothingNamedStackNotes(files)));
 }
 
 /**

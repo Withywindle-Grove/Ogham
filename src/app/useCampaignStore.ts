@@ -2,6 +2,7 @@
 // React's useSyncExternalStore over src/core/campaignStore.ts. No new dependency (hard rule 9).
 import { useCallback, useSyncExternalStore } from 'react';
 import { campaignStore, type ScreenState, type StoreReader } from '../core/campaignStore.ts';
+import type { SheetCharacter } from '../core/characterSheet.ts';
 import type { Db } from '../core/supabase.ts';
 import { useHeldWhileHidden, useTabShown } from '../ui/tabShown.ts';
 import { readPlayerTabForPlayers, type PlayerTab } from './playerTabForPlayers.ts';
@@ -125,6 +126,19 @@ export function usePlayerTab(db: Db, userId: string | null, campaignId: string):
 }
 
 /**
+ * What was just saved of a character's sheet, shown on the Player tab at once (#2778). It stands until a read sent from now
+ * on answers: one sent before the save had ended may still hold the old row.
+ */
+export function showSavedSheet(db: Db, userId: string, campaignId: string, characterId: string, saved: Partial<SheetCharacter>): void {
+  const apply = (value: unknown) => {
+    const tab = value as PlayerTab;
+    const sheet = tab.sheets.get(characterId);
+    return sheet ? { ...tab, sheets: new Map(tab.sheets).set(characterId, { ...sheet, ...saved }) } : tab;
+  };
+  campaignStore(db, userId, campaignId).predict(PLAYER_TAB_SLICE, apply).keep();
+}
+
+/**
  * The Pack tab's own parts (public.pack_for_players) from the store of `userId`: the signed-in player, on their own Pack
  * tab (perf P5, #729): the Carrying treasure switches and each purse's coin. What the Scene's read already holds (the
  * lines, the carriers, the play row, what is new, the people, the clock) is taken from `usePlayersScene`. Null: not on
@@ -157,6 +171,25 @@ export function usePackSlicePurse(db: Db, userId: string | null, campaignId: str
   const subscribe = useCallback((told: () => void) => (store ? store.watchShown(PACK_SLICE, told) : () => undefined), [store]);
   const snapshot = useCallback(() => (userId === null ? null : packSlicePurse(db, userId, campaignId, actorId)), [db, userId, campaignId, actorId]);
   return useSyncExternalStore(store ? subscribe : nothing, store ? snapshot : noPurse, store ? snapshot : noPurse);
+}
+
+const readNowhere = () => Infinity;
+
+/**
+ * When the older of the two reads that fill a player's Pack tab was sent (the Scene's and the Pack's slices; ms since the
+ * epoch): what the tab shows is as old as that (#2687). Watching it reads nothing; with `userId` null, Infinity.
+ */
+export function usePackReadAt(db: Db, userId: string | null, campaignId: string): number {
+  const store = userId === null ? null : campaignStore(db, userId, campaignId);
+  const subscribe = useCallback(
+    (told: () => void) => {
+      const stops = store ? [SCENE_SLICE, PACK_SLICE].map((screen) => store.watchShown(screen, told)) : [];
+      return () => stops.forEach((stop) => stop());
+    },
+    [store],
+  );
+  const snapshot = useCallback(() => (store ? Math.min(store.readAt(SCENE_SLICE), store.readAt(PACK_SLICE)) : Infinity), [store]);
+  return useSyncExternalStore(subscribe, store ? snapshot : readNowhere, store ? snapshot : readNowhere);
 }
 
 /**

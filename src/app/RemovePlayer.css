@@ -1,0 +1,22 @@
+/* "Remove Sam?" (#2453): the words of the pop-up, and the toggle for the link under a thin line. Tokens only. */
+.remove-player {
+  display: grid;
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.remove-player p {
+  margin: 0;
+}
+
+.remove-player__link {
+  display: grid;
+  gap: var(--space-1);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.remove-player__why {
+  color: var(--muted);
+  font-size: var(--text-16);
+}

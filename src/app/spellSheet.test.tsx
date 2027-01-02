@@ -3,13 +3,15 @@
 // Invented names only (hard rule 2). Purposes:
 //   1. The first row is the icon, the name and its embers; the embers' count is in the spoken name and not in words on
 //      the screen. Under it Duration, Range and Save are a line each, then the text, then the source as the pack has it.
-//   2. A reversible spell shows its reversed form under its own sub-heading, with that form's own figures and words.
+//   2. A reversible spell that is only to read shows its reversed form under its own sub-heading, with that form's own
+//      figures and words. One whose way is chosen at the cast shows one way at a time (#2370).
 //   3. A class whose pack says what casting needs shows "To cast" as a labelled line; without it there is no line.
-//   4. A reversible spell chosen at the cast asks which way: Cast on its row opens the pop-up with two buttons, the
-//      spell's own at the right, and the way chosen is cast once, with no toast; the log's Undo gives the casting back.
+//   4. A reversible spell chosen at the cast asks which way: Cast on its row opens the pop-up with Reverse and Cast.
+//      Reverse turns the pop-up and casts nothing; Cast casts the way that shows once, with no toast; the log's Undo
+//      gives the casting back (#2370).
 //   5. A reversible spell chosen when memorised casts at once from its row, the normal way, as before.
 //   6. With none left Cast stays and says why.
-//   7. A pinned reversible spell's Cast At hand asks which way on the same pop-up, which says the count in words there.
+//   7. A pinned reversible spell's Cast At hand asks which way on the same pop-up, with the marks beside the name there too (#2689).
 //   8. A power has the same pop-up with Use; a power with no limit has no embers and no Use.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -19,6 +21,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { openTab } from '../testing/playerTabs.ts';
+import { ICON_SET } from '../ui/iconSet.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { PowerSheet, type CastingsLeft } from './SpellSheet.tsx';
@@ -129,8 +132,8 @@ describe('the spell’s pop-up (104-B1)', () => {
     onScreen.querySelectorAll('.visually-hidden').forEach((el) => el.remove());
     expect(onScreen.textContent).not.toMatch(/left today/);
     expect(footOf(dialog)).toEqual([
-      ['Make fear', false],
-      ['Unmake fear', false],
+      ['Reverse', false],
+      ['Cast', true],
     ]);
   });
 
@@ -138,15 +141,17 @@ describe('the spell’s pop-up (104-B1)', () => {
   it('reads a line for each fact, the description, the source as the pack has it and a plain ✕', async () => {
     const user = await aldo();
     const sheet = await openUnmakeFear(user);
-    expect(linesOf(sheet)).toEqual(['Duration 1 turn', 'Range 60 ft', 'Save spells', 'Range 30 ft']);
+    expect(linesOf(sheet)).toEqual(['Duration 1 turn', 'Range 60 ft', 'Save spells']);
     expect(sheet.queryByText(/Level 1|divine/)).toBeNull();
     expect(sheet.getByText(/A held breath of courage/)).toBeTruthy();
     expect(sheet.getByText('Fen rules p. 9')).toBeTruthy();
     expect(sheet.getByRole('button', { name: 'Close' }).textContent).toBe('✕');
   });
 
+  // Purpose: where the way is not chosen at the cast, both ways show one after the other, the reversed one with its own
+  // figures.
   it('shows the reversed form under its own sub-heading, with its own figures', async () => {
-    const user = await aldo();
+    const user = await aldo({ reverseAt: 'memorise' });
     const sheet = await openUnmakeFear(user);
     const heading = sheet.getByRole('heading', { name: 'Reversed: Make fear' });
     expect(heading.nextElementSibling?.textContent).toBe('Range 30 ft');
@@ -155,7 +160,7 @@ describe('the spell’s pop-up (104-B1)', () => {
   // Purpose (#1293): a reversed form with words of its own shows them under its sub-heading, after the spell's own; a
   // text keyed by class reads this class's.
   it('shows the reversed form’s own words, those of the character’s class', async () => {
-    const user = await aldo({}, { reversed: { text: { 'lantern-warden': 'A cold hush falls. Each foe in range flees.', 'ash-priest': 'Never seen here.' } } });
+    const user = await aldo({ reverseAt: 'memorise' }, { reversed: { text: { 'lantern-warden': 'A cold hush falls. Each foe in range flees.', 'ash-priest': 'Never seen here.' } } });
     const sheet = await openUnmakeFear(user);
     const heading = sheet.getByRole('heading', { name: 'Reversed: Make fear' });
     const words = sheet.getByText('A cold hush falls. Each foe in range flees.');
@@ -209,27 +214,122 @@ describe('the spell’s pop-up (104-B1)', () => {
   });
 });
 
-describe('Cast, which way, for a spell reversed at the cast (104-B2; mt-5, G-250)', () => {
-  // Purpose: Cast on the row asks which way; the way chosen is cast once, the pop-up closes, no toast shows, and the log's Undo gives the casting back.
-  it('asks on the pop-up, casts the way chosen once, with no toast, and the log’s Undo gives it back', async () => {
+describe('Reverse and Cast, for a spell reversed at the cast (#2370; mt-5, G-250)', () => {
+  const HUSH = 'A cold hush falls. Each foe in range flees.';
+  /** The words that a screen reader hears after a turn. */
+  const heard = (dialog: HTMLElement) => dialog.querySelector('[aria-live="polite"]')!.textContent;
+
+  // Purpose: Reverse sends no request and leaves the embers; it turns the title, the figures and the words to the
+  // reversed way's, keeps the focus, and a second tap turns them back.
+  it('Reverse turns the pop-up and back, and casts nothing', async () => {
+    const user = await aldo({}, { reversed: { text: HUSH } });
+    const sheet = await openUnmakeFear(user);
+    const dialog = screen.getByRole('dialog', { name: 'Unmake fear, 2 of 2 left today' });
+    expect(sheet.queryByText(HUSH)).toBeNull();
+    expect(sheet.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(heard(dialog)).toBe('');
+    const sent = vi.spyOn(world.db, 'rpc');
+    const reverse = sheet.getByRole('button', { name: 'Reverse' });
+    await user.click(reverse);
+    expect(dialog.getAttribute('aria-label')).toBe('Make fear, 2 of 2 left today');
+    expect(heard(dialog)).toBe('Make fear');
+    // Its own range; the duration and the save it shares with the spell, as its cast does.
+    expect(linesOf(sheet)).toEqual(['Duration 1 turn', 'Range 30 ft', 'Save spells']);
+    expect(sheet.getByText(HUSH)).toBeTruthy();
+    expect(sheet.queryByText(/A held breath of courage/)).toBeNull();
+    expect(sheet.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(sheet.getByText('Fen rules p. 9')).toBeTruthy();
+    expect(dialog.querySelectorAll('.dialog__title .embers__ember')).toHaveLength(2);
+    expect(footOf(dialog)).toEqual([
+      ['Reverse', false],
+      ['Cast', true],
+    ]);
+    expect(sheet.getByRole('button', { name: 'Cast Make fear' })).toBeTruthy();
+    expect(document.activeElement).toBe(reverse);
+    await user.click(reverse);
+    expect(dialog.getAttribute('aria-label')).toBe('Unmake fear, 2 of 2 left today');
+    expect(heard(dialog)).toBe('Unmake fear');
+    expect(linesOf(sheet)).toEqual(['Duration 1 turn', 'Range 60 ft', 'Save spells']);
+    expect(sheet.getByText(/A held breath of courage/)).toBeTruthy();
+    expect(sent).not.toHaveBeenCalled();
+    expect(world.tables.character_play[0]!.spells_cast).toEqual({});
+  });
+
+  // Purpose: a reversed way with no words of its own shows its name and figures, then the spell's own words under the
+  // spell's name, because the book describes the reversed way there.
+  it('turned with no words of its own, shows the spell’s words under the spell’s name', async () => {
+    const user = await aldo();
+    const sheet = await openUnmakeFear(user);
+    await user.click(sheet.getByRole('button', { name: 'Reverse' }));
+    expect(linesOf(sheet)).toEqual(['Duration 1 turn', 'Range 30 ft', 'Save spells']);
+    const heading = sheet.getByRole('heading', { level: 3, name: 'Unmake fear' });
+    expect(heading.compareDocumentPosition(sheet.getByText(/A held breath of courage/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // Purpose: with no words and no figures in the pack for either way, each way's pop-up says so and is never empty.
+  it('with nothing in the pack for either way, says so for the way that shows', async () => {
+    const user = await aldo();
+    const entry = world.tables.library_entries.find((e) => e.id === 'entry-unmake-fear')!;
+    entry.data = { id: 'unmake-fear', name: 'Unmake fear', reversible: true, reversed: { name: 'Make fear' } };
+    cleanup();
+    forgetCampaignSetting();
+    render(<Root db={world.db} />);
+    if (!screen.queryByRole('region', { name: 'Spells' })) {
+      const campaign = await screen.findByRole('button', { name: /The Ash Barrows/ });
+      await user.click(campaign);
+      await openTab(user, 'Magic');
+    }
+    const sheet = await openUnmakeFear(user);
+    expect(sheet.getByText('Your setting says nothing more about Unmake fear.')).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: 'Reverse' }));
+    expect(sheet.getByText('Your setting says nothing more about Make fear.')).toBeTruthy();
+  });
+
+  // Purpose: the pop-up opens at the spell's own way each time, also after it was closed while turned.
+  it('opens at the spell’s own way again after it was closed turned', async () => {
+    const user = await aldo();
+    const sheet = await openUnmakeFear(user);
+    await user.click(sheet.getByRole('button', { name: 'Reverse' }));
+    await user.click(sheet.getByRole('button', { name: 'Close' }));
+    expect((await openUnmakeFear(user)).getByRole('button', { name: 'Cast Unmake fear' })).toBeTruthy();
+  });
+
+  // Purpose: Cast on the row asks which way; after Reverse, Cast casts once, the pop-up closes, no toast shows, and the log's Undo gives the casting back.
+  it('asks on the pop-up, casts the reversed way once after Reverse, with no toast, and the log’s Undo gives it back', async () => {
     const user = await aldo();
     await user.click((await level()).getByRole('button', { name: 'Cast Unmake fear' }));
     const dialog = await screen.findByRole('dialog', { name: 'Unmake fear, 2 of 2 left today' });
     // Asking cast nothing yet.
     expect(world.tables.character_play[0]!.spells_cast).toEqual({});
+    await user.click(within(dialog).getByRole('button', { name: 'Reverse' }));
     await user.click(within(dialog).getByRole('button', { name: 'Cast Make fear' }));
     await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:unmake-fear': 1 }));
-    expect(screen.queryByRole('dialog', { name: /^Unmake fear/ })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^(Unmake|Make) fear/ })).toBeNull();
     expect(screen.queryByText('Make fear cast')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect((await undoNewestFromLog(world, aldoAsUser, aldoCampaign, 'character.castSpell')).ok).toBe(true);
     await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({}));
   });
 
-  // Purpose: the pop-up's right-hand button casts the normal way, with no toast.
-  it('casts the normal way from the right-hand button, with no toast', async () => {
+  // Purpose: Reverse has the two-faced mask, before and after the turn, and nothing on the pop-up has Undo's arrow (#2430).
+  it('has the two-faced mask on Reverse, and Undo’s arrow nowhere on the pop-up', async () => {
     const user = await aldo();
     const sheet = await openUnmakeFear(user);
+    const signs = () => sheet.getAllByRole('button').map((button) => button.querySelector('svg path')?.getAttribute('d'));
+    const mask = () => sheet.getByRole('button', { name: 'Reverse' }).querySelector('svg path')!.getAttribute('d');
+    expect(mask()).toBe(ICON_SET['duality-mask'].d);
+    expect(signs()).not.toContain(ICON_SET['anticlockwise-rotation'].d);
+    await user.click(sheet.getByRole('button', { name: 'Reverse' }));
+    expect(mask()).toBe(ICON_SET['duality-mask'].d);
+    expect(signs()).not.toContain(ICON_SET['anticlockwise-rotation'].d);
+  });
+
+  // Purpose: Reverse twice, then Cast, casts the spell's own way, with no toast.
+  it('casts the spell’s own way after Reverse twice, with no toast', async () => {
+    const user = await aldo();
+    const sheet = await openUnmakeFear(user);
+    await user.click(sheet.getByRole('button', { name: 'Reverse' }));
+    await user.click(sheet.getByRole('button', { name: 'Reverse' }));
     await user.click(sheet.getByRole('button', { name: 'Cast Unmake fear' }));
     await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:unmake-fear': 1 }));
     expect(screen.queryByText('Unmake fear cast')).toBeNull();
@@ -247,14 +347,20 @@ describe('Cast, which way, for a spell reversed at the cast (104-B2; mt-5, G-250
   });
 });
 
-describe('Cast, which way, At hand (RC-7; 99-P19)', () => {
-  // Purpose: the Player tab's pop-up is the same one, but it still writes the count in words (question 6 of the spec).
-  it('asks which way from a pinned spell’s block, says the count in words, and casts the way chosen', async () => {
+describe('Cast, which way, At hand (RC-7; #2689)', () => {
+  // Purpose: the Player tab's pop-up is the same one as the Magic tab's: the marks are beside the name, and the count is
+  // heard in the name and not written.
+  it('asks which way from a pinned spell’s block, has its marks beside the name, and casts the way that shows', async () => {
     const user = await aldo({}, { pins: [{ kind: 'spell', key: 'unmake-fear' }], tab: 'Player' });
     const block = within(await screen.findByRole('list', { name: 'Pinned spells' }));
     await user.click(block.getByRole('button', { name: 'Cast Unmake fear' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Unmake fear' }));
-    expect(sheet.getByText('2 of 2 left today')).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: 'Unmake fear, 2 of 2 left today' });
+    const sheet = within(dialog);
+    expect(dialog.querySelectorAll('.dialog__title .embers__ember')).toHaveLength(2);
+    expect(sheet.queryByText('2 of 2 left today')).toBeNull();
+    await user.click(sheet.getByRole('button', { name: 'Reverse' }));
+    expect(dialog.getAttribute('aria-label')).toBe('Make fear, 2 of 2 left today');
+    expect(dialog.querySelectorAll('.dialog__title .embers__ember')).toHaveLength(2);
     expect(world.tables.character_play[0]!.spells_cast).toEqual({});
     await user.click(sheet.getByRole('button', { name: 'Cast Make fear' }));
     await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:unmake-fear': 1 }));

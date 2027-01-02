@@ -101,6 +101,11 @@ export interface InventoryLine extends ItemCopy {
    * chosen base armour's item id, or null until it's chosen.
    */
   baseArmourId: string | null;
+  /**
+   * The hands this character needs for it (07 `handsAllowed`, #2651), put there by the screen that shows the line and never
+   * stored; absent when the thing's own `hands` holds.
+   */
+  handsFor?: number;
   /** A holder (a lantern) that burnt out and needs fuel before it's lit again (M5 step 7 fix); false for most. */
   needsFuel?: boolean;
   /** A holder's fuel left in it (seconds) while it isn't the light burning; null when full (or not a holder). */
@@ -416,6 +421,13 @@ export const removeItem = defineCommand({
     return gone.ok ? ok(0) : gone;
   },
 });
+
+/**
+ * Take back what the same person just added: the minus of Add item, and the toast's Undo of a new thing (#2690). It does
+ * what removeItem does and reads the same in the log. Its own name lets the GM's note on added things
+ * (private.player_adds) count it, where a drop leaves the note as it is.
+ */
+export const takeBackItem = defineCommand({ ...removeItem, name: 'inventory.takeBack' });
 
 /**
  * The items' taps shown at once (DC6, #891; docs/specs/device-copy.md, The taps, group "Items"): what each tap sets on
@@ -1182,7 +1194,8 @@ export function inventoryOf(
 
 /**
  * A carrier with a name to show ("Ash", "Party Stash"). `kind` (what a character, hireling or animal is) and
- * `portraitAssetId` are the Give sheet's; the campaign store's rows carry no portrait, so there it is left out.
+ * `portraitAssetId` are the Give sheet's, and the portrait the Pack page's too; the campaign store takes it from the
+ * marchers' part, which sends no animal's.
  * `dead`: a dead character keeps its page and its name, but nothing is offered to it (`living`; #1870).
  */
 export type NamedCarrier = CarrierRef & { name: string; kind?: string; portraitAssetId?: string | null; dead?: true };

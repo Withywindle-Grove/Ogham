@@ -2,7 +2,7 @@
 // The revealed result on the players' Scene (sf-7b; page 44's EN5, approved 2026-11-26): the card in the players'
 // prompt slot, against the stand-in database. Invented names only. What it checks, in plain words:
 //   * the card shows the crossed swords, "An encounter" and the words the GM sent, and nothing else of the check (not
-//     the row as the book has it, the table or the roll); its "Got it" is plain, never the accent;
+//     the row as the book has it, the table or the roll); its "Got it" has the main color (std-26);
 //   * "Got it" puts the card away on this device, sends nothing, and it stays away when the Scene opens again; another
 //     device still shows it (sf-23);
 //   * with the device's storage blocked, "Got it" still puts the card away while the Scene is open;
@@ -91,8 +91,8 @@ const card = () => screen.getByRole('heading', { name: 'An encounter' }).closest
 
 describe("the revealed result on the players' Scene (sf-7b, EN5)", () => {
   // Purpose (EN5; sf-7a's hidden data): the card in the slot shows "An encounter" and the words the GM sent, and
-  // nothing of the check itself; its "Got it" is plain (no accent on a player's Scene).
-  it('shows the words the GM sent and nothing else; Got it is plain', async () => {
+  // nothing of the check itself; its "Got it", the card's one clear end button, has the main color (std-26).
+  it('shows the words the GM sent and nothing else; Got it has the main color', async () => {
     const t = table();
     await reveal(t, 'Two grey shapes rise from the weed.');
     const { container } = scene(t, 'sam');
@@ -105,8 +105,8 @@ describe("the revealed result on the players' Scene (sf-7b, EN5)", () => {
     expect(container.textContent).not.toContain('weir-water');
     expect(container.textContent).not.toContain('1d4');
     const gotIt = within(card()).getByRole('button', { name: 'Got it: An encounter' });
-    expect(gotIt.className).not.toContain('button-primary');
-    expect(gotIt.className).not.toContain('accent');
+    expect(gotIt.className).toContain('button-primary');
+    expect(container.querySelectorAll('.button-primary, .raised-tile--accent')).toHaveLength(1);
   });
 
   // Purpose (sf-23, "On the device"): "Got it" puts the card away at once and sends nothing (no command, no line); it

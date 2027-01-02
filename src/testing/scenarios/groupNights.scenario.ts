@@ -184,9 +184,9 @@ export const scenarios: Scenario[] = [
       expect(leaksIn(await eventsOf('outsider'), [...wrens, ...ashs]), `the outsider reads none (${ctx.side})`).toEqual([]);
       for (const who of readers) expect(leaksIn(await everything(who), gone), `${who} reads nothing of the night itself (${ctx.side})`).toEqual([]);
 
-      expect(await newestWords(ctx, 'gm', t)).toBe(`The party rested until morning. ${t.ash.name}: ${SORE.name}. ${t.wren.name}: spells ready, 1 HP back.`);
-      expect(await newestWords(ctx, 'playerA', t)).toBe(`The party rested until morning. ${t.wren.name}: spells ready, 1 HP back.`);
-      expect(await newestWords(ctx, 'playerB', t)).toBe(`The party rested until morning. ${t.ash.name}: ${SORE.name}.`);
+      expect(await newestWords(ctx, 'gm', t)).toBe(`The party slept. ${t.ash.name}: ${SORE.name}. ${t.wren.name}: spells ready, 1 HP back.`);
+      expect(await newestWords(ctx, 'playerA', t)).toBe(`The party slept. ${t.wren.name}: spells ready, 1 HP back.`);
+      expect(await newestWords(ctx, 'playerB', t)).toBe(`The party slept. ${t.ash.name}: ${SORE.name}.`);
     },
   },
   {

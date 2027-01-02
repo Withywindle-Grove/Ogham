@@ -74,7 +74,7 @@
 //
 // Purposes, each a test below:
 //   S1 After every item sequence (tell its name, tell everything, shut the spark, hide, give, split, hand back, use a
-//      charge, remove, and the Undo of the step before) and every condition sequence (show, hide, remove, Undo, after it
+//      charge, remove, take back, and the Undo of the step before) and every condition sequence (show, hide, remove, Undo, after it
 //      is put on), no player read holds a value whose fact is hidden at the end, past the leaks found on `main`
 //      (KNOWN_LEAKS: each names its kinds, its places and its ticket, and never excuses a kind that is never told); a
 //      known leak that no longer leaks fails until its line is taken off.
@@ -89,6 +89,10 @@
 //      excuses too much, would pass S1. Each sequence of its own (#1631) ran to its end, and the GM's sweep finds what it
 //      holds. Each secret of the Scene (#1959) is found by the GM's sweep in the read its row names, and by each player
 //      its row names in the read that must tell it; and each sweep on the way reads a shown row.
+//   S4 A player whom the GM has removed (#2453) gets from each of those reads what an outsider gets, and no direct write
+//      and no other function they may call changes a row of the campaign. The tables and functions come from the
+//      database's own lists, and the player reads them before the removal. A repeated request gets the same access check
+//      as the first (#2487).
 //
 // The sequences of their own (#1631), one each, not an order of steps, and never told:
 //   homebrew   a homebrew item masked only by `startsUnidentified`, saved, changed and deleted (#1584);
@@ -96,12 +100,15 @@
 //   patch      a homebrew patch on a secret homebrew condition, deleted after that condition (#1725);
 //   item patch a homebrew patch on the hidden notes of a homebrew item the players know, kept after that item is deleted
 //              (review of PR 1629, E2);
-//   level garb a level taken with a garb item, the GM's hidden charges on it, the player's Undo refused (#1356);
+//   level garb a level taken with a garb item, the GM's hidden charges on it, the player's Undo refused (#1356); beside
+//              it a masked item that the garb names by its old id, and a renamed one that nothing names (#1858);
 //   clock      a secret condition put on after a move of the clock, its time shown, the move undone (which writes its end
 //              anew), and its time hidden again (#1682);
 //   link marks a pack whose words players read (a spell, a calendar, an open table) hold a link mark to a person of the
 //              pack's, and so do an item given out, a status put on, a homebrew spell deleted and a day's weather
 //              (#2103, #2072, #2157);
+//   merge      two lines of one item, told, joined, and what was told of the stack taken back (#1992);
+//   resplit    a told stack split, joined and split again, hidden, and its hand-overs undone (#1992);
 //   trap       a trap's answer, its hazard and its row in the book's text never shown, with a GM's note on its line, read
 //              after Downtime began (#1193, #1668).
 // And after each tell and each show, the GM notes that step's own log line with the sequence's true name (#1585).
@@ -119,14 +126,17 @@
 // CANARIES with its told test, or for the Scene one row to SCENE_SECRETS with its step (docs/testing.md, "The hidden-values canary"; REVIEW.md, "Secret reads").
 //
 // The day's set (the database check): every order up to three of the first eight item steps, every order up to two of
-// all ten, and every status order up to three: 287 item and 40 status orders, 70 s on CI's machines (e2cc7efd, 21 Dec
-// 2026: 42 s of steps, 20 s of the players' sweep, the rest the GM's). The full set, every order up to three of all ten
-// steps, runs at night and in a run by hand (HIDDEN_CANARY_FULL=1, set by .github/workflows/check.yml): 583 item and
-// 40 status orders, 135 s (76726f0e, 21 Dec 2026: 81 s of steps, 43 s of the players' sweep, the rest the GM's).
+// all eleven, and every status order up to three: 296 item and 40 status orders (287 item orders took 70 s on CI's
+// machines, e2cc7efd, 21 Dec 2026: 42 s of steps, 20 s of the players' sweep, the rest the GM's). The full set, every
+// order up to three of all eleven steps, runs at night and in a run by hand (HIDDEN_CANARY_FULL=1, set by
+// .github/workflows/check.yml): 665 item and 40 status orders (583 item orders took 135 s, 76726f0e, 21 Dec 2026: 81 s
+// of steps, 43 s of the players' sweep, the rest the GM's).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
+import { removePlayer } from '../../src/core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import { taggedDb } from '../../src/core/eventTags.ts';
 import { addNote } from '../../src/core/notes.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { latestChange, undoChange } from '../../src/core/undo.ts';
@@ -137,11 +147,12 @@ import { hitByRule } from '../../src/modules/expedition/ruleHits.ts';
 import { disarmTrap, loadTrapAlerts, rearmTrap, springTrap } from '../../src/modules/expedition/trapState.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { confirmLevel, giveLevel, showMentor } from '../../src/modules/characters/levelUpData.ts';
+import { pickPatron, undoPickPatron } from '../../src/modules/characters/patronPick.ts';
 import { addToPartyXp } from '../../src/modules/characters/partyXp.ts';
 import { meetEncounter } from '../../src/modules/expedition/encounterPlay.ts';
 import { answerSurprise } from '../../src/modules/expedition/encounterSteps.ts';
 import { useCharge } from '../../src/modules/inventory/charges.ts';
-import { addItem, moveItem, removeItem, tellItem, untellItem, type CarrierRef, type InventoryLine } from '../../src/modules/inventory/inventory.ts';
+import { addItem, moveItem, removeItem, takeBackItem, tellItem, untellItem, type CarrierRef, type InventoryLine } from '../../src/modules/inventory/inventory.ts';
 import { addLevelGrid, loadLevelForPlayers, placeParty, type Square } from '../../src/modules/expedition/dungeonMaps.ts';
 import { setGroupPlan } from '../../src/modules/expedition/groupPlans.ts';
 import { setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.ts';
@@ -150,17 +161,19 @@ import { advanceTime, endExpedition, loadScene, startDowntime, startExpedition }
 import { recordCheck, setCheckRoll } from '../../src/modules/expedition/reminderPlay.ts';
 import { addStatus, hideStatusPart, loadStatuses, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
 import { trapKey } from '../../src/modules/expedition/traps.ts';
-import { enterWeather } from '../../src/modules/expedition/weatherPlay.ts';
+import { correctWeather, enterWeather } from '../../src/modules/expedition/weatherPlay.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { sendHook } from '../../src/modules/library/callsToAdventure.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
+import { keepCreationSecrets } from './hiddenCanaryCreation.ts';
 import { keepSceneSecrets, LURKER, mayReadScene, SCENE_SECRETS, sceneSecretsIn, suggestPaths, type SceneRun, type SceneTools } from './hiddenCanaryScene.ts';
-import { keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets } from './hiddenCanaryLater.ts';
+import { KEPT_CHANGER, keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets, keepUsedPower, LOFT_KEY } from './hiddenCanaryLater.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
+import { tagged } from './sendTwice.ts';
 import { STORE_DOOR } from '../../src/testing/scenarios/gullTower.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
@@ -177,7 +190,8 @@ async function userOf(person: Person): Promise<CurrentUser> {
 /**
  * Runs a command as a device does, with its own request id. The sequences run side by side on one campaign, so the
  * database can pick one of two writes as a deadlock's loser; that write is tried again with the same request id (the
- * database applies a request once), up to four times. No client does this yet: #1512.
+ * database applies a request once), up to four times. The app's own connection does this by itself (deadlockFetch.ts,
+ * #1512); the test world's clients are plain.
  */
 async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I, requestId: string) {
   for (let attempt = 1; ; attempt += 1) {
@@ -225,6 +239,8 @@ const CANARIES = {
   Q: { of: 'plan', what: "a square of a group's plan", told: 'never' },
   W: { of: 'plan', what: "the way at a plan's end", told: 'never' },
   Y: { of: 'place', what: 'words of a place not shown', told: 'never' },
+  // Two letters again: a pin of a map (#2389), read from its spot's figures.
+  PN: { of: 'place', what: "a pin of a map: where a place stands that no way of the players' list leads to, and where the party does not stand, shown", told: 'never' },
   J: { of: 'place', what: "a place's picture not shown, a diagram, or whose a shown picture is", told: 'never' },
   E: { of: 'way', what: "a way on from the party's place, marked only as secret", told: 'never' },
   L: { of: 'night', what: "a group's open night (its end)", told: 'never' },
@@ -250,9 +266,18 @@ const CHARGES = 1_907_640_137;
 const OLD_BONUS = 902_208;
 /** A secret condition's length (#1682): with any time of this world's clock added, it still begins with these figures. */
 const SECRET_LENGTH = 1_807_600_000;
+/** A map's pins (#2389, #2390): the vault's, where a listed way leads, is plain; each other's `x` is a canary. */
+const PINS = [
+  { locationId: 'fen-vault', x: 12.5, y: 40 },
+  { locationId: 'fen-cellar', x: 61.390001, y: 41 },
+  { locationId: 'fen-ledge', x: 61.390002, y: 42 },
+  { locationId: 'fen-well', x: 61.390003, y: 43 },
+  { locationId: 'fen-stall', x: 61.390004, y: 44 },
+  { locationId: 'fen-sill', x: 61.390005, y: 45 },
+];
 /** The words that players read with the picture shown to them (#2043). */
 const PICTURE_ALT = 'Two lit lamps under low beams.';
-const FIND = new RegExp(`Q7([NPDUGSTAHIKMVYEJFO])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<![.\\w-])(18076\\d{5})(?![\\w-])|(?<![.\\w-])(${OLD_BONUS})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDUGSTAHIKMVYEJFO])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<![.\\w-])(18076\\d{5})(?![\\w-])|(?<![.\\w-])(${OLD_BONUS})(?![\\w-])|(?<![.\\w-])61\\.39000([1-9])(?!\\d)|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
@@ -290,7 +315,7 @@ const statusWords = (i: number) => ({ id: `lure-q7r${num(i)}`, name: `Marsh lure
 // ---- The sequences ---------------------------------------------------------------------------------------------------
 
 /** The item's steps. `all` tells everything; `spark` shuts the spark ("That it's magic" hidden again, MG-1c). */
-const ITEM_ACTIONS = ['tell', 'all', 'spark', 'hide', 'give', 'split', 'back', 'charge', 'remove', 'undo'] as const;
+const ITEM_ACTIONS = ['tell', 'all', 'spark', 'hide', 'give', 'split', 'back', 'charge', 'remove', 'takeBack', 'undo'] as const;
 type ItemAction = (typeof ITEM_ACTIONS)[number];
 /** The first eight steps, whose orders up to three run every day. */
 const DAY_ACTIONS: readonly ItemAction[] = ['tell', 'hide', 'give', 'split', 'back', 'charge', 'remove', 'undo'];
@@ -309,7 +334,7 @@ function stepShape(shape: Shape, action: Exclude<ItemAction, 'undo'>): Shape | n
   if (action === 'give') return { ...shape, at: other(shape.at) };
   if (action === 'split') return shape.part === 'none' ? { ...shape, part: other(shape.at) } : null;
   if (action === 'back') return shape.part === 'W' || shape.part === 'A' ? (shape.part !== shape.at ? { ...shape, part: 'back' } : null) : null;
-  if (action === 'remove') return { ...shape, alive: false };
+  if (action === 'remove' || action === 'takeBack') return { ...shape, alive: false };
   return shape;
 }
 /** Every order of the given steps up to `most` long that can run; an Undo takes back the step before it. */
@@ -372,7 +397,7 @@ function dayOrNight(): ItemAction[][] {
 const ITEM_ORDERS = dayOrNight();
 const STATUS_ORDERS = statusOrders(3);
 /** The sequences of their own (#1631): their numbers come after the item orders', the patch's after the status orders'. */
-const OWN = { homebrew: ITEM_ORDERS.length, update: ITEM_ORDERS.length + 1, garb: ITEM_ORDERS.length + 2, trap: ITEM_ORDERS.length + 3, itemPatch: ITEM_ORDERS.length + 4, links: ITEM_ORDERS.length + 5, patch: STATUS_ORDERS.length, caught: STATUS_ORDERS.length + 1, woken: STATUS_ORDERS.length + 2, clock: STATUS_ORDERS.length + 3 };
+const OWN = { homebrew: ITEM_ORDERS.length, update: ITEM_ORDERS.length + 1, garb: ITEM_ORDERS.length + 2, trap: ITEM_ORDERS.length + 3, itemPatch: ITEM_ORDERS.length + 4, links: ITEM_ORDERS.length + 5, merge: ITEM_ORDERS.length + 6, resplit: ITEM_ORDERS.length + 7, patch: STATUS_ORDERS.length, caught: STATUS_ORDERS.length + 1, woken: STATUS_ORDERS.length + 2, clock: STATUS_ORDERS.length + 3 };
 
 // ---- The world -------------------------------------------------------------------------------------------------------
 
@@ -384,7 +409,7 @@ let stairPackId = '';
 let gridId = '';
 let hooksSent = 0;
 /** The new Scene's secrets as its steps left them (#1959). */
-const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', town: '', deck: '' };
+const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', deepGridId: '', town: '', deck: '', shopTown: '' };
 const itemEntries = new Map<number, string>();
 let wrenRef: CharacterRef;
 
@@ -406,6 +431,7 @@ function itemPack(count: number) {
         {
           id: 'canary-rules',
           name: 'Canary rules',
+          currency: [{ key: 'heron', name: 'Heron', valueInBase: 1 }],
           // "trinket" is a plain category: an item in it is masked only by what the item itself says.
           itemCategories: [
             ...indexes.map((i) => ({ id: itemWords(i).category, name: 'Grey rods', singular: 'Grey rod', unidentified: true })),
@@ -559,7 +585,7 @@ async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
         const from = atOf(part.actor_id);
         done = await as(holder(from), moveItem, { line: { id: part.id, carrier: carrier(from) }, to: carrier(at), qty: part.qty, of: part.qty }, requestId);
       } else if (action === 'charge') done = await as(holder(at), useCharge, { line, hidden: true }, requestId);
-      else done = await as(holder(at), removeItem, { line, qty: stack.qty, of: stack.qty }, requestId);
+      else done = await as(holder(at), action === 'takeBack' ? takeBackItem : removeItem, { line, qty: stack.qty, of: stack.qty }, requestId);
     }
     if (!done.ok) {
       outcome.stoppedAt = `${action}: ${done.message ?? 'refused'}`;
@@ -681,6 +707,65 @@ async function runUpdate(): Promise<Outcome> {
   return own(OWN.update, 'pack update', damage === '1d6' ? null : `the carried item's damage: ${String(damage)}`);
 }
 
+/** A stackable item of the merges' own, with a power: its pack attached, its entry's id. */
+async function pairEntry(index: number): Promise<string> {
+  const { name, power, description } = itemWords(index);
+  const rod = { id: 'canary-pair', name, category: 'trinket', stack: 20, appearsAs: 'Grey rod', startsUnidentified: true, description, abilities: [{ name: power, note: 'It hums.', uses: { count: 3, per: 'day' } }] };
+  const packId = await attachOwn(ownPack(`Canary Fen Pairs ${index}`, '1', { items: [rod] }));
+  return must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).single()).id as string;
+}
+
+/** Whether every line of a merge's item shows its face now; what they show, when one does not. */
+async function facesOf(entryItem: string[], count: number): Promise<string | null> {
+  const lines = must(await world.admin.from('inventory_lines').select('name, revealed_fields').in('id', entryItem)) as { name: string; revealed_fields: string[] }[];
+  return lines.length === count && lines.every((l) => l.name === 'Grey rod' && l.revealed_fields.length === 0) ? null : `the lines: ${JSON.stringify(lines)}`;
+}
+
+/**
+ * A told stack from which a player splits a part off, which joins it again, and is split once more; the GM hides the
+ * name, and tries to undo the join and each hand-over (#1992): what stays or comes back shows its face.
+ */
+async function runResplit(): Promise<Outcome> {
+  const { campaignId } = world;
+  const entry = await pairEntry(OWN.resplit);
+  const stack = (await did(world.gm, addItem, { carrier: carrier('W'), item: { libraryEntryId: entry, name: 'Whatever the device says', category: 'junk', weightCoin: null, slots: null, stack: 1 }, qty: 6, howGot: 'found' })).id;
+  await did(world.gm, tellItem, { line: { id: stack, carrier: carrier('W') }, fact: 'everything' });
+  const split = () => did(world.playerA, moveItem, { line: { id: stack, carrier: carrier('W') }, to: carrier('A'), qty: 2, of: 6 });
+  const first = (await split()).id;
+  await did(world.playerB, moveItem, { line: { id: first, carrier: carrier('A') }, to: carrier('W'), qty: 2, of: 2 });
+  const second = (await split()).id;
+  const ids = [...new Set([stack, first, second])];
+  for (const [id, at] of [[stack, 'W'], [second, 'A']] as const) await did(world.gm, untellItem, { line: { id, carrier: carrier(at) }, fact: 'everything' });
+  const moves = must(await world.admin.from('events').select('id, actor_user_id').in('target_id', ids).eq('type', 'inventory.move').order('seq', { ascending: false })) as { id: string; actor_user_id: string }[];
+  // The database may refuse any of these; what it lets through is swept like the rest.
+  for (const move of moves) await as(world.gm, undoChange, { campaignId, eventId: move.id, authorUserId: move.actor_user_id }, crypto.randomUUID());
+  const left = must(await world.admin.from('inventory_lines').select('id').in('id', ids)).length;
+  return own(OWN.resplit, 'a told stack split, joined and split > hidden > each hand-over undone', moves.length < 5 ? `${moves.length} lines of hand-overs` : await facesOf(ids, left));
+}
+
+/** Two lines of one item, each told on its own, then one stack: once its tell is undone, both show their face (#1992). */
+async function runMerge(): Promise<Outcome> {
+  const { campaignId } = world;
+  const { name } = itemWords(OWN.merge);
+  const entry = await pairEntry(OWN.merge);
+  const give = async (to: 'W' | 'A', qty: number) =>
+    (await did(world.gm, addItem, { carrier: carrier(to), item: { libraryEntryId: entry, name: 'Whatever the device says', category: 'junk', weightCoin: null, slots: null, stack: 1 }, qty, howGot: 'found' })).id;
+  const part = await give('A', 2);
+  const stack = await give('W', 6);
+  await did(world.gm, tellItem, { line: { id: part, carrier: carrier('A') }, fact: 'everything' });
+  await did(world.gm, addToPartyXp, { campaignId, source: 'treasure', amount: 5, what: name, from: { kind: 'inventory_line', ref: part } });
+  await did(world.gm, tellItem, { line: { id: stack, carrier: carrier('W') }, fact: 'everything' });
+  const heard = JSON.stringify(must(await world.playerA.db.from('events').select('after').eq('target_id', part)));
+  await did(world.playerB, moveItem, { line: { id: part, carrier: carrier('A') }, to: carrier('W'), qty: 2, of: 2 });
+  const undo = async (type: string, author: Person) => {
+    const [line] = must(await world.admin.from('events').select('id').eq('target_id', stack).eq('type', type).order('seq', { ascending: false }).limit(1));
+    await did(world.gm, undoChange, { campaignId, eventId: line!.id as string, authorUserId: author.id });
+  };
+  await undo('inventory.tell', world.gm);
+  await undo('inventory.move', world.playerB);
+  return own(OWN.merge, 'two told lines joined > taken back', !heard.includes(name) ? 'the tell reached no player' : await facesOf([part, stack], 2));
+}
+
 /** A homebrew patch on a secret homebrew condition, deleted after it: the last line holds the condition's id (#1725). */
 async function runPatch(): Promise<Outcome> {
   const { id, name, notes } = statusWords(OWN.patch);
@@ -726,15 +811,26 @@ async function runClock(): Promise<Outcome> {
   return { ...own(OWN.clock, order, before - moved === 600 ? null : `clock undone: the end went from ${before} to ${moved}`), kind: 'status' };
 }
 
-/** A level taken with a garb item, the GM's hidden charges set on it, and the player's Undo of the level (#1356). */
+/**
+ * A level taken with a garb item, the GM's hidden charges set on it, and the player's Undo of the level (#1356). Beside it
+ * two items that an Update renamed (#1858): the garb names the hood by its old id, so players are sent its face alone; the
+ * veil is named by nothing, so they are sent nothing of it.
+ */
 async function runGarb(): Promise<Outcome> {
+  const { name, description } = itemWords(OWN.garb);
   const garbPack = await attachOwn(
     ownPack('Canary Fen Patrons', '1', {
       classes: [{ id: 'hedge-caster', name: 'Hedge caster', progression: [{ level: 1, spellSlots: [1] }, { level: 4, spellSlots: [2, 1] }] }],
-      patrons: [{ id: 'heron-mother', name: 'The Heron Mother', holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle'] }] }],
-      items: [{ id: 'reed-mantle', name: 'Reed mantle', category: 'clothing', forSale: false }],
+      patrons: [{ id: 'heron-mother', name: 'The Heron Mother', followers: { classes: ['hedge-caster'] }, holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle', 'canary-old-hood'] }] }],
+      items: [
+        { id: 'reed-mantle', name: 'Reed mantle', category: 'clothing', forSale: false },
+        { id: 'canary-hood', name: `${name} hood`, category: 'trinket', description, forSale: false, startsUnidentified: true, replaces: ['canary-old-hood'] },
+        { id: 'canary-veil', name: `${name} veil`, category: 'trinket', description, forSale: false, replaces: ['canary-old-veil'] },
+      ],
     }),
   );
+  const opened = must(await world.playerB.db.rpc('campaign_library', { campaign: world.campaignId })) as unknown;
+  expect(JSON.stringify(opened), 'players are sent the renamed hood').toContain('"canary-hood"');
   const mantle = must(await world.admin.from('library_entries').select('id').eq('pack_id', garbPack).eq('pack_entry_id', 'reed-mantle').single()).id as string;
   const odo = must(
     await world.admin
@@ -759,7 +855,27 @@ async function runGarb(): Promise<Outcome> {
   )[0]!.id as string;
   const undone = await as(world.playerB, undoChange, { campaignId: world.campaignId, eventId: taken, authorUserId: world.playerB.id }, crypto.randomUUID());
   const refused = 'The garb has been used since. Put it back first.';
-  return own(OWN.garb, 'level garb > hidden charges > undo refused', undone.ok ? 'undo: it was not refused' : undone.message === refused ? null : `undo: ${undone.message}`);
+  // The same of a patron picked in play (#2681): its garb, the unidentified hood by its old id too, hidden charges on the
+  // mantle, and the player's Undo refused.
+  const fen = must(
+    await world.admin
+      .from('actors')
+      .insert({
+        campaign_id: world.campaignId, kind: 'pc', name: 'Fenny', owner_type: 'user', owner_user_id: world.playerB.id, approval: 'approved', status: 'active', level: 4,
+        classes: [{ classRef: 'hedge-caster', level: 4, xp: 5000 }], hp_max: 8, hp_current: 8, creation: {},
+      })
+      .select('id')
+      .single(),
+  ).id as string;
+  const hood = must(await world.admin.from('library_entries').select('id').eq('pack_id', garbPack).eq('pack_entry_id', 'canary-hood').single()).id as string;
+  const ref: CharacterRef = { id: fen, campaignId: world.campaignId, ownerType: 'user', ownerUserId: world.playerB.id, approval: 'approved', archived: false };
+  await did(world.playerB, pickPatron, { character: ref, patronId: 'heron-mother', garb: [mantle, hood] });
+  const held = must(await world.admin.from('inventory_lines').select('id').eq('actor_id', fen).eq('library_entry_id', mantle).single()).id as string;
+  must(await world.gm.db.from('inventory_line_secrets').insert({ id: held, campaign_id: world.campaignId, charges_total: CHARGES, spent: false }).select('id'));
+  const back = await as(world.playerB, undoPickPatron, { campaignId: world.campaignId, characterId: fen, authorUserId: world.playerB.id }, crypto.randomUUID());
+  const level = undone.ok ? 'undo: it was not refused' : undone.message === refused ? null : `undo: ${undone.message}`;
+  const pick = back.ok ? 'undo of the pick: it was not refused' : back.message === "The garb has been used since, so this can't be undone." ? null : `undo of the pick: ${back.message}`;
+  return own(OWN.garb, 'level garb > hidden charges > undo refused; pick in play > garb > hidden charges > undo refused', level ?? pick);
 }
 
 /**
@@ -769,13 +885,21 @@ async function runGarb(): Promise<Outcome> {
 async function runLinks(expedition: string): Promise<Outcome> {
   const word = `Q7I${num(OWN.links)}`;
   const mark = `[[npc:${word}|the ferryman]]`;
+  // A weather table that only the kept part of the rules names.
+  const kept = `kept-${word.toLowerCase()}`;
   const packId = await attachOwn(
     ownPack('Canary Fen Marks', '1', {
       npcs: [{ id: word, name: 'The ferryman' }],
       spells: [{ id: 'fen-hush', name: `Hush of ${mark}`, level: 1, description: `Taught by ${mark}.` }],
       calendars: [{ id: 'fen-count', name: 'Fen count', months: [{ name: 'Thawmonth', days: 28 }], notes: `Kept by ${mark}.` }],
-      rulesSets: [{ id: 'fen-weather', name: 'Fen weather', weather: { tables: { any: 'canary-sky' } } }],
-      tables: [{ id: 'canary-sky', name: 'Fen sky', die: '1d6', gmOnly: false, rows: [{ roll: 1, result: `Rain, says ${mark}` }] }],
+      rulesSets: [
+        { id: 'fen-weather', name: 'Fen weather', weather: { tables: { any: 'canary-sky' } } },
+        { id: 'fen-weather-kept', name: 'Fen weather by night', gmOnly: ['weather'], weather: { tables: { winter: kept } } },
+      ],
+      tables: [
+        { id: 'canary-sky', name: 'Fen sky', die: '1d6', gmOnly: false, rows: [{ roll: 1, result: `Rain, says ${mark}` }] },
+        { id: kept, name: 'Fen night sky', die: '1d6', rows: [{ roll: 2, result: 'Grey drizzle' }] },
+      ],
       items: [{ id: 'marked-lamp', name: `Lamp of ${mark}`, category: 'trinket', notes: `Lost by ${mark}.`, properties: [`Burns for ${mark}`] }],
       conditions: [{ id: 'marked-chill', name: `Chill of ${mark}`, notes: `Cured by ${mark}.` }],
     }),
@@ -788,8 +912,10 @@ async function runLinks(expedition: string): Promise<Outcome> {
   for (const level of [1, 2]) await did(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Reedmouth Delve', kind: 'spell', data: { ...spell, level } });
   await did(world.gm, deleteHomebrewEntry, { campaignId: world.campaignId, kind: 'spell', packEntryId: spell.id });
   const weather = await did(world.gm, enterWeather, { campaignId: world.campaignId, expeditionId: expedition, period: 0, startsAt: 0, tableId: 'canary-sky', roll: '1', rolledBy: 'players' });
-  const wrong = given.name !== 'Lamp of the ferryman' ? `item: ${given.name}` : weather.result !== 'Rain, says the ferryman' ? `weather: ${weather.result}` : null;
-  return own(OWN.links, 'words with a link mark > item given > status > homebrew > weather', wrong);
+  // Then the GM changes it to a roll on a table that only the kept part of the rules names: its id is the word.
+  const changed = await did(world.gm, correctWeather, { campaignId: world.campaignId, weather, tableId: kept, roll: '2' });
+  const wrong = given.name !== 'Lamp of the ferryman' ? `item: ${given.name}` : weather.result !== 'Rain, says the ferryman' ? `weather: ${weather.result}` : changed.result !== 'Grey drizzle' ? `changed weather: ${changed.result}` : null;
+  return own(OWN.links, 'words with a link mark > item given > status > homebrew > weather > weather changed', wrong);
 }
 
 /** A trap's answer whose hazard and row the GM never showed, noted, then the expedition's end and Downtime (#1193, #1668). */
@@ -854,21 +980,38 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   pack: () => sceneRun.packId,
   the_kind: () => 'statBlock',
   the_entry: () => LURKER,
+  // The GM's eyes at a place read ahead (#2388): the cave, where a line waits.
+  place_entry: () => 'cn-cave',
   // The visit of the Scene's town (#2098); no visit's id until the party comes there.
   visit: () => sceneRun.town || '00000000-0000-0000-0000-000000000000',
   // The read behind Draw (#1871), asked of Wren's thing with a table (PR 2193); of no line until it is given out.
   the_line: () => sceneRun.deck || '00000000-0000-0000-0000-000000000000',
+  // The merchant of the later secrets' town (#2257); of no town until it is made.
+  town: () => sceneRun.shopTown || '00000000-0000-0000-0000-000000000000',
+  shop: () => 'shop:cn-forge',
+  // That merchant's stall, as the reader's own character reads it (#2259).
+  who: (reader) => (reader.id === world.playerB.id ? world.ashId : world.wrenId),
+  entry_key: () => 'place:cn-stall',
 };
 /** A read of one level is asked for the plan's level, the one with the Scene's doors (#1959) and the labelled one (N16), once each has a map. */
-const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId].filter(Boolean).map((grid) => ({ grid }));
+const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId, sceneRun.deepGridId].filter(Boolean).map((grid) => ({ grid }));
 /** Reads that answer nothing with their defaults, each with the arguments it is asked with (#1959). */
 const ASKED_AGAIN: Record<string, () => Record<string, unknown>[]> = {
   // The GM's eyes on the dagger's properties, by its place in the mill's treasure.
   magic_item_rows: () => [{ the_place: sceneRun.places[0], item_key: '0:thing' }],
   // The names of a thing's own table, then each of its two rows (#1871).
   item_table: () => [{}, { row_at: 0 }, { row_at: 1 }],
+  place_rows_ready: () => [sceneRun.laterPackId].filter(Boolean).map((pack) => ({ pack })),
   // What a pack said of its ways and places, for each pack with a level (#1955).
   door_shape: () => [sceneRun.packId, sceneRun.laterPackId].filter(Boolean).map((pack) => ({ pack })),
+  // The money changer of that town, and the one that the pack keeps for the GM (#2266).
+  money_changer_for_players: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
+  money_changer_for_gm: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
+  // The store of each of the two there (#2268).
+  stored_coins_for_players: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
+  // The merchants' lines where Wren is, and where Ash alone is (#2264).
+  town_services_for_players: () => ['place:cn-stall', LOFT_KEY].map((entry_key) => ({ entry_key })),
+  town_services_for_gm: () => ['place:cn-stall', LOFT_KEY].map((entry_key) => ({ entry_key })),
 };
 
 /**
@@ -881,7 +1024,7 @@ const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: st
 
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
 const NOT_SWEPT: Record<string, string> = {
-  weather_die: "reads a weather table's die by the table's id; holds no item or status",
+  weather_die: "answers a weather table's die by the table's id, a player's only for a table their rules name (weatherTables.scenario.ts)",
 };
 
 /** Swept reads that may answer a player with an error, each with why. Any other error fails S2. */
@@ -915,8 +1058,8 @@ function hitsIn(value: unknown, reader: string, where: string, into: Hit[]) {
   if (value === null || value === undefined) return;
   const text = (typeof value === 'string' ? value : JSON.stringify(value)).replace(CATEGORY_LIST_ENTRY, '"id":"(a category list)"');
   for (const match of text.matchAll(FIND)) {
-    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : match[4] !== undefined ? 'R' : match[5] !== undefined ? 'Q' : match[6] !== undefined ? 'W' : match[7] !== undefined ? 'L' : match[8] !== undefined ? 'B' : match[9] !== undefined ? 'OB' : 'X')) as Kind;
-    const index = Number(match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? match[7] ?? (kind === 'B' ? OWN.clock : kind === 'OB' ? OWN.update : OWN.garb));
+    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : match[4] !== undefined ? 'R' : match[5] !== undefined ? 'Q' : match[6] !== undefined ? 'W' : match[7] !== undefined ? 'L' : match[8] !== undefined ? 'B' : match[9] !== undefined ? 'OB' : match[10] !== undefined ? 'PN' : 'X')) as Kind;
+    const index = Number(match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? match[7] ?? match[10] ?? (kind === 'B' ? OWN.clock : kind === 'OB' ? OWN.update : OWN.garb));
     const at = match.index ?? 0;
     into.push({ reader, where, kind, index, snippet: text.slice(Math.max(0, at - 40), at + 40) });
   }
@@ -1047,6 +1190,7 @@ async function planOnTheMap() {
         { id: 'fen-art-lamps', file: 'art/lamps.webp', type: 'art', title: 'Q7J0002 lamps', alt: PICTURE_ALT, visibility: 'revealable' },
         { id: 'fen-art-door', file: 'art/door.webp', type: 'art', title: '', alt: 'Q7J0003 burnt into a door.', visibility: 'revealable' },
         { id: 'fen-crop-bins', file: 'art/bins.webp', type: 'crop', title: 'Q7J0004 bins', alt: 'Q7J0005 from above.', visibility: 'gm' },
+        { id: 'fen-chart', file: 'maps/chart.webp', type: 'map', title: 'The fen, a chart', alt: 'Reeds and black water.', locationIds: ['fen-deep'], pins: PINS },
       ],
       routes: [
         { id: STAIR, from: 'fen-cellar', to: 'fen-vault', hidden: true, travel: { value: 1, unit: 'turn' } },
@@ -1069,18 +1213,28 @@ async function planOnTheMap() {
   fen.nook = await comeTo('The Fen Nook', { pack_entry_id: 'fen-nook', pack_parent_id: 'fen-hush', pack_key: 'Q7Y0012' });
   fen.loft = await comeTo('The Fen Loft', { pack_entry_id: 'fen-loft', pack_parent_id: 'fen-hush' });
   // One row shown at the ledge, then one at the cellar: a shown place sends its rules, its trail and the known ledge.
-  fen.ledge = await comeTo('The Fen Ledge', { pack_entry_id: 'fen-ledge', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0007' });
+  // The ledge's map is shown, under a title that is the GM's name of a place players call something else (#2037).
+  must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Q7Y0011 Sump', players_name: 'The low room' }).select('id'));
+  // It is a copy of the pack's chart, so the pins behind it are there to leak (#2389, #2390).
+  const chart = must(await world.admin.from('library_entries').select('id').eq('pack_id', stairPackId).eq('kind', 'map').eq('pack_entry_id', 'fen-chart').single()).id as string;
+  const shown = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'The Q7Y0011 Sump', visibility: 'all', map_entry_id: chart }).select('id').single()).id as string;
+  const spots = async () => must(await world.playerA.db.rpc('map_ways_for_players', { campaign: campaignId }));
+  fen.ledge = await comeTo('The Fen Ledge', { pack_entry_id: 'fen-ledge', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0007', map_asset_id: shown });
   await did(showBookRow, { campaignId, placeId: fen.ledge, group: 1, rowId: 'moss' });
+  // Where the party stands is told while it stands there, once it is shown (#2390; Francis, 2026-12-30), and nothing more.
+  expect(await spots()).toEqual([{ group_number: 1, route_id: null, x: 61.390002, y: 42 }]);
   // And one at the sill, whose number the pack keeps open: no read may tell that one either (#2045).
   fen.sill = await comeTo('The Fen Sill', { pack_entry_id: 'fen-sill', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0013' });
+  // The ledge's map is still up and nothing of the sill is shown: its pin is a canary here too.
+  expect(must(await world.playerA.db.rpc('map_for_players', { campaign: campaignId }))).toHaveLength(1);
+  const atTheSill = await spots();
+  hitsIn(atTheSill, 'player A at the sill, nothing shown', 'function map_ways_for_players', onTheWay.hits);
+  // Nor any other figure: a plain pin is no canary.
+  expect(atTheSill).toEqual([]);
   await did(showBookRow, { campaignId, placeId: fen.sill, group: 1, rowId: 'silt' });
   const place = await comeTo('The Fen Cellar', { pack_entry_id: 'fen-cellar', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0002', map_asset_id: map });
   await did(showBookRow, { campaignId, placeId: place, group: 1, rowId: 'step' });
   fen.cellar = place;
-  // The ledge's map is shown, under a title that is the GM's name of a place players call something else (#2037).
-  must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Q7Y0011 Sump', players_name: 'The low room' }).select('id'));
-  const shown = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'The Q7Y0011 Sump', visibility: 'all' }).select('id').single()).id as string;
-  must(await world.admin.from('places').update({ map_asset_id: shown }).eq('id', fen.ledge).select('id'));
   // The cellar has a players' town list with one place on it, made by the GM; the list is read once a piece is shown (#2042).
   must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Fen Stall', pack_id: stairPackId, pack_entry_id: 'fen-stall', pack_parent_id: 'fen-cellar', pack_key: 'Q7Y0010' }).select('id'));
   must(await world.admin.from('places').update({ safety: 'safe', town: { 'place:fen-stall': { name: 'The Fen Stall', kind: 'other', shown: true, open: true } } }).eq('id', place).select('id'));
@@ -1233,7 +1387,7 @@ beforeAll(async () => {
   );
   seconds.actions = (Date.now() - begun) / 1000;
   const ownBegun = Date.now();
-  outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runItemPatch(), await runClock(), await runLinks(started.value.id), await runTrap(started.value));
+  outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runItemPatch(), await runClock(), await runMerge(), await runResplit(), await runLinks(started.value.id), await runTrap(started.value));
   seconds.own = (seconds.own + Date.now() - ownBegun) / 1000;
   // The trap's sequence moves the party, and a plan stands only for the visit it was drawn on (the GM's read,
   // group_plans_now), so the plan is drawn on a second expedition, after the last move of the party.
@@ -1248,6 +1402,8 @@ beforeAll(async () => {
   await keepLaterSecrets(tools, sceneRun);
   await keepMagicSecrets(tools);
   await keepPackTabSecrets(tools, sceneRun);
+  await keepUsedPower(tools);
+  await keepCreationSecrets(tools);
   seconds.scene = (Date.now() - sceneBegun) / 1000;
   for (const [index, order] of [[OWN.caught, 'put on by a rule'], [OWN.woken, 'put on by a bad night']] as const) outcomes.push({ ...own(index, order), kind: 'status' });
   await planOnTheMap();
@@ -1378,12 +1534,14 @@ describe('the hidden-values canary (#1496)', () => {
     for (const [index, kinds] of [
       [OWN.homebrew, ['N', 'D']],
       [OWN.update, ['N', 'D', 'OB']],
-      [OWN.garb, ['X']],
+      [OWN.garb, ['X', 'N', 'D']],
       [OWN.trap, ['A', 'K']],
       [OWN.patch, ['R']],
       [OWN.clock, ['S', 'T', 'B']],
       [OWN.itemPatch, ['G']],
       [OWN.links, ['I']],
+      [OWN.merge, ['N', 'P', 'D']],
+      [OWN.resplit, ['N', 'P', 'D']],
     ] as const) {
       const outcome = outcomes.find((o) => o.kind === CANARIES[kinds[0]].of && o.index === index);
       expect(outcome?.stoppedAt, outcome?.order).toBeNull();
@@ -1404,11 +1562,14 @@ describe('the hidden-values canary (#1496)', () => {
     // read its open row, its own encounter rule, the Area above it and the known ledge beside it, and of the two places with
     // nothing shown the name alone (#1924).
     for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) expect(gm.hits.some((h) => h.kind === 'Y' && h.index === index), `the GM reads Q7Y00${String(index).padStart(2, '0')}`).toBe(true);
+    for (const index of [1, 2, 3, 4, 5]) expect(gm.hits.some((h) => h.kind === 'PN' && h.index === index), `the GM reads pin ${index}`).toBe(true);
     // They read the answer of the cellar's trap by the trap's name alone (#2070).
     expect(must(await world.playerA.db.from('check_results').select('name').eq('campaign_id', world.campaignId).like('name', 'The loose step%'))).toEqual([{ name: 'The loose step' }]);
     // The players read the place on the town list with no number (#2042), and the map under their name of the place (#2037).
     expect(must(await world.playerA.db.rpc('scene_town', { campaign: world.campaignId }))).toMatchObject([{ name: 'The Fen Stall', map_number: null }]);
-    expect(must(await world.playerA.db.rpc('shown_images', { campaign: world.campaignId }))).toMatchObject([{ name: 'The Fen Ledge', kind: 'map' }]);
+    // Beside it the market's map, by its own title (#2250).
+    const images = must(await world.playerA.db.rpc('shown_images', { campaign: world.campaignId })) as { name: string; kind: string }[];
+    expect(images.map(({ name, kind }) => `${kind}: ${name}`).sort()).toEqual(['map: The Fen Ledge', 'map: The market, drawn']);
     // Each word of the pictures is there for the GM, the shown one's title in its record too, and the party reads the shown
     // one's own words (#2043).
     for (const index of [1, 2, 3, 4, 5]) expect(gm.hits.some((h) => h.kind === 'J' && h.index === index), `the GM reads Q7J000${index}`).toBe(true);
@@ -1503,4 +1664,113 @@ describe('the hidden-values canary (#1496)', () => {
       expect([...outcome!.told].sort(), `${kind} ${order}`).toEqual([...told].sort());
     }
   });
+
+  // Last: it removes player A from the campaign that all the tests above read.
+  it('S4: a player the GM has removed reads and changes nothing of this campaign, on the same sign-in', async () => {
+    const campaign = world.campaignId;
+    const rowsRead = async (person: Person) =>
+      new Map((await inTurn(readables.map(({ table, columns }) => async () => {
+        const { data, error } = await person.db.from(table).select(columns.map((c) => `"${c}"`).join(',')).limit(1000);
+        return [table, error ? [] : (data as unknown as Record<string, unknown>[])] as const;
+      }), 8)).filter(([, rows]) => rows.length > 0));
+    /** What each read function answers, asked by both of the same things: one character (Wren, else the one named), Player A. */
+    const answers = async (person: Person, character = world.wrenId) =>
+      new Map(await inTurn(reads.filter(sweepable).map((read) => async () => {
+        const asked = (name: string) => {
+          const value = READ_ARGS[name]!(world.playerA);
+          return value === world.wrenId ? character : value;
+        };
+        const args = Object.fromEntries(read.args.slice(0, read.required).map((a) => [a.name!, asked(a.name!)]));
+        const said: string[] = [];
+        for (const more of ASKED_AGAIN[read.name]?.() ?? ('grid' in args ? levels() : [{}])) {
+          const { data, error } = await person.db.rpc(read.name, { ...args, ...more });
+          said.push(error ? `refused ${error.code}` : JSON.stringify(data));
+        }
+        return [read.name, said.join('\n')] as const;
+      }), 8));
+
+    // Two things in the player's own name, which a rule that asks only who owns a row would still give them: the GM's
+    // word on a thing sent back, and a character that waits, which the GM approves after the removal.
+    const put = async (table: string, row: Record<string, unknown>) => (must(await world.admin.from(table).insert({ campaign_id: campaign, ...row }).select('id').single()) as { id: string }).id;
+    const whistle = await put('inventory_lines', { actor_id: world.wrenId, name: 'Bone whistle', category: 'gear', stack: 1, qty: 1, how_got: 'found' });
+    const declined = await (taggedDb(asDb(world.gm), { type: 'inventory.decline', level: 'simple' }) as unknown as Person['db']).rpc('decline_item', { line: whistle, word: 'Too loud for the marsh.' });
+    expect(declined.error).toBeNull();
+    const waiting = await put('actors', { kind: 'pc', name: 'Teasel', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'pending' });
+
+    // One request of the player's own, sent again with its own id (#2487).
+    const asking = crypto.randomUUID();
+    const ask = () => tagged(world.playerA, 'test.repeat', asking).rpc('request_sheet_change', { actor: world.wrenId, field: 'level', label: 'Level', to_value: 3 });
+    const asked = must(await ask()) as { id: string };
+    expect(must(await ask())).toMatchObject({ id: asked.id });
+
+    // An outsider is the measure: what anyone signed in may read, and no more.
+    const outside = { rows: await rowsRead(world.outsider), said: await answers(world.outsider) };
+    const before = { rows: await rowsRead(world.playerA), said: await answers(world.playerA) };
+    const more = (said: Map<string, string>) => [...said].filter(([name, text]) => text !== outside.said.get(name)).map(([name]) => name);
+    // Before, the player reads: else the reads after it would prove nothing.
+    expect([...before.rows.keys()].filter((table) => !outside.rows.has(table)).length).toBeGreaterThan(30);
+    expect(more(before.said).length).toBeGreaterThan(20);
+    expect(more(before.said)).toEqual(expect.arrayContaining([...PLAYERS_SCENE_READS, 'sent_back_words']));
+
+    /** The campaign's files that the player can open, in every bucket (the rules of the files are not a table's). */
+    const files = query<{ bucket_id: string; name: string }>(`select bucket_id, name from storage.objects where split_part(name, '/', 1) = '${campaign}'`);
+    const opens = async () => (await inTurn(files.map(({ bucket_id, name }) => async () => ((await world.playerA.db.storage.from(bucket_id).createSignedUrl(name, 60)).error ? [] : [name])), 8)).flat();
+    expect((await opens()).length).toBeGreaterThan(0);
+
+    const removed = await as(world.gm, removePlayer, { campaignId: campaign, userId: world.playerA.id, closeLinks: true }, crypto.randomUUID());
+    expect(removed).toMatchObject({ ok: true });
+    must(await world.gm.db.from('actors').update({ approval: 'approved' }).eq('id', waiting).select('id').single());
+    expect(must(await world.admin.from('actors').select('owner_user_id, approval').eq('id', waiting).single())).toEqual({ owner_user_id: world.playerA.id, approval: 'approved' });
+
+    expect((await ask()).error).toMatchObject({ code: '42501' });
+    const after = { rows: await rowsRead(world.playerA), said: await answers(world.playerA) };
+    expect(more(after.said)).toEqual([]);
+    const [outsiders, theirs] = [await answers(world.outsider, waiting), await answers(world.playerA, waiting)];
+    expect([...theirs].filter(([name, text]) => text !== outsiders.get(name)).map(([name]) => name)).toEqual([]);
+    expect(await opens()).toEqual([]);
+    // The lists of the app itself, the person's own profile and their own tick (three numbers; Francis, 6 Dec 2026).
+    const own: Record<string, (row: Record<string, unknown>) => boolean> = {
+      profiles: (row) => row.id === world.playerA.id,
+      campaign_ticks: (row) => row.user_id === world.playerA.id,
+    };
+    const left = [...after.rows].filter(([table, rows]) => (own[table] ? !rows.every(own[table]) : JSON.stringify(rows) !== JSON.stringify(outside.rows.get(table)))).map(([table]) => table);
+    expect(left).toEqual([]);
+
+    // And they change nothing: no row of any table that names the campaign, and no function they may call.
+    const kept = query<{ table_name: string }>(
+      `select c.table_name from information_schema.columns c join information_schema.tables t using (table_schema, table_name)
+       where c.table_schema = 'public' and c.column_name = 'campaign_id' and t.table_type = 'BASE TABLE' and c.table_name <> 'campaign_ticks' order by 1`,
+    ).map((r) => r.table_name);
+    const print = () => query<{ name: string; rows: string }>(kept.map((t) => `select '${t}' as name, count(*) || ' ' || coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text))), '') as rows from public."${t}" x where campaign_id = '${campaign}'`).join(' union all '));
+    const stood = print();
+    expect(stood.filter(({ rows }) => !rows.startsWith('0 ')).length).toBeGreaterThan(40);
+    await inTurn(kept.map((table) => async () => {
+      await world.playerA.db.from(table).update({ campaign_id: campaign }).eq('campaign_id', campaign);
+      await world.playerA.db.from(table).delete().eq('campaign_id', campaign);
+      await world.playerA.db.from(table).insert({ campaign_id: campaign });
+      // A whole row, as the ones there: with a new id, and on the character still in their name.
+      const [like] = query<{ row: Record<string, unknown> | string }>(`select to_jsonb(x) as row from public."${table}" x where campaign_id = '${campaign}' limit 1`);
+      if (!like) return;
+      const row = typeof like.row === 'string' ? (JSON.parse(like.row) as Record<string, unknown>) : like.row;
+      await world.playerA.db.from(table).insert({ ...row, ...('id' in row ? { id: crypto.randomUUID() } : {}), ...('actor_id' in row ? { actor_id: waiting } : {}) });
+    }), 8);
+    const calls = query<{ name: string; args: { name: string; type: string }[] | string }>(
+      `select p.proname as name, (select coalesce(json_agg(json_build_object('name', p.proargnames[i], 'type', format_type(p.proargtypes[i - 1], null)) order by i), '[]'::json)
+         from generate_series(1, p.pronargs) i) as args
+       from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.provolatile = 'v' and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+         and p.proname not in ('create_campaign', 'import_pack', 'redeem_invite', 'peek_invite') order by 1`,
+    ).map((c) => ({ name: c.name, args: (typeof c.args === 'string' ? JSON.parse(c.args) : c.args) as { name: string; type: string }[] }));
+    expect(calls.length).toBeGreaterThan(150);
+    const filled = ({ name, type }: { name: string; type: string }, character: string): unknown => {
+      const known = name in READ_ARGS ? READ_ARGS[name]!(world.playerA) : undefined;
+      if (known !== undefined) return known === world.wrenId ? character : known;
+      const one = type.startsWith('uuid') ? character : /^(integer|bigint|smallint|numeric)/.test(type) ? 1 : type.startsWith('boolean') ? true : type.startsWith('json') ? {} : type.startsWith('text') ? 'describe' : null;
+      return type.endsWith('[]') ? [one] : one;
+    };
+    for (const character of [world.wrenId, waiting]) {
+      await inTurn(calls.map(({ name, args }) => async () => void (await (taggedDb(asDb(world.playerA), { type: name, level: 'simple' }) as unknown as Person['db']).rpc(name, Object.fromEntries(args.map((a) => [a.name, filled(a, character)]))))), 8);
+    }
+    const now = new Map(print().map(({ name, rows }) => [name, rows]));
+    expect(stood.filter(({ name, rows }) => now.get(name) !== rows).map(({ name }) => name)).toEqual([]);
+  }, 300_000);
 });

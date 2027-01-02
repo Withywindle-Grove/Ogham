@@ -12,6 +12,10 @@
 //   7. The row is measured again when the fonts arrive, in WebKit too, which fires no `loadingdone`.
 //   8. Beside a portrait the tiles are a named group; a washed tile and a red or gold icon take their tone's class.
 //   9. A word too wide by less than a pixel shrinks the row too, or its last letter falls on a second line.
+//  10. An unavailable tile with a reason keeps its name and its tap, tells a screen reader why, and is never the accent.
+//      Its icon loses its meaning's colour too, so that it is grey as its word is (#2466, #2455).
+//  11. At the least size the row gives up its tiles' whole side padding only for a single word too wide for its room; a
+//      name of several words wraps and stays clear of the tile's edges (#2357).
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RaisedTile, RaisedTiles } from './RaisedTile.tsx';
@@ -74,6 +78,23 @@ describe('the raised tile', () => {
     expect(tapped).toHaveBeenCalledOnce();
   });
 
+  it('unavailable with a reason: its name stays its word, the reason is its description, it loses the accent, and a tap still runs', () => {
+    const tapped = vi.fn();
+    render(<RaisedTile icon={<svg />} look="accent" word="Drizzle" unavailable="The sky is asleep." onClick={tapped} />);
+    const tile = screen.getByRole('button', { name: 'Drizzle' });
+    expect(tile.getAttribute('aria-disabled')).toBe('true');
+    expect(tile.hasAttribute('disabled')).toBe(false);
+    expect(document.getElementById(tile.getAttribute('aria-describedby')!)?.textContent).toBe('The sky is asleep.');
+    expect(tile.className).not.toContain('raised-tile--accent');
+    fireEvent.click(tile);
+    expect(tapped).toHaveBeenCalledOnce();
+  });
+
+  it('unavailable: its icon loses the colour of its meaning', () => {
+    render(<RaisedTile icon={<svg />} tone="time" word="Next turn" unavailable onClick={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Next turn' }).className).not.toContain('raised-tile--time-icon');
+  });
+
   it('says whether its own tiles show, only where it has some', () => {
     render(
       <RaisedTiles>
@@ -123,9 +144,18 @@ describe("a row's words shrink together", () => {
 
   it('stops at 16 px where the full size is smaller too, as on a phone', () => {
     fullSize(19);
-    const { container } = render(row(['Bartholomew Underhill of the Reed Causeway']));
-    expect(fitOf(container)).toBeCloseTo(16 / 19, 5);
-    expect(container.querySelector('.raised-tiles')!.hasAttribute('data-smallest')).toBe(true);
+    expect(fitOf(render(row(['Bartholomew Underhill of the Reed Causeway'])).container)).toBeCloseTo(16 / 19, 5);
+  });
+
+  it('gives up the whole padding for a single word too wide for its room, not for a name that can wrap', () => {
+    const wholeWidth = (word: string) => {
+      cleanup();
+      return render(row([word])).container.querySelector('.raised-tiles')!.getAttribute('data-smallest');
+    };
+    // At two thirds a letter is 6.7 px: "Bartholomew" needs 73 of the 100, "Thunderstorm-bringer" 133.
+    expect(wholeWidth('Bartholomew Underhill of the Reed Causeway')).toBe('');
+    expect(wholeWidth('Thunderstorm-bringer')).toBe('whole');
+    expect(wholeWidth('Drizzle')).toBeNull();
   });
 
   it('measures again when a word changes, and grows back', async () => {

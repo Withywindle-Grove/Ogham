@@ -1,6 +1,6 @@
 // Weapon skills (M5b-0b part A): the pure parts. Invented content only.
 import { describe, expect, it } from 'vitest';
-import { allowedPicks, isNotAWeaponType, optionIsOn, ownerMayChange, picksUsed, proficiencyFor, unspentPicks, weaponChoices, weaponLine, weaponPenalty, weaponSkillsOf } from './weaponSkills.ts';
+import { allowedPicks, isNotAWeaponType, optionIsOn, ownerMayChange, picksUsed, proficiencyFor, unspentPicks, weaponChoices, weaponLine, weaponPenalty, weaponSkillsOf, weaponTypeNames } from './weaponSkills.ts';
 import { classAllowsWeapon } from '../inventory/equipWarnings.ts';
 
 const rules = {
@@ -15,10 +15,12 @@ const rules = {
 const warden = { weaponProficiencyCategory: 'martial', weaponsAllowed: { mode: 'tags', allowTags: ['Melee'] } };
 const on = { 'weapon-skills': 'on', specialise: 'on', restricted: 'on' };
 const item = (id: string, data: Record<string, unknown>) => ({ packEntryId: id, name: id.replace('-', ' '), data });
-const spear = item('reed-spear', { weapon: { damage: 'd6' }, weaponTags: ['Melee'], hands: 2, category: 'polearms' });
-const knife = item('eel-knife', { weapon: { damage: 'd4' }, weaponTags: ['Melee'], hands: 1, category: 'blades' });
-const sling = item('bog-sling', { weapon: { damage: 'd4' }, weaponTags: ['Missile'], category: 'missiles' });
+const spear = item('reed-spear', { weapon: { damage: 'd6' }, weaponTags: ['Melee'], hands: 2, category: 'pole-weapons' });
+const knife = item('eel-knife', { weapon: { damage: 'd4' }, weaponTags: ['Melee'], hands: 1, category: 'blade-weapons' });
+const sling = item('bog-sling', { weapon: { damage: 'd4' }, weaponTags: ['Missile'], category: 'missile-weapons' });
 const lamp = item('reed-lamp', { category: 'tools' });
+// Gear that can be thrown (#2579): it has a weapon's numbers and a category that is no weapon's.
+const flask = item('tar-flask', { weapon: { damage: 'd8' }, weaponTags: ['Missile', 'Melee'], category: 'gear' });
 
 describe('weapon skills', () => {
   it('there is a step only while the option is on and the class names a category the rule knows', () => {
@@ -47,20 +49,52 @@ describe('weapon skills', () => {
   });
 
   it('offers the weapons the class may use, grouped by category; the rest are restricted; non-weapons left out', () => {
-    const { groups, restricted } = weaponChoices([spear, knife, sling, lamp], warden, (id) => (id === 'blades' ? { name: 'Blades', order: 1 } : undefined));
+    const { groups, restricted } = weaponChoices([spear, knife, sling, lamp], warden, (id) => (id === 'blade-weapons' ? { name: 'Blades', order: 1 } : undefined));
     expect(groups.map((g) => [g.name, g.items.map((i) => i.packEntryId)])).toEqual([
       ['Blades', ['eel-knife']],
-      ['Polearms', ['reed-spear']],
+      ['Pole-weapons', ['reed-spear']],
     ]);
     expect(restricted.map((i) => i.packEntryId)).toEqual(['bog-sling']);
     expect(weaponLine(spear)).toBe('d6, melee, two-handed');
+  });
+
+  // Purpose (#2638, point 2): gear that can be used as a weapon is in no list, whether the class and the race may use it
+  // or not, nor among a trait's weapon types; and nobody is unskilled with it. A weapon made on a base, or with no category, still is one.
+  it('leaves gear that is no weapon out of every list, and it takes no penalty', () => {
+    const strange = item('mire-hook', { weapon: { damage: 'd4' }, weaponTags: ['Melee'] });
+    const offered = (klass: Record<string, unknown>, raceRefuses = () => false) => {
+      const { groups, restricted, raceRefused } = weaponChoices([knife, flask, strange], klass, () => undefined, raceRefuses);
+      return [groups.flatMap((g) => g.items), restricted, raceRefused].map((list) => list.map((i) => i.packEntryId));
+    };
+    expect(offered(warden)).toEqual([['eel-knife', 'mire-hook'], [], []].map((l) => (l.length ? expect.arrayContaining(l) : l)));
+    expect(offered(warden).flat()).not.toContain('tar-flask');
+    expect(offered({ weaponsAllowed: { mode: 'list', ids: [] } })[1]).toEqual(['eel-knife', 'mire-hook']);
+    expect(offered(warden, () => true)[2]).toEqual(['eel-knife', 'mire-hook']);
+    expect(weaponTypeNames([knife, flask])).toEqual(['eel knife']);
+    const p = proficiencyFor([rules], warden, on)!;
+    expect(weaponPenalty([], flask, warden, p, true)).toEqual([]);
+    expect(weaponPenalty([], strange, warden, p, true).map((m) => m.attack)).toEqual([-2]);
+  });
+
+  // Purpose (#2643): the option for disallowed gear counts its own number once, with no weapon skills in play too; where
+  // both rules are on it stands in place of the category's penalty, and an allowed weapon keeps the category's.
+  it('weaponPenalty: the option for disallowed gear counts its own number, once', () => {
+    const classNot = { attack: -3, damage: 0, source: "not your class's weapon", label: 'Not your class’s weapon' };
+    expect(weaponPenalty([], sling, warden, null, false, null, -3)).toEqual([classNot]);
+    expect(weaponPenalty([], sling, warden, null, false, 'Stone kin', -3)).toEqual([classNot]);
+    expect(weaponPenalty([], knife, warden, null, true, 'Stone kin', -3)).toEqual([{ attack: -3, damage: 0, source: "not your race's weapon", label: 'Not a weapon for Stone kin' }]);
+    expect(weaponPenalty([], knife, warden, null, true, null, -3)).toEqual([]);
+    const p = proficiencyFor([rules], warden, on)!;
+    expect(weaponPenalty([], sling, warden, p, false, null, -3)).toEqual([classNot]);
+    expect(weaponPenalty([], knife, warden, p, true, null, -3).map((m) => m.attack)).toEqual([-2]);
+    expect(weaponPenalty([], sling, warden, null, false, null, 0)).toEqual([]);
   });
 
   // Purpose (R3-12): a weapon is a skill pick unless the pack says it isn't a type: a variant (baseId) or an improvised
   // weapon (weapon.improvised) is left out of the list, and a variant counts as skilled when its base type is picked.
   it('leaves variants and improvised weapons out; a variant is skilled through its base type', () => {
     const keen = { ...knife, packEntryId: 'keen-eel-knife', name: 'Keen eel knife', data: { ...knife.data, baseId: 'eel-knife' } };
-    const pole = { packEntryId: 'reed-pole', name: 'Reed pole', data: { category: 'polearms', weapon: { damage: 'd4', improvised: true }, weaponTags: ['Melee'] } };
+    const pole = { packEntryId: 'reed-pole', name: 'Reed pole', data: { category: 'pole-weapons', weapon: { damage: 'd4', improvised: true }, weaponTags: ['Melee'] } };
     expect(isNotAWeaponType(keen)).toBe(true);
     expect(isNotAWeaponType(pole)).toBe(true);
     expect(isNotAWeaponType(knife)).toBe(false);
@@ -120,6 +154,18 @@ describe('weapon skills', () => {
       { attack: 1, damage: 2, source: 'specialised', label: 'Specialised' },
       { attack: -2, damage: 0, source: "not your class's weapon", label: 'Not your class’s weapon' },
     ]);
+  });
+
+  // Purpose (#2666; Francis, 30 Dec 2026): a weapon that only the race forbids, opened by the option, carries the penalty
+  // under the race's name, picked or not and beside a specialisation; when the class forbids it too, the penalty counts once.
+  it('weaponPenalty: a weapon the race forbids carries the penalty once, also when the class forbids it', () => {
+    const p = proficiencyFor([rules], warden, on)!;
+    const race = { attack: -2, damage: 0, source: "not your race's weapon", label: 'Not a weapon for Stone kin' };
+    expect(weaponPenalty([], knife, warden, p, true, 'Stone kin')).toEqual([race]);
+    expect(weaponPenalty([{ itemId: 'eel-knife' }], knife, warden, p, true, 'Stone kin')).toEqual([race]);
+    expect(weaponPenalty([{ itemId: 'reed-spear', specialised: true }], spear, warden, p, true, 'Stone kin').map((m) => m.attack)).toEqual([1, -2]);
+    expect(weaponPenalty([], sling, warden, p, false, 'Stone kin')).toEqual([{ attack: -2, damage: 0, source: "not your class's weapon", label: 'Not your class’s weapon' }]);
+    expect(weaponPenalty([], knife, warden, { ...p, penalty: 0 }, true, 'Stone kin')).toEqual([]);
   });
 
   // Purpose (as-4, R3-12): a variant is specialised through its base type; a specialisation with no bonus in the pack

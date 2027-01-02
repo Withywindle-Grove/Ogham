@@ -134,6 +134,20 @@ describe('the Expertise step in creation (ct-10)', () => {
     expect((await screen.findAllByRole('button', { name: 'Expertise, Do it now' })).length).toBe(1);
   });
 
+  // Purpose: points spent and not passed with Next are on the character after Save and leave (#2653).
+  it('Save and leave keeps the points spent so far', async () => {
+    prowlerWorld();
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await pastWho(user);
+    await screen.findByRole('heading', { name: 'Expertise' });
+    await user.click(more('Work locks'));
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(screen.getByRole('button', { name: /^Save and leave/ }));
+    await waitFor(() => expect(reedRecord().expertise).toEqual({ WL: 1 }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Expertise' })).toBeNull());
+  });
+
   // Purpose: a player who saved points, opens the step again from the review, takes every point back and taps Decide
   // later has nothing left on the record, and the review says all the points wait (#1093 review, 2).
   it('Decide later after taking every point back saves the take-back', async () => {

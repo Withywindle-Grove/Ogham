@@ -15,9 +15,7 @@
 //   * a kit's roll at the table, in its own pop-up: Back and Done with their icons (R3-11);
 //   * "Which season?" from the Weather sheet (the band's ⋯ > Weather, gpp-12): the seasons and Not now, and its ⓘ
 //     opens what picking does (R4-6);
-//   * What we know with nothing shared: the fact, and the ⓘ beside it, with no title (R4-60; #1745);
-//   * the step back: the back icon in a full pop-up's bar (a table from the Table library), and the back icon in a
-//     sheet's head (a town place's part) (R3-52, both forms).
+//   * the step back: the back icon in a full pop-up's bar (a table from the Table library) (R3-52, the bar form).
 // Every ⓘ is a 44 px target; nothing scrolls sideways; axe finds no serious problem. Saves
 // `test-results/layout-screens/1133c-c-<screen>-<width>-light.png`.
 import { expect, type Page } from '@playwright/test';
@@ -65,7 +63,8 @@ async function walk(page: Page, to: 'Class' | 'First spells' | 'Languages') {
   if (to === 'First spells') return;
   await page.getByRole('checkbox', { name: 'Pick Reed whisper' }).click();
   await page.getByRole('checkbox', { name: 'Pick Mire grip' }).click();
-  await page.getByRole('radio', { name: /Damp wick/ }).click();
+  // On its number: on a phone the middle of a short row is the ⓘ after its name (#2404).
+  await page.getByRole('radio', { name: /Damp wick/ }).click({ position: { x: 20, y: 20 } });
   await page.getByRole('checkbox', { name: 'Pick Frog chorus' }).click();
   await page.getByRole('checkbox', { name: 'Pick Dry boots' }).click();
   await next(page);
@@ -213,7 +212,7 @@ for (const size of [
       await walk(page, 'First spells');
       await page.getByRole('checkbox', { name: 'Pick Reed whisper' }).click();
       await page.getByRole('checkbox', { name: 'Pick Mire grip' }).click();
-      await page.getByRole('radio', { name: /Damp wick/ }).click();
+      await page.getByRole('radio', { name: /Damp wick/ }).click({ position: { x: 20, y: 20 } });
       await page.getByRole('checkbox', { name: 'Pick Frog chorus' }).click();
       await page.getByRole('checkbox', { name: 'Pick Dry boots' }).click();
       await next(page);
@@ -249,24 +248,6 @@ for (const size of [
       await shot(page, 'which-season-info', size.width);
     });
 
-    // Purpose: What we know with nothing shared says the fact only, its ⓘ beside it (R4-60).
-    test('What we know with nothing shared: the fact, and the ⓘ', async ({ page }) => {
-      await page.goto('/layout.html?as=player&g1133c=unshown');
-      await page.getByRole('button', { name: /The Long Fen Road/ }).click();
-      await openTab(page, 'Scene');
-      await page.getByRole('button', { name: /^What we know/ }).click();
-      const known = page.getByRole('dialog', { name: 'What we know' });
-      await expect(known.getByText('Nothing shared yet.', { exact: true })).toBeVisible();
-      const info = known.getByRole('button', { name: 'About What we know' });
-      const box = (await info.boundingBox())!;
-      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-      await clean(page);
-      await shot(page, 'what-we-know-empty', size.width);
-      await info.click();
-      await expect(page.getByRole('dialog', { name: 'What we know' })).toHaveCount(2);
-      await shot(page, 'what-we-know-info', size.width);
-    });
-
     // Purpose: a full pop-up's bar draws its back mark as the back icon, not "‹" (R3-52, the bar form): a table opened
     // from the Table library.
     test("the step back in a full pop-up's bar: the back icon", async ({ page }) => {
@@ -279,23 +260,6 @@ for (const size of [
       await expect(table.getByText('‹')).toHaveCount(0);
       await clean(page);
       await shot(page, 'back-bar', size.width);
-    });
-
-    // Purpose: a sheet's step back in its head is the back icon, not "‹" (R3-52, the head form): a town place's part
-    // opened from its place.
-    test("the step back in a sheet's head: the back icon", async ({ page }) => {
-      await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
-      await page.goto('/layout.html?as=gm&gmTown=under&townPlaces=8');
-      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
-      await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
-      await places.getByRole('button', { name: 'Open 1. The Lantern Chapel' }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Open 1a. The crypt' }).click();
-      const back = page.getByRole('dialog').getByRole('button', { name: 'Back', exact: true });
-      await expect(back.locator('svg.icon:first-child')).toHaveCount(1);
-      await expect(back).not.toContainText('‹');
-      await clean(page);
-      await shot(page, 'back-head', size.width);
     });
   });
 }

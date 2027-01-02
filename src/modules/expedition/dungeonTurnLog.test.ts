@@ -65,6 +65,23 @@ describe('Player Actions in the log (DT2)', () => {
     ])).toBe('Ana chose Listen for Wenna this turn.');
   });
 
+  // Purpose (#2364): who searched where stands on the log's Search line, now that Hidden here is gone: the place by its
+  // name where the reader's device has it (`placeNames`), and today's line where it doesn't (a player whose group was not
+  // shown the place), where the line has no place, and for every other action.
+  it('a Search names its place where the reader has it, and no other action does', () => {
+    const read: LogNames = { ...names, placeNames: new Map([['place-cellar', 'Flooded cellar']]) };
+    const chose = (row: Record<string, unknown>, reader: LogNames) => describeEntry(groupEntries([event('turnAction.set', 'turn_actions', null, line(row))])[0]!, reader, registry);
+    const here = { place_id: 'place-cellar' };
+    expect(chose(here, read)).toBe('Ana chose Search for Wenna this turn, Flooded cellar.');
+    expect(chose({ ...here, words: 'The north wall' }, read)).toBe('Ana chose Search for Wenna this turn, Flooded cellar: “The north wall”.');
+    expect(chose(here, names)).toBe('Ana chose Search for Wenna this turn.');
+    expect(chose(here, { ...names, placeNames: new Map([['place-attic', 'Attic']]) })).toBe('Ana chose Search for Wenna this turn.');
+    expect(chose({ place_id: null }, read)).toBe('Ana chose Search for Wenna this turn.');
+    expect(chose({ ...here, action_id: 'listen', action_name: 'Listen' }, read)).toBe('Ana chose Listen for Wenna this turn.');
+    // The id is the action's, not its name in the setting rules.
+    expect(chose({ ...here, action_name: 'Feel about' }, read)).toBe('Ana chose Feel about for Wenna this turn, Flooded cellar.');
+  });
+
   it('a cleared choice says so', () => {
     expect(say([event('turnAction.clear', 'turn_actions', { closed: null }, { closed: 'cleared' })])).toBe('Ana cleared a choice for the turn.');
   });

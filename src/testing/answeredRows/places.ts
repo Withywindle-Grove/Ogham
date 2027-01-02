@@ -12,14 +12,16 @@ import { setPlaceMap, shareMap } from '../../modules/expedition/placeMap.ts';
 import { moveOn, openWay } from '../../modules/expedition/placeMove.ts';
 import { setPlacePicture } from '../../modules/expedition/placePicture.ts';
 import { addPiece, editPiece, hideAllPieces, hidePiece, removePiece, setPlace, showPiece, toPlace } from '../../modules/expedition/placePlay.ts';
-import { chooseExploration } from '../../modules/expedition/exploration.ts';
+import { chooseExploration, markOutdoors } from '../../modules/expedition/exploration.ts';
 import { setCheckInForce, setRegionSwitch, setRuleEye } from '../../modules/expedition/placeRules.ts';
 import { destroyTreasure, giveOutside } from '../../modules/expedition/hoardUnits.ts';
 import { showItemTruth } from '../../modules/expedition/itemTruth.ts';
 import { toClock } from '../../modules/expedition/play.ts';
 import { hideBookRow, showBookRow } from '../../modules/expedition/bookRowShows.ts';
+import { readyBookRow, unreadyBookRow } from '../../modules/expedition/rowsAhead.ts';
 import { hideMagicRow, showMagicRow } from '../../modules/expedition/magicItemRows.ts';
 import { hideTownPiece, showTownPiece } from '../../modules/expedition/townParts.ts';
+import { showTownKey } from '../../modules/expedition/townNames.ts';
 import { openTownPlace, showTownPlace } from '../../modules/expedition/townPlaces.ts';
 import { resetTownSwitches, setActiveNight, setOutDay } from '../../modules/expedition/townPlay.ts';
 import type { TownPlaceRef } from '../../modules/expedition/town.ts';
@@ -97,6 +99,18 @@ const bookRowShown = (w: RowWorld, shown: boolean) => {
     book_order: 1, shown, shown_at: AT, undone: false, replaced: false, replaced_at: null, carried: false, created_by: w.gm.id,
   });
   return input;
+};
+
+/** The Lock House read ahead, the party not there; that row's record, its eye open or shut, or none yet. */
+const lockHouseAhead = (w: RowWorld, waiting?: boolean) => {
+  const at = packWith(w, { gm: { text: { blocks: [{ id: 'gauge', p: 'The gauge is painted over.' }] } } });
+  if (waiting !== undefined) {
+    w.fake.tables.place_rows_ahead.push({
+      id: 'row-ahead-gauge', campaign_id: w.campaignId, pack_id: at.packId, pack_entry_id: at.entryId, group_number: 1, row_id: 'gauge', table_row: null, waiting, arrival_id: null, show_id: null, undone: false,
+      replaced: false,
+    });
+  }
+  return { ...at, group: 1, rowId: 'gauge' };
 };
 
 /** The party at the Lock House, whose treasure has a magic item with one property; what the GM's eye on it sends. */
@@ -192,6 +206,7 @@ export const PLACE_ROW_CASES: RowCase[] = [
   rowCase("the GM turns a place's own check off", setCheckInForce, 'gm', (w) => ({ ...packWith(w, { encounterCheck: { name: 'Lock check', every: 2, chance: 1 } }), on: false }), { table: 'place_rule_switches' }),
   rowCase("the GM turns a place's encounters off", setRegionSwitch, 'gm', (w) => ({ ...packWith(w, {}), which: 'encounters' as const, on: false }), { table: 'place_rule_switches' }),
   rowCase('the GM chooses how a place is explored', chooseExploration, 'gm', (w) => ({ place: { id: String(placeOf(w, 'place-mill').id), campaignId: w.campaignId }, way: 'waterborne' as const }), { table: 'exploration_choices' }),
+  rowCase('the GM marks a place outdoors', markOutdoors, 'gm', (w) => ({ place: { id: String(placeOf(w, 'place-mill').id), campaignId: w.campaignId }, outdoors: true }), { table: 'exploration_choices' }),
   rowCase("the GM shares a section of a place's knowledge", setKnowledgeShare, 'gm', (w) => ({
     ...packWith(w, { gm: { sections: [{ heading: 'The keeper', text: 'Sleeps by day.' }] } }), group: 1, sectionAt: 0, share: true,
   }), { table: 'knowledge_shares' }),
@@ -199,6 +214,7 @@ export const PLACE_ROW_CASES: RowCase[] = [
     const { town, entry } = inTown(w);
     return { campaignId: w.campaignId, place: town, entry, shown: true };
   }, { table: 'places' }),
+  rowCase("the GM shows the key of a town's map", showTownKey, 'gm', (w) => ({ campaignId: w.campaignId, place: inTown(w).town, shown: true }), { table: 'places' }),
   rowCase('the GM closes a place in town', openTownPlace, 'gm', (w) => {
     const { town, entry } = inTown(w);
     return { campaignId: w.campaignId, place: town, entry, open: false };
@@ -217,6 +233,9 @@ export const PLACE_ROW_CASES: RowCase[] = [
   rowCase("the GM shows a row of a place's book text", showBookRow, 'gm', atTheLockHouse, { table: 'place_row_shows' }),
   rowCase("the GM shows a row of a place's book text again, hidden earlier", showBookRow, 'gm', (w) => bookRowShown(w, false), { table: 'place_row_shows' }),
   rowCase("the GM hides a row of a place's book text", hideBookRow, 'gm', (w) => bookRowShown(w, true), { table: 'place_row_shows' }),
+  rowCase('the GM opens the eye of a row at a place read ahead', readyBookRow, 'gm', (w) => lockHouseAhead(w), { table: 'place_rows_ahead' }),
+  rowCase('the GM opens it again, shut earlier', readyBookRow, 'gm', (w) => lockHouseAhead(w, false), { table: 'place_rows_ahead' }),
+  rowCase('the GM shuts the eye of a row at a place read ahead', unreadyBookRow, 'gm', (w) => lockHouseAhead(w, true), { table: 'place_rows_ahead' }),
   rowCase('the GM shows a row of a magic item', showMagicRow, 'gm', atTheSlateLoft, { table: 'magic_row_shows' }),
   rowCase('the GM shows a row of a magic item again, hidden earlier', showMagicRow, 'gm', (w) => magicRowShown(w, false), { table: 'magic_row_shows' }),
   rowCase('the GM hides a row of a magic item', hideMagicRow, 'gm', (w) => magicRowShown(w, true), { table: 'magic_row_shows' }),

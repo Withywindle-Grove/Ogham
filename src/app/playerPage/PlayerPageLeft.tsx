@@ -1,7 +1,7 @@
 // The Player tab's left (docs/specs/player-tab.md, PLT3; #1835; page 99, 99-P1, P2, P3, Q2): a tile for each weapon
-// in hand, always; then what the player pinned, one row shape for all, spells, abilities, items. Nothing else shows by
-// itself. The burning light has a tile of its own (PlayerPageVitals.tsx, `LightAndMovement`), drawn from here because its
-// name opens its item's pop-up.
+// in hand, always; then what the player pinned, one row shape for all, spells, abilities, items; then the attacks of the
+// body (#2601). Nothing else shows by itself. The burning light has a tile of its own (PlayerPageVitals.tsx,
+// `LightAndMovement`), drawn from here because its name opens its item's pop-up.
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../../core/commands.ts';
@@ -19,6 +19,7 @@ import { OverLimitScope } from '../GiveSheet.tsx';
 import { LightInAtHand, litLineOf, type CharacterLightView } from '../LightSection.tsx';
 import type { StoredPack } from '../storedPack.ts';
 import { LightSpellSheet, type PinnedSpellsInput } from '../player/PinnedSpells.tsx';
+import { BodyAttackRows } from './BodyAttackRows.tsx';
 import { LeftPins, type AbilitiesInput } from './LeftPins.tsx';
 import { useLeftPack } from './useLeftPack.tsx';
 import './PlayerPageLeft.css';
@@ -114,11 +115,14 @@ export function PlayerPageLeft({ data, light: lightPlace }: { data: LeftData; li
           <section className="player-left player-left--pins" aria-label="Pinned">
             {spells && <LeftPins db={db} user={user} spells={spells} abilities={abilities} />}
             {pinned.length > 0 && items(pinned, {})}
+            {spells && <BodyAttackRows of={spells} abilities={abilities} weaponRolls={weaponRolls} />}
           </section>
         )}
+        {/* With nothing to light the tile needs the pack read: a refused read is no empty pack. */}
         {lightPlace &&
           answered &&
-          block &&
+          light.light !== undefined &&
+          (block || pack) &&
           createPortal(
             <>
               {lightAlone && items([lightAlone], { sheetOnly: lightAlone.id, sheetAlone: true })}

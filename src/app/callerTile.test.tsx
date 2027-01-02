@@ -49,7 +49,7 @@ function Scene({ t }: { t: ReturnType<typeof table> }) {
     { id: t.ash, name: 'Ash', initials: 'A', portraitAssetId: null },
   ];
   const callerNow = { people, caller: callerOf(settingsOf(t), [t.wren, t.ash]), onChanged: () => setVersion((v) => v + 1) };
-  return <GmTopTiles db={world.db} user={t.user} campaignId={t.campaign} group={1} callerNow={callerNow} notesOn={null} onNoNotes={() => undefined} dungeon={false} weather={null} onWeather={() => undefined} checkDue={false} onEncounter={() => undefined} />;
+  return <GmTopTiles db={world.db} user={t.user} campaignId={t.campaign} callerNow={callerNow} notesOn={null} onNoNotes={() => undefined} dungeon={false} weather={null} onWeather={() => undefined} checkDue={false} onEncounter={() => undefined} />;
 }
 
 function show(t: ReturnType<typeof table>) {

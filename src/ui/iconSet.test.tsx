@@ -3,11 +3,11 @@
 // source file, draws filled on the set's 512 grid, and every icon name a pack uses still resolves.
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ICONS as STEP_ICON_NAMES } from '../modules/expedition/modes.ts';
+import { ICONS as STEP_ICON_NAMES, WEATHER_ICONS, type WeatherIcon } from '../modules/expedition/modes.ts';
 import { STATUS_SYMBOLS } from '../modules/expedition/statusLook.ts';
 import { routeWays } from '../modules/library/routes.ts';
 import { CC_BY_3, ICON_SET, SET_ICON_NAMES, isSetIconName } from './iconSet.ts';
-import { Icon, packIconOf } from './icons.tsx';
+import { Icon, WeatherSymbol, packIconOf } from './icons.tsx';
 
 const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (path: string, encoding: 'utf8') => string };
 const read = (path: string) => fs.readFileSync(`.${path}`, 'utf8');
@@ -256,6 +256,30 @@ describe('the icon set (ds-6)', () => {
       expect(ICON_SET[name].plain).toBe(plain);
       const { container, unmount } = render(<Icon name={name} />);
       expect(container.querySelector('path')!.getAttribute('d')).toBe(ICON_SET[name].d);
+      unmount();
+    }
+  });
+
+  // Purpose (#2430; tsr-38): the two-faced mask for Reverse is in the table, by Lorc, under the plain name the Credits
+  // show, resolving to its own path.
+  it('holds the two-faced mask for Reverse, by Lorc, resolving', () => {
+    expect(ICON_SET['duality-mask'].author.name).toBe('Lorc');
+    expect(ICON_SET['duality-mask'].plain).toBe('Two-faced mask');
+    const { container, unmount } = render(<Icon name="duality-mask" />);
+    expect(container.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['duality-mask'].d);
+    unmount();
+  });
+
+  // Purpose (std-29, #2459; Francis, 29 Dec 2026): the weather's icons new to the table each carry the author whose folder
+  // holds them in the set's repository, and each weather draws its own picture in its own class; no name draws the cloud.
+  it('holds the weather’s nine icons, each with its author; each weather draws its own, no name the cloud', () => {
+    const picked = { clear: ['sun', 'Lorc'], cloudy: ['sun-cloud', 'Delapouite'], rain: ['raining', 'Lorc'], storm: ['lightning-storm', 'Lorc'], snow: ['snowing', 'Lorc'], fog: ['fog', 'Delapouite'], wind: ['wind-slap', 'Lorc'], cold: ['snowflake-1', 'Lorc'], heat: ['heat-haze', 'Lorc'] } as const;
+    expect(Object.keys(picked)).toEqual([...WEATHER_ICONS]);
+    for (const [weather, [name, author]] of [...Object.entries(picked), [null, picked.cloudy]] as [WeatherIcon | null, (typeof picked)[WeatherIcon]][]) {
+      expect(ICON_SET[name].author.name, name).toBe(author);
+      const { container, unmount } = render(<WeatherSymbol name={weather} />);
+      const svg = container.querySelector(`svg.icon--filled.weather-symbol--${weather ?? 'cloudy'}`);
+      expect(svg?.querySelector('path')?.getAttribute('d'), name).toBe(ICON_SET[name].d);
       unmount();
     }
   });

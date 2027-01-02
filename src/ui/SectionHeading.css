@@ -2,7 +2,7 @@
    not alone in a wrapper: the first thing in its parent has no space above it. */
 .section-heading {
   margin: var(--space-5) 0 var(--space-2);
-  color: var(--ink);
+  color: var(--book-label);
   font-family: var(--font-book-text);
   font-weight: var(--weight-book-name);
   font-size: var(--text-20);
@@ -12,6 +12,11 @@
 
 .section-heading:first-child {
   margin-block-start: 0;
+}
+
+/* Focused by its page, never by a tap or Tab, so it draws no ring. */
+.section-heading[tabindex='-1']:focus {
+  outline: none;
 }
 
 /* A pop-up sets its children `--gap` apart: the space round the heading is the same 24 and 8 px, that gap counted in. */

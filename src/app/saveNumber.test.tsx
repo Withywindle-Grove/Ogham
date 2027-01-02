@@ -5,10 +5,10 @@
 //      trait's, and one from a score's row (the kindred's by-Constitution table naming a whole save).
 //   2. All four on one save: the number is the base moved by each, and the save's pop-up lists the base (the class at
 //      its level) and then each modifier on its own line, with the number it gives.
-//   3. A bonus that holds at times is never in the number: it is a line of its own under it.
+//   3. A bonus that holds at times is never in the number: it is a row of its own on the save's pop-up.
 import { describe, expect, it } from 'vitest';
 import { saveWorking, type SaveWorkingInput } from '../modules/characters/saveWorking.ts';
-import { saveAtTimesLines, saveSheetOf } from './FigureSheets.tsx';
+import { saveSheetOf } from './FigureSheets.tsx';
 
 const input = (over: Partial<SaveWorkingInput> = {}): SaveWorkingInput => ({
   filled: { 'saves.F': 15, 'saves.W': 14 },
@@ -17,6 +17,7 @@ const input = (over: Partial<SaveWorkingInput> = {}): SaveWorkingInput => ({
   raceName: 'Bog folk',
   klass: { name: 'Lantern Warden' },
   className: 'Lantern Warden',
+  level: 3,
   scores: {},
   label: (k) => k,
   ...over,
@@ -47,21 +48,21 @@ describe('the save number counts every always-on bonus (fx2-16)', () => {
     const worked = saveWorking('F', input({ race, klass, traits, scores: { CON: 12 } }))!;
     expect(worked.figure).toBe(15 - 2 - 1 - 1 - 3);
     const sheet = saveSheetOf(worked, 3);
-    expect(sheet.working.counted.map((r) => [r.words, r.number])).toEqual([
+    expect(sheet.working.map((r) => [r.words, r.number])).toEqual([
       ['Lantern Warden at level 3', 15],
       ['+2 from Bog folk', 13],
       ['+1 from Bog folk', 12],
       ['+1 from Lantern Warden', 11],
       ['+3 from Lamp-eye', 8],
     ]);
-    expect(sheet.working.atTimes).toEqual([]);
-    expect(saveAtTimesLines(worked)).toEqual([]);
+    expect(sheet.atTimes).toEqual([]);
   });
 
-  it('a bonus that holds at times is not in the number: it is the line under it ("9 vs rot")', () => {
+  it("a bonus that holds at times is not in the number: it is a row on the save's pop-up, with who gives it", () => {
     const traits = [{ name: 'Lamp-eye', saveBonus: [{ bonus: 2, against: 'vs marsh-rot fever', short: 'rot' }] }];
     const worked = saveWorking('F', input({ race: { saveBonus: 4 }, traits }))!;
     expect(worked.figure).toBe(11);
-    expect(saveAtTimesLines(worked)).toEqual([{ number: '9', words: 'vs rot', heard: 'against marsh-rot fever' }]);
+    expect(worked.atTimes.map((r) => r.number)).toEqual([9]);
+    expect(saveSheetOf(worked, 3).atTimes.map((r) => [r.words, r.from])).toEqual([['Vs marsh-rot fever', '+2 from Lamp-eye']]);
   });
 });

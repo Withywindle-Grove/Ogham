@@ -37,17 +37,22 @@ import { monsterOverlayNotes } from './pack-monster-overlay.mjs';
 import { todayShapeNotes } from './pack-today-shapes.mjs';
 import { descriptionNotes } from './pack-descriptions.mjs';
 import { gmReferenceNotes } from './pack-reference.mjs';
+import { stepWordNotes } from './pack-step-words.mjs';
 import { explorationCounts, explorationNotes, tableOptionNotes } from './pack-exploration.mjs';
-import { dungeonTurnNotes } from './pack-dungeon-turn.mjs';
+import { dungeonTurnNotes, weatherIconNote } from './pack-dungeon-turn.mjs';
 import { dungeonMapNotes } from './pack-dungeon-maps.mjs';
 import { additionCounts, additionNotes } from './pack-additions.mjs';
 import { creationCounts, creationNotes } from './pack-creation.mjs';
 import { linkNotes } from './pack-links.mjs';
 import { townNotes } from './pack-town.mjs';
 import { procedureNotes } from './pack-procedure.mjs';
+import { citedTableNotes } from './pack-cited-tables.mjs';
 import { ruleTextNotes } from './pack-rule-text.mjs';
 import { rollsNotes } from './pack-rolls.mjs';
 import { abilityRollNotes } from './pack-ability-rolls.mjs';
+import { bodyAttackOwners } from './pack-body-attacks.mjs';
+import { bonusNotes, bonusOwners } from './pack-bonuses.mjs';
+import { gearRuleNotes } from './pack-gear-rules.mjs';
 import { adventureHookNotes } from './pack-adventure-hooks.mjs';
 import { equipmentNotes } from './pack-equipment.mjs';
 import { patchNotes } from './pack-option-gates.mjs';
@@ -58,15 +63,16 @@ import { uncommonReferenceNotes, uncommonSpellNotes } from './pack-uncommon-spel
 import { saveModifierNotes } from './pack-save-modifiers.mjs';
 import { knownListNotes } from './pack-minor-spells.mjs';
 import { abilityCapNotes } from './pack-ability-caps.mjs';
-import { saveShortNotes } from './pack-save-short.mjs';
 import { expertiseNotes } from './pack-expertise.mjs';
 import { weaponBarAndArmourNotes } from './pack-weapon-bars.mjs';
 import { burdenWordNotes } from './pack-burden-words.mjs';
 import { thingNotes, thingReferenceNotes } from './pack-things.mjs';
 import { itemQualityNotes } from './pack-item-qualities.mjs';
+import { lightRuleNotes } from './pack-light-rules.mjs';
 import { spreadNotes } from './pack-spread.mjs';
 import { levelUpNotes } from './pack-level-up.mjs';
 import { ruleActionNotes } from './pack-rule-actions.mjs';
+import { nightLengthNotes } from './pack-night-lengths.mjs';
 
 /** Parts of a pack file that 07 defines and the app's importer doesn't read yet (trait lists import since M5b step 0b). */
 // `locations` and top-level `gmReference` import since 2026-11-03 (G-58, G-55; ruled A); `patches` (of-13) since
@@ -77,6 +83,9 @@ export { FORMAT_ONLY_PARTS } from '../src/modules/library/expectedNotes.ts';
 
 /** Guided creation's steps, as `creationGuide` and `creation.require` name them (07). */
 export const CREATION_STEPS = ['method', 'scores', 'race', 'class', 'who', 'spells', 'gear', 'languages', 'weaponSkills', 'expertise', 'traits', 'details'];
+
+/** The steps the mark `step` names (#2500): those, and Adjust scores, which a pack neither orders nor requires. */
+const WORD_STEPS = [...CREATION_STEPS, 'adjust'];
 
 /** When spells come back (`spellcasting.recover`). */
 export const RECOVER = ['rest', 'restAndStudy', 'prayer'];
@@ -106,7 +115,7 @@ export const ARMOUR_TYPES = ['light', 'medium', 'heavy'];
 export const BLURB_MAX_WORDS = 14;
 
 /** Fields named in meta.proposedExtensions that the format now has. */
-const NOW_IN_FORMAT = /\b(terrainChance|chanceDie|baseArmour|blurb|creationGuide|creation\.require|spellcasting\.recover|uses\.per|traitLists|retainerShare|hpGain|scrollCopy|firstSpells|learnByLevel|dungeonExit|turnsPerHour|onlyWithOption|costPer|tableChoices|encounterColumn|onlyOnTerrain|wildEncounters|pursuit|grantsTempHp|abilityLoss|leaderDown|employerDown|damageScore|meta\.replaces|meta\.sources|meta\.sourceTitles|entries\[\]\.abilities|rows\[\]\.tableId|entries\[\]\.items|entries\[\]\.spells|spellcasting\.known|applies|appliesTo|variants|parts|armourClass|extra|tier|levelZero|skills\.mode|metal|coinsPerSlot|scoreLimit|endsWith|stopsWorking|locations|gmReference|scores|abilityAdjustment|extraLanguages|alignmentVisibility|languages\.list)\b/;
+const NOW_IN_FORMAT = /\b(terrainChance|chanceDie|baseArmour|blurb|creationGuide|creation\.require|spellcasting\.recover|uses\.per|traitLists|retainerShare|hpGain|scrollCopy|firstSpells|learnByLevel|runeRoll|languagesAtLevels|dungeonExit|turnsPerHour|onlyWithOption|costPer|tableChoices|encounterColumn|onlyOnTerrain|wildEncounters|pursuit|grantsTempHp|abilityLoss|leaderDown|employerDown|damageScore|meta\.replaces|meta\.sources|meta\.sourceTitles|entries\[\]\.abilities|rows\[\]\.tableId|entries\[\]\.items|entries\[\]\.spells|spellcasting\.known|applies|appliesTo|variants|parts|armourClass|extra|tier|levelZero|skills\.mode|metal|coinsPerSlot|scoreLimit|endsWith|stopsWorking|locations|gmReference|scores|abilityAdjustment|extraLanguages|alignmentVisibility|languages\.list)\b/;
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -204,6 +213,9 @@ function traitListNotes(file) {
         notes.push(`${at}: min and max should be whole numbers, min no more than max.`);
       }
       if (hasRange && raw.die === undefined) notes.push(`${at} has a roll range but the list has no die.`);
+      // #2675: an entry of a `distinct` list that may be taken again; the app reads only `true`.
+      if (entry.repeats !== undefined && typeof entry.repeats !== 'boolean') notes.push(`${at}: repeats should be true or false (true: it may be taken again).`);
+      else if (entry.repeats === true && raw.distinct !== true) notes.push(`${at}: repeats does nothing here, because the list isn't distinct: any entry may be taken again.`);
       notes.push(...blurbNotes(at, entry));
     }
   }
@@ -378,6 +390,25 @@ function kindredGrantNotes(file) {
   return notes;
 }
 
+/**
+ * What creation reads beside a kindred's class limits (page 122): a kindred of two classes, the optional rule for more
+ * than one class, each true or false, and a usual lifespan, kept in years.
+ */
+function secondClassAndLifespanNotes(file) {
+  const flag = (where, key, value) => (value === undefined || typeof value === 'boolean' ? [] : [`${where}: ${key} should be true or false, not ${JSON.stringify(value)}; it is left out.`]);
+  return [
+    ...entriesOf(file, 'races').flatMap((race) => {
+      const where = `races: "${label(race)}"`;
+      const usual = isObject(race.usual) ? race.usual.lifespan : undefined;
+      return [
+        ...flag(where, 'twoClasses', race.twoClasses),
+        ...(usual === undefined || (isObject(usual) && usual.unit === 'years') ? [] : [`${where}: usual.lifespan should be { base, dice?, times?, "unit": "years" }, as usual.age; a lifespan with no dice is words alone, in lifespan.`]),
+      ];
+    }),
+    ...entriesOf(file, 'options').flatMap((option) => flag(`options: "${label(option)}"`, 'severalClasses', option.severalClasses)),
+  ];
+}
+
 const KINDRED_TABLE_KEYS = ['names', 'trinket', 'details', 'growth'];
 
 /**
@@ -420,7 +451,7 @@ function kindredTableNotes(file) {
         if (short > 0) notes.push(`${where}: ${at} "${id}": ${short} row${short === 1 ? '' : 's'} without one cell per column (${table.columns.length}); the Name roll taps a cell in each column.`);
       }
     }
-    for (const key of ['age', 'height', 'weight']) {
+    for (const key of ['age', 'lifespan', 'height', 'weight']) {
       if (race[key] !== undefined && !isText(race[key])) notes.push(`${where}: ${key} should be words with the dice ("2d6 × 10 years"); the Details step shows it beside the box.`);
     }
   }
@@ -506,6 +537,21 @@ function rumourTableIds(file) {
     .map((t) => t.id.trim());
 }
 
+/**
+ * A row's `icon` outside the fixed set (#2459), on this file's weather tables: those its rules sets name, and those with
+ * the use `world.weather` (another pack's rules set may name them). Notes only.
+ */
+function weatherRowIconNotes(file) {
+  const named = new Set(weatherNamings(file).map(({ id }) => id));
+  return entriesOf(file, 'tables')
+    .filter((t) => (isText(t.id) && named.has(t.id.trim())) || tableUsesOf(t).some((use) => use.trim() === 'world.weather'))
+    .flatMap((t) =>
+      (Array.isArray(t.rows) ? t.rows : []).flatMap((row, i) =>
+        isObject(row) ? weatherIconNote(`tables: "${label(t)}", row ${i + 1}`, row.icon, "it reads as none, so a tag's icon or the cloud shows") : [],
+      ),
+    );
+}
+
 /** Each weather table a file's rules sets name, with the rules set that names it. */
 function weatherNamings(file) {
   return entriesOf(file, 'rulesSets').flatMap((rules, i) => {
@@ -526,7 +572,8 @@ const tableUsesOf = (table) => {
 /**
  * A table's uses (07 registry) and its `join` (ct-7): a use neither in the registry nor declared in meta.tableUses is
  * named (it's filed under Other); a creation-slot table players can't read is named (creation couldn't show it); a
- * `join` that isn't text is named (a space is read instead); so is a `rollPrompt` that isn't words (R3-2).
+ * `join` that isn't text is named (a space is read instead); so is a `rollPrompt` that isn't words (R3-2), and a
+ * `oneOf` that isn't two or more of the table's column heads (#2741).
  */
 function tableUseNotes(file) {
   const notes = [];
@@ -556,6 +603,14 @@ function tableUseNotes(file) {
     }
     // rollPrompt (R3-2): the pack's own words at the top of the table's sheet; text, else the app's fallback is shown.
     if (table.rollPrompt !== undefined && !isText(table.rollPrompt)) notes.push(`${where}: rollPrompt should be words ("Roll d20 twice: a first name, then a house name"); the app's own line is shown instead.`);
+    // oneOf (#2741): the columns of which one pick counts. As the app reads it (kindredTables.ts, oneOfColumns): the
+    // heads the table has count, two or more; with fewer it is not read at all.
+    if (table.oneOf !== undefined) {
+      const heads = (Array.isArray(table.oneOf) ? table.oneOf : []).map((h) => (isText(h) ? h.trim() : String(h)));
+      const columns = (Array.isArray(table.columns) ? table.columns : []).filter(isText).map((c) => c.trim());
+      for (const head of new Set(heads.filter((h) => !columns.includes(h)))) notes.push(`${where}: oneOf "${head}" isn't a column of the table${columns.length > 0 ? ` (${columns.join(', ')})` : ''}.`);
+      if (columns.filter((c) => heads.includes(c)).length < 2) notes.push(`${where}: oneOf should be a list of two or more of the table's column heads, of which one pick counts; it is not read.`);
+    }
     if (table.join !== undefined && typeof table.join !== 'string') notes.push(`${where}: join should be the words between name columns ("" for two halves of one word, " " for a space); a space is read instead.`);
   }
   return notes;
@@ -864,7 +919,7 @@ export function levelNamesNotes(file) {
 
 export function formatNotes(file) {
   if (!isObject(file)) return [];
-  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...unreadOptionNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...saveShortNotes(file), ...levelNamesNotes(file), ...expertiseNotes(file), ...weaponBarAndArmourNotes(file), ...burdenWordNotes(file), ...itemQualityNotes(file), ...spreadNotes(file), ...levelUpNotes(file)];
+  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...unreadOptionNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...stepWordNotes(file, WORD_STEPS), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...citedTableNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...bonusNotes(file), ...gearRuleNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...levelNamesNotes(file), ...expertiseNotes(file), ...weaponBarAndArmourNotes(file), ...burdenWordNotes(file), ...itemQualityNotes(file), ...spreadNotes(file), ...lightRuleNotes(file), ...levelUpNotes(file)];
   // blurb is one field name on every kind (E39); classes, races and trait lists are checked above.
   for (const part of ['spells', 'items', 'startingKits', 'statBlocks', 'conditions', 'lightTypes', 'spellLists', 'options']) {
     for (const entry of entriesOf(file, part)) notes.push(...blurbNotes(`${part}: "${label(entry)}"`, entry));
@@ -873,13 +928,16 @@ export function formatNotes(file) {
   notes.push(...todayShapeNotes(file, USES_PER), ...monsterOverlayNotes(file));
   // A place's rule kept for the GM (pf-12d), an encounter check's name (rp-6), a coin's unitName and pluralName (pf-17).
   notes.push(...ruledFieldNotes(file), ...thingNotes(file), ...thingReferenceNotes([file]));
+  // A kindred of two classes, the rule for more than one, a usual lifespan (page 122; #2611, #2679).
+  notes.push(...secondClassAndLifespanNotes(file));
   // The dungeon turn's pack fields (DT1, DT2, DT5; #945): chances, a hazard's on, perStep, a weather tag's icon.
-  notes.push(...dungeonTurnNotes(file));
+  notes.push(...dungeonTurnNotes(file), ...weatherRowIconNotes(file));
   notes.push(...dungeonMapNotes(file));
   // An item's powers with uses (RC-10, #988).
   notes.push(...itemAbilityNotes(file));
   // A rule's actions: the figures the app shows beside a rule (G-315, #1744).
   notes.push(...ruleActionNotes(file));
+  notes.push(...nightLengthNotes(file));
   const proposed = isObject(file.meta) && Array.isArray(file.meta.proposedExtensions) ? file.meta.proposedExtensions : [];
   for (const line of proposed.filter((p) => typeof p === 'string' && NOW_IN_FORMAT.test(p))) {
     notes.push(`meta.proposedExtensions lists "${line}", which is now part of the format (07); it can come off the list.`);
@@ -900,6 +958,8 @@ export function formatCounts(file) {
   const traits = entriesOf(file, 'traitLists').flatMap((t) => (Array.isArray(t.entries) ? t.entries.filter(isObject) : []));
   const withBlurb = [...['spells', 'classes', 'races', 'items', 'startingKits'].flatMap((p) => entriesOf(file, p)), ...abilities, ...traits].filter((e) => e.blurb !== undefined);
   add('blurbs', withBlurb.length);
+  add('entries with bonuses', bonusOwners(file));
+  add('entries with attacks of the body', bodyAttackOwners(file));
   add('abilities with uses', abilities.filter((a) => a.uses !== undefined).length);
   add('rules sets with creationGuide', entriesOf(file, 'rulesSets').filter((r) => r.creationGuide !== undefined).length);
   add('classes with spellcasting.recover', entriesOf(file, 'classes').filter((c) => isObject(c.spellcasting) && c.spellcasting.recover !== undefined).length);

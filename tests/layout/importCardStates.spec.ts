@@ -1,13 +1,16 @@
 // The import's card, the two states with no frame (FX2-15; the #764 review, V3): built from the ruled words, so Francis
 // approves them from these pictures at sitting C. In a real browser on the layout page's Rules library, at the tablet
 // held sideways (1180 × 820), the PC (1440) and the phone (375), light and dark. Purposes, each a plain sentence:
-//   1. failed: a save that does not go through leaves the card at the top saying "The Sunken Mill wasn't imported.", the
+//   1. failed: a save that the server refuses leaves the card at the top saying "The Sunken Mill wasn't imported.", the
 //      reason, "Nothing was saved. Check your connection, then try again.", Try again the one accent and the ✕; 44 px
 //      targets, nothing past the screen, no serious accessibility problem.
 //   2. an Update running: "Updating The Sunken Mill…" with its step line and bar, at the top, with no accent and no ✕;
 //      nothing past the screen, no serious accessibility problem.
-// Saves `test-results/layout-screens/import-card-failed-*.png` and `import-card-updating-*.png`.
-// The world: layout.html?as=gm, with &importFails=1 for 1 (the pack's save comes back as a dropped connection does).
+//   1b. no answer: a save that got no answer after four sends says "The Sunken Mill may not have been imported." and one line, "Check your connection. Look in your library
+//      before you try again.", in place of 1's two (#2206; Francis, 2026-12-31); Try again the one accent, nothing past
+//      the screen, no serious accessibility problem.
+// Saves `test-results/layout-screens/import-card-failed-*.png`, `import-card-updating-*.png` and `import-card-no-answer-*.png`.
+// The world: layout.html?as=gm, with &importFails=1 for 1 (the pack's save is refused), &importFails=lost for 1b.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { makeZip } from '../../src/testing/makeZip.ts';
@@ -83,6 +86,24 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '.library')).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/import-card-failed-${size.width}-${scheme}.png` });
+      });
+
+      test('1b. no answer: says to look in the library first, Try again the one accent', async ({ page }) => {
+        await page.clock.install();
+        await importIt(page, '&importFails=lost', await zip('1'));
+        const card = page.locator('.import-card');
+        await expect(card.getByRole('heading', { name: 'Importing The Sunken Mill…' })).toBeVisible();
+        // Past the app's own four sends, 13 seconds in all.
+        await page.clock.runFor(14_000);
+        await expect(card.getByRole('heading', { name: 'The Sunken Mill may not have been imported.' })).toBeVisible();
+        await expect(card.locator('.import-card__line')).toHaveText(['Check your connection. Look in your library before you try again.']);
+        await atTop(page);
+        await expect(page.locator('.button-primary')).toHaveCount(1);
+        await expect(card.getByRole('button', { name: 'Try again' })).toHaveClass(/button-primary/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '.library')).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/import-card-no-answer-${size.width}-${scheme}.png` });
       });
 
       test('2. an Update running: "Updating …", its step and bar, no accent', async ({ page }) => {

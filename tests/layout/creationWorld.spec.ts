@@ -15,9 +15,12 @@
 //   5. #1133 group c: the Not sent sheet's Try again and Save and leave, and Start over?'s Start over, draw their icons
 //      left of the words (R3-9, R3-10); the steppers, the foot, the class pick's Undo toast and the Looks sheet's Take it
 //      do too (R3-11, R3-50, R3-51, R3-13), pictured at 375 and 1180 (1133c-c-creation-<at>-<width>-light.png, 1133c-c-not-sent-<375|1180>-light.png).
+//   6. #2741: in the name table that Who they are opens, a tap marks a row and its list stays open; one pick is enough,
+//      and the foot names it alone (pictured as 1133c-c-creation-names-<width>-light.png).
 // Every name is invented (hard rule 2).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { layoutProblems } from './checks.ts';
 
 /** Couldn't send / offline: the review's foot after a send that didn't go (CreationReview.tsx). */
 const SEND_FAILED = "Couldn't send it to your GM. Nothing is lost.";
@@ -45,7 +48,7 @@ async function openSheet(page: Page, button: RegExp, sheet: RegExp) {
 }
 
 /** From the campaign list to the review, through every step; each step's heading checked as it opens. */
-async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean; snap?: (at: 'scores' | 'toast-undo' | 'who' | 'looks') => Promise<void> } = {}) {
+async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean; snap?: (at: 'scores' | 'toast-undo' | 'who' | 'names' | 'languages' | 'looks') => Promise<void> } = {}) {
   await page.getByRole('button', { name: /The Fen Census/ }).click();
   await page.getByRole('button', { name: 'Create your character' }).click();
   await page.getByRole('button', { name: /^Guided/ }).click();
@@ -81,6 +84,20 @@ async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean
   await expect(page.getByRole('button', { name: 'Raise Hit points' })).toBeVisible();
   await snap?.('who');
   await openSheet(page, /^Roll for a name$/, /^Stone kin names$/);
+  if (snap) {
+    // #2741: the name table as creation draws it: a tap marks a row and its list stays open.
+    await page.getByRole('button', { name: 'Roll for a name', exact: true }).click();
+    const names = page.getByRole('dialog', { name: 'Stone kin names' });
+    const lists = names.getByRole('group', { name: 'Parts of the name' }).getByRole('button');
+    await lists.nth(1).click();
+    await names.getByRole('radio').first().click();
+    await expect(lists.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await expect(names.getByRole('radio').first()).toBeChecked();
+    await names.getByText(/^Picked: [^,]+\.$/).scrollIntoViewIfNeeded();
+    await snap('names');
+    await names.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(names).toHaveCount(0);
+  }
   await page.getByLabel('Name', { exact: true }).fill('Tam');
   await page.getByRole('checkbox', { name: 'Pick Reed' }).click();
   await next(page);
@@ -89,7 +106,8 @@ async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean
   await expect(h1(page)).toHaveText('First spells');
   await page.getByRole('checkbox', { name: 'Pick Reed whisper' }).click();
   await page.getByRole('checkbox', { name: 'Pick Mire grip' }).click();
-  await page.getByRole('radio', { name: /Damp wick/ }).click();
+  // On its number: on a phone the middle of a short row is the ⓘ after its name (#2404).
+  await page.getByRole('radio', { name: /Damp wick/ }).click({ position: { x: 20, y: 20 } });
   await page.getByRole('checkbox', { name: 'Pick Frog chorus' }).click();
   await page.getByRole('checkbox', { name: 'Pick Dry boots' }).click();
   await next(page);
@@ -101,6 +119,7 @@ async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean
   await next(page);
 
   await expect(h1(page)).toHaveText('Languages');
+  await snap?.('languages');
   await page.getByRole('checkbox', { name: 'Pick Reedspeak' }).click();
   await next(page);
 
@@ -242,11 +261,38 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
           if (at === 'toast-undo') await expect(page.locator('.toast').getByRole('button', { name: 'Undo' }).locator('svg.icon:first-child')).toHaveCount(1);
           if (at === 'who') for (const name of ['Lower Hit points', 'Raise Hit points']) await iconFirst(name);
           if (at === 'looks') await iconFirst('Take it');
-          await shot(at);
+          if (at !== 'languages') await shot(at);
         },
       });
     });
   }
+
+  // #2594: with a class that cannot read (&cannotRead=1), the Languages step's literacy line names the class, not the
+  // score; on the review, the Literacy figure's pop-up says the same. Pictured at 375 and 1180, light and dark.
+  for (const width of [375, 1180] as const)
+    for (const scheme of ['light', 'dark'] as const)
+      test(`#2594: a class that cannot read is named as the reason in creation (${width} px, ${scheme})`, async ({ page }) => {
+        await page.setViewportSize({ width, height: width === 375 ? 812 : 820 });
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.goto('/layout.html?as=new&creation=full&cannotRead=1');
+        const shot = (at: string) => `test-results/layout-screens/class-facts-creation-${at}-${width === 375 ? 'phone' : 'tablet'}-${scheme}.png`;
+        await walkToReview(page, {
+          snap: async (at) => {
+            if (at !== 'languages') return;
+            const line = page.locator('.derived-line');
+            await expect(line).toHaveText('Literacy: Cannot read, from Reed Witch (Derived values)');
+            await line.scrollIntoViewIfNeeded();
+            expect(await layoutProblems(page)).toEqual([]);
+            await page.screenshot({ path: shot('languages') });
+          },
+        });
+        await page.getByRole('region', { name: 'Derived values' }).locator('summary').click();
+        await page.getByRole('region', { name: 'Derived values' }).getByRole('button', { name: /Literacy/ }).click({ timeout: 5_000 });
+        const pop = page.getByRole('dialog', { name: 'Literacy' });
+        await expect(pop.getByText('Cannot read: Reed Witch’s own at level 1.')).toBeVisible();
+        expect(await layoutProblems(page)).toEqual([]);
+        await pop.screenshot({ path: shot('literacy') });
+      });
 
   // #1133 R3-11 on a phone (review 14 of PR 1439, the driver's ruling): a step opened from the review says where its
   // Back goes (P22). At 820 and 1180 the Back reads "Back to review". Under 700 px, in a foot with Decide later, its
@@ -270,24 +316,29 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
       const back = foot.locator('.creation-step__foot-back');
       await expect(back).toHaveAccessibleName('Back to review');
       await expect(back.locator('svg.icon:first-child')).toHaveCount(1);
-      // What the Back shows: the arrow alone on a phone, the whole words wider; "From the review" at the top either way.
-      const word = back.locator('.creation-step__foot-word');
-      if (width === 375) await expect(word).toBeHidden();
-      else {
-        await expect(word).toBeVisible();
-        await expect(word).toHaveText('Back to review');
-      }
+      // The Back shows its whole words at every width (#2492); "From the review" at the top too.
+      await expect(back).toHaveText('Back to review', { useInnerText: true });
       const fromReview = page.getByText('From the review', { exact: true });
       await expect(fromReview).toBeVisible();
       // The step's top, "From the review" where the step counter would be.
       await page.evaluate(() => window.scrollTo(0, 0));
       if (width !== 820) await page.screenshot({ path: `test-results/layout-screens/1133c-c-creation-from-review-top-${width}-light.png` });
-      // Decide later, Back and the forward button on one line through their middles.
-      const middles = await foot.locator(':scope > .creation-step__later, .creation-step__actions > button').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return (r.top + r.bottom) / 2; }));
-      expect(middles.length).toBe(3);
+      // Decide later, Back and the forward button on one line through their middles; on a phone and an upright tablet the
+      // last two, in equal halves under the first, as "Back to review" is long (#2492).
+      const oneLine = width === 1180;
+      const boxes = await foot.locator(oneLine ? '.creation-step__later, .creation-step__actions > button' : '.creation-step__actions > button').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return { middle: (r.top + r.bottom) / 2, top: r.top, width: r.width }; }));
+      expect(boxes.length).toBe(oneLine ? 3 : 2);
+      const middles = boxes.map((b) => b.middle);
       expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2);
+      if (!oneLine) {
+        expect(boxes[0]!.width + boxes[1]!.width + 8, 'the pair fills its row').toBeCloseTo((await foot.boundingBox())!.width, 0);
+        expect(Math.abs(boxes[0]!.width - boxes[1]!.width), 'in halves').toBeLessThan(1);
+        const later = (await foot.locator('.creation-step__later').boundingBox())!;
+        const [first] = await foot.locator('.creation-step__actions > button').all();
+        expect((await first!.boundingBox())!.y - (later.y + later.height), 'the row under Decide later').toBeGreaterThanOrEqual(7.5);
+      }
       await foot.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-      if (width !== 820) await page.screenshot({ path: `test-results/layout-screens/1133c-c-creation-from-review-${width}-light.png` });
+      await page.screenshot({ path: `test-results/layout-screens/1133c-c-creation-from-review-${width}-light.png` });
     });
   }
 

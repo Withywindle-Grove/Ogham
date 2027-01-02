@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 // Page 92 part 2, ⚑ 10 (2026-12-17; frames 92-8, 92-P3; hr10-1): a refusal the app knows at once is a pop-up from the
-// tapped button, not a toast and not a centred pop-up. It stays until the next tap anywhere, which closes it and does
-// nothing else; Escape closes it; it goes when its button leaves the page.
+// tapped button, not a toast and not a centred pop-up. It stays until the next tap anywhere, which closes it; on another
+// button that tap also does what the button says (Francis, 2026-12-31, #2755); Escape closes it; it goes when its button
+// leaves the page.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useCallback, useRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useBlockedSheet } from './BlockedSheet.tsx';
 import { ButtonTip } from './ButtonTip.tsx';
-import { tappedButton } from './onScreen.ts';
+import { controlAt, tappedButton } from './onScreen.ts';
 import { tipPlace } from './useAnchored.ts';
 
 afterEach(() => {
@@ -65,16 +67,293 @@ describe('the pop-up from the button', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  // Purpose: the next tap anywhere closes it, and that tap does not act (Rest is not run).
-  it('closes at the next tap, which does nothing else', async () => {
+  // Purpose (#2755): one tap on another button closes it and does what that button says, once.
+  it('closes at a tap on another button, which also acts', async () => {
     rested = 0;
     render(<Camp />);
     await userEvent.click(screen.getByRole('button', { name: 'Cook' }));
     await userEvent.click(screen.getByRole('button', { name: 'Rest' }));
     expect(screen.queryByRole('status')).toBeNull();
-    expect(rested).toBe(0);
-    await userEvent.click(screen.getByRole('button', { name: 'Rest' }));
     expect(rested).toBe(1);
+  });
+
+  // Purpose (#2755): a tap on empty space only closes it: what lies there does not hear the tap.
+  it('closes at a tap on empty space, which does nothing else', async () => {
+    const heard = vi.fn();
+    render(
+      <div data-testid="page" onClick={heard}>
+        <Camp />
+      </div>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cook' }));
+    heard.mockClear();
+    await userEvent.click(screen.getByTestId('page'));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  // Purpose (#2755): a tap on the button that opened it closes it and does not open it again; the tap after that does.
+  it('closes at a tap on its own button, and does not open again in the same tap', async () => {
+    render(<Camp />);
+    const cook = screen.getByRole('button', { name: 'Cook' });
+    await userEvent.click(cook);
+    await userEvent.click(cook);
+    expect(screen.queryByRole('status')).toBeNull();
+    await userEvent.click(cook);
+    expect(screen.getByRole('status')).not.toBeNull();
+  });
+
+  // Purpose (#2755): a tap on its own button also does what that button says now: a second try that goes through is made
+  // at once; one that is refused in other words says those; one that fails again after a wait says so again.
+  it('lets its own button act in the closing tap', async () => {
+    const answers = ['Nothing to cook.', 'Nothing to cook.', 'The fire is out.', null, 'later', 'later'];
+    let fail = () => {};
+    const cooked = vi.fn();
+    function Pot() {
+      const { sheet, explain } = useBlockedSheet();
+      const cook = async (button: Element) => {
+        const answer = answers.shift();
+        if (answer === null) return cooked();
+        if (answer !== 'later') return explain(answer!, '', button);
+        // Until the test lets the save fail: a timer could run out before the test looks.
+        await new Promise<void>((done) => (fail = done));
+        explain('Couldn’t save that. Try again.', '', button);
+      };
+      return (
+        <>
+          <button type="button" onClick={(e) => void cook(e.currentTarget)}>
+            Cook
+          </button>
+          {sheet}
+        </>
+      );
+    }
+    render(<Pot />);
+    const cook = screen.getByRole('button', { name: 'Cook' });
+    const says = () => screen.queryByRole('status')?.textContent ?? null;
+    const seen: (string | null)[] = [];
+    for (let tap = 0; tap < 2; tap += 1) {
+      await userEvent.click(cook);
+      seen.push(says());
+    }
+    expect(seen).toEqual(['Nothing to cook.', null]);
+    await userEvent.click(cook);
+    expect(says()).toBe('The fire is out.');
+    await userEvent.click(cook);
+    expect([says(), cooked.mock.calls.length]).toEqual([null, 1]);
+    await userEvent.click(cook);
+    act(() => fail());
+    expect(await screen.findByText('Couldn’t save that. Try again.')).not.toBeNull();
+    await userEvent.click(cook);
+    expect(says()).toBeNull();
+    act(() => fail());
+    expect(await screen.findByText('Couldn’t save that. Try again.')).not.toBeNull();
+  });
+
+  // Purpose (#2755): the label of a box counts as the box: a tap on it does not open the same words again.
+  it('does not open again at a tap on the label of the box it points at', async () => {
+    function Torch() {
+      const { sheet, explain } = useBlockedSheet();
+      return (
+        <>
+          <label>
+            Torch
+            <input type="checkbox" checked={false} onChange={(e) => explain('One at a time.', '', e.currentTarget)} />
+          </label>
+          {sheet}
+        </>
+      );
+    }
+    render(<Torch />);
+    await userEvent.click(screen.getByText('Torch'));
+    expect(screen.getByRole('status')).not.toBeNull();
+    await userEvent.click(screen.getByText('Torch'));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  // Purpose (#2755): Enter in a form's field sends the form while the pop-up stands at the form's button.
+  it('lets Enter in a field send the form', async () => {
+    const user = userEvent.setup();
+    const sent: string[] = [];
+    function Invite() {
+      const { sheet, explain } = useBlockedSheet();
+      const button = useRef<HTMLButtonElement>(null);
+      return (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            sent.push('sent');
+            if (sent.length === 1) explain('Couldn’t save that. Try again.', '', button.current);
+          }}
+        >
+          <input aria-label="Name" />
+          <button ref={button} type="submit">
+            Invite
+          </button>
+          {sheet}
+        </form>
+      );
+    }
+    render(<Invite />);
+    await user.type(screen.getByLabelText('Name'), 'Odo{Enter}');
+    expect(screen.getByRole('status')).not.toBeNull();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(sent).toHaveLength(2);
+  });
+
+  // Purpose (#2755): an error that comes back while a finger is down on a button stays: that tap's click does not close
+  // what nobody has read yet.
+  it('stays when it opens in the middle of a tap', () => {
+    const onClose = vi.fn();
+    render(<Camp />);
+    const rest = screen.getByRole('button', { name: 'Rest' });
+    fireEvent.pointerDown(rest);
+    render(<ButtonTip title="Couldn’t save that. Try again." why="" anchor={screen.getByRole('button', { name: 'Cook' })} onClose={onClose} />);
+    fireEvent.pointerUp(rest);
+    fireEvent.click(rest, { detail: 1 });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(rest);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // Purpose (#2755): by the keyboard it is the same: Enter or Space on another button closes it and acts; on its own
+  // button Enter closes it, and Enter held down there neither closes it nor opens it again and again.
+  it('follows the same rule by the keyboard', async () => {
+    rested = 0;
+    const user = userEvent.setup();
+    render(<Camp />);
+    const cook = screen.getByRole('button', { name: 'Cook' });
+    cook.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('status')).not.toBeNull();
+    expect(fireEvent.keyDown(cook, { key: 'Enter', repeat: true })).toBe(false);
+    expect(screen.getByRole('status')).not.toBeNull();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('status')).toBeNull();
+    for (const [at, press] of ['{Enter}', ' '].entries()) {
+      cook.focus();
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('status')).not.toBeNull();
+      await user.tab();
+      await user.keyboard(press);
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(rested).toBe(at + 1);
+    }
+  });
+
+  // Purpose (#2755): a scroll or a drag that starts on another button closes it and presses nothing, and the button hears
+  // its press as always, so a drag from there starts; the next tap acts.
+  it('closes at a scroll that starts on another button, which is not pressed', () => {
+    rested = 0;
+    const pressed = vi.fn();
+    render(
+      <div onPointerDown={pressed}>
+        <Camp />
+      </div>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cook' }));
+    const rest = screen.getByRole('button', { name: 'Rest' });
+    expect(fireEvent.pointerDown(rest)).toBe(true);
+    fireEvent.pointerCancel(rest);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(pressed).toHaveBeenCalledTimes(1);
+    expect(rested).toBe(0);
+    fireEvent.click(rest);
+    expect(rested).toBe(1);
+  });
+
+  // Purpose (#2755): a scroll, or a drag let go elsewhere, that starts on its own button closes it too and presses nothing.
+  it.each(['pointerCancel', 'pointerUp'] as const)('closes at a press on its own button that is no tap (%s)', (end) => {
+    const cooked = vi.fn();
+    render(<button onClick={cooked}>Cook</button>);
+    const cook = screen.getByRole('button', { name: 'Cook' });
+    const onClose = vi.fn();
+    render(<ButtonTip title="Nothing to cook." why="" anchor={cook} onClose={onClose} />);
+    fireEvent.pointerDown(cook);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent[end](end === 'pointerUp' ? document.body : cook);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(cooked).not.toHaveBeenCalled();
+  });
+
+  // Purpose (#2547, #2755): a pop-up that took the focus gives it back to its button when Escape closes it, but not when
+  // the key press that closed it was on another button: that one keeps it.
+  it('gives the focus back to its button, but never takes it from another button that was pressed', async () => {
+    function Pot() {
+      const [at, setAt] = useState<Element | null>(null);
+      const close = useCallback(() => setAt(null), []);
+      return (
+        <>
+          <button onClick={(e) => setAt(e.currentTarget)}>Cook</button>
+          <button>Rest</button>
+          {at && <ButtonTip title="Pick these first." why="Wood and water" anchor={at} onClose={close} takeFocus />}
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Pot />);
+    const cook = screen.getByRole('button', { name: 'Cook' });
+    const rest = screen.getByRole('button', { name: 'Rest' });
+    await user.click(cook);
+    expect(document.activeElement).toBe(screen.getByRole('status').closest('[data-side]'));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(document.activeElement).toBe(cook);
+    await user.click(cook);
+    act(() => rest.focus());
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(document.activeElement).toBe(rest);
+  });
+
+  // Purpose (#2755): two pop-ups at one button both close at a tap on it, and neither opens again in that tap.
+  it('closes two pop-ups of one button, and opens neither again', async () => {
+    function Pot() {
+      const first = useBlockedSheet();
+      const second = useBlockedSheet();
+      return (
+        <>
+          <button
+            type="button"
+            onClick={(e) => {
+              first.explain('Nothing to cook.', '', e.currentTarget);
+              second.explain('The fire is out.', '', e.currentTarget);
+            }}
+          >
+            Cook
+          </button>
+          {first.sheet}
+          {second.sheet}
+        </>
+      );
+    }
+    render(<Pot />);
+    await userEvent.click(screen.getByRole('button', { name: 'Cook' }));
+    expect(screen.getAllByRole('status')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Cook' }));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  // Purpose (#2755): a link in words and a box that opens in place count as buttons for the closing tap, but a refusal
+  // with no button given still never points at them.
+  it('counts a link and a summary as buttons for the closing tap only', () => {
+    render(
+      <>
+        <span role="link" tabIndex={0}>
+          Torch
+        </span>
+        <details>
+          <summary tabIndex={0}>More</summary>
+        </details>
+      </>,
+    );
+    for (const it of [screen.getByRole('link'), screen.getByText('More')]) {
+      expect(controlAt(it)).toBe(it);
+      it.focus();
+      expect(document.activeElement).toBe(it);
+      expect(tappedButton()).toBeNull();
+    }
   });
 
   // Purpose: a tap on the pop-up itself is a tap too: it closes it.
@@ -115,11 +394,11 @@ describe('the pop-up from the button', () => {
       // The opening click's own turn ends (`tappedButton()` forgets it), so only timers set from here are counted.
       vi.runOnlyPendingTimers();
       expect(vi.getTimerCount()).toBe(0);
-      const rest = screen.getByRole('button', { name: 'Rest' });
+      // Empty space: the tap that is taken from the page.
       act(() => {
-        fireEvent.pointerDown(rest);
+        fireEvent.pointerDown(document.body);
       });
-      fireEvent.pointerUp(rest);
+      fireEvent.pointerUp(document.body);
       expect(screen.queryByRole('status')).toBeNull();
       expect(vi.getTimerCount()).toBe(0);
       cleanup();
@@ -132,29 +411,32 @@ describe('the pop-up from the button', () => {
   });
 
   // Purpose (#1537): with no timer, the wait still holds: a touch screen's late click within the wait is taken, and the
-  // first tap after the wait acts.
+  // first tap after the wait acts. On empty space, whose tap is taken (#2755).
   it('takes a late click within the wait, and lets the first tap after the wait act', () => {
     vi.useFakeTimers();
     try {
       rested = 0;
       render(<Camp />);
-      fireEvent.click(screen.getByRole('button', { name: 'Cook' }));
+      const cook = screen.getByRole('button', { name: 'Cook' });
       const rest = screen.getByRole('button', { name: 'Rest' });
+      fireEvent.click(cook);
       act(() => {
-        fireEvent.pointerDown(rest);
+        fireEvent.pointerDown(document.body);
       });
-      fireEvent.pointerUp(rest);
+      fireEvent.pointerUp(document.body);
       vi.advanceTimersByTime(300);
+      // The late click finds a button that has come to the finger since: it is not pressed.
       fireEvent.mouseDown(rest);
       fireEvent.mouseUp(rest);
       fireEvent.click(rest);
+      expect(screen.queryByRole('status')).toBeNull();
       expect(rested).toBe(0);
       // A press the browser took over (a scroll) brought no click: after the wait, the next tap acts.
-      fireEvent.click(screen.getByRole('button', { name: 'Cook' }));
+      fireEvent.click(cook);
       act(() => {
-        fireEvent.pointerDown(rest);
+        fireEvent.pointerDown(document.body);
       });
-      fireEvent.pointerCancel(rest);
+      fireEvent.pointerCancel(document.body);
       vi.advanceTimersByTime(700);
       fireEvent.mouseDown(rest);
       fireEvent.mouseUp(rest);
@@ -185,6 +467,15 @@ describe('where the pop-up stands', () => {
     expect(at.side).toBe('above');
     expect(at.top).toBe(700 - 12 - 80);
     expect(at.left).toBe(24);
+  });
+
+  // Purpose (#2401): given the part of the page it is opened from, it stays inside that part's sides, and ends where the
+  // button there ends; without it, inside the screen's margins only.
+  it("keeps inside the sides of the page's part it is opened from", () => {
+    const at = { button: box(700, 1016, 132, 56), tip: { width: 280, height: 80 }, view: { width: 1180, height: 820 }, margin: 16, gap: 12 };
+    expect(tipPlace({ ...at, within: { left: 32, right: 1148 } }).left).toBe(1148 - 280);
+    expect(tipPlace({ ...at, button: box(700, 24, 132, 56), within: { left: 32, right: 1148 } }).left).toBe(32);
+    expect(tipPlace(at).left).toBe(1180 - 16 - 280);
   });
 
   // Purpose: below the button when there is no room above (a button near the screen's top), whichever side has room.

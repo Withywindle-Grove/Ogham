@@ -10,7 +10,9 @@
 //   - The tap's change shows at once (the store's prediction); agreed, it is kept until a read holds it; refused or
 //     unanswered, it goes back, and the went-back signal says why (refused or no answer) and whether silently (pst-5).
 //   - No answer within TAP_LIMIT of the tap's send: its requests are cancelled, it is never sent again (no resend under
-//     its first request id: ⚑ 3 and ⚑ 8, sitting B), and one read of each slice it changed follows.
+//     its first request id: ⚑ 3 and ⚑ 8, sitting B), and one read of each slice it changed follows. Inside the limit, a
+//     request that the database undid as a deadlock's loser is sent again (deadlockFetch.ts): it never landed, so no
+//     two copies overlap. A read that the tap waits for before its send has the same limit, on its own (#2713).
 //   - A queued versioned tap (a move of an inventory line) takes its seen version at send time: from the previous
 //     answer when that answer is of the same line, else from the first read sent after the previous answer (the
 //     driver's advisor, option (b): no guessed version, no added read, no migration). The previous answer is the last
@@ -19,8 +21,8 @@
 //   - A tap of two requests (the GM's main advance: the clock, then the evening's camps; review B1 of the device copy
 //     loop) says when its first has landed (RunMeta.landed): the limit then cancels nothing, and a later failure reads
 //     its slices again. What it needs before its send (Command.ready: Next day's travel days) is read before its limit.
-//   - A tap on a slice still showing the device copy (DC2, #886; dc-1) is sent after its first answer, within its limit,
-//     its version from that answer (storeCopy.ts, freshBeforeTap); no answer to that read: it goes back unanswered.
+//   - A tap on a slice still showing the device copy (DC2, #886; dc-1) is sent after its first answer, its
+//     version from that answer (storeCopy.ts, freshBeforeTap); no answer to that read: it goes back unanswered.
 import { campaignStore } from './campaignStore.ts';
 import type { HeldPrediction, StorePrediction } from './storeHeld.ts';
 import { freshBeforeTap, movedUnder } from './storeCopy.ts';
@@ -54,7 +56,10 @@ export interface StoreMapping {
   row?(change: StoreChange): { table: string; id: string } | null;
 }
 
-/** How long a tap waits for its answer from its send, before it is cancelled (pst-9; the database stops at 8 s). */
+/**
+ * How long a tap waits for its answer from its send, before it is cancelled (pst-9; the database stops at 8 s, but at
+ * 30 s for a move of the clock and an Undo, 20270102002110: no step or Undo that is shown at once takes near 10 s).
+ */
 export const TAP_LIMIT = 10_000;
 
 /** The no-answer toast's words (pst-9). */
@@ -260,9 +265,11 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Once a request of the tap has changed the database (a tap of two requests), the limit no longer cancels it.
     let landed = false;
-    const deadline = new Promise<'no answer'>((resolve) => {
-      timer = setTimeout(() => resolve('no answer'), TAP_LIMIT);
-    });
+    const limit = () => {
+      clearTimeout(timer);
+      return new Promise<'no answer'>((resolve) => (timer = setTimeout(() => resolve('no answer'), TAP_LIMIT)));
+    };
+    let deadline = limit();
     try {
       // A slice still showing the device copy is read first (dc-1); with none, nothing waits.
       const where = change.versioned === undefined ? null : map.version(change);
@@ -285,6 +292,8 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
       const versions = version === 'no answer' ? undefined : freshValue && where?.versions ? where.versions(freshValue.value) : versionsAtSend(queue, job, change, map);
       // The reads sent before the tap went out: a read sent after this, before the answer, was sent while it was out.
       const outFrom = store.readsSent();
+      // The limit counts from the send (#2713): a slow read before it takes nothing from the request's own time.
+      if (version !== 'no answer') deadline = limit();
       const sent = version === 'no answer' ? null : job.send(controller.signal, version, () => (landed = true), versions);
       const result = sent === null ? 'no answer' : await Promise.race([sent, deadline.then<CommandResult<O> | 'no answer'>((none) => (landed ? sent : none))]);
       if (result === 'no answer') {

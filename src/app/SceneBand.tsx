@@ -69,10 +69,12 @@ export function SessionButton({ resume, accent, onTap }: { resume: boolean; acce
 }
 
 /** Each fact's line icon; the Encounter check's is the set's crossed swords (`ENCOUNTER_MARK`). */
-const FACT_ICON: Record<Exclude<Fact['id'], 'check'>, string> = { weather: 'weather', light: 'light', rest: 'rest', part: 'time' };
+const FACT_ICON: Record<Exclude<Fact['id'], 'check' | 'weather'>, string> = { light: 'light', rest: 'rest', part: 'time' };
 
 /** A fact's whole words, as its tile's accessible name: the tile may cut its value and small line (tv-1), this never does. */
 export function factName(fact: Fact): string {
+  // Weather with none to say (`NO_WEATHER`) is its word alone.
+  if (fact.value === fact.label) return fact.label;
   return [`${fact.label}: ${fact.value}.`, fact.sub, fact.tap].filter(Boolean).join(' ');
 }
 
@@ -107,7 +109,10 @@ function useOneLineFit(value: string) {
 
 /** One fact: its icon, label, value and small line, each kept to one line (tv-1); the whole tile is the tap that opens it. */
 export function FactTile({ fact, onOpen, shift = 0, waiting = false }: { fact: Fact; onOpen: () => void; shift?: number; waiting?: boolean }) {
-  const die = fact.die ? dieOf(fact.die) : null;
+  const named = fact.die ? dieOf(fact.die) : null;
+  // The weather's roll due: its die stands in the icon's place, not in the small line.
+  const weatherDie = fact.id === 'weather' ? named : null;
+  const die = weatherDie ? null : named;
   const valueRef = useOneLineFit(fact.value);
   return (
     <button
@@ -120,7 +125,7 @@ export function FactTile({ fact, onOpen, shift = 0, waiting = false }: { fact: F
       onClick={onOpen}
     >
       <span className="scene-fact__icon">
-        {fact.id === 'check' ? <Icon name={ENCOUNTER_MARK} size={24} /> : fact.icon ? <WeatherSymbol name={fact.icon} size={24} /> : <StepIcon name={FACT_ICON[fact.id]} size={24} />}
+        {fact.id === 'check' ? <Icon name={ENCOUNTER_MARK} size={24} /> : fact.id === 'weather' ? weatherDie ? <DieGlyph die={weatherDie} size={24} /> : <WeatherSymbol name={fact.icon} size={24} /> : <StepIcon name={FACT_ICON[fact.id]} size={24} />}
       </span>
       <span className="scene-fact__label label">{fact.label}</span>
       <span className="scene-fact__value">

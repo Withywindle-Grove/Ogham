@@ -9,6 +9,8 @@ import { createPortal } from 'react-dom';
 import { Icon } from './icons.tsx';
 import { CloseButton } from './parts.tsx';
 import { useTabShown } from './tabShown.ts';
+import { useBeside } from './useBeside.ts';
+import { WithInfo } from './WithInfo.tsx';
 import { onFonts, wordWidths } from './wordWidths.ts';
 import './Dialog.css';
 import './bookFaces.css';
@@ -152,16 +154,27 @@ export function giveFocusBack(openers: readonly HTMLElement[]): void {
 const LESS = 'dialog__actions--less';
 const LIST = 'dialog__actions--stacked';
 const MEASURE = 'dialog__actions--measure';
+const LINE_OVER = 'dialog__actions--line-over';
+/** What the browser's own rounding (1/64 px) can add to a width; words any wider than their part wrap (#2401, Safari). */
+const ROUNDING = 0.05;
 
-/** Whether every button's words stand on one line in an equal part of the foot, as its classes now draw it. */
+/** How many equal parts the foot's row has: each child is one, but a line that stands over the buttons takes none. */
+const partsOf = (foot: HTMLElement, buttons: readonly Element[]) => (foot.classList.contains(LINE_OVER) ? buttons.length : foot.children.length);
+
+/**
+ * Whether every button's words stand on one line in an equal part of the foot, as its classes now draw it. A foot drawn
+ * in fewer columns than it has buttons (`--foot-columns`, the review of character creation on a phone) gives its last
+ * button the whole row.
+ */
 function wordsFit(foot: HTMLElement, buttons: readonly Element[]): boolean {
-  const parts = foot.children.length;
-  const gaps = (parseFloat(getComputedStyle(foot).columnGap) || 0) * (parts - 1);
-  const part = (foot.getBoundingClientRect().width - gaps) / parts;
+  const style = getComputedStyle(foot);
+  const parts = parseInt(style.getPropertyValue('--foot-columns'), 10) || partsOf(foot, buttons);
+  const whole = foot.getBoundingClientRect().width;
+  const part = (whole - (parseFloat(style.columnGap) || 0) * (parts - 1)) / parts;
   foot.classList.add(MEASURE);
-  const widest = Math.max(...buttons.map((b) => b.getBoundingClientRect().width));
+  const fit = buttons.every((b) => b.getBoundingClientRect().width <= (parts < foot.children.length && b === foot.lastElementChild ? whole : part) + ROUNDING);
   foot.classList.remove(MEASURE);
-  return widest <= part + 0.5;
+  return fit;
 }
 
 /**
@@ -177,9 +190,11 @@ export function stackFeet(card: HTMLElement): void {
     const buttons = [...foot.children].filter((part) => part.tagName === 'BUTTON');
     // No button to measure, or not drawn.
     if (buttons.length === 0 || foot.getBoundingClientRect().width === 0) continue;
+    // Not in equal parts: a foot its page lays out itself.
+    if (getComputedStyle(foot).display === 'flex') continue;
     if (wordsFit(foot, buttons)) continue;
     foot.classList.add(LESS);
-    if (foot.children.length < 2 || wordsFit(foot, buttons)) continue;
+    if (partsOf(foot, buttons) < 2 || wordsFit(foot, buttons)) continue;
     foot.classList.replace(LESS, LIST);
   }
 }
@@ -187,9 +202,9 @@ export function stackFeet(card: HTMLElement): void {
 /**
  * Keeps every foot in this card at the size its words fit (prt-6): on open, when the room changes, when
  * a button comes or goes or its words change (a foot's buttons can change without the card changing size), and
- * after a webfont that changes the words' widths.
+ * after a webfont that changes the words' widths. Also the foot of a creation step (`CreationStep`).
  */
-function useStackedFeet(card: RefObject<HTMLElement | null>) {
+export function useStackedFeet(card: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const el = card.current;
     if (!el) return;
@@ -271,8 +286,8 @@ function useFit(card: RefObject<HTMLElement | null>): boolean {
   return long;
 }
 
-/** Whether this pop-up is the newest one open (each opens into the body, so the last in the page is on top). */
-function onTop(card: HTMLElement | null): boolean {
+/** Whether this pop-up, or full-screen panel (LogPanel), is the newest one open (each pop-up opens into the body, so the last in the page is on top). */
+export function onTop(card: HTMLElement | null): boolean {
   const open = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
   return card !== null && open[open.length - 1] === card;
 }
@@ -293,6 +308,7 @@ export function Dialog({
   full = false,
   wide = false,
   foot = false,
+  beside,
   meta,
   onBack,
   onEscape,
@@ -302,6 +318,7 @@ export function Dialog({
   headAction,
   titleIcon,
   titleMark,
+  titleInfo,
   said,
   picture = false,
   over,
@@ -329,6 +346,11 @@ export function Dialog({
    * dimmed again, so the map it was opened from stays bright. With `wide`.
    */
   foot?: boolean;
+  /**
+   * Variant "Beside" (#2390, mbm-6): a small card beside the spot it was opened from, which it never covers
+   * (`useBeside`), and what is under it is not dimmed again. On a phone it is a sheet at the foot, in a `SheetScope`.
+   */
+  beside?: Element;
   meta?: string;
   /**
    * A step back inside it (Back ‹ at the left of the bar or the head): full screen, or a sheet opened from a list in
@@ -356,7 +378,7 @@ export function Dialog({
    * a tap outside or Escape closes it.
    */
   menu?: boolean;
-  /** A button beside ✕ in the head (the drawer's gear, for the GM). */
+  /** A button beside ✕ in the head (the drawer's gear, for the GM), or in a full screen's bar (level up's open book, #2514). */
   headAction?: ReactNode;
   /**
    * Variant "Title icon" (85-B2; ruling 14 of sitting C on PR 1053): an icon before the title's words, hidden from a
@@ -368,6 +390,8 @@ export function Dialog({
    * (the patron's icon, read "Patron, favoured"); a long title wraps before it.
    */
   titleMark?: ReactNode;
+  /** The ⓘ after the title's last word, on its line (std-21, #2456). Not with an icon, a mark or `full`. */
+  titleInfo?: ReactNode;
   /**
    * Words after the title in the pop-up's spoken name only, for what its title mark draws ("1 of 2 left today" for a
    * spell's embers; specs/magic-tab.md, MGT5).
@@ -426,6 +450,7 @@ export function Dialog({
   const head = figure !== undefined && figure !== null && figure !== '' ? <span className="dialog__figure">{figure}</span> : null;
   const card = useRef<HTMLDivElement>(null);
   useStackedFeet(card);
+  const besideStyle = useBeside(card, beside, SHEET_PHONE);
   const long = useFit(card);
   // The sheet from the bottom on a phone (under 700 px, Dialog.css); from 700 px it is a card like any other.
   const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture && !menu;
@@ -434,7 +459,7 @@ export function Dialog({
   // 700 px). Wide keeps its own 720 px (and the phone's whole screen), centred but never fitted to its content; Full,
   // Table, Picture and the drawer keep their own forms, and Hit points its keypad's width (PlayerScreen.css). The Side
   // panel at the right is retired (fx3-7, #813): what opened there opens here.
-  const centred = !full && !preview && !drawer && !picture && !table && !wide && !menu;
+  const centred = !full && !preview && !drawer && !picture && !table && !wide && !menu && !beside;
   const faces = useContext(BookFacesScope);
   const book = useContext(BookTypeScope) ? ' book-type' : faces ? ' book-faces' : '';
   // The book's pop-ups (tfb-1): a card, never the navigation drawer or a full screen.
@@ -509,7 +534,7 @@ export function Dialog({
     return (
       <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
         <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
-          {firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={over} icon={titleIcon} mark={titleMark} />}
+          {firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={over} icon={titleIcon} mark={titleMark} info={titleInfo} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
@@ -528,6 +553,7 @@ export function Dialog({
             {onBack && <BackButton to={backTo} onBack={onBack} />}
             <h2 className="dialog__title dialog__title--bar">{label}</h2>
             {meta && <span className="dialog__meta">{meta}</span>}
+            {headAction}
             <CloseButton onClose={() => close.current()} />
           </div>
           <div className="dialog__body">{children}</div>
@@ -543,7 +569,7 @@ export function Dialog({
     // there to take that click and the tap never also lands on what lies under it; a mouse closes it on the press, as
     // before (its click doesn't fall through).
     <div
-      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${foot ? ' dialog__backdrop--foot' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${menu ? ' dialog__backdrop--menu' : ''}${book}`}
+      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${foot || beside ? ' dialog__backdrop--foot' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${menu ? ' dialog__backdrop--menu' : ''}${book}`}
       onPointerDown={(event) => {
         const outside = event.target === event.currentTarget;
         const finger = event.pointerType === 'touch' || event.pointerType === 'pen';
@@ -566,7 +592,8 @@ export function Dialog({
     >
       <div
         ref={card}
-        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${menu ? ' dialog--menu' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
+        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${menu ? ' dialog--menu' : ''}${beside ? ' dialog--beside' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
+        style={besideStyle}
         role="dialog"
         aria-modal="true"
         aria-label={`${over ? `${over}: ${label}` : label}${said ? `, ${said}` : ''}`}
@@ -597,7 +624,7 @@ export function Dialog({
             : {})}
         >
           {onBack && <BackButton to={backTo} onBack={onBack} />}
-          {firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={overNode ?? over} icon={titleIcon} mark={titleMark} />}
+          {firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={overNode ?? over} icon={titleIcon} mark={titleMark} info={titleInfo} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
@@ -610,8 +637,8 @@ export function Dialog({
   );
 }
 
-/** Back (prt-7): the arrow and the word, one look for a step of a run and for a full screen. */
-function BackButton({ to, onBack }: { to: string | undefined; onBack: () => void }) {
+/** Back (prt-7): the arrow and the word, one look for a step of a run, for a full screen and for creation's bar (#2396). */
+export function BackButton({ to, onBack }: { to?: string | undefined; onBack: () => void }) {
   return (
     <button type="button" className="dialog__back" aria-label={to === undefined ? 'Back' : `Back to ${to}`} onClick={onBack}>
       <Icon name="back" size={20} />
@@ -621,8 +648,15 @@ function BackButton({ to, onBack }: { to: string | undefined; onBack: () => void
 }
 
 /** The head's title; with `over`, the small line over it (the picture pop-up's place name), read as one heading. */
-function Title({ label, over, icon, mark }: { label: string; over?: ReactNode; icon?: ReactNode; mark?: ReactNode }) {
-  const title = (
+function Title({ label, over, icon, mark, info }: { label: string; over?: ReactNode; icon?: ReactNode; mark?: ReactNode; info?: ReactNode }) {
+  // With an ⓘ the heading holds the title's words alone, so a screen reader hears the ⓘ as its own button.
+  const title = info ? (
+    <div className="dialog__title">
+      <WithInfo info={info}>
+        <h2 className="dialog__title-text">{label}</h2>
+      </WithInfo>
+    </div>
+  ) : (
     <h2 className={`dialog__title${icon || mark ? ' dialog__title--icon' : ''}`}>
       {icon}
       {/* With an icon too, the mark stands right after the name's last word, on the line where a long name ends (104-B1). */}

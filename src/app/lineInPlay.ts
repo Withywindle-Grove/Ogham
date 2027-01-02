@@ -56,7 +56,8 @@ export function lineInPlay(
 ): LineInPlay {
   if (!setting || !line.sourceEntryId) return { details: line.details, lines: [], off: null, armourBefore: line.details.armour };
   const entry = entryByRef(setting.all, 'item', line.sourceEntryId);
-  const asEntry = { kind: 'item', packEntryId: line.sourceEntryId, data: { ...line.details, category: line.category } };
+  // By the id its item has now: an Update may have renamed it since, and a patch names the new one (#461).
+  const asEntry = { kind: 'item', packEntryId: entry?.packEntryId ?? line.sourceEntryId, data: { ...line.details, category: line.category } };
   const patched = applyPatches(asEntry, setting.patches, (spec) => choiceWords(setting.all, spec));
   const off = entry?.offLabel ?? (patched.removedBy ? `Off: ${choiceWords(setting.all, patched.removedBy)}` : null);
   // The line's own pack's entry (the one it was copied from), when the campaign still has it.

@@ -9,7 +9,7 @@
 // mirrors: private.spell_says from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.caster_keys from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.power_of from 20261230000110_mgt_2182_closed_patches_and_tables.sql
-// mirrors: private.cast_statuses from 20261230000110_mgt_2182_closed_patches_and_tables.sql
+// mirrors: private.cast_statuses from 20270102001990_town_middle_repairs.sql
 import { patchHeads, patchIds } from '../../modules/library/packFile.ts';
 import { powerStarted } from '../../modules/library/magicTabFields.ts';
 import { playerFacingIn } from './library.ts';
@@ -27,7 +27,11 @@ export interface CastHost {
   log: (table: 'character_statuses', before: Row | null, after: Row | null, tag: Tag) => void;
   changeRow: (table: 'character_statuses', row: Row, patch: Row, tag: Tag) => void;
   newId: (kind: string) => string;
+  /** The trigger `until_dawn` (untilDawn.ts). */
+  endAtDawn: (row: Row) => void;
   clockNow: (campaign: unknown) => number;
+  /** private.together: both travel, or both are in one town. */
+  together: (campaign: unknown, one: unknown, other: unknown) => boolean;
 }
 
 const isObject = (value: unknown): value is Row => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -167,7 +171,7 @@ export function castStatusesIn(host: CastHost) {
     const inParty = (id: string) => {
       const who = tables.actors.find((a) => a.id === id && a.campaign_id === campaign);
       const kind = who?.kind ?? 'pc';
-      return !!who && (who.approval ?? 'approved') === 'approved' && (who.status ?? 'active') === 'active' && (kind === 'animal' || (['pc', 'hireling'].includes(String(kind)) && groupOf(id) === groupOf(actor.id)));
+      return !!who && (who.approval ?? 'approved') === 'approved' && (who.status ?? 'active') === 'active' && (kind === 'animal' || (['pc', 'hireling'].includes(String(kind)) && groupOf(id) === groupOf(actor.id) && host.together(campaign, actor.id, id)));
     };
     let whole: Row = {};
     if (targets.length > 0) {
@@ -204,6 +208,7 @@ export function castStatusesIn(host: CastHost) {
         total_seconds: seconds, unit, secret: false, until_rest: rests, ended_at: null, end_reason: null, caster_id: caster, length_figures: figures, ended_for: null, concentration_id: ring,
         undone: false, version: 1, created_at: new Date().toISOString(), ...row,
       };
+      host.endAtDawn(made);
       tables.character_statuses.push(made);
       host.log('character_statuses', null, structuredClone(made), tag);
     };
@@ -233,7 +238,11 @@ export function castStatusesIn(host: CastHost) {
         levels: levels.length > 0 ? levels : null, level: levels.length > 0 ? 0 : null, source: 'condition', note: (words(whole.notes) ?? words(whole.note))?.slice(0, 2000) ?? null, until_rest: rests && !hides,
         ...(hides ? { ends_at: null, total_seconds: null, unit: null, length_figures: null, secret: seconds !== null } : {}),
       });
-      if (hides && seconds !== null) tables.status_secrets.push({ id: newId, campaign_id: campaign, ends_at: now + seconds, total_seconds: seconds, unit, length_figures: figures, version: 1 });
+      if (hides && seconds !== null) {
+        const kept: Row = { id: newId, campaign_id: campaign, ends_at: now + seconds, total_seconds: seconds, unit, length_figures: figures, version: 1 };
+        host.endAtDawn(kept);
+        tables.status_secrets.push(kept);
+      }
     }
   }
 

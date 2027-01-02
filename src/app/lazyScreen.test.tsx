@@ -54,13 +54,17 @@ describe('a lazy screen', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it('a failed load shows plain words and Try again, never a blank page; Try again loads it', async () => {
+  it('offline, a failed load says so with Try again, never a blank page; Try again loads it', async () => {
+    // Purpose: with no connection the words name the cause, no Reload shows (it would lose the page), and Try again works.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const line = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const { load, call } = controlledLoader();
     const Screen = lazyScreen(load);
     render(<Screen name="Reed Witch" />);
     await act(async () => call(0).reject(new TypeError('Failed to fetch dynamically imported module')));
-    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't open this screen. Check your connection and try again.");
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't open this screen: you're offline. Check your connection and try again.");
+    expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
+    line.mockReturnValue(true);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(load).toHaveBeenCalledTimes(2);
     await act(async () => call(1).resolve(Hello));
@@ -78,29 +82,19 @@ describe('a lazy screen', () => {
     expect(await screen.findByText('Hello Stone kin')).toBeTruthy();
   });
 
-  it('says so when offline', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    const { load, call } = controlledLoader();
-    const Screen = lazyScreen(load);
-    render(<Screen name="x" />);
-    await act(async () => call(0).reject(new TypeError('offline')));
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      "Couldn't open this screen: you're offline. Check your connection and try again.",
-    );
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
-  });
-
-  it('when a retry fails too while online (a file a new version replaced), it offers Reload', async () => {
+  it('online, the first failed load offers Reload, with no word of the connection', async () => {
+    // Purpose: #1705: a tab left open over an update asks for a file the new version replaced. Trying again never brings
+    // it, so Reload is offered at once.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { load, call } = controlledLoader();
     const Screen = lazyScreen(load);
     render(<Screen name="x" />);
     await act(async () => call(0).reject(new TypeError('gone')));
-    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
-    await act(async () => call(1).reject(new TypeError('gone')));
-    expect((await screen.findByRole('alert')).textContent).toBe('The app has probably been updated since you opened it. Reload to get the new version.');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('The app has probably been updated since you opened it. Reload to get the new version.');
+    expect(alert.textContent).not.toContain('connection');
     expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });
 
@@ -237,6 +231,11 @@ describe('fonts and the offline store', () => {
       "@import '@fontsource/bitter/latin-ext-400.css'",
       "@import '@fontsource/bitter/latin-700.css'",
       "@import '@fontsource/bitter/latin-ext-700.css'",
+      // The words that the book sets in italics, alone or bold (#2366; Francis, 28 Dec 2026): the face's own italic.
+      "@import '@fontsource/bitter/latin-400-italic.css'",
+      "@import '@fontsource/bitter/latin-ext-400-italic.css'",
+      "@import '@fontsource/bitter/latin-700-italic.css'",
+      "@import '@fontsource/bitter/latin-ext-700-italic.css'",
       // The entry's name (900) and sub-headings (800) in the book format (dec-10 S3, the lead's ruling 2026-11-13).
       "@import '@fontsource/bitter/latin-800.css'",
       "@import '@fontsource/bitter/latin-ext-800.css'",

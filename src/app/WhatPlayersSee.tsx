@@ -1,5 +1,5 @@
 // "What players see" (K22c; ruling k22-1, k22-3, picks 1 to 3; page 33, frames K22b, K22c, K22i 2, approved
-// 2026-11-21): the GM's form for an unidentified item's "Appears as" and "What you notice", each starting from the line's
+// 2026-11-21): the GM's form for an unidentified item's "Appearance" and "What you notice", each starting from the line's
 // words, either may be emptied, a quiet line under each saying what an empty one gives. Save runs inventory.editLook at
 // once with its toast and Undo; Save with nothing changed closes and says nothing. Opened from inside the item's sheet:
 // its own form, the Sheet, centred on a tablet and from the foot on a phone (K22b, K22i), with a toast placed above it
@@ -11,6 +11,7 @@ import { keepingRow } from './undoWords.ts';
 import { editItemLook, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import type { Run } from './packHelpers.ts';
 import { registry } from './services.ts';
@@ -36,7 +37,7 @@ export function WhatPlayersSee({
 }: {
   line: InventoryLine;
   carrier: NamedCarrier;
-  /** The item's category's singular name, what an empty "Appears as" reads as ("Ring"). */
+  /** The item's category's singular name, what an empty "Appearance" reads as ("Ring"). */
   singular: string;
   db: Db;
   user: CurrentUser;
@@ -67,9 +68,10 @@ export function WhatPlayersSee({
             never lands on a field (Home Two's audit of #50, finding 3). */}
         <form className="what-players-see" onSubmit={save} data-toast-above>
           <div className="field">
-            <label className="label" htmlFor={`${id}-appears`}>
-              Appears as
-            </label>
+            {/* What an empty box does opens from the ⓘ after the label (#1133 C-74; #2456). */}
+            <WithInfo className="label" info={<InfoWords title="Appearance" words={`Left empty, it reads as “${singular}”.`} />}>
+              <label htmlFor={`${id}-appears`}>Appearance</label>
+            </WithInfo>
             <textarea
               id={`${id}-appears`}
               ref={grow}
@@ -89,13 +91,11 @@ export function WhatPlayersSee({
                 }
               }}
             />
-            {/* What an empty box does opens from the ⓘ under the field, at its right (#1133 C-74). */}
-            <InfoWords title="Appears as" words={`Left empty, it reads as “${singular}”.`} end />
           </div>
           <div className="field">
-            <label className="label" htmlFor={`${id}-noticed`}>
-              What you notice
-            </label>
+            <WithInfo className="label" info={<InfoWords title="What you notice" words="Left empty, players see no such line." />}>
+              <label htmlFor={`${id}-noticed`}>What you notice</label>
+            </WithInfo>
             <textarea
               id={`${id}-noticed`}
               ref={grow}
@@ -108,7 +108,6 @@ export function WhatPlayersSee({
                 grow(event.target);
               }}
             />
-            <InfoWords title="What you notice" words="Left empty, players see no such line." end />
           </div>
           <div className="dialog__actions">
             <button type="submit" className="button-primary" aria-busy={busy}>

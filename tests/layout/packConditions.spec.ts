@@ -4,13 +4,13 @@
 //   1. The rows stand over the places in one panel; the way back is at the row's end, and under the words on a phone.
 //   2. Alter condition, Give and Drop are thirds of one row; on a phone, where the words don't fit, a list (prt-6, #2321).
 //   3. The list has the ✕ over it and takes the full width (std-2). A long one scrolls by itself: the ✕ and Custom
-//      condition stay.
+//      condition stay. Custom condition is as wide as the rows and 56 px high (std-6; #2511, approved 2026-12-29).
 //   4. The custom form's first box ends before the ✕, its second takes the full width (std-2), and Add is under them.
 //   5. A toast on a phone leaves the foot free. Long names, 999 and larger text keep inside the screen.
-//   Each: 44 px targets, no sideways scroll, nothing cut, axe clean. Pictures go to test-results/layout-screens (1877-*).
+//   Each: 44 px targets, no sideways scroll, nothing cut, no old typeface (#2511), axe clean. Pictures go to test-results/layout-screens (1877-*).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems, oldTypefaces, waitForSettled } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -63,6 +63,7 @@ async function sound(page: Page, popup: Locator) {
   expect(await popup.evaluate((el) => el.scrollWidth - el.clientWidth), 'nothing spills in the pop-up').toBeLessThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'no sideways scroll').toBeLessThanOrEqual(0);
   expect(await layoutProblems(page)).toEqual([]);
+  expect(await oldTypefaces(popup)).toEqual([]);
   expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
 }
 
@@ -105,7 +106,7 @@ async function footStands(popup: Locator, phone: boolean) {
 }
 type Box = Awaited<ReturnType<typeof box>>;
 
-/** Purpose 3: the ✕ and Custom condition are on screen, and the list stands under the ✕, as wide as the ✕ reaches. */
+/** Purpose 3: the ✕ and Custom condition are on screen, and the list and the button stand under the ✕, as wide as it reaches. */
 async function listStands(popup: Locator, size: { width: number; height: number }) {
   const rows = await box(popup.locator('.condition-list__rows .condition-rows'));
   const close = await box(popup.getByRole('button', { name: 'Close' }));
@@ -114,6 +115,10 @@ async function listStands(popup: Locator, size: { width: number; height: number 
   expect(rows.right, 'no free strip under the ✕').toBeGreaterThan(close.x);
   expect(close.y).toBeGreaterThanOrEqual(0);
   expect(custom.bottom).toBeLessThanOrEqual(size.height);
+  expect(custom.y, 'under the rows').toBeGreaterThanOrEqual((await box(popup.locator('.condition-list__rows'))).bottom - 8.5);
+  expect(Math.abs(custom.x - rows.x), 'Custom condition starts with the rows').toBeLessThanOrEqual(1);
+  expect(Math.abs(custom.right - rows.right), 'and ends with them').toBeLessThanOrEqual(1);
+  expect(Math.round(custom.height)).toBe(56);
 }
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -139,6 +144,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const rule = await shown(page, 'Bent');
         await shot(page, 'P9-rule');
         await expect(rule.locator('.book-source')).toContainText('p. 45');
+        expect(await oldTypefaces(rule)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       });
 
@@ -201,6 +207,25 @@ for (const scheme of ['light', 'dark'] as const) {
         await ask.getByRole('button', { name: 'All 999' }).click();
         await shot(page, 'how-many');
         await sound(page, ask);
+      });
+
+      // Purpose 5: a custom condition with the longest name (60 characters) and long words, on the thing it was added to.
+      test('a long custom condition', async ({ page }) => {
+        await openPage(page, 'conditions');
+        await (await openList(page, 'Reed spear')).getByRole('button', { name: 'Custom condition' }).click();
+        const popup = await shown(page, 'Custom condition');
+        const long = 'Quenched in the drowned market at the edge of the long fens.';
+        await popup.getByRole('textbox', { name: 'Name' }).fill(long);
+        await popup.getByRole('textbox', { name: 'What changed' }).fill('Split near the head after the fall at the weir, bound with eel-skin, and sure to go at the next hard blow. '.repeat(3).trim());
+        // Not `sound`: on a phone the Name box, one line, scrolls its longest name, as any text box does.
+        await shot(page, 'P11-long');
+        expect(await layoutProblems(page)).toEqual([]);
+        await popup.getByRole('button', { name: 'Add' }).click();
+        const thing = await shown(page, 'Reed spear');
+        await expect(thing).toContainText(long);
+        await shot(page, 'P9-long-custom');
+        await rowsStand(thing, phone);
+        await sound(page, thing);
       });
 
       // Purpose 5: the same with the device's larger text.

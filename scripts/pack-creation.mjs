@@ -14,6 +14,8 @@ const isDice = (value) => isText(value) && /^\d*d\d+(?:\s*[+−-]\s*\d+)?$/.test
 const list = (values) => values.join(', ');
 const entriesOf = (file, part) => (Array.isArray(file[part]) ? file[part].filter(isObject) : []);
 const label = (entry) => (isText(entry.id) ? entry.id : isText(entry.name) ? entry.name : '(no id)');
+/** Every trait-list entry, each with where it sits. */
+const traitEntriesOf = (file) => entriesOf(file, 'traitLists').flatMap((t) => entriesOf(t, 'entries').map((entry) => [`traitLists: "${label(t)}", "${label(entry)}"`, entry]));
 const idsOf = (file, part) => new Set(entriesOf(file, part).map((e) => e.id).filter(isText));
 
 /** Whether the pack names other packs it needs: then an id this file doesn't have may be one of theirs. */
@@ -148,10 +150,11 @@ function languagesNotes(where, rules, file) {
       if (seen.has(l.id)) notes.push(`${at} appears twice.`);
       seen.add(l.id);
       for (const key of ['blurb', 'note', 'source'].filter((k) => l[k] !== undefined && !isText(l[k]))) notes.push(`${at}: ${key} should be words.`);
-      // cs-6 (G-90): a range on the extra-languages die, and who may learn it (creature types; soft = the GM's leave).
+      // cs-6 (G-90): a range on the extra-languages die, and who may learn it (creature types; soft = the others
+      // with the GM's leave; leave = the named types alone, and they with the GM's leave, #2659).
       if (l.roll !== undefined && !(isObject(l.roll) && isText(l.roll.die) && Number.isInteger(l.roll.min) && (l.roll.max === undefined || (Number.isInteger(l.roll.max) && l.roll.max >= l.roll.min)))) notes.push(`${at}: roll should be { die: "d6", min, max } with whole numbers.`);
       const by = l.learnableBy;
-      if (by !== undefined && !(Array.isArray(by) ? by.every(isText) : isObject(by) && Array.isArray(by.types) && by.types.every(isText) && (by.soft === undefined || typeof by.soft === 'boolean'))) notes.push(`${at}: learnableBy should be a list of creature types (["mortal"]), or { types: [...], soft: true } for "with the GM's leave".`);
+      if (by !== undefined && !(Array.isArray(by) ? by.every(isText) : isObject(by) && Array.isArray(by.types) && by.types.every(isText) && ['soft', 'leave'].every((k) => by[k] === undefined || typeof by[k] === 'boolean') && !(by.soft && by.leave))) notes.push(`${at}: learnableBy should be a list of creature types (["mortal"]), or { types: [...], soft: true } for "the others with the GM's leave", or { types: [...], leave: true } for "these alone, with the GM's leave".`);
       else if (by !== undefined && (Array.isArray(by) ? by.length === 0 : by.types.length === 0 && by.soft !== true)) notes.push(`${at}: learnableBy names no creature type, so it limits nothing; name the types, or write { types: [], soft: true } for "only with the GM's leave".`);
     }
     for (const c of (Array.isArray(lang.common) ? lang.common : []).filter((c) => isText(c) && !seen.has(c))) notes.push(`${where}: languages.common names "${c}", which isn't in languages.list.`);
@@ -229,6 +232,14 @@ function modifierColumnsNotes(where, rules) {
   return notes;
 }
 
+/** The setting's alignments: the rules sets' `alignments` and a sheet field's alignment choices. */
+export function alignmentNames(file) {
+  return new Set([
+    ...entriesOf(file, 'rulesSets').flatMap((r) => (Array.isArray(r.alignments) ? r.alignments.filter(isText) : [])),
+    ...entriesOf(file, 'fieldTemplates').flatMap((t) => (Array.isArray(t.fields) ? t.fields.filter((f) => isObject(f) && /align/i.test(String(f.key ?? '')) && Array.isArray(f.choices)).flatMap((f) => f.choices.filter(isText)) : [])),
+  ]);
+}
+
 /**
  * `alignmentBlurbs: { <alignment>: "one line" }` (Design's shape, 2026-11-05): each alignment row's one line on Who
  * they are, beside `alignmentNotes`' full text for its entry. Names a blurb that isn't text, and one keyed by a name
@@ -238,10 +249,7 @@ function alignmentBlurbsNotes(where, rules, file) {
   const blurbs = rules.alignmentBlurbs;
   if (blurbs === undefined) return [];
   if (!isObject(blurbs)) return [`${where}: alignmentBlurbs should be { <alignment>: "one line" }.`];
-  const names = new Set([
-    ...entriesOf(file, 'rulesSets').flatMap((r) => (Array.isArray(r.alignments) ? r.alignments.filter(isText) : [])),
-    ...entriesOf(file, 'fieldTemplates').flatMap((t) => (Array.isArray(t.fields) ? t.fields.filter((f) => isObject(f) && /align/i.test(String(f.key ?? '')) && Array.isArray(f.choices)).flatMap((f) => f.choices.filter(isText)) : [])),
-  ]);
+  const names = alignmentNames(file);
   const notes = [];
   for (const [name, line] of Object.entries(blurbs)) {
     if (!isText(line)) notes.push(`${where}: alignmentBlurbs "${name}" should be one line of text.`);
@@ -399,9 +407,36 @@ function saveKeys(file) {
 }
 
 /**
+ * `skillTargets` (07 Races, classes; #2101, #2532): a race's a number, or {value, when}; a class's {value, when} alone,
+ * as its number for every time is its `skills.byLevel`, or the skill's `fill.classes`; a trait-list entry's as a race's (#2662).
+ */
+function skillTargetNotes(file) {
+  const notes = [];
+  const owners = [
+    ...entriesOf(file, 'races').map((entry) => [`races: "${label(entry)}"`, entry, true]),
+    ...entriesOf(file, 'classes').map((entry) => [`classes: "${label(entry)}"`, entry, false]),
+    ...traitEntriesOf(file).map(([where, entry]) => [where, entry, true]),
+  ];
+  for (const [where, entry, plain] of owners) {
+    if (entry.skillTargets === undefined) continue;
+    if (!isObject(entry.skillTargets)) {
+      notes.push(`${where}: skillTargets should be { <skill id>: ${plain ? 'a number, or ' : ''}{ value, when } }.`);
+      continue;
+    }
+    for (const [id, target] of Object.entries(entry.skillTargets)) {
+      if (isObject(target) && isWhole(target.value) && isText(target.when)) continue;
+      if (isWhole(target) && plain) continue;
+      if (isWhole(target)) notes.push(`${where}: skillTargets "${id}" is a plain number, which the app doesn't read on a class; write it in the class's skills.byLevel or the skill's fill.classes.`);
+      else notes.push(`${where}: skillTargets "${id}" should be ${plain ? 'a whole number, or ' : ''}{ value: a whole number, when: "the situation" }.`);
+    }
+  }
+  return notes;
+}
+
+/**
  * Races' fields the app reads beside the class limits (07 Races; the creation surveys' follow-up, 2026-11-03):
  * `saveBonusByCon` {saves, byCon [{con, bonus}]}, `optionalAbilities` {whenOption, abilityModifiers?, abilities?},
- * `skillTargets` (a number, or {value, when}) and `magicResistance` (a number a rules set's save modifier reads).
+ * and `magicResistance` (a number a rules set's save modifier reads).
  */
 function raceShapeNotes(file) {
   const notes = [];
@@ -447,16 +482,6 @@ function raceShapeNotes(file) {
         }
       }
     }
-    if (race.skillTargets !== undefined) {
-      if (!isObject(race.skillTargets)) notes.push(`${where}: skillTargets should be { <skill id>: a number, or { value, when } }.`);
-      else {
-        for (const [id, target] of Object.entries(race.skillTargets)) {
-          if (isWhole(target)) continue;
-          if (isObject(target) && isWhole(target.value) && isText(target.when)) continue;
-          notes.push(`${where}: skillTargets "${id}" should be a whole number, or { value: a whole number, when: "the situation" }.`);
-        }
-      }
-    }
     if (race.magicResistance !== undefined) {
       if (!isWhole(race.magicResistance)) notes.push(`${where}: magicResistance should be a whole number.`);
       else if (entriesOf(file, 'rulesSets').length > 0 && !plusRaceFields.has('magicResistance')) {
@@ -483,7 +508,7 @@ function armourWhen(when) {
 }
 
 /**
- * The kindred's and class's own bonuses (cs-7, 07 the survey's fields): `acBonus` a whole number or { value, when? }
+ * The kindred's and class's own bonuses (cs-7, 07 the survey's fields): `acBonus` a whole number, { value, when? } or a list of them
  * (a `when` the app can't read as armour is counted at the table, not in AC); a class's progression `acBonus` by
  * level; `saveBonus` a whole number, { bonus, vs?, saves? } or a list of them (shown beside the saves).
  */
@@ -493,9 +518,9 @@ function bonusNotes(file) {
   const entries = [...entriesOf(file, 'races').map((e) => ['races', e]), ...entriesOf(file, 'classes').map((e) => ['classes', e])];
   for (const [kind, entry] of entries) {
     const where = `${kind}: "${label(entry)}"`;
-    const ac = entry.acBonus;
-    if (ac !== undefined && !isWhole(ac)) {
-      if (!isObject(ac) || !isWhole(ac.value) || (ac.when !== undefined && !isText(ac.when))) notes.push(`${where}: acBonus should be a whole number, or { value: a whole number, when?: "unarmoured or light armour" }.`);
+    for (const ac of entry.acBonus === undefined ? [] : [entry.acBonus].flat()) {
+      if (isWhole(ac)) continue;
+      if (!isObject(ac) || !isWhole(ac.value) || (ac.when !== undefined && !isText(ac.when))) notes.push(`${where}: acBonus should be a whole number, { value: a whole number, when?: "unarmoured or light armour" }, or a list of them.`);
       else if (isText(ac.when) && armourWhen(ac.when) === null) notes.push(`${where}: acBonus when "${ac.when}" isn't about armour (unarmoured, light, medium or heavy armour), so it's named in AC's breakdown and counted at the table, not in AC.`);
     }
     if (kind === 'classes' && Array.isArray(entry.progression)) {
@@ -523,10 +548,35 @@ function bonusNotes(file) {
     if (entry.retainerLoyaltyBonus !== undefined && !isWhole(entry.retainerLoyaltyBonus)) notes.push(`${where}: retainerLoyaltyBonus should be a whole number; the app doesn't read it.`);
   };
   for (const race of entriesOf(file, 'races')) wholeFields(`races: "${label(race)}"`, race);
-  for (const traitList of entriesOf(file, 'traitLists')) {
-    for (const entry of (Array.isArray(traitList.entries) ? traitList.entries : []).filter(isObject)) wholeFields(`traitLists: "${label(traitList)}", "${label(entry)}"`, entry);
-  }
+  for (const [where, entry] of traitEntriesOf(file)) wholeFields(where, entry);
+  // An entry's abilities, those an option's choice brings among them (`byOption`, a race's `optionalAbilities`).
+  const everyAbility = (entry) =>
+    [entry, entry.optionalAbilities, ...Object.values(isObject(entry.byOption) ? entry.byOption : {})]
+      .flatMap((at) => (isObject(at) && Array.isArray(at.abilities) ? at.abilities.filter(isObject) : []));
+  // #2636: two rolls for each hit die is a mark on a kindred's ability; the app reads it nowhere else.
+  for (const [kind, read] of [['races', true], ['classes', false]])
+    for (const entry of entriesOf(file, kind))
+      for (const a of everyAbility(entry).filter((x) => x.hitPointsTwice !== undefined))
+        if (!read || a.hitPointsTwice !== true) notes.push(`${kind}: "${label(entry)}", "${a.name}": hitPointsTwice should be true on a race's ability, or left out; the app doesn't read this one.`);
   return notes;
+}
+
+/**
+ * A class's own literacy (#2594): `{ value, toLevel? }`. A `value` the pack's own `literacyNote` has no words for draws
+ * no line on the sheet.
+ */
+function literacyNotes(file) {
+  const levels = entriesOf(file, 'rulesSets').filter((r) => isObject(r.literacyNote)).flatMap((r) => Object.keys(r.literacyNote));
+  return entriesOf(file, 'classes').flatMap((klass) => {
+    const own = klass.literacy;
+    if (own === undefined) return [];
+    const where = `classes: "${label(klass)}"`;
+    if (!isObject(own) || !isText(own.value) || (own.toLevel !== undefined && !(isWhole(own.toLevel) && own.toLevel >= 1))) {
+      return [`${where}: literacy should be { value: "the literacy, in the words of the score's table", toLevel?: the last level it holds at }.`];
+    }
+    if (levels.length === 0 || levels.some((l) => l.trim().toLowerCase() === own.value.trim().toLowerCase())) return [];
+    return [`${where}: literacy "${own.value}" isn't in the rules set's literacyNote (${list(levels.map((l) => `"${l}"`))}), so the sheet draws no line for it.`];
+  });
 }
 
 /** The rules set and each `byOption` override, for the shapes an option may change. */
@@ -552,7 +602,7 @@ export function creationNotes(file) {
       notes.push(`${where}: alignmentVisibility "${rules.alignmentVisibility}" isn't one of ${list(ALIGNMENT_VISIBILITY)}.`);
     }
   }
-  return [...notes, ...kindNotes(file), ...primeXpNotes(file), ...fillNotes(file), ...raceShapeNotes(file), ...bonusNotes(file)];
+  return [...notes, ...kindNotes(file), ...primeXpNotes(file), ...fillNotes(file), ...raceShapeNotes(file), ...skillTargetNotes(file), ...bonusNotes(file), ...literacyNotes(file)];
 }
 
 /** How many of the creation shapes a pack holds, for the checker's summary (only parts that are there). */
@@ -575,7 +625,10 @@ export function creationCounts(file) {
   const races = entriesOf(file, 'races');
   add('races with a save bonus by CON', races.filter((r) => isObject(r.saveBonusByCon)).length);
   add('races with optional abilities behind an option', races.filter((r) => isObject(r.optionalAbilities)).length);
-  add('races with a skill target in a situation', races.filter((r) => isObject(r.skillTargets) && Object.values(r.skillTargets).some(isObject)).length);
+  const atTimes = (e) => isObject(e.skillTargets) && Object.values(e.skillTargets).some(isObject);
+  add('races with a skill target in a situation', races.filter(atTimes).length);
+  add('classes with a skill target in a situation', entriesOf(file, 'classes').filter(atTimes).length);
+  add('trait-list entries with a skill target', traitEntriesOf(file).filter(([, e]) => isObject(e.skillTargets)).length);
   add('abilities tagged disadvantage', abilities.filter((a) => a.kind === 'disadvantage').length);
   add('sheet fields with fill', entriesOf(file, 'fieldTemplates').flatMap((t) => (Array.isArray(t.fields) ? t.fields.filter(isObject) : [])).filter((f) => f.fill !== undefined).length);
   return counts;

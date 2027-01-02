@@ -12,6 +12,8 @@ import type { TreasureStack } from '../modules/expedition/treasureHere.ts';
 import type { EncounterResult } from '../modules/expedition/encounterResults.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { WordsWithDice } from '../ui/StatWords.tsx';
+import { useAccentTurn } from './accentTurn.tsx';
 import type { BookDetail } from './BookDetail.tsx';
 import { CreatureBox } from './CreatureBox.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
@@ -88,6 +90,7 @@ export function EncounterPanel({
     if (ended > 0 && lines > 0) foot.current?.scrollIntoView?.({ block: 'nearest' });
   }, [ended, lines]);
   const answered = loop !== null && loop.results !== null;
+  const { turn } = useAccentTurn(!inPopUp, true);
   const start = !answered && loop && (
     <button type="button" className="button-primary" aria-haspopup="dialog" onClick={loop.onStart}>
       <Icon name={ENCOUNTER_MARK} size={24} />
@@ -95,7 +98,7 @@ export function EncounterPanel({
     </button>
   );
   return (
-    <section className="encounter-panel" aria-label={spoken}>
+    <section ref={turn} className="encounter-panel" aria-label={spoken}>
       <div className="encounter-panel__head">
         <h3 className="encounter-panel__name">{name}</h3>
         {(eye || rules) && (
@@ -105,10 +108,10 @@ export function EncounterPanel({
           </div>
         )}
       </div>
-      {more && <p className="encounter-panel__words">{more}</p>}
+      {more && <p className="encounter-panel__words"><WordsWithDice text={more} /></p>}
       {notes.map((note) => (
         <p key={note} className="encounter-panel__note">
-          {note}
+          <WordsWithDice text={note} />
         </p>
       ))}
       {creatures.length > 0 && (
@@ -138,8 +141,6 @@ export function EncounterPanel({
       {quiet}
       <div ref={foot} className="encounter-panel__foot">
         <ButtonGroup>
-          {/* In a pop-up the main button is the last one (std-6). */}
-          {!inPopUp && start}
           {!answered && (
             // Alone it is the accent on the place page; in the pop-up it never is (F-059's tiers).
             <button type="button" className={loop || inPopUp ? 'button-secondary' : 'button-primary'} onClick={onDone}>
@@ -147,7 +148,8 @@ export function EncounterPanel({
               Done
             </button>
           )}
-          {inPopUp && start}
+          {/* The main button is the last one (std-6). */}
+          {start}
           {answered && (
             <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={loop.onAgain}>
               <Icon name="anticlockwise-rotation" size={24} />

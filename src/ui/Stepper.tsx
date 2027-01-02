@@ -93,8 +93,9 @@ export function TypedStepper({
   onStep,
   placeholder,
   wide = false,
+  quiet = false,
   describedBy,
-  average = false,
+  stepLabel = label,
 }: {
   id?: string;
   label: string;
@@ -106,17 +107,19 @@ export function TypedStepper({
   placeholder?: string;
   /** A wider box for a number of four digits or more (starting coin). */
   wide?: boolean;
-  /** The average stepper's untouched look (final drafts A5): the number in the lighter weight, muted. */
-  average?: boolean;
+  /** A number that does not count now, kept for a change of mind (a small thing's weight): lighter and muted. */
+  quiet?: boolean;
+  /** What − and + say they lower and raise, where the box's own name is long ("the roll"). */
+  stepLabel?: string;
 }) {
   return (
     // No group name of its own: the box already carries `label`, and a second element named the same would make
     // "the field labelled Muscle" ambiguous (the caller's tile or row names the group).
     <span className="stepper typed-stepper">
-      <PillStep sign="minus" label={`Lower ${label}`} onClick={() => onStep(-1)} />
+      <PillStep sign="minus" label={`Lower ${stepLabel}`} onClick={() => onStep(-1)} />
       <input
         id={id}
-        className={`stepper__value typed-stepper__input${wide ? ' typed-stepper__input--wide' : ''}${average ? ' typed-stepper__input--average' : ''}`}
+        className={`stepper__value typed-stepper__input${wide ? ' typed-stepper__input--wide' : ''}${quiet ? ' typed-stepper__input--quiet' : ''}`}
         inputMode="numeric"
         autoComplete="off"
         aria-label={label}
@@ -125,7 +128,7 @@ export function TypedStepper({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
-      <PillStep sign="plus" label={`Raise ${label}`} onClick={() => onStep(1)} />
+      <PillStep sign="plus" label={`Raise ${stepLabel}`} onClick={() => onStep(1)} />
     </span>
   );
 }

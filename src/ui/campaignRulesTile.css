@@ -1,0 +1,434 @@
+/* Rules for this campaign on one raised tile: the standard look (#2509; pictures settings, optional and supplement,
+   approved by Francis 2026-12-29; docs/06, The standard look). Tokens only. New campaign's step 3 has the same tile
+   (#2525). The class is written twice so a rule here wins over
+   the parts' own files (ruleRows.css, settingGroup.css, organisms.css) in whatever order they load. */
+.campaign-rules--tile.campaign-rules--tile {
+  display: block;
+  padding: var(--space-1) var(--space-5);
+  border: 0;
+}
+
+/* The groups: a thin line between them, none under the last. */
+.campaign-rules--tile.campaign-rules--tile .campaign-rules__group,
+.campaign-rules--tile.campaign-rules--tile > .rule-card {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.campaign-rules--tile.campaign-rules--tile .campaign-rules__group:last-child {
+  border-block-end: 0;
+}
+
+/* A fold's line, 56 px: the arrow in a narrow column, its name in ink, the quiet words after it. Its tap is 44 px of it, so
+   the ⓘ of the row under it keeps its 8 px. */
+.campaign-rules--tile.campaign-rules--tile :is(.campaign-rules__toggle, .rule-group__head) {
+  --fold-room: calc((var(--tap-hp) - var(--tap)) / 2);
+
+  display: flex;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-block-size: var(--tap);
+  margin: var(--fold-room) 0;
+  padding: calc(var(--space-2) - var(--fold-room)) 0;
+  border: 0;
+  color: var(--ink);
+}
+
+.campaign-rules--tile.campaign-rules--tile :is(.campaign-rules__chevron, .rule-group__chev) {
+  flex: none;
+  inline-size: var(--space-4);
+  color: var(--ink);
+  font-size: var(--text-16);
+  text-align: start;
+}
+
+.campaign-rules--tile.campaign-rules--tile .rule-group__head--empty {
+  padding-inline-start: var(--space-5);
+}
+
+.campaign-rules--tile.campaign-rules--tile :is(.campaign-rules__label, .rule-group__label) {
+  flex: 1;
+}
+
+.campaign-rules--tile.campaign-rules--tile :is(.campaign-rules__name, .rule-group__label > .rule-group__title) {
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+}
+
+.campaign-rules--tile.campaign-rules--tile :is(.campaign-rules__count, .rule-group__count, .campaign-rules__when) {
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-text);
+  white-space: normal;
+}
+
+/* ", none" is one piece: never a comma alone at a line's end. */
+.campaign-rules--tile.campaign-rules--tile .rule-group__head--empty .rule-group__count {
+  white-space: nowrap;
+}
+
+/* A group with its own ⓘ, open, and the New choice card: the name's tap, the ⓘ 7 px after the name, then the count. */
+.campaign-rules__toggle-line {
+  display: flex;
+  align-items: center;
+}
+
+:is(.campaign-rules--tile.campaign-rules--tile, .rule-card--tile.rule-card--tile) .campaign-rules__toggle-line > .campaign-rules__toggle {
+  flex: 0 1 auto;
+  inline-size: auto;
+  min-inline-size: 0;
+}
+
+.campaign-rules__toggle-line > .info-button {
+  flex: none;
+  margin-inline: calc(var(--space-3) / -2);
+}
+
+/* What a group holds, one step in under its name; on a phone at the tile's own edge. */
+.campaign-rules--tile.campaign-rules--tile :is(.campaign-rules__body, .rule-group__rows) {
+  padding: 0 0 var(--space-2) var(--space-5);
+}
+
+/* The app's own settings. */
+.campaign-rules--tile.campaign-rules--tile .campaign-rules__rule {
+  display: block;
+  padding: var(--space-2) 0;
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.campaign-rules--tile.campaign-rules--tile .campaign-rules__rule:last-child {
+  border-block-end: 0;
+}
+
+.campaign-rules--tile.campaign-rules--tile .campaign-rules__rule--toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  box-sizing: border-box;
+  min-block-size: var(--tap-hp);
+}
+
+.campaign-rules--tile .campaign-rules__words {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.campaign-rules--tile.campaign-rules--tile .campaign-rules__rule-name {
+  margin: 0;
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-text);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.campaign-rules--tile.campaign-rules--tile .campaign-rules__changed {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}
+
+/* A setting with more than a yes and a no: its choices are rows of the tile, the picked one on the pale wash. */
+.campaign-rules--tile .campaign-rules__picks {
+  margin-block-start: var(--space-2);
+}
+
+.campaign-rules--tile.campaign-rules--tile .option-row {
+  align-items: center;
+  box-sizing: border-box;
+  min-block-size: var(--tap-hp);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border: var(--line-hair) solid transparent;
+  border-block-end-color: var(--rule);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.campaign-rules--tile.campaign-rules--tile .option-row:last-child,
+.campaign-rules--tile.campaign-rules--tile .option-row:has(+ [aria-checked='true']) {
+  border-block-end-color: transparent;
+}
+
+.campaign-rules--tile.campaign-rules--tile .option-row[aria-checked='true'] {
+  border-color: var(--selected-edge);
+  border-radius: var(--radius-card);
+  background: var(--selected);
+}
+
+.campaign-rules--tile.campaign-rules--tile .option-row__name {
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-text);
+  line-height: var(--line-heading);
+}
+
+.campaign-rules--tile.campaign-rules--tile .option-row[aria-checked='true'] .option-row__name {
+  font-weight: var(--weight-book-name);
+}
+
+.campaign-rules--tile .campaign-rules__extra {
+  padding: var(--space-2) var(--space-4);
+}
+
+/* The setting rules' optional rules: a name, its line, and its control at the right. */
+.campaign-rules--tile.campaign-rules--tile .rule-row {
+  gap: var(--space-2) var(--space-4);
+  box-sizing: border-box;
+  min-block-size: var(--tap-hp);
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.campaign-rules--tile.campaign-rules--tile .rule-row__text {
+  gap: 0;
+}
+
+.campaign-rules--tile.campaign-rules--tile .rule-row__name {
+  font-family: var(--font-book-text);
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-text);
+  line-height: var(--line-body);
+}
+
+/* The ⓘ 7 px after the name, and no higher than its line. */
+.campaign-rules--tile.campaign-rules--tile .rule-row__name > .info-button {
+  margin-block: calc(var(--tap) / -2);
+  margin-inline-start: calc(var(--space-3) / -2);
+}
+
+.campaign-rules--tile.campaign-rules--tile :is(.rule-row__source, .rule-row__manual-note, .rule-row__manual, .rule-row__decided, .supplement__line, .setting-group__always, .rule-presets__label, .rule-key__pack-name, .rule-sheet__default, .rule-sheet__choice-notes) {
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}
+
+/* A row with a toggle keeps it at the right, however long the words. */
+.campaign-rules--tile .rule-row:has(> .rule-row__control--switch) {
+  flex-wrap: nowrap;
+}
+
+.campaign-rules--tile .rule-row:has(> .rule-row__control--switch) > .rule-row__text {
+  flex: 1 1 0;
+}
+
+/* "Run by hand ›" is a 44 px tap: most of the room under its letters is the row's own, 8 px clear of the fold below. */
+.campaign-rules--tile .rule-row__manual-line {
+  margin-block-end: calc(var(--space-2) * -1);
+}
+
+@media (min-width: 600px) {
+  /* Under a name with no line of its own, clear of the name's ⓘ. */
+  .campaign-rules--tile.campaign-rules--tile .rule-row__name + .rule-row__manual-line {
+    margin-block-start: calc(var(--space-4) + var(--space-1));
+  }
+}
+
+@media (max-width: 599px) {
+  /* A name alone, its button under it: the button clear of the name's ⓘ. */
+  .campaign-rules--tile .rule-pick .rule-row__name:last-child {
+    margin-block-end: var(--space-2);
+  }
+}
+
+/* The last row of a list has no line: its group's own line follows. */
+.campaign-rules--tile.campaign-rules--tile :is(.rule-group__rows, .supplement__rows) > .rule-row:last-child,
+.campaign-rules--tile.campaign-rules--tile .supplement__topic > .rule-row:last-child,
+.campaign-rules--tile.campaign-rules--tile .supplement__rows > .supplement__picks:last-child > .rule-row:last-child {
+  border-block-end: 0;
+}
+
+/* The last pick-one row before other rows keeps its line. */
+.campaign-rules--tile.campaign-rules--tile .supplement__picks:not(:last-child) > .rule-pick:last-child {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+/* A supplement's or a setting's group: its name is the shared section heading, black folds under it. */
+.campaign-rules--tile.campaign-rules--tile .supplement__head {
+  padding: var(--space-3) 0;
+}
+
+.campaign-rules--tile.campaign-rules--tile .supplement__head > .section-heading {
+  margin: 0;
+}
+
+.campaign-rules--tile .supplement__kind {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.campaign-rules--tile.campaign-rules--tile .supplement__topic {
+  margin: 0 0 0 var(--space-5);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.campaign-rules--tile.campaign-rules--tile .supplement__topic-head {
+  padding: var(--space-2) 0 var(--space-2) var(--space-5);
+  border: 0;
+}
+
+.campaign-rules--tile.campaign-rules--tile .supplement__rows {
+  margin: 0 0 0 var(--space-5);
+}
+
+/* An adventure's own rules: a step in from its row, but in a setting at the row's edge ("From <adventure>" says whose). */
+.campaign-rules--tile.campaign-rules--tile .supplement__own {
+  margin-inline-start: var(--space-5);
+}
+
+.campaign-rules--tile.campaign-rules--tile .setting-group .supplement__own {
+  margin-inline-start: 0;
+}
+
+/* A setting's chapter: a fold of rules between its rows stands at their edge. */
+.campaign-rules--tile.campaign-rules--tile .setting-group .supplement__rows > .supplement__topic {
+  margin-inline-start: 0;
+}
+
+.campaign-rules--tile.campaign-rules--tile .setting-group .supplement__rows > .supplement__topic:first-child {
+  border-block-start: 0;
+}
+
+.campaign-rules--tile.campaign-rules--tile .setting-group .supplement__rows > .supplement__topic:not(:last-child) {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.campaign-rules--tile.campaign-rules--tile .setting-group .supplement__topic > .rule-row {
+  margin-inline-start: var(--space-5);
+}
+
+/* A rule that two packs offer: each pack's name, then its choices as rows, no box in the tile. */
+.campaign-rules--tile.campaign-rules--tile .rule-key {
+  margin: 0;
+  padding: 0 0 var(--space-3) var(--space-5);
+  border: 0;
+  background: none;
+}
+
+.campaign-rules--tile .rule-key__pack {
+  gap: 0;
+}
+
+.campaign-rules--tile.campaign-rules--tile .rule-key .rule-sheet__choice {
+  min-block-size: var(--tap-hp);
+  padding: var(--space-2) var(--space-4);
+  border: var(--line-hair) solid transparent;
+  border-block-end-color: var(--rule);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-text);
+}
+
+.campaign-rules--tile.campaign-rules--tile .rule-key .rule-sheet__choice:last-child {
+  border-block-end-color: transparent;
+}
+
+.campaign-rules--tile.campaign-rules--tile .rule-key .rule-sheet__choice[aria-pressed='true'] {
+  border-color: var(--selected-edge);
+  border-radius: var(--radius-card);
+  background: var(--selected);
+  font-weight: var(--weight-book-name);
+}
+
+/* Character fields: the rows can be moved, so each has the tile's own ground. */
+.campaign-rules--tile .fields {
+  gap: 0;
+}
+
+.campaign-rules--tile .sortable__row {
+  border-block-end: var(--line-hair) solid var(--rule);
+  background: var(--tile-fill);
+}
+
+.campaign-rules--tile .fields .gm__row {
+  min-block-size: 0;
+  padding-block: var(--space-3);
+  border: 0;
+}
+
+.campaign-rules--tile .fields .gm__list > .gm__row + .gm__row {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.campaign-rules--tile .fields .gm__row-name {
+  font-size: var(--text-weather-line);
+  overflow-wrap: anywhere;
+}
+
+.campaign-rules--tile .fields .gm__meta {
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+/* The same space above and below. */
+.campaign-rules--tile .fields__add-row {
+  padding-block: var(--space-4) var(--space-2);
+}
+
+.campaign-rules--tile .fields .archived {
+  margin-block-start: var(--space-2);
+  padding: 0;
+  gap: 0;
+}
+
+.campaign-rules--tile .fields__hidden-fold {
+  color: var(--ink);
+  font-size: var(--text-weather-line);
+}
+
+/* A rule asked before a campaign starts (page 107): its name bold, as the group's own words. */
+.campaign-rules--tile.campaign-rules--tile .rule-row--asked .rule-row__name {
+  font-weight: var(--weight-book-name);
+}
+
+/* "The app cannot play it yet. Run by hand ›" keeps the space between its two sentences. */
+.campaign-rules--tile .rule-row--asked .rule-row__manual-line {
+  column-gap: var(--space-1);
+}
+
+/* New campaign: a pack's heading stands over its tile, so the tile starts with a fold and needs no line above it. */
+.campaign-rules--tile.campaign-rules--tile > :is(.supplement__kind, .rule-card):first-child,
+.campaign-rules--tile.campaign-rules--tile > .setting-group > .supplement__kind:first-child {
+  border-block-start: 0;
+}
+
+.campaign-rules--tile.campaign-rules--tile > .setting-group > .rule-row:last-child,
+.campaign-rules--tile.campaign-rules--tile > :is(.rule-row, .rule-card):last-child {
+  border-block-end: 0;
+}
+
+@media (max-width: 699px) {
+  .campaign-rules--tile.campaign-rules--tile {
+    padding-inline: var(--space-4);
+  }
+
+  .campaign-rules--tile.campaign-rules--tile :is(.campaign-rules__body, .rule-group__rows, .rule-key) {
+    padding-inline-start: 0;
+  }
+
+  /* A setting's own folds keep their step: only it tells their rows from the rows after them (sitting C of #459). */
+  .campaign-rules--tile.campaign-rules--tile :is(.supplement__topic, .supplement__rows:not(.supplement__own)) {
+    margin-inline-start: 0;
+  }
+
+  /* "The app doesn't apply this yet" stands on its own line there: a sentence, with no comma before it. */
+  .campaign-rules--tile .rule-row__manual-comma {
+    display: none;
+  }
+
+  .campaign-rules--tile .rule-row__manual-note::first-letter {
+    text-transform: uppercase;
+  }
+
+  .campaign-rules--tile .rule-row__manual-line {
+    margin-block-end: 0;
+  }
+
+  .campaign-rules--tile .fields .gm__row-main {
+    flex: 1 0 100%;
+  }
+}

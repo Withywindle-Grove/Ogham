@@ -112,16 +112,6 @@
   line-height: var(--line-body);
 }
 
-/* Hide all at the right of the town's "Places in town" head (GmTownParts; hx-2). */
-.place-page__foot-end {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-inline-start: auto;
-}
-
 /* A row with the bare eye at its right (ds-2): the place's picture. */
 .place-page__piece {
   display: flex;
@@ -223,18 +213,8 @@
   align-self: stretch;
 }
 
-/* A button on its own row, the card's whole width: Hidden here (#949). */
-.place-page__meet > .button-secondary {
-  inline-size: 100%;
-}
-
 /* The eye after its tap (page 92 part 2, 92-6): its wrapper carries the reveal glow once, with no toast. */
 .place-map__eye {
   display: inline-flex;
   border-radius: var(--radius);
-}
-
-/* Hidden here keeps no room where the pack hides nothing (#1669). */
-.place-page__meet:empty {
-  display: none;
 }

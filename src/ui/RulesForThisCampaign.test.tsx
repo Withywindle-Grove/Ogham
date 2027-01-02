@@ -96,4 +96,24 @@ describe('Rules for this campaign (lr-7)', () => {
       HTMLElement.prototype.scrollIntoView = before;
     }
   });
+
+  // Purpose: on its tile, the GM's and New campaign's (#2509, #2525), a yes or no is a toggle that says its name and state and answers a tap and the
+  // Space bar; a rule of more choices stays a list with one picked; "The app" beside a name is gone.
+  it('on a tile: a yes or no is a toggle, by tap and by keyboard; no source beside the name', async () => {
+    const person = userEvent.setup();
+    const onChange = vi.fn();
+    const start = { id: 'start', name: 'New characters start at', source: 'The app', choices: [{ value: 'one', label: 'Level 1' }, { value: 'lowest', label: "Party's lowest" }, { value: 'ask', label: 'Player proposes' }], value: 'lowest', defaultValue: 'one' };
+    const groups = [{ ...GROUPS[0]!, rules: [...GROUPS[0]!.rules, start] }];
+    render(<RulesForThisCampaign groups={groups} onChange={onChange} open={['characters']} onOpen={() => undefined} />);
+    const toggle = screen.getByRole('switch', { name: 'New characters need approval' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    await person.click(toggle);
+    expect(onChange).toHaveBeenLastCalledWith('approval', 'yes');
+    onChange.mockClear();
+    toggle.focus();
+    await person.keyboard(' ');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('approval', 'yes');
+    expect(screen.getByRole('radio', { name: /^Party's lowest/ }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByText('The app')).toBeNull();
+  });
 });

@@ -6,13 +6,16 @@
 // dark. Purposes, each a plain sentence:
 //   1. A spell's first row is its icon, its name and its embers right after the name; the count is not written; Cast is
 //      the one accent, at the right of the foot.
-//   2. A spell with two ways shows the reversed form's own words, says what casting needs, and has two buttons, the
-//      spell's own at the right. A special case in its words ("Breaking free.") has the book's red pointer.
-//   3. Two long names wrap inside their buttons, never past the pop-up's edge.
+//   2. A spell with two ways opens at its own way, says what casting needs, and has Reverse at the left and Cast, the
+//      accent, at the right. Reverse turns it to the reversed way's name, figures and words, and Cast stays (#2370). A
+//      special case in its words ("Breaking free.") has the book's red pointer.
+//   3. A long name and a reversed name as long are whole in both ways, never past the pop-up's edge.
 //   4. From the spell list in Spellcasting the same spell is only to read: no embers and no Cast.
 //   5. A power has the same pop-up with Use; with none left Use says why; with no limit it has no embers and no Use.
 //   6. 999 castings and 0 castings fit, and with larger text at 375 px nothing spills.
-//   7. From a pinned spell on the Player tab the same pop-up writes the count in words, beside its embers (99-P19).
+//   7. From a pinned spell on the Player tab the same pop-up has its embers after the name too, and the count is not written (#2689).
+//   8. While a spell may fail (#2426, approved 2026-12-28), the setting's words are the last line over Cast, with the
+//      book's red label, in the pop-up with one way and in the one with Reverse.
 //   Each pop-up: 44 px targets, nothing past the screen, and the layout and accessibility checks find nothing.
 // Named pictures go to test-results/layout-screens (2132-*), beside the approved frames.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -30,9 +33,9 @@ const SIZES = [
 ] as const;
 type Scheme = 'light' | 'dark';
 
-async function toMagicTab(page: Page, scheme: Scheme, { magicTab = '1', larger = false } = {}) {
+async function toMagicTab(page: Page, scheme: Scheme, { magicTab = '1', larger = false, risk = '' } = {}) {
   await dress(page, scheme, larger);
-  await page.goto(`/layout.html?as=player&magic=1&embers=arcane&spellSheet=1&magicTab=${magicTab}`);
+  await page.goto(`/layout.html?as=player&magic=1&embers=arcane&spellSheet=1&magicTab=${magicTab}${risk && `&spellRisk=${risk}`}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Magic');
   await expect(page.getByRole('button', { name: /^Glimmer, \d+ of \d+ left/ })).toBeVisible();
@@ -116,14 +119,13 @@ for (const size of SIZES) {
         await shot(page, 'B1-spell');
       });
 
-      test(`2. two ways: the reversed form's own words, To cast, two buttons (${at})`, async ({ page }) => {
+      test(`2. two ways: one at a time, Reverse turns the pop-up, Cast at the right (${at})`, async ({ page }) => {
         await toMagicTab(page, scheme);
         await page.getByRole('button', { name: /^Mire grip, / }).click();
         const sheet = page.getByRole('dialog', { name: 'Mire grip, 1 of 1 left today' });
         await settled(page, sheet);
-        await expect(sheet.locator('.cast-sheet__fact')).toHaveText([/^Duration 2 rounds$/, /^Range 70 ft$/, /^Save spells$/, /^Range 30 ft$/, /^To cast Speak the words aloud/]);
-        await expect(sheet.getByRole('heading', { name: 'Reversed: Mire release' })).toBeVisible();
-        await expect(sheet.getByText('The mud lets go of one creature it holds.')).toBeVisible();
+        await expect(sheet.locator('.cast-sheet__fact')).toHaveText([/^Duration 2 rounds$/, /^Range 70 ft$/, /^Save spells$/, /^To cast Speak the words aloud/]);
+        await expect(sheet.getByText('The mud lets go of one creature it holds.')).toHaveCount(0);
         const [pointer, red] = await sheet.locator('.rule-text__p').filter({ hasText: 'Breaking free.' }).evaluate((el) => {
           const probe = document.createElement('span');
           probe.style.color = 'var(--book-label)';
@@ -134,13 +136,26 @@ for (const size of SIZES) {
         });
         expect(pointer, 'the special case has the book’s red pointer').toBe(red);
         await expect(sheet.getByText('Fen rules p. 12', { exact: true })).toBeVisible();
-        await expect(inFoot(sheet)).toHaveText(['Mire release', 'Mire grip']);
+        await expect(inFoot(sheet)).toHaveText(['Reverse', 'Cast']);
         await footAtRight(sheet);
         await sound(page, sheet);
         await shot(page, 'B2-two-ways');
+
+        await inFoot(sheet).first().click();
+        const turned = page.getByRole('dialog', { name: 'Mire release, 1 of 1 left today' });
+        await settled(page, turned);
+        await expect(turned.locator('.cast-sheet__fact')).toHaveText([/^Duration 2 rounds$/, /^Range 30 ft$/, /^Save spells$/, /^To cast Speak the words aloud/]);
+        await expect(turned.getByText('The mud lets go of one creature it holds.')).toBeVisible();
+        await expect(turned.locator('.rule-text__p').filter({ hasText: 'Breaking free.' })).toHaveCount(0);
+        await expect(inFoot(turned)).toHaveText(['Reverse', 'Cast']);
+        await expect(inFoot(turned).first()).toBeFocused();
+        await embersAfterName(turned);
+        await footAtRight(turned);
+        await sound(page, turned);
+        await shot(page, 'B2-two-ways-turned');
       });
 
-      test(`3. two long names wrap inside their buttons (${at})`, async ({ page }) => {
+      test(`3. a long name and a long reversed name, each whole (${at})`, async ({ page }) => {
         await toMagicTab(page, scheme);
         await page.getByRole('button', { name: /^Cast The long lantern/ }).click();
         const sheet = page.getByRole('dialog', { name: /^The long lantern/ });
@@ -148,9 +163,16 @@ for (const size of SIZES) {
         await embersAfterName(sheet);
         await expect(inFoot(sheet)).toHaveCount(2);
         await inFoot(sheet).last().scrollIntoViewIfNeeded();
-        for (const button of await inFoot(sheet).all()) expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'the name wraps inside its button').toBe(true);
         await sound(page, sheet);
         await shot(page, 'long-names');
+        await inFoot(sheet).first().click();
+        const turned = page.getByRole('dialog', { name: /^The long darkness/ });
+        await settled(page, turned);
+        await embersAfterName(turned);
+        await turned.locator('.dialog__title').scrollIntoViewIfNeeded();
+        expect(await turned.locator('.dialog__title-words').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'the reversed name wraps inside the pop-up').toBe(true);
+        await sound(page, turned);
+        await shot(page, 'long-names-turned');
       });
 
       test(`4. from a spell list, only to read (${at})`, async ({ page }) => {
@@ -193,15 +215,39 @@ for (const size of SIZES) {
         await shot(page, 'A8-power-long');
       });
 
-      test(`7. from a pinned spell on the Player tab, the count in words (${at})`, async ({ page }) => {
+      for (const { risk, label, spell, buttons } of [
+        { risk: 'watch', label: 'After a watch', spell: 'Glimmer', buttons: ['Cast'] },
+        { risk: 'badRest', label: 'After a bad night', spell: 'Mire grip', buttons: ['Reverse', 'Cast'] },
+      ]) {
+        test(`8. ${label.toLowerCase()} the setting's words stand over Cast, ${spell} (${at})`, async ({ page }) => {
+          await toMagicTab(page, scheme, { risk });
+          await page.getByRole('button', { name: new RegExp(`^${spell}, `) }).click();
+          const sheet = page.getByRole('dialog', { name: new RegExp(`^${spell}, `) });
+          await settled(page, sheet);
+          const line = sheet.locator('.cast-sheet__fact').last();
+          await expect(line).toHaveText(`${label} Roll 1d8 for each spell you cast. On a 1 it fizzles.`);
+          const [own, needs] = [line.locator('.book-label'), sheet.locator('.cast-sheet__fact').filter({ hasText: /^To cast/ }).locator('.book-label')];
+          const colourOf = (label: Locator) => label.evaluate((el) => getComputedStyle(el).color);
+          expect(await colourOf(own), 'the label has the colour of the others').toBe(await colourOf(needs));
+          await expect(inFoot(sheet)).toHaveText(buttons);
+          await inFoot(sheet).last().scrollIntoViewIfNeeded();
+          const [words, cast] = [(await line.boundingBox())!, (await inFoot(sheet).first().boundingBox())!];
+          expect(words.y + words.height, 'the words end over Cast').toBeLessThanOrEqual(cast.y);
+          await sound(page, sheet);
+          await shot(page, `2426-${risk}`);
+          await sheet.screenshot({ path: `test-results/layout-screens/2426-popup-${risk}-${at}.png`, animations: 'disabled' });
+        });
+      }
+
+      test(`7. from a pinned spell on the Player tab, the embers after the name (${at})`, async ({ page }) => {
         await dress(page, scheme);
         await page.goto('/layout.html?as=player&p1=spells');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
         await page.getByRole('list', { name: 'Pinned spells' }).getByRole('button', { name: /^Marsh light/ }).click();
-        const sheet = page.getByRole('dialog', { name: 'Marsh light', exact: true });
+        const sheet = page.getByRole('dialog', { name: /^Marsh light, \d of \d left today$/ });
         await settled(page, sheet);
-        await expect(sheet.locator('.dialog__title .embers')).toHaveCount(0);
-        await expect(sheet.locator('.thing-popup__left')).toHaveText(/^\s*\d of \d left today$/);
+        await expect(sheet.locator('.dialog__title .embers')).toHaveCount(1);
+        await expect(sheet.locator('.thing-popup__left')).toHaveCount(0);
         await expect(inFoot(sheet)).toHaveText(['Cast']);
         await sound(page, sheet);
         await shot(page, '99-P19-player-tab');
@@ -224,7 +270,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.screenshot({ path: `test-results/layout-screens/2132-999-larger-375-${scheme}.png`, animations: 'disabled' });
       await many.getByRole('button', { name: 'Close' }).click();
 
-      // Mire grip's one casting spent: its pop-up says 0, and a way's button says why it can't be cast.
+      // Mire grip's one casting spent: its pop-up says 0, and Cast says why it can't be cast.
       await page.getByRole('button', { name: /^Mire grip, / }).click();
       await page.getByRole('dialog', { name: /^Mire grip/ }).getByRole('button', { name: 'Cast Mire grip' }).click();
       await page.getByRole('button', { name: /^Mire grip, 0 of 1 left/ }).click();

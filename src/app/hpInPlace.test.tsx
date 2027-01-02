@@ -3,7 +3,7 @@
 // mockup players/04 alternative C). Purposes:
 //   Three taps of − within two seconds are one setHp command and one log line, with no toast (the figure shows it);
 //   the log's Undo puts the hit points back; the figure moves at once and nothing is sent before the burst's two seconds.
-//   + at the most changes nothing and says so, with no Undo.
+//   + at the most adds one temporary point (#2380); the pop-up's line "Temporary" sets them with the hit points.
 //   − stops at 0 (the figure shows it) and a further tap says so in the pop-up from the button; that pop-up says "Down"
 //   only when the setting's rules set marks 0 as Down.
 //   During a burst, a further tap that moves nothing still says so in the pop-up from the button.
@@ -28,7 +28,7 @@ import { closeTip, tipSays } from '../testing/buttonTip.ts';
 // The pretend browser can't draw pictures, so shrinking a photo hands back a small stand-in file.
 vi.mock('./image.ts', async (original) => {
   const real = await original<typeof import('./image.ts')>();
-  return { ...real, shrinkImage: async () => new Blob(['a shrunk picture'], { type: 'image/jpeg' }) };
+  return { ...real, shrinkPortrait: async () => ({ image: new Blob(['a shrunk picture'], { type: 'image/jpeg' }), large: null }) };
 });
 
 vi.mock('./services.ts', async () => {
@@ -87,6 +87,8 @@ const hpOf = (id: string) => world.tables.actors.find((a) => a.id === id)?.hp_cu
 const hpChanges = () => world.tables.events.filter((e) => e.type === 'character.setHp');
 const damage = (user: User) => user.click(screen.getByRole('button', { name: 'Take 1 damage' }));
 const heal = (user: User) => user.click(screen.getByRole('button', { name: 'Heal 1' }));
+const addTemporary = (user: User) => user.click(screen.getByRole('button', { name: 'Add 1 temporary' }));
+const actorOf = (id: string) => world.tables.actors.find((a) => a.id === id)!;
 
 describe('hit points in place', () => {
   // Purpose: three taps of − fold into one command and one log line, with no toast and no Undo button (the figure shows
@@ -128,15 +130,79 @@ describe('hit points in place', () => {
     expect(hpChanges()).toHaveLength(1);
   });
 
-  it('+ at the most changes nothing and says so, with no Undo', async () => {
-    const { wren } = table({ current: 9, max: 9 });
+  // Purpose (#2380): + at the most adds one temporary point, with no toast and no source on the tile; it is kept with a
+  // source of its own and no end, so neither a rest nor the clock ends it; the next − takes it back.
+  it('+ at the most adds one temporary point, kept with no end, and one − takes it back', async () => {
+    const { wren } = table({ current: 8, max: 9 });
     const user = await openPlayer();
     await heal(user);
-    expect(await screen.findByText('Wren is at the most already, 9 of 9')).toBeTruthy();
+    await addTemporary(user);
+    expect(screen.getByRole('button', { name: 'Hit points 9 of 9, and 1 temporary. Type a value' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: '1 temporary hit point' }).textContent).toBe('+1 temporary');
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await vi.waitFor(() => expect(actorOf(wren)).toMatchObject({ hp_current: 9, bonus_hp: 1, bonus_hp_source: { name: 'by hand' }, bonus_hp_until_rest: false, bonus_hp_ends_at: null }), { timeout: 4000 });
+    expect(hpChanges()).toHaveLength(1);
+    await damage(user);
     expect(screen.getByRole('button', { name: 'Hit points 9 of 9. Type a value' })).toBeTruthy();
+    await vi.waitFor(() => expect(actorOf(wren)).toMatchObject({ hp_current: 9, bonus_hp: null, bonus_hp_source: null }), { timeout: 4000 });
+  });
+
+  // Purpose (#2380): points added by hand to an ability's keep its source and its end, two bursts in a row make one part by
+  // hand, and the log's Undo of the second puts the first back.
+  it('+ at the most joins an ability’s points, which keep their source and end', async () => {
+    const { wren, campaign, sam } = table({ current: 9, max: 9 });
+    const gift = { id: 'reed-luck', name: 'Reed luck' };
+    Object.assign(actorOf(wren), { bonus_hp: 4, bonus_hp_source: gift, bonus_hp_until_rest: true, bonus_hp_ends_at: null });
+    const user = await openPlayer();
+    await addTemporary(user);
+    const joined = (byHand: number) => ({ bonus_hp: 4 + byHand, bonus_hp_source: { ...gift, parts: [{ name: 'by hand', amount: byHand }, { ...gift, amount: 4 }] }, bonus_hp_until_rest: true });
+    await vi.waitFor(() => expect(actorOf(wren)).toMatchObject(joined(1)), { timeout: 4000 });
+    await addTemporary(user);
+    await addTemporary(user);
+    await vi.waitFor(() => expect(actorOf(wren)).toMatchObject(joined(3)), { timeout: 4000 });
+    expect(screen.getByText(/^Reed luck, until you rest/)).toBeTruthy();
+    expect((await undoNewestFromLog(world, { id: sam, roles: { [campaign]: 'player' } } as CurrentUser, campaign, 'character.setHp')).ok).toBe(true);
+    await vi.waitFor(() => expect(actorOf(wren)).toMatchObject(joined(1)));
+  });
+
+  // Purpose (#2380): the pop-up's line starts at 0 and − there says why; Set keeps both numbers in one log line, and one
+  // Undo takes both back; Cancel keeps neither.
+  it('the pop-up sets hit points and temporary ones in one change, and Cancel keeps neither', async () => {
+    const { wren, campaign, sam } = table({ current: 5, max: 5 });
+    const user = await openPlayer();
+    const open = async (figure: string) => {
+      await user.click(screen.getByRole('button', { name: `Hit points ${figure}. Type a value` }));
+      return within(await screen.findByRole('dialog', { name: 'Hit points' }));
+    };
+    let sheet = await open('5 of 5');
+    await user.click(sheet.getByRole('button', { name: 'Less temporary hit points' }));
+    expect(await tipSays('Wren has no temporary hit points')).toBeTruthy();
+    await closeTip(user);
+    await user.click(sheet.getByRole('button', { name: 'More temporary hit points' }));
+    await user.click(sheet.getByRole('button', { name: 'Cancel' }));
     expect(hpChanges()).toHaveLength(0);
-    expect(hpOf(wren)).toBe(9);
+    sheet = await open('5 of 5');
+    for (let i = 0; i < 3; i += 1) await user.click(sheet.getByRole('button', { name: 'More temporary hit points' }));
+    await user.clear(sheet.getByLabelText('Current HP (max 5)'));
+    await user.type(sheet.getByLabelText('Current HP (max 5)'), '3');
+    await user.click(sheet.getByRole('button', { name: 'Set' }));
+    expect(await screen.findByRole('button', { name: 'Hit points 3 of 5, and 3 temporary. Type a value' })).toBeTruthy();
+    await vi.waitFor(() => expect(actorOf(wren)).toMatchObject({ hp_current: 3, bonus_hp: 3 }));
+    expect(hpChanges()).toHaveLength(1);
+    expect((await undoNewestFromLog(world, { id: sam, roles: { [campaign]: 'player' } } as CurrentUser, campaign, 'character.setHp')).ok).toBe(true);
+    await vi.waitFor(() => expect(actorOf(wren)).toMatchObject({ hp_current: 5, bonus_hp: null, bonus_hp_source: null }));
+  });
+
+  // Purpose (#2380): hit points stored above the most before this stay, with "over max", until Set turns the part above
+  // into temporary points.
+  it('hit points stored above the most say "over max" until Set makes the part above temporary', async () => {
+    const { wren } = table({ current: 11, max: 9 });
+    const user = await openPlayer();
+    expect(screen.getByText('over max')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Hit points 11 of 9, over max. Type a value' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Hit points' })).getByRole('button', { name: 'Set' }));
+    await vi.waitFor(() => expect(actorOf(wren)).toMatchObject({ hp_current: 9, bonus_hp: 2 }));
+    expect(screen.queryByText('over max')).toBeNull();
   });
 
   // Purpose: − stops at 0 with no toast (the figure shows it); a further tap says it is at the lowest in the pop-up from
@@ -339,6 +405,26 @@ describe('a burst the database refuses (perf P7b, #730; page 71, A2, P1)', () =>
     await user.click(sheet.getByRole('button', { name: 'Set' }));
     expect(await sheet.findByText("You can't change this now.")).toBeTruthy();
     expect(hpOf(wren)).toBe(7);
+  });
+
+  // Purpose (#2380): a + at the most refused takes the temporary point back and says why; Set refused does too.
+  it('takes the temporary points back when a + at the most or a Set is refused', async () => {
+    const { wren } = table();
+    const user = await openPlayer();
+    refuseNextHpWrite().open();
+    await addTemporary(user);
+    expect(screen.getByRole('button', { name: 'Hit points 9 of 9, and 1 temporary. Type a value' })).toBeTruthy();
+    expect((await screen.findByRole('alert', {}, { timeout: 4000 })).textContent).toBe("Problem: You can't change this now.");
+    await user.click(await screen.findByRole('button', { name: 'Hit points 9 of 9. Type a value' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Hit points' }));
+    vi.restoreAllMocks();
+    refuseNextHpWrite().open();
+    await user.click(sheet.getByRole('button', { name: 'More temporary hit points' }));
+    await user.click(sheet.getByRole('button', { name: 'Set' }));
+    expect(await sheet.findByText("You can't change this now.")).toBeTruthy();
+    expect(document.querySelector('.hp-band')).toBeNull();
+    expect(actorOf(wren).bonus_hp ?? null).toBeNull();
+    expect(hpChanges()).toHaveLength(0);
   });
 
   // Purpose: with the burst out and its answer waiting, there is no Undo button to tap; the burst refused, only one

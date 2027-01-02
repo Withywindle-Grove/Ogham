@@ -13,8 +13,13 @@ export function watchImports(db: Db): { args: unknown; requestId: string }[] {
     const call = real(name, args);
     if (name !== 'import_pack') return call;
     const setHeader = call.setHeader.bind(call);
+    // One save a call: tagged twice (updatePack), it is sent with the last tag.
+    let save: (typeof saves)[number] | undefined;
     call.setHeader = (header, value) => {
-      if (header === EVENT_HEADER) saves.push({ args, requestId: (JSON.parse(atob(value)) as { requestId: string }).requestId });
+      if (header === EVENT_HEADER) {
+        if (!save) saves.push((save = { args, requestId: '' }));
+        save.requestId = (JSON.parse(atob(value)) as { requestId: string }).requestId;
+      }
       return setHeader(header, value);
     };
     return call;

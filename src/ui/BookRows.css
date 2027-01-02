@@ -49,7 +49,69 @@
   overflow-wrap: anywhere;
 }
 
-/* A trap's name (97-G70): bold and underlined as the book's own names, in the ink; its tap lies over the row's own. */
+/* A row that gives treasure ends in the open hand (#2383), with no line round it (Francis, 29 Dec 2026).
+   Taller than the words, but it makes its line no taller: no row under it moves when it goes. */
+.book-rows__hand {
+  display: inline-block;
+  margin-block: calc(-1 * var(--space-1));
+  margin-inline-start: var(--space-1);
+  color: var(--give-hand);
+  line-height: 0;
+  vertical-align: middle;
+}
+
+.book-rows__hand--unread {
+  visibility: hidden;
+}
+
+.book-rows__given {
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.book-rows__given > .icon {
+  vertical-align: text-bottom;
+}
+
+/* A request's note (#2417): in the accent, a space after the words, and with "✓ Given" a tap of 44 px over the row's own. */
+.book-rows__hand--request {
+  margin-inline-start: 0;
+  color: var(--accent);
+}
+
+.book-rows__request {
+  position: relative;
+  cursor: pointer;
+  font-weight: var(--weight-book-text);
+}
+
+.book-rows__request::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100%, var(--tap));
+  height: var(--tap);
+}
+
+/* After a thing that a sentence names (#2385): on the line of its last word, and the link's dotted line ends at the word. */
+.book-rows__signed {
+  white-space: nowrap;
+}
+
+.book-rows__sign {
+  display: inline-block;
+  font-weight: var(--weight-book-text);
+}
+
+.book-rows__sign > .book-rows__given {
+  margin-inline-start: var(--space-1);
+}
+
+/* A trap's name (97-G70): bold and underlined, in the ink; its tap lies over the row's own. */
 .book-rows__trap {
   color: inherit;
   text-decoration: underline solid currentcolor;
@@ -63,6 +125,16 @@
   inset-inline-start: 0;
   transform: translateY(-50%);
   width: var(--tap);
+}
+
+/* A linked name (#2355; 55-8 A) too long for a line breaks with it; it is wide enough without the Link in text's box.
+   Both classes: where LinkInText.css loads after this file, its rules would win over one class (#2385, in the gallery). */
+.link-in-text.book-rows__long-link {
+  white-space: normal;
+}
+
+.link-in-text.book-rows__long-link::after {
+  content: none;
 }
 
 /* A tap covers the words it stands for, at least the tap size; a stat line's own button lies over it. */
@@ -95,12 +167,6 @@
 .book-rows__list strong,
 .book-rows__title {
   font-weight: var(--weight-book-name);
-}
-
-.book-rows__name {
-  text-decoration: underline;
-  text-decoration-thickness: var(--line-control);
-  text-underline-offset: 0.15em;
 }
 
 .book-rows__heading {
@@ -233,6 +299,20 @@
   font-size: var(--text-16);
 }
 
+/* A row with the book's small arrow (#2415): one step in, its arrow a list's. */
+.book-rows__p--small {
+  padding-inline-start: var(--space-5);
+}
+
+.book-rows__mark--small {
+  font-size: var(--text-14);
+}
+
+/* Close under the row it belongs to, its tap still covers no other row's. */
+.book-rows__row--under:has(.book-rows__tap):has(.book-rows__p--small) {
+  min-block-size: var(--tap);
+}
+
 .book-rows__group {
   display: flex;
   flex-direction: column;
@@ -254,11 +334,6 @@ ul.book-rows__list > li::before {
   color: var(--book-label);
   content: '▸' / '';
   font-size: var(--text-14);
-}
-
-/* A player's card (97-P2): a name is bold alone. */
-.book-rows--players .book-rows__name {
-  text-decoration: none;
 }
 
 /* A box without its shade keeps its air above and below. */
@@ -311,12 +386,18 @@ ul.book-rows__list > li::before {
   font-style: italic;
 }
 
+/* The book's stat line, with no box of its own (#2486; Francis, 2026-12-29): its labels and dice tell it (StatWords.css). */
 .book-rows__stat {
-  padding: var(--space-3) var(--space-4);
-  border: var(--line-hair) solid color-mix(in srgb, var(--muted) 30%, transparent);
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
   color: var(--ink);
+}
+
+/* The size of a creature's name on the encounter card (97-G13). */
+.book-rows__stat-name {
+  font-size: var(--text-16);
 }
 
 .book-rows__stat--tap {

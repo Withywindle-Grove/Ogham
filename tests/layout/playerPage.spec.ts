@@ -194,6 +194,30 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
+      // Purpose 3: with no light in the pack the tile still stands (99-P3), and its tap says why nothing lights.
+      test('no light in the pack: the tile stays, and says so', async ({ page }) => {
+        await openPage(page, 'p1=bare&away=nomap');
+        const tile = page.locator('.player-tiles__light');
+        await expect(tile).toBeVisible();
+        await save(page, `player-page-no-light-${at}`);
+        await clean(page);
+        await tile.getByRole('button', { name: 'Light' }).click();
+        await expect(page.getByRole('dialog', { name: 'Nothing to light' })).toContainText('No light in your pack.');
+      });
+
+      // Purpose 4: a figure with no line under it stands level with its neighbour's (the Armour class fault).
+      test('Armour class and Attack figures stand level', async ({ page }) => {
+        await openPage(page, 'p1=1&away=1');
+        const figures = page.locator('.player-page .vitals__tiles .stat-tile__value');
+        await expect(figures).toHaveCount(2);
+        const top = async () => Promise.all((await figures.all()).map(async (f) => (await f.boundingBox())!.y));
+        // Taken away here, as for a character with no shield and no bonus: the line under Armour class.
+        await page.locator('.player-page .vitals__tiles .stat-tile').first().locator('.stat-tile__caption, .stat-tile__at-times').evaluateAll((lines) => lines.forEach((l) => l.remove()));
+        const [ac, attack] = await top();
+        expect(Math.abs(ac! - attack!)).toBeLessThanOrEqual(2);
+        await save(page, `player-page-ac-level-${at}`);
+      });
+
       // Purpose 3: the app's larger text.
       test('larger text', async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
@@ -206,7 +230,7 @@ for (const scheme of ['light', 'dark'] as const) {
       });
 
       // Purpose 4 (#1834): the vitals as 99-P1, U1, W1 and Q2 share the width; one Movement beside the light; Load at the
-      // foot by the level; the labels in small capitals; the two at-times lines; the book at Saves and none at Scores.
+      // foot by the level; the labels in small capitals; the at-times line; the book at Saves and none at Scores.
       test('the vitals, scores, saves and load stand as page 99 draws them', async ({ page }) => {
         await openPage(page, 'p1=savenotes&away=1');
         await save(page, `player-page-figures-${at}`);
@@ -246,10 +270,12 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      // Purpose 4 (#1834): figures that hold only at times grow their tiles; over the most, the words stand for the speed.
+      // Purpose 4 (#1834): a figure that holds only at times grows the Armour class tile; over the most, the words stand for the speed.
       test('at-times lines, and a load over the most', async ({ page }) => {
         await openPage(page, 'p1=saves&away=1');
-        await expect(page.locator('.player-page .save-tiles .stat-tile__at-times').first()).toBeVisible();
+        // The Armour class tile's alone; a Save tile has none (#2568).
+        await expect(page.locator('.player-page .vitals__tiles .stat-tile__at-times')).toBeVisible();
+        await expect(page.locator('.player-page .stat-tile__at-times')).toHaveCount(1);
         await save(page, `player-page-at-times-${at}`);
         await clean(page);
         await openPage(page, 'p1=heavy');
@@ -303,7 +329,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      // Purpose 3: a notice that can only be put away on the Scene stands in the same list, under "More notices".
+      // Purpose 3: the tab's own notices, which end with their matter, stand in the same list as one row, "More notices".
       test('the banner’s list with "More notices"', async ({ page }) => {
         await openPage(page, 'p1=finish&notices=many');
         await page.getByRole('button', { name: /^Notices, \d+ new$/ }).click();

@@ -18,10 +18,11 @@ export function useEyeTaps(explain: Explain) {
   const [asked, setAsked] = useState<ReadonlyMap<string, boolean>>(new Map());
   const wanted = useRef(new Map<string, boolean>());
 
-  /** A tap on the eye `key`, which stands at `shown`: `send` shows or hides its row, `sent` hears each answer that did. */
-  async function tap(key: string, shown: boolean, send: (show: boolean) => Promise<CommandResult<unknown>>, sent: (show: boolean) => void) {
+  /** A tap on the eye `key`, which stands at `shown`: `send` shows or hides its row, `sent` hears each answer that did.
+   *  `again`: the tap leaves the eye as it stands, and `send` does what is left of that. */
+  async function tap(key: string, shown: boolean, send: (show: boolean) => Promise<CommandResult<unknown>>, sent: (show: boolean) => void, again = false) {
     const button = tappedButton();
-    const want = !(wanted.current.get(key) ?? shown);
+    const want = again ? shown : !(wanted.current.get(key) ?? shown);
     const waiting = wanted.current.has(key);
     wanted.current.set(key, want);
     setAsked((had) => new Map(had).set(key, want));
@@ -46,7 +47,7 @@ export function useEyeTaps(explain: Explain) {
 export interface StoredEyes {
   /** The keys whose eye is open, as stored and as last asked; null while no read has succeeded: no eye is drawn (#1962). */
   shown: ReadonlySet<string> | null;
-  toggle: (key: string, send: (show: boolean) => Promise<CommandResult<unknown>>) => void;
+  toggle: (key: string, send: (show: boolean) => Promise<CommandResult<unknown>>, again?: boolean) => void;
   glowClass: (className: string, key: string) => string;
   /** The last read failed; the eyes of the last good one stay. */
   failed: boolean;
@@ -80,7 +81,7 @@ export function useStoredEyes({ here, version, load, explain }: { here: string |
   const shown = now?.shown ? new Set(now.shown) : null;
   for (const [ask, on] of asked) if (shown && ask.startsWith(askedKey(''))) set(shown, ask.slice(askedKey('').length), on);
 
-  function toggle(key: string, send: (show: boolean) => Promise<CommandResult<unknown>>) {
+  function toggle(key: string, send: (show: boolean) => Promise<CommandResult<unknown>>, again = false) {
     void tap(askedKey(key), shown?.has(key) ?? false, send, (on) => {
       // A read under way was asked before this answer.
       reads.current++;
@@ -90,7 +91,7 @@ export function useStoredEyes({ here, version, load, explain }: { here: string |
         set(next, key, on);
         return { ...was, shown: next };
       });
-    });
+    }, again);
   }
 
   return { shown, toggle, glowClass: (className, key) => glowClass(className, askedKey(key)), failed: now?.failed ?? false, retry: () => setTries((n) => n + 1) };

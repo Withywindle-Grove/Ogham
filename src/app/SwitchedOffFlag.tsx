@@ -5,7 +5,7 @@
 // this campaign", when and where it was switched off, who else uses it, and one plain button, "Turn Ash-kin back on",
 // which saves at once through `rules.setOptions` (GM only, logged) and shows a toast with Undo. Only the GM's screens
 // mount it: a player sees nothing new (pt-13 stands).
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
@@ -13,7 +13,7 @@ import { withMoved, withPartAllowed, withPicks, withRequiredGroups } from '../mo
 import { setPackOptions } from '../modules/library/campaignPacks.ts';
 import type { Choices } from '../modules/library/optionGate.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
-import { loadUsesWorld } from '../modules/library/pieceUsers.ts';
+import { loadUsesWorld, type UsesWorld } from '../modules/library/pieceUsers.ts';
 import { flagLineWords, flagWords, flagsOf, offPiecesInUse, type FlagLink, type OffPiece } from '../modules/library/switchedOffFlags.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { WarningLine } from '../ui/parts.tsx';
@@ -42,26 +42,34 @@ export interface SwitchedOffFlags {
 
 /**
  * The campaign's switched-off pieces in use, as the GM reads them: read only when a supplement (a pack with parts or
- * groups) is attached, again whenever `setting` or `version` changes. Null until read, or when the characters can't
- * be read (no line shows).
+ * groups) is attached, again whenever `setting` or `version` changes. Null until read (no line shows). A later read
+ * that fails keeps the last good one: a line that went then would read as a piece turned back on, and would take the
+ * pop-up and its reason for a failed save with it (#2740). One campaign for as long as its screen is up (`SignedIn` keys
+ * the campaign's screens by its id).
  */
 export function useSwitchedOffFlags(db: Db, campaignId: string, setting: CampaignSetting | null, version: number): SwitchedOffFlags | null {
-  const [flags, setFlags] = useState<SwitchedOffFlags | null>(null);
+  // The last good reads: the setting (null when its read failed), and who uses what with the switch-off log.
+  const [lastSetting, setLastSetting] = useState(setting);
+  const [uses, setUses] = useState<{ world: UsesWorld; events: LogEvent[] | null } | null>(null);
+  if (setting && lastSetting !== setting) setLastSetting(setting);
   const any = setting?.packs.some((p) => p.parts || p.groups) ?? false;
   useEffect(() => {
     if (!setting || !any) return;
     let current = true;
     void Promise.all([loadUsesWorld(db, campaignId), loadCommandLog(db, campaignId, 'rules.setOptions')]).then(([world, events]) => {
-      if (!current) return;
-      // A member in a required pack's group (cl-2) is flagged, and named in that list, as the setting's own are.
-      const shown = withRequiredGroups(setting.packs).filter((p) => p.parts || p.groups);
-      setFlags(world ? { pieces: offPiecesInUse(shown, setting.all, world), links: shown, entries: setting.all, events } : null);
+      if (!current || !world) return;
+      setUses((was) => ({ world, events: events ?? was?.events ?? null }));
     });
     return () => {
       current = false;
     };
   }, [db, campaignId, setting, any, version]);
-  return any ? flags : null;
+  return useMemo(() => {
+    if (!lastSetting || !uses) return null;
+    // A member in a required pack's group (cl-2) is flagged, and named in that list, as the setting's own are.
+    const links = withRequiredGroups(lastSetting.packs).filter((p) => p.parts || p.groups);
+    return { pieces: offPiecesInUse(links, lastSetting.all, uses.world), links, entries: lastSetting.all, events: uses.events };
+  }, [lastSetting, uses]);
 }
 
 /**
@@ -163,7 +171,7 @@ export function SwitchedOffLines({
             <p className="switched-off__words">{words.since}</p>
             {words.others && <p className="switched-off__words">{words.others}</p>}
             <div className="dialog__actions">
-              <button type="button" className="button-secondary" onClick={(event) => void turnBackOn(shown, event.currentTarget)}>
+              <button type="button" className="button-primary" onClick={(event) => void turnBackOn(shown, event.currentTarget)}>
                 {words.button}
               </button>
             </div>

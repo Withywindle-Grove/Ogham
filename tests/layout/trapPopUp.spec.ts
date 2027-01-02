@@ -13,7 +13,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
-async function openPlace(page: Page, { rows = '1', caught = '1' }: { rows?: '1' | 'folds' | 'long'; caught?: '1' | 'ten' } = {}) {
+async function openPlace(page: Page, { rows = '1', caught = '1' }: { rows?: '1' | 'folds' | 'long' | 'marks'; caught?: '1' | 'ten' } = {}) {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?as=gm&session=running&placePage=spot&map=added&party=six&caller=1&check=none&bookRows=${rows}&caught=${caught}&traps=1`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -47,7 +47,7 @@ async function addEffect(page: Page, sheet: Locator, who: string, effect: string
   await expect(list).toBeHidden();
 }
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/trap-${name}.png` });
-/** The ring is this token's colour, and the picked state has a light wash of the same colour (Francis, 2026-12-28). */
+/** The ring is this token's colour, and the picked state's pill is tinted with the same colour (Francis, 2026-12-28). */
 async function inItsColour(popUp: Locator, token: string) {
   const drawn = await popUp.evaluate((e, name) => {
     const probe = e.appendChild(document.createElement('i'));
@@ -55,9 +55,9 @@ async function inItsColour(popUp: Locator, token: string) {
       probe.style.color = colour;
       return getComputedStyle(probe).color;
     };
-    const wanted = { ring: colourOf(`var(${name})`), state: colourOf(`color-mix(in srgb, var(${name}) 18%, var(--popup))`) };
+    const wanted = { ring: colourOf(`var(${name})`), state: colourOf(`color-mix(in srgb, var(${name}) 22%, var(--choice-pill))`) };
     probe.remove();
-    const state = getComputedStyle(e.querySelector('.trap-sheet__foot [aria-pressed="true"]')!).backgroundColor;
+    const state = getComputedStyle(e.querySelector('.trap-sheet__foot [aria-pressed="true"]')!, '::before').backgroundColor;
     return { wanted, drawn: { ring: getComputedStyle(e.querySelector('.trap-kind__ring')!).color, state } };
   }, token);
   expect(drawn.drawn).toEqual(drawn.wanted);
@@ -115,6 +115,17 @@ for (const width of [1180, 375] as const) {
         await checked(page, `heading-open-${width}-${scheme}`);
       });
 
+      // Purpose (#2486): a trap whose words hold a stat line: the line stands in the pop-up as on the place card, its labels
+      // in the label's colour, its die drawn, the book's bold kept, and nothing is cut.
+      test('its pop-up with a stat line', async ({ page }) => {
+        await openPlace(page, { rows: 'marks' });
+        const line = (await openTrap(page, 'Crab pit')).locator('.book-rows__stat');
+        await expect(line).toHaveText('AC 4, HD 1 (5 hp), Att 1 × pincer (1d4)');
+        await expect(line.locator('.stat-block__label b')).toHaveText(['AC', 'HD', 'Att']);
+        await expect(line.locator('.stat-block__die svg')).toHaveCount(1);
+        await checked(page, `stat-line-${width}-${scheme}`);
+      });
+
       // Purpose (97-G71, 97-H27): the pop-up as the frame draws it, armed: the ring's size, the three tools 8 px apart,
       // three equal states of 44 px or more, the chance, and its place on the screen.
       test('its pop-up, armed', async ({ page }) => {
@@ -138,15 +149,15 @@ for (const width of [1180, 375] as const) {
           expect(h).toBeGreaterThanOrEqual(44);
         }
         await expect(popUp.getByText('Springs on 1–2 on d6')).toBeVisible();
-        // The picked state stands off the pop-up's ground, in dark too, and its words are in the row's own face (105-3).
-        const row = await popUp.getByRole('button', { pressed: true }).evaluate((e) => ({ picked: getComputedStyle(e).backgroundColor, ground: getComputedStyle(e.closest('[role="dialog"]')!).backgroundColor, face: getComputedStyle(e).fontFamily }));
+        // The picked state's pill stands off the pop-up's ground, in dark too, and its words are in the row's own face (125-10).
+        const row = await popUp.getByRole('button', { pressed: true }).evaluate((e) => ({ picked: getComputedStyle(e, '::before').backgroundColor, ground: getComputedStyle(e.closest('[role="dialog"]')!).backgroundColor, face: getComputedStyle(e).fontFamily }));
         expect(row.picked).not.toBe(row.ground);
         expect(row.face).toMatch(/^"?Bitter/);
         await inItsColour(popUp, '--danger');
       });
 
-      // Purpose (97-G73, 97-G74; 97-H29, 97-H30; 105-3; Francis, 2026-12-28): disarmed is green and sprung blue, on the
-      // ring and in the picked state's wash, and neither says a chance.
+      // Purpose (97-G73, 97-G74; 97-H29, 97-H30; 125-10; Francis, 2026-12-28): disarmed is green and sprung blue, on the
+      // ring and in the picked state's pill, and neither says a chance.
       test('its pop-up, disarmed and sprung', async ({ page }) => {
         await openPlace(page);
         await (await openTrap(page)).getByRole('button', { name: 'Disarmed' }).click();

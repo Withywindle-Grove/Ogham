@@ -10,7 +10,8 @@
 
 .camp__title {
   margin: 0;
-  font-size: var(--text-20);
+  color: var(--book-label);
+  font-size: var(--text-24);
   font-weight: var(--weight-heading);
   line-height: var(--line-heading);
 }
@@ -130,6 +131,36 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
+}
+
+/* On the GM's card, 16 px between two people and before Heal (csw-6; page 126): a name stands nearer its own buttons than the last one's. */
+.camp__sleepers {
+  gap: var(--space-4);
+}
+
+.camp__body:has(> .camp__sleepers) {
+  align-self: stretch;
+  gap: var(--space-4);
+}
+
+.camp__roll {
+  inline-size: 100%;
+}
+
+/* Beside a roll's box the pair takes the rest of the row; on a phone, a row of its own. */
+.camp__roll > .camp__slept {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.camp__sleeper > .camp__slept {
+  margin-top: var(--space-1);
+}
+
+@media (max-width: 719.98px) {
+  .camp__roll > .camp__slept {
+    flex-basis: 100%;
+  }
 }
 
 /* The Watches step, by watch (fl-3): one box per watch, its names as chips and + Add; two by two from 768 px. */

@@ -22,7 +22,7 @@ const label = (entry) => (isText(entry.id) ? entry.id.trim() : isText(entry.name
 /** The file part each kind the one walk names lives in (PACK_PARTS read the other way). */
 const PART_OF_KIND = new Map(Object.entries(PACK_PARTS).map(([part, kind]) => [kind, part]));
 /** The file part a "<pack id>:<id>" value names, by the field it sits in (07 §13). */
-const FIELD_PART = new Map([['statBlockRef', 'statBlocks'], ['itemRef', 'items'], ['itemRefs', 'items'], ['tableRef', 'tables'], ['classRef', 'classes'], ['spellRef', 'spells']]);
+const FIELD_PART = new Map([['statBlockRef', 'statBlocks'], ['itemRef', 'items'], ['itemRefs', 'items'], ['tableRef', 'tables'], ['alsoTableRefs', 'tables'], ['classRef', 'classes'], ['spellRef', 'spells']]);
 
 /** Survey note 1: each item whose category no pack of the stack defines. packs: [{ name, file }], lowest first. */
 export function undefinedCategoryNotes(packs) {

@@ -7,7 +7,9 @@ import {
   changeMethod,
   endDowntime,
   endExpedition,
+  endExpeditionAt,
   endSession,
+  fastTravel,
   leaveBySafePaths,
   nextPartOfDay,
   passDowntime,
@@ -21,6 +23,7 @@ import {
   toExpedition,
   toSession,
 } from '../../modules/expedition/play.ts';
+import { setDawnAndDusk } from '../../modules/expedition/dawnAndDusk.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
 
 /** The campaign's clock as the screen holds it (made with the campaign, at 0). */
@@ -60,10 +63,16 @@ export const CLOCK_AND_SESSION_ROW_CASES: RowCase[] = [
   }, { table: 'sessions' }),
   rowCase('the GM starts an expedition', startExpedition, 'gm', (w) => ({ campaignId: w.campaignId, mode: 'wading' }), { table: 'expeditions' }),
   rowCase('the GM starts an expedition at a named place', startExpedition, 'gm', (w) => ({ campaignId: w.campaignId, mode: 'wading', place: 'The Sunken Mill' }), { table: 'expeditions' }),
+  rowCase('the GM travels fast to a place, a day away', fastTravel, 'gm', (w) => {
+    w.fake.tables.places.push({ id: 'place-mill', campaign_id: w.campaignId, name: 'The Sunken Mill', undone: false, version: 1, created_at: '2026-12-01T18:00:00Z' });
+    return { campaignId: w.campaignId, mode: 'wading', placeId: 'place-mill', travelSeconds: 86400 };
+  }, { table: 'expeditions' }),
   rowCase('the GM ends the expedition', endExpedition, 'gm', (w) => ({ campaignId: w.campaignId, expedition: expeditionOf(w) }), { table: 'expeditions' }),
+  rowCase('the GM ends the expedition at a place, a day away', endExpeditionAt, 'gm', (w) => ({ campaignId: w.campaignId, expedition: expeditionOf(w), place: 'Reed Cross', transitSeconds: 86400 }), { table: 'expeditions' }),
   rowCase('the GM uses the safe paths out', leaveBySafePaths, 'gm', (w) => ({ campaignId: w.campaignId, expedition: expeditionOf(w) }), { table: 'expeditions' }),
   rowCase('the GM changes the exploration method', changeMethod, 'gm', (w) => ({ campaignId: w.campaignId, expedition: expeditionOf(w), mode: 'rowing' }), { table: 'expeditions' }),
   rowCase("the GM moves the clock on by the mode's step", advanceTime, 'gm', (w) => ({ campaignId: w.campaignId, clock: clockOf(w), seconds: 600 }), { table: 'campaign_clocks' }),
+  rowCase('the GM sets the hours of dawn and dusk', setDawnAndDusk, 'gm', (w) => ({ campaignId: w.campaignId, hours: { dawn: 18000, dusk: 72000 } }), { table: 'campaigns' }),
   rowCase('the GM moves on to the next part of the day', nextPartOfDay, 'gm', (w) => ({ campaignId: w.campaignId, clock: clockOf(w), seconds: 21600 }), { table: 'campaign_clocks' }),
   rowCase('the GM advances the clock by an amount', advanceTimeBy, 'gm', (w) => ({ campaignId: w.campaignId, clock: clockOf(w), seconds: 7200 }), { table: 'campaign_clocks' }),
   rowCase('the GM passes a day of downtime', passDowntime, 'gm', (w) => ({ campaignId: w.campaignId, clock: clockOf(w), seconds: 86400 }), { table: 'campaign_clocks' }),

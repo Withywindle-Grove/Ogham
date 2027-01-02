@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { fenRules, mireRules } from './fixtures.ts';
 import { readExploration } from './modes.ts';
-import { applyMove, budgetText, dayBudget, endDay, forceMarch, perDayFor, previewMove, remaining, spendTheDay, startDay, weatherTagsFor, withTotal, type Traveller, type TravelDay } from './travel.ts';
+import { applyMove, budgetLeftWords, budgetText, dayBudget, endDay, forceMarch, perDayFor, previewMove, remaining, spendTheDay, startDay, weatherTagsFor, withTotal, type Traveller, type TravelDay } from './travel.ts';
 
 const mire = readExploration([mireRules]);
 const trek = mire.modes[0]!;
@@ -90,9 +90,20 @@ describe('the day budget', () => {
     expect(dayBudget(travel, tags, { travellers: party, pace: 'riding', forced: 2 })).toMatchObject({ total: 9, lines: [{ amount: 6 }, { label: 'Forced march', amount: 3 }] });
   });
 
-  it('the budget card reads "<name> left of total", with the shortfall line when the party is still entering', () => {
+  // Purpose: the card says what is left in the pack's own word; one only on a day of one, "travel points" where the pack
+  // gives its budget no name (Francis, 2026-12-29).
+  it('says what is left, for none, one, a day of one, a name of two words and no name', () => {
+    expect(budgetLeftWords(7, 12, 'Leagues')).toBe('7 of 12 leagues left');
+    expect(budgetLeftWords(1, 12, 'Leagues')).toBe('1 of 12 leagues left');
+    expect(budgetLeftWords(0, 12, 'Leagues')).toBe('0 of 12 leagues left');
+    expect(budgetLeftWords(1, 1, 'Leagues')).toBe('1 of 1 league left');
+    expect(budgetLeftWords(3, 8, 'Travel points')).toBe('3 of 8 travel points left');
+    expect(budgetLeftWords(3, 8, 'Travel')).toBe('3 of 8 travel points left');
+  });
+
+  it('the budget card reads "3 of 8 <name> left", with the shortfall line when the party is still entering', () => {
     const day: TravelDay = { total: 8, spent: 5, pending: null, forced: 0 };
-    expect(budgetText(day, { name: 'Strides' })).toEqual({ line: 'Strides 3 of 8', shortfall: null });
+    expect(budgetText(day, { name: 'Strides' })).toEqual({ line: '3 of 8 strides left', shortfall: null });
     expect(budgetText({ ...day, pending: { placeName: 'Bog (unnamed)', placeId: null, routeId: null, terrainId: 'bog', owed: 2 } }, { name: 'Strides' }).shortfall).toBe('Entering Bog (unnamed), 2 more tomorrow');
   });
 

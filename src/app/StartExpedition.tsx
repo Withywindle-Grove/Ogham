@@ -113,13 +113,13 @@ export function useStartWhere({ db, campaignId, modes, place, tapped, onReadRule
     setRead(null);
     void load().then(setRead);
   };
-  return { from, shown, way, marked: !!start?.marked, failed, again, pick };
+  return { places: known && known.places, from, shown, way, marked: !!start?.marked, failed, again, pick };
 }
 
 /** A question's raised tile: its mark, the answer over a quiet line, and the chevron; a tap opens what changes it. */
-export function AskTile({ mark, said, name, under, onOpen }: { mark: ReactNode; said: string; name: string; under?: string | null; onOpen: () => void }) {
+export function AskTile({ mark, time = false, said, name, under, onOpen }: { mark: ReactNode; /** It asks when, not where. */ time?: boolean; said: string; name: string; under?: string | null; onOpen: () => void }) {
   return (
-    <button type="button" className="start-expedition__where tile-surface" aria-label={said} onClick={onOpen}>
+    <button type="button" className={`start-expedition__where${time ? ' start-expedition__where--time' : ''} tile-surface`} aria-label={said} onClick={onOpen}>
       {mark}
       <span className="start-expedition__words">
         <span className="start-expedition__name">{name}</span>
@@ -204,7 +204,7 @@ export function StartExpedition({ db, campaignId, modes, recent, first = null, o
             db={db}
             campaignId={campaignId}
             title="Where?"
-            locations
+            start
             picked={from ?? null}
             recent={recent}
             current={null}

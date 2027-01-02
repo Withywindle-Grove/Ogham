@@ -5,7 +5,7 @@
 import { holdsAbility } from './scores.ts';
 import { raceClassLimit } from '../library/classLimits.ts';
 import { idsOfEntry, ofKindByRef } from '../library/stack.ts';
-import { plainTrimmed } from '../library/linkMarks.ts';
+import { plainTrimmed, styledTrimmed } from '../library/linkMarks.ts';
 
 export interface CreationEntry {
   packEntryId: string;
@@ -105,6 +105,18 @@ export function offeredToKindred(klass: CreationEntry, race: CreationEntry | nul
  */
 export function kindredOf<T extends { packEntryId: string }>(klass: Record<string, unknown> | null | undefined, picked: T | null, races: readonly T[]): T | null {
   return classRace(klass, races) ?? picked;
+}
+
+/**
+ * The kindred of a character made by a method with no Kindred step (#2636): the setting's default one, for a class that
+ * is no kindred itself (no `race`, not `demihuman`), when that kindred gives score changes or abilities as the
+ * campaign's options stand and leaves the class open to it. Else null, and the character has no kindred, as before.
+ */
+export function unaskedKindred<T extends CreationEntry>(klass: CreationEntry, usual: T | null): T | null {
+  if (!usual || classKindredId(klass.data) || klass.data.demihuman === true || !raceClassLimit(usual.data, klass.packEntryId).open) return null;
+  const { abilityModifiers, abilities } = usual.data;
+  const gives = (isRecord(abilityModifiers) && Object.values(abilityModifiers).some((n) => typeof n === 'number' && n !== 0)) || (Array.isArray(abilities) && abilities.length > 0);
+  return gives ? usual : null;
 }
 
 /**
@@ -330,7 +342,7 @@ export function abilityDescription(rulesSets: readonly Record<string, unknown>[]
   for (const rules of [...rulesSets].reverse()) {
     if (!Array.isArray(rules.abilities)) continue;
     const found = rules.abilities.find((a) => isRecord(a) && a.key === key);
-    const said = isRecord(found) ? plainTrimmed(found.description) : '';
+    const said = isRecord(found) ? styledTrimmed(found.description) : '';
     if (said) return said;
   }
   return abilityBlurb(rulesSets, key);
@@ -343,7 +355,7 @@ export function abilityDescription(rulesSets: readonly Record<string, unknown>[]
 export function abilityNote(rulesSets: readonly Record<string, unknown>[], key: string): string {
   for (const rules of [...rulesSets].reverse()) {
     const notes = rules.abilityModifierNotes;
-    const said = isRecord(notes) ? plainTrimmed(notes[key]) : '';
+    const said = isRecord(notes) ? styledTrimmed(notes[key]) : '';
     if (said) return said;
   }
   return '';

@@ -36,8 +36,8 @@
   outline: none;
 }
 
-/* The Scene's own pop-ups (`ScenePopUpScope`; page 97: 97-G8, 97-H7): more space inside. Francis approved it for the Scene
-   alone, so every other pop-up keeps `--pad`. */
+/* The Scene's own pop-ups (`ScenePopUpScope`; page 97: 97-G8, 97-H7): more space inside. Francis approved it for the Scene,
+   and on 2026-12-29 the built "Remove Sam?" of the Players page with it (#2453); every other pop-up keeps `--pad`. */
 .dialog--scene {
   --dialog-pad: calc(var(--space-4) + var(--space-1));
   --dialog-pad-side: var(--space-5);
@@ -49,6 +49,27 @@
     --dialog-pad: var(--space-4);
     --dialog-pad-side: var(--space-4);
     --dialog-pad-foot: calc(var(--space-5) + var(--space-1));
+  }
+
+  /* One that stands free on the page has the same space on every side; 28 px is a sheet's at the screen's foot (#2455). */
+  .dialog--scene:not(.dialog--sheet, .dialog--wide, .dialog--picture) {
+    --dialog-pad-foot: var(--space-4);
+  }
+}
+
+/* A title alone (#2455): its own line gives the ✕'s 8 px under it, so the foot gives 8 px less, and the space under the
+   words is the same as over them; at a phone's foot it is a sheet's 28 px. */
+.dialog--scene > .dialog__head:only-child .dialog__title {
+  padding-block-end: var(--space-2);
+}
+
+.dialog--scene:has(> .dialog__head:only-child > .dialog__title) {
+  --dialog-pad-foot: calc(var(--dialog-pad) - var(--space-2));
+}
+
+@media (max-width: 699px) {
+  .dialog--scene.dialog--sheet:has(> .dialog__head:only-child > .dialog__title) {
+    --dialog-pad-foot: calc(var(--space-4) + var(--space-1));
   }
 }
 
@@ -103,6 +124,12 @@
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
+/* A row of choices keeps its height in a pop-up longer than the screen: the card's column would
+   squash a row that cuts what is outside it (ButtonRow.css) to a line, and its choices with it (Francis, 2026-12-30: a name table's parts). */
+.dialog > .button-row {
+  flex-shrink: 0;
+}
+
 .dialog__head .dialog__title {
   flex: 1;
   min-inline-size: 0;
@@ -141,9 +168,9 @@
   padding-block: calc((var(--tap) - 1lh) / 2);
 }
 
-/* A row of choices, a way of Travel's (#1681), Rest's button (#1690), the timer's length (#1687) or Camp's two buttons (#1745), a field or a line of controls in it are taller than the ✕:
+/* A row of choices, a way of Travel's (#1681), Rest's button (#1690), a town's Rest here (#2273), the timer's length (#1687) or Camp's two buttons (#1745), a field or a line of controls in it are taller than the ✕:
    they keep the card's own edge above them, and the ✕ stands at their middle. */
-.dialog:not(.dialog--preview) > .dialog__head:has(> .dialog__first-row > .button-row, .travel-row, .rest-lengths, .timers-sheet__start-row, > .dialog__first-row > :is(.stacked-group, .field__input, .dialog__line)) {
+.dialog:not(.dialog--preview) > .dialog__head:has(> .dialog__first-row > .button-row, .travel-row, .rest-lengths, .rest-here__choices, .timers-sheet__start-row, > .dialog__first-row > :is(.stacked-group, .field__input, .dialog__line)) {
   align-items: center;
   padding-block-start: var(--dialog-pad);
 }
@@ -206,9 +233,22 @@
   color: var(--ink);
 }
 
+/* The heading inside a title that has an ⓘ after it (`titleInfo`; std-21, #2456): the title's own type, in its line. */
+.dialog__title-text {
+  display: inline;
+  margin: 0;
+  font: inherit;
+}
+
 /* The title mark after an icon and a name (104-B1): 8 px after the name's last word. */
 .dialog__title-words > .embers {
   margin-inline-start: var(--space-2);
+}
+
+/* ⓘ right after the title's words (std-21): its 44 px reach past the line, so the head keeps its height. */
+.dialog__title > .info-button {
+  flex: none;
+  margin-block: calc(0px - var(--space-2));
 }
 
 /* The one foot (std-6, prt-6; page 105, 105-2, 105-R1, 105-R3; #2321): every pop-up's buttons are equal parts of one row,
@@ -257,6 +297,12 @@
   min-inline-size: 0;
 }
 
+/* Variant "Switch": a switch and the button in one row; the switch takes what it needs, the button the rest (#2254). */
+.dialog__actions--switch {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
 /* The words do not fit at 20 px: the whole foot takes 16 px. */
 .dialog__actions--less > :is(.button-primary, .button-secondary) {
   font-size: var(--text-16);
@@ -273,9 +319,97 @@
   justify-content: start;
 }
 
+/* Variant "Page" (#2401; `CreationStep`): the foot of a step on a page, Back beside Next. On a tablet it stands at the
+   row's end, each button as wide as the widest one needs; on a phone it is the whole row. */
+.dialog__actions--page {
+  max-inline-size: 100%;
+  margin-block-start: 0;
+  margin-inline-start: auto;
+}
+
+@media (min-width: 700px) {
+  .dialog__actions--page > :is(.button-primary, .button-secondary) {
+    padding-inline: var(--space-5);
+  }
+}
+
+@media (max-width: 699px) {
+  .dialog__actions--page {
+    flex: 1 0 100%;
+  }
+
+  /* A skipped step's hint stands at the left of the pair (L5). */
+  .dialog__actions--page.dialog__actions--beside {
+    flex: none;
+  }
+
+  /* Three on a page (cs-36; the review of character creation): the first two are halves of one row, the main one has the
+     row under them. */
+  .dialog__actions--page:has(> :nth-child(3)) {
+    --foot-columns: 2;
+
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dialog__actions--page > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .dialog__actions--page.dialog__actions--stacked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column, and each button as wide as its own words, not as the widest. */
+  .dialog__actions--page.dialog__actions--measure {
+    grid-template-columns: max-content;
+    justify-items: start;
+  }
+}
+
+/* Variant "Aside" (#2492; `CreationStep`): the quiet pair of a creation step's foot, Decide later and Help me choose, at
+   the row's left, before the page's own pair: 16 px words, one width. On a phone it is the row above. */
+.dialog__actions--page.dialog__actions--aside {
+  margin-inline-start: 0;
+}
+
+.dialog__actions--aside > .button-secondary {
+  padding-inline: var(--space-4);
+  font-size: var(--text-16);
+}
+
+@media (max-width: 699px) {
+  .dialog__actions--aside > .button-secondary {
+    padding-inline: var(--space-2);
+  }
+}
+
+/* Variant "Rows" (#2492): each pair of the page is a row of its own, in halves, on an upright tablet too: "Back to
+   review" is a long word, and the two pairs do not fit one line. */
+@media (max-width: 899.98px) {
+  .dialog__actions--page.dialog__actions--rows {
+    flex: 1 0 100%;
+  }
+}
+
 /* Variant "Near" (105-R3; Hit points): one gap under the field, with no more space over the buttons. */
 .dialog__actions--near {
   margin-block-start: 0;
+}
+
+/* Variant "Line over" (#2741; Roll for a name): one line of words over one button, which has the whole row. While
+   `stackFeet` measures, the button is as wide as its own words, not as the line. */
+.dialog__actions--line-over {
+  grid-auto-flow: row;
+}
+
+.dialog__actions--line-over > :not(button) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialog__actions--line-over.dialog__actions--measure > button {
+  justify-self: start;
 }
 
 /* Variant "Touching" (mgt-58, prt-9; Copy a spell): Failed and Copied stand in one frame, with no space between them. */
@@ -438,6 +572,14 @@
 @media (max-width: 699px) {
   .dialog__backdrop--foot > .dialog {
     border-block-start: var(--line-hair) solid var(--rule);
+  }
+}
+
+/* Beside (#2390): a small card, placed by useBeside.ts. */
+@media (min-width: 700px) {
+  .dialog--beside {
+    position: fixed;
+    inline-size: var(--sheet-side-column);
   }
 }
 

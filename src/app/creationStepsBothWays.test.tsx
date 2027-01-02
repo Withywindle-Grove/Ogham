@@ -388,7 +388,7 @@ describe('guided creation walks the same steps forward and back (fix-adjust-scor
         const here = heading();
         if (here === 'Kindred') await user.click(screen.getByRole('checkbox', { name: `Pick ${kindred}` }));
         // Only an unpicked warden is tapped: a tap on Picked ✓ takes it off, and Next then says "Pick a class first."
-        // from the button, whose pop-up takes the walk's next tap (92-8).
+        // from the button (92-8).
         else if (here === 'Class' && screen.queryByRole('checkbox', { name: 'Pick Lantern Warden' })?.getAttribute('aria-checked') === 'false') await user.click(screen.getByRole('checkbox', { name: 'Pick Lantern Warden' }));
         else if (here === 'Who they are' && !(screen.getByLabelText('Name') as HTMLInputElement).value) await user.type(screen.getByLabelText('Name'), 'Tam');
         await settle();
@@ -523,7 +523,7 @@ describe('guided creation walks the same steps forward and back (fix-adjust-scor
         const here = heading();
         if (here === 'Kindred') await user.click(screen.getByRole('checkbox', { name: `Pick ${kindred}` }));
         // Only an unpicked class is tapped: a tap on Picked ✓ takes it off, and Next then says "Pick a class first." from
-        // the button, whose pop-up takes the walk's next tap (92-8).
+        // the button (92-8).
         else if (here === 'Class' && screen.queryByRole('checkbox', { name: `Pick ${klass}` })?.getAttribute('aria-checked') === 'false') await user.click(screen.getByRole('checkbox', { name: `Pick ${klass}` }));
         else if (here === 'Who they are' && !(screen.getByLabelText('Name') as HTMLInputElement).value) await user.type(screen.getByLabelText('Name'), 'Tam');
         await settle();
@@ -571,7 +571,8 @@ describe('guided creation walks the same steps forward and back (fix-adjust-scor
     await backTo(user, 'Kindred');
     await onTo(user, { kindred: 'Stone kin', until: () => heading() === 'Gear' });
     const toastOf = (words: RegExp) => [...document.querySelectorAll('.toast')].find((t) => words.test(t.textContent ?? ''));
-    const changed = toastOf(/^Race changed/);
+    // In the step's own word (#2397).
+    const changed = toastOf(/^Kindred changed/);
     expect(changed).toBeTruthy();
     await user.click(within(changed as HTMLElement).getByRole('button', { name: 'Undo' }));
     await settle();

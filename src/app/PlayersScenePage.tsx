@@ -18,6 +18,7 @@ import { PlayersNoticesContext } from './playersNotices.ts';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { PlayersPicturesContext } from './playersPictures.ts';
 import { FactTile } from './SceneBand.tsx';
+import type { WeatherInTown } from './WeatherCard.tsx';
 import { useWide } from './useWide.ts';
 import './PlayersScenePage.css';
 
@@ -104,11 +105,10 @@ export interface PlayersSceneFactsView {
   onOpen: (id: Fact['id']) => void;
   /** Said by the page while it shows, its loading too, so the band leaves its own row of facts out. */
   claim: (on: boolean) => void;
-  /**
-   * A prompt in the slot over the page holds the screen's accent (a request): the players' Move on goes
-   * plain (one accent a screen; review of PR 1056, finding 2).
-   */
-  slotAccent?: boolean;
+  /** The Weather tile of a town's page (#2246); null in a campaign with no weather rules. */
+  townWeather?: Fact | null;
+  /** Said by a town's page while it shows, for the GM's view as a player: whether that player enters its weather. */
+  claimTown?: (inTown: WeatherInTown) => void;
 }
 
 /** The facts for the players' page; null where the Scene draws no players' page, or before the time is read. */
@@ -149,19 +149,19 @@ export function SomewhereNew({ children }: { children?: ReactNode }) {
 }
 
 /** The page's loading (PL9): still bars where the marching order and the card will be. */
+export const PLAYERS_SCENE_WAITING = {
+  marching: (
+    <PlayersSceneCard>
+      <SkeletonRows rows={2} label="Loading the marching order" />
+    </PlayersSceneCard>
+  ),
+  card: (
+    <PlayersSceneCard>
+      <SkeletonRows rows={3} label="Loading where you are" />
+    </PlayersSceneCard>
+  ),
+};
+
 export function PlayersSceneLoading() {
-  return (
-    <PlayersScenePage
-      marching={
-        <PlayersSceneCard>
-          <SkeletonRows rows={2} label="Loading the marching order" />
-        </PlayersSceneCard>
-      }
-      card={
-        <PlayersSceneCard>
-          <SkeletonRows rows={3} label="Loading where you are" />
-        </PlayersSceneCard>
-      }
-    />
-  );
+  return <PlayersScenePage {...PLAYERS_SCENE_WAITING} />;
 }

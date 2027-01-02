@@ -14,24 +14,26 @@ import { campaignUnits, type SceneState, type TravelDayStart } from '../modules/
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { Choices } from '../modules/library/options.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
-import { stepSeconds, weatherNow } from '../modules/expedition/procedure.ts';
+import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.ts';
+import { dawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
+import { stepSeconds, weatherNow, type WeatherNow } from '../modules/expedition/procedure.ts';
 import type { TravelMorning } from '../modules/expedition/stepAdvance.ts';
 import { dayBudget, remaining, unitFor, weatherTagsFor, type Traveller, type WeatherTags } from '../modules/expedition/travel.ts';
 import { gettingLostOf, loadLoadTiers, loadLost, loadTravelGroups, type GettingLost, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
-import { loadWeather, type WeatherRoll } from '../modules/expedition/weatherPlay.ts';
+import { loadWeather, weatherOfStep, type WeatherRoll } from '../modules/expedition/weatherPlay.ts';
 import { loadClockNow, loadPartyLights, type PartyLight } from '../modules/expedition/lightPlay.ts';
-import { firstWay, loadGroupWays, type GroupWays } from '../modules/expedition/exploration.ts';
-import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { firstWay, loadTravelWay, type GroupWays } from '../modules/expedition/exploration.ts';
+import { wayInTheOpen, wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { Travel } from '../modules/expedition/wildPack.ts';
 import type { GroupOf } from '../core/partyGroups.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { loadInventory } from '../modules/inventory/inventory.ts';
-import { bandedSpeed, bandsCountCoin, speedFromTier, type BandReads } from '../modules/inventory/carriedReading.ts';
+import { bandedSpeed, carriedSpeed, loadCountsCoin, speedFromTier, wordLeavesSpeedOpen, type LoadReads } from '../modules/inventory/carriedReading.ts';
 import { loadLimitScores } from '../modules/inventory/limitScores.ts';
 import { loadPurses } from '../modules/inventory/purse.ts';
 import { ownSpeed } from '../modules/library/fills.ts';
-import { encumbranceModeOf } from '../core/campaignSettings.ts';
+import { encumbranceModeOf, type EncumbranceMode } from '../core/campaignSettings.ts';
 import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
 import { SWITCHES_OFF, type TownSwitches } from '../modules/expedition/townSwitches.ts';
 import type { PartyMember } from '../modules/expedition/partyModifiers.ts';
@@ -48,6 +50,11 @@ export interface TravelView {
   dayCount?: { startedAt: number; step: number | null };
   /** Today's weather tags (ids), and the mode's tags by id. */
   weatherTags: string[];
+  /**
+   * The tags that the travel day's budget counts: those of the weather at the day's start. A new weather at a dawn in the
+   * middle of a travel day leaves the day's points as they were (#2464). Absent: today's.
+   */
+  budgetTags?: string[];
   tags: WeatherTags;
   rows: Map<number, TravelGroup>;
   lost: Map<number, GroupLost>;
@@ -70,31 +77,64 @@ export const terrainOf = (mode: Pick<Mode, 'terrain'>, id: string | null | undef
 // A traveller's speed from the database's load line is the inventory reading's rule (EN-4); kept here by name.
 export { speedFromTier };
 
+/** Whose device reads: the GM's reads every pack, a player's only their own characters'. */
+type Viewer = { userId: string; gm: boolean };
+const readsPackOf = (m: Pick<Marcher, 'ownerUserId'>, viewer?: Viewer): boolean => !viewer || viewer.gm || m.ownerUserId === viewer.userId;
+
 /**
  * With slot bands (ga-1) the database's tier line doesn't know the two bands, so each speed is worked out here from
  * what the device may read, through the inventory's one reading (`bandedSpeed`): the GM's device reads every pack, a
- * player's only their own characters' (others' packs and purses are hidden), the rest stay unknown. Null: not banded.
+ * player's only their own characters' (others' coin is hidden from it), the rest stay unknown. Null: not banded.
  */
 export function bandSpeedsOf(
-  reads: BandReads,
+  reads: LoadReads,
   rules: EncumbranceRules,
   marchers: readonly Pick<Marcher, 'id' | 'ownerUserId'>[],
-  viewer?: { userId: string; gm: boolean },
+  viewer?: Viewer,
 ): Map<string, number | null> | null {
   if (!rules.slot?.bands) return null;
   const speeds = new Map<string, number | null>();
   for (const m of marchers) {
-    const readable = !viewer || viewer.gm || m.ownerUserId === viewer.userId;
-    speeds.set(m.id, readable ? bandedSpeed(rules, reads, m.id) : null);
+    speeds.set(m.id, readsPackOf(m, viewer) ? bandedSpeed(rules, reads, m.id) : null);
   }
   return speeds;
 }
 
-async function bandSpeeds(db: Db, campaignId: string, rules: EncumbranceRules, marchers: readonly Marcher[], viewer?: { userId: string; gm: boolean }) {
-  if (!rules.slot?.bands) return null;
-  // The purses and the scores are read only where the setting counts them (#1872), beside the packs.
-  const [inventory, purses, scores] = await Promise.all([loadInventory(db, campaignId), bandsCountCoin(rules) ? loadPurses(db, campaignId) : null, loadLimitScores(db, campaignId, rules)]);
-  return bandSpeedsOf({ lines: inventory?.lines ?? null, purses, scores }, rules, marchers, viewer);
+/** What the loads are read from; the purses and the scores only where the setting counts them (#1872), beside the packs. */
+async function loadReads(db: Db, campaignId: string, rules: EncumbranceRules, mode: EncumbranceMode): Promise<LoadReads> {
+  const [inventory, purses, scores] = await Promise.all([loadInventory(db, campaignId), loadCountsCoin(rules, mode) ? loadPurses(db, campaignId) : null, loadLimitScores(db, campaignId, rules)]);
+  return { lines: inventory?.lines ?? null, purses, scores };
+}
+
+/**
+ * How each marcher's speed is read: with slot bands, from the packs (`bandSpeedsOf`); else from the word the database
+ * keeps of their load. Where that word fits levels of different speeds (two levels with no name, #1020), from the load
+ * itself. A player's device reads another's load only where neither coin nor a score counts in it: another's coin is
+ * hidden from it. When a read fails no speed is known, as when the words can't be read: the budget takes the slowest
+ * known speed, so one left out would give too much.
+ */
+async function speedsOf(
+  db: Db,
+  campaignId: string,
+  rules: EncumbranceRules,
+  mode: EncumbranceMode,
+  marchers: readonly Marcher[],
+  tiersOf: () => ReadonlyMap<string, string> | Promise<ReadonlyMap<string, string>>,
+  viewer?: Viewer,
+): Promise<(m: Marcher) => number | null> {
+  if (mode === 'slot' && rules.slot?.bands) {
+    const banded = bandSpeedsOf(await loadReads(db, campaignId, rules, mode), rules, marchers, viewer);
+    return (m) => banded?.get(m.id) ?? null;
+  }
+  const tiers = await tiersOf();
+  const byWord = (m: Marcher) => speedFromTier(rules, mode, tiers.get(m.id) ?? null);
+  if (mode !== 'coin' && mode !== 'slot') return byWord;
+  const linesAlone = !loadCountsCoin(rules, mode) && !rules.scoreLimit;
+  const open = new Set(marchers.filter((m) => !m.archived && (linesAlone || readsPackOf(m, viewer)) && wordLeavesSpeedOpen(rules, mode, tiers.get(m.id) ?? null)).map((m) => m.id));
+  if (open.size === 0) return byWord;
+  const reads = await loadReads(db, campaignId, rules, mode);
+  if (!reads.lines || !reads.scores || (loadCountsCoin(rules, mode) && !reads.purses)) return () => null;
+  return (m) => (open.has(m.id) ? carriedSpeed(rules, mode, reads, m.id) : byWord(m));
 }
 
 /** Each group's travellers (its characters in play, not archived) with their speeds, as `speed` reads them. */
@@ -109,9 +149,9 @@ export function groupTravellers(marchers: readonly Marcher[], members: GroupOf, 
 }
 
 /**
- * Each group's travellers for the GM's turn tile (DT1; #946): the speed the load gives, as the travel card reads it (the
+ * Each group's travellers for the feet on the GM's dungeon map (DT1; #946): the speed the load gives, as the travel card reads it (the
  * load line, or the slot bands); where the campaign tracks no load, the setting's own speed for everyone (`ownSpeed`,
- * no kindred read). Null speeds stay unknown: the tile says so.
+ * no kindred read). Null speeds stay unknown: the map says so.
  */
 export async function loadTurnTravellers(
   db: Db,
@@ -120,7 +160,7 @@ export async function loadTurnTravellers(
   settings: Record<string, Json | undefined>,
   members: GroupOf,
   marchers: readonly Marcher[],
-  viewer?: { userId: string; gm: boolean },
+  viewer?: Viewer,
   /** Each character's load tier, where the Scene's one read holds it (#2301): then not read here. */
   loads?: ReadonlyMap<string, string>,
 ): Promise<Map<number, Traveller[]>> {
@@ -129,9 +169,8 @@ export async function loadTurnTravellers(
     const own = ownSpeed(setting.rulesSets, null);
     return groupTravellers(marchers, members, () => own);
   }
-  const banded = mode === 'slot' ? await bandSpeeds(db, campaignId, setting.encumbrance, marchers, viewer) : null;
-  const tiers = banded ? null : (loads ?? (await loadLoadTiers(db, marchers.map((m) => m.id))));
-  return groupTravellers(marchers, members, (m) => (banded ? (banded.get(m.id) ?? null) : speedFromTier(setting.encumbrance, mode, tiers?.get(m.id) ?? null)));
+  const speed = await speedsOf(db, campaignId, setting.encumbrance, mode, marchers, () => loads ?? loadLoadTiers(db, marchers.map((m) => m.id)), viewer);
+  return groupTravellers(marchers, members, speed);
 }
 
 /**
@@ -178,14 +217,14 @@ export async function loadTravelView(
   settings: Record<string, Json | undefined>,
   members: GroupOf,
   marchers: readonly Marcher[],
-  /** `way`: the GM's, how the first group explores its place as his Scene's read says it (#1680); a player's is read here. */
+  /** `way`: the GM's, how the first group explores its place as his Scene's read says it (#1680; `wayInTheOpen`); a player's is read here. */
   viewer?: { userId: string; gm: boolean; way?: WayOfExploring | null },
   /**
    * A player's own Scene on the campaign store (perf P3a): the expedition's travel rows, lost groups, weather, load tiers
    * and town switches as read there, so none of them is read here. The pack bands' inventory is still read here.
-   * `exploring`: each group's way; absent, the expedition's method says it.
+   * `exploring` and `skies`: each group's way, and the way as the weather goes by it; absent, the expedition's method says it.
    */
-  stored?: { travel: Map<number, TravelGroup>; lost: Map<number, GroupLost>; weather: readonly WeatherRoll[]; loads: ReadonlyMap<string, string>; switches: TownSwitches; exploring?: GroupWays },
+  stored?: { travel: Map<number, TravelGroup>; lost: Map<number, GroupLost>; weather: readonly WeatherRoll[]; loads: ReadonlyMap<string, string>; switches: TownSwitches; exploring?: GroupWays; skies?: GroupWays },
 ): Promise<TravelView | null> {
   const { expedition, clock } = scene;
   if (!expedition || !clock) return null;
@@ -201,24 +240,29 @@ export async function loadTravelView(
   const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
   const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
   // The weather is one for the whole party: the first group's way.
-  const known = stored ? firstWay(stored.exploring) : viewer?.gm ? viewer.way : viewer ? firstWay(await loadGroupWays(db, campaignId)) : null;
+  const known = stored ? wayInTheOpen(firstWay(stored.exploring), firstWay(stored.skies ?? stored.exploring)) : viewer?.gm ? viewer.way : viewer ? await loadTravelWay(db, campaignId) : null;
   const way = wayOfExploring({ chain: [], known: known ?? null, method: mode });
-  const now = weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices: settledChoices(setting), season: date?.season ?? null } });
+  const choices = settledChoices(setting);
+  const hours = dawnAndDusk(settings, readBetweenAdventures(rulesSets, choices).time, units);
+  const weatherAt = (at: number) => weatherNow({ rules: exploration, mode, way, units, hours, startedAt: expedition.startedAt, now: at, situation: { choices, season: date?.season ?? null } });
+  const now = weatherAt(clock.seconds);
+  // The budget's weather, where a dawn has passed since the travel day began; on another beat than a day, as today's.
+  const begun = now?.daily && step ? weatherAt(expedition.startedAt + day * step) : now;
+  const earlier = now && begun && begun.period !== now.period ? begun : null;
   const ids = marchers.map((m) => m.id);
-  const [rows, lost, weather, loads, switches] = stored
-    ? [stored.travel, stored.lost, now ? (stored.weather.find((w) => w.period === now.period) ?? null) : null, new Map([...stored.loads].filter(([id]) => ids.includes(id))), stored.switches]
+  const rolledFor = (step: WeatherNow) => weatherOfStep(stored?.weather ?? [], step);
+  const [rows, lost, weather, loads, switches, atStart] = stored
+    ? [stored.travel, stored.lost, now && rolledFor(now), new Map([...stored.loads].filter(([id]) => ids.includes(id))), stored.switches, earlier === null ? null : rolledFor(earlier)]
     : await Promise.all([
         loadTravelGroups(db, campaignId, expedition.id),
         loadLost(db, campaignId, expedition.id),
-        now ? loadWeather(db, expedition.id, now.period) : Promise.resolve(null),
+        now ? loadWeather(db, campaignId, now) : Promise.resolve(null),
         loadLoadTiers(db, ids),
         loadTownSwitches(db, campaignId),
+        earlier === null ? Promise.resolve(null) : loadWeather(db, campaignId, earlier),
       ]);
-  if (!rows || !lost || weather === undefined) return null;
-  const tierOf = loads;
-  const encumbranceMode = encumbranceModeOf(settings);
-  const banded = encumbranceMode === 'slot' ? await bandSpeeds(db, campaignId, setting.encumbrance, marchers, viewer) : null;
-  const travellers = groupTravellers(marchers, members, (m) => (banded ? (banded.get(m.id) ?? null) : speedFromTier(setting.encumbrance, encumbranceMode, tierOf.get(m.id) ?? null)));
+  if (!rows || !lost || weather === undefined || atStart === undefined) return null;
+  const travellers = groupTravellers(marchers, members, await speedsOf(db, campaignId, setting.encumbrance, encumbranceModeOf(settings), marchers, () => loads, viewer));
   const party = new Map<number, PartyMember[]>();
   for (const m of marchers) {
     if (m.archived) continue;
@@ -233,6 +277,7 @@ export async function loadTravelView(
     day,
     dayCount: { startedAt: expedition.startedAt, step },
     weatherTags: weather?.tags ?? [],
+    budgetTags: (earlier === null ? weather : atStart)?.tags ?? [],
     tags: weatherTagsFor(mode, exploration, way),
     rows,
     lost,
@@ -251,11 +296,11 @@ export async function loadTravelView(
  * the pace and the GM's number kept from the day before, and the day's weather. One sum for the two places a day
  * starts: with the clock's move (the strip, below) and the travel card's own start (a first day, and the fallback).
  */
-export function dayStartFor(view: Pick<TravelView, 'travel' | 'tags' | 'weatherTags' | 'rows' | 'travellers' | 'day'>, group: number): TravelDayStart {
+export function dayStartFor(view: Pick<TravelView, 'travel' | 'tags' | 'weatherTags' | 'budgetTags' | 'rows' | 'travellers' | 'day'>, group: number): TravelDayStart {
   const row = view.rows.get(group) ?? null;
   const pace = row?.pace ?? 'foot';
   const gmPerDay = row?.gmPerDay ?? null;
-  const total = dayBudget(view.travel, view.tags, { travellers: view.travellers.get(group) ?? [], pace, weatherTags: view.weatherTags, forced: 0, gmPerDay }).total;
+  const total = dayBudget(view.travel, view.tags, { travellers: view.travellers.get(group) ?? [], pace, weatherTags: view.budgetTags ?? view.weatherTags, forced: 0, gmPerDay }).total;
   return { group, day: view.day, total, pace, gmPerDay };
 }
 
@@ -264,7 +309,7 @@ export function dayStartFor(view: Pick<TravelView, 'travel' | 'tags' | 'weatherT
  * the view's (the view read at the time the move reaches). A group with no row yet (its first day) isn't listed: the
  * travel card makes it, and Undo of a move never takes a first day back (review of #617).
  */
-export function travelDayStarts(view: Pick<TravelView, 'travel' | 'tags' | 'weatherTags' | 'rows' | 'travellers' | 'day'>): TravelDayStart[] {
+export function travelDayStarts(view: Pick<TravelView, 'travel' | 'tags' | 'weatherTags' | 'budgetTags' | 'rows' | 'travellers' | 'day'>): TravelDayStart[] {
   return [...view.rows.values()].filter((row) => row.day < view.day).map((row) => dayStartFor(view, row.group)).sort((a, b) => a.group - b.group);
 }
 
@@ -284,10 +329,10 @@ export function dayStartWords(travel: Pick<Travel, 'name' | 'unit'>, who: string
 
 /**
  * The GM's view where the party explores its place as a Dungeon (SB1; #1680): the day's weather does not count, as on a
- * player's device, whose read already knows the way. His read takes the expedition's method's way.
+ * player's device, whose read already knows the way. His read takes the expedition's method's way. `way`: `wayInTheOpen`'s.
  */
 export function travelAsExplored(view: TravelView, way: WayOfExploring | null): TravelView {
-  return way === 'dungeon' ? { ...view, tags: weatherTagsFor(view.mode, view.rules, way), weatherTags: [] } : view;
+  return way === 'dungeon' ? { ...view, tags: weatherTagsFor(view.mode, view.rules, way), weatherTags: [], budgetTags: [] } : view;
 }
 
 /**

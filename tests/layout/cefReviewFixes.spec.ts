@@ -3,8 +3,7 @@
 //   (1 was of At hand's light pop-up, gone with #1850: the item's pop-up has no labelled lines, 99-P21.)
 //   2. A status's pop-up on the Player tab (frame M2k): "Source" and "Set by" sit 8 px apart. The harness has no status
 //      with a log line, so the check draws a second copy of the sheet's own Source line under it.
-//   3. The GM's stock table: a thing's name is in the book's brick (`--book-label`), as frame TW8 draws it (Francis,
-//      2026-12-09: "back to red").
+//   (3 was the old stock table's names, gone with it in #2279.)
 // Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -48,31 +47,6 @@ for (const size of SIZES) {
         source.after(setBy);
       });
       expect(await gaps(sheet)).toEqual([8]);
-    });
-
-    // Purpose 3.
-    test(`the stock table: a thing's name in the book's brick (${size.name}, ${scheme})`, async ({ page }) => {
-      if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
-      await page.setViewportSize({ width: size.width, height: size.height });
-      await page.goto('/layout.html?as=gm&gmTown=under&townPlaces=8&stock=3');
-      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
-      await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
-      const all = places.getByRole('button', { name: 'Show all 8' });
-      if (await all.isVisible()) await all.click();
-      await places.getByRole('button', { name: 'Open 3. The Reed Market' }).click();
-      const table = page.getByRole('dialog').last().getByRole('table', { name: 'Market goods' });
-      await expect(table).toBeVisible();
-      const name = table.locator('.stock-table__name').first();
-      const colours = await name.evaluate((el) => {
-        const probe = document.createElement('span');
-        probe.style.color = 'var(--book-label)';
-        el.parentElement!.appendChild(probe);
-        const want = getComputedStyle(probe).color;
-        probe.remove();
-        return { got: getComputedStyle(el).color, want };
-      });
-      expect(colours.got).toBe(colours.want);
     });
   }
 }

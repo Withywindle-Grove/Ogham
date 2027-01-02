@@ -2,9 +2,9 @@
 // 97-H1, 97-H2 and 97-H10 by Claude): the place's card at the left; at the right the top row of tiles, the map, the
 // marching order and the bottom row. On a phone one column. Each tile opens what exists today, until its own ticket:
 //   The GM's notices, above the card (97-G39; gmNotices.tsx).
-//   GmTopTiles: Caller (Elect caller, Notes; #1677), Weather or in a Dungeon Light, Encounter (the check due, else a
-//   check now).
-//   GmBottomTiles: Rules (a place kept for later, Region, Adventure; pts-4, #1742), Move on (Next turn, Travel).
+//   GmTopTiles: Caller (Elect caller, Notes; #1677), Weather outside a Dungeon, Encounter (the
+//   check due, else a check now). The light is the marching order's (#2357).
+//   GmBottomTiles: Rules (Region, Adventure; #1742), Next turn, Move on (#2357).
 // Under the card stand today's parts that no tile opens yet. `GmPlacePage` fills the page; `PartyGroups` where the
 // party is at no place.
 import { useState, type ReactNode } from 'react';
@@ -13,8 +13,9 @@ import type { Db } from '../core/supabase.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { DieGlyph } from '../ui/dice.tsx';
-import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
-import { RaisedTile, RaisedTilePlaceholder, RaisedTiles } from '../ui/RaisedTile.tsx';
+import { Icon, StepIcon } from '../ui/icons.tsx';
+import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
+import { useAccentTaken } from './accentTurn.tsx';
 import { ElectCaller, type CallerChoice } from './CallerBanner.tsx';
 import { changeCaller } from './callerChange.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
@@ -23,15 +24,13 @@ import { PlaceNotesSheet } from './GmNotes.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
 import { GmNoticeTiles, useGmNoticeShows } from './gmNotices.tsx';
 import { useHeaderFoldSlots } from './headerFold.tsx';
-import { LightTile } from './LightTile.tsx';
 import type { PartyMemberShown } from './PartyFigures.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import { CampaignRuleReader } from './RuleReader.tsx';
-import { factName } from './SceneBand.tsx';
-import { useSceneLight } from './sceneLight.tsx';
 import { useSceneMover } from './sceneMove.tsx';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
 import { usePhone } from './useWide.ts';
+import { WeatherTile } from './WeatherTile.tsx';
 import './GmScenePage.css';
 
 const TILE_ICON = 56;
@@ -85,13 +84,13 @@ export interface GmTopTilesProps {
   db: Db;
   user: CurrentUser;
   campaignId: string;
-  group: number;
   callerNow: CallerNow;
   /** The place on the page, for its Notes; null where there is none to write on (`onNoNotes` says why on the tile). */
   notesOn: Place | null;
   onNoNotes: (tile: Element) => void;
-  /** The group explores a Dungeon: Light takes the weather's place (SB6). */
+  /** No weather stands here (SB6): a Dungeon the pack does not mark outdoors, or a place marked indoors (#2438). */
   dungeon: boolean;
+  /** Null in a campaign with no weather rules; with rules and no weather to say, `NO_WEATHER`. */
   weather: Fact | null;
   onWeather: () => void;
   /** A check is due for this group: the tile glows, unless the encounter's own card does. */
@@ -100,25 +99,17 @@ export interface GmTopTilesProps {
 }
 
 /**
- * Caller, Weather or Light, Encounter. Caller shows its two small tiles under the row (97-G5): Elect caller, whose pick
+ * Caller, Weather (outside a Dungeon, with weather rules; #2357), Encounter. Caller shows its two small tiles under the row (97-G5): Elect caller, whose pick
  * changes the caller at once (its Undo is in the log, #1342), and Notes. While the weather's roll is due its tile glows
  * and asks for it (97-G9).
  */
-export function GmTopTiles({ db, user, campaignId, group, callerNow, notesOn, onNoNotes, dungeon, weather, onWeather, checkDue, onEncounter }: GmTopTilesProps) {
+export function GmTopTiles({ db, user, campaignId, callerNow, notesOn, onNoNotes, dungeon, weather, onWeather, checkDue, onEncounter }: GmTopTilesProps) {
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState<'elect' | 'notes' | null>(null);
   const refusal = usePartRefusal();
-  const light = useSceneLight()?.groups.some((g) => g.group === group) ?? false;
-  // Read, never claimed: `EncounterStage` is the one that holds the panels.
-  const waiting = useWaitingPopUps();
-  const encounterStands = !!waiting && encountersWaiting(waiting.all).length > 0;
-  // One glow at a time: the notice's (97-G39).
-  const noticeShows = useGmNoticeShows();
   const { people, caller, onChanged } = callerNow;
   const name = people.find((p) => p.id === caller)?.name ?? 'No caller';
-  // In a Dungeon never the weather, whether or not the light is read yet (97-U1).
   const sky = dungeon ? null : weather;
-  const rollDue = sky?.state === 'due';
   const tap = (which: 'elect' | 'notes') => {
     setOpen(false);
     setSheet(which);
@@ -134,21 +125,15 @@ export function GmTopTiles({ db, user, campaignId, group, callerNow, notesOn, on
 
   return (
     <div className="scene-page__tiles" onClickCapture={refusal.heard}>
-      <RaisedTiles columns={light || sky ? 3 : 2} label="The party now">
-        <RaisedTile icon={<Icon name="knight-banner" size={TILE_ICON} />} word={name} name={`Caller: ${name}`} open={open} onClick={() => setOpen((on) => !on)} />
-        {rollDue ? (
-          <RaisedTile look={noticeShows ? 'quiet' : 'glowing'} icon={<DieGlyph die={6} size={TILE_ICON} />} word="Roll for weather" onClick={onWeather} />
-        ) : sky ? (
-          <RaisedTile icon={sky.icon ? <WeatherSymbol name={sky.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={sky.value} name={factName(sky)} onClick={onWeather} />
-        ) : (
-          light && <LightTile group={group} />
-        )}
-        <RaisedTile look={checkDue && !encounterStands && !noticeShows ? 'glowing' : 'quiet'} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onEncounter(event.currentTarget)} />
+      <RaisedTiles columns={sky ? 3 : 2} label="The party now">
+        <RaisedTile icon={<Icon name="knight-banner" size={TILE_ICON} />} tone="people" word={name} name={`Caller: ${name}`} open={open} onClick={() => setOpen((on) => !on)} />
+        {sky && <GmWeatherTile weather={sky} onTap={onWeather} />}
+        <EncounterTile checkDue={checkDue} onTap={onEncounter} />
       </RaisedTiles>
       {open && (
         <RaisedTiles columns={2} label="Caller">
-          <RaisedTile icon={<Icon name="vote" size={TILE_ICON} />} word="Elect caller" onClick={() => tap('elect')} />
-          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} word="Notes" onClick={(event) => (notesOn ? tap('notes') : onNoNotes(event.currentTarget))} />
+          <RaisedTile icon={<Icon name="vote" size={TILE_ICON} />} tone="people" word="Elect caller" onClick={() => tap('elect')} />
+          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} tone="rules" word="Notes" onClick={(event) => (notesOn ? tap('notes') : onNoNotes(event.currentTarget))} />
         </RaisedTiles>
       )}
       {sheet === 'elect' && <ElectCaller db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setSheet(null)} onChoose={(id) => void choose(id)} />}
@@ -156,6 +141,20 @@ export function GmTopTiles({ db, user, campaignId, group, callerNow, notesOn, on
       {refusal.sheet}
     </div>
   );
+}
+
+/** The GM's Weather tile, here and on a town's page (#2246). One glow at a time: the notice's (97-G39). */
+export function GmWeatherTile({ weather, onTap }: { weather: Fact; onTap: () => void }) {
+  return <WeatherTile weather={weather} asks={useGmNoticeShows() ? 'quiet' : 'glowing'} onTap={onTap} />;
+}
+
+/** The Encounter tile, here and on a town's page (#2246). It glows while a check is due, unless a waiting encounter's panel or a notice does. */
+export function EncounterTile({ checkDue, wide = false, onTap }: { checkDue: boolean; wide?: boolean; onTap: (tile: Element) => void }) {
+  // Read, never claimed: `EncounterStage` is the one that holds the panels.
+  const waiting = useWaitingPopUps();
+  const encounterStands = !!waiting && encountersWaiting(waiting.all).length > 0;
+  const noticeShows = useGmNoticeShows();
+  return <RaisedTile look={checkDue && !encounterStands && !noticeShows ? 'glowing' : 'quiet'} wide={wide} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} tone="fight" word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onTap(event.currentTarget)} />;
 }
 
 export interface GmBottomTilesProps {
@@ -168,50 +167,57 @@ export interface GmBottomTilesProps {
   onRegion: (tile: Element) => void;
   /** The page's one accent is Move on's now. */
   accent: boolean;
-  /** The step's words ("Next turn"); null where Move on has Travel alone behind it, which its tap then opens. */
+  /** The step's words ("Next turn"); null where there is none to take, and Move on is wide. */
   step: string | null;
   onStep: (tile: Element) => void;
-  /** "Travel"; "Set place" while the party is at no place yet. */
-  travel: string;
-  onTravel: () => void;
+  /** Why neither the step nor the way on can run now (the group's night, #2424): both look inactive, and a tap says it. */
+  held?: string | undefined;
+  /** The party is at no place yet: beside the step, Move on is "Set place". */
+  noPlace?: boolean;
+  /** The ways on from here. */
+  onMoveOn: () => void;
 }
 
 /**
- * Rules, Move on. While no session runs Move on is Resume (97-G40; Start before the first one), one tap. Each shows its small tiles under the row (97-G67, 97-G25), one row at a time; a second tap hides them.
- * The step leaves them open, for the next one. Rules' three places: one kept for later, Region, Adventure (pts-4).
+ * Rules, Next turn, Move on (#2357; Francis, 28 Dec 2026): the step and the ways on are one tap each. With no step Move
+ * on is wide. While no session runs it is Resume (97-G40; Start before the first one). Rules shows its small tiles under
+ * the row (97-G67), Region and Adventure; a second tap hides them, and so does Move on.
  */
-export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, step, onStep, travel, onTravel }: GmBottomTilesProps) {
-  const [open, setOpen] = useState<'rules' | 'move' | null>(null);
+export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, step, onStep, held, noPlace = false, onMoveOn }: GmBottomTilesProps) {
+  const [open, setOpen] = useState(false);
   const [reading, setReading] = useState(false);
   const session = useGmScenePage()?.now?.session ?? null;
   const mover = useSceneMover();
-  const flip = (which: 'rules' | 'move') => setOpen((was) => (was === which ? null : which));
-  const shut = (act: () => void) => {
-    setOpen(null);
-    act();
-  };
-  const small = (icon: 'pointy-hat' | 'treasure-map' | 'mountain-climbing' | 'hourglass' | 'leather-boot' | 'campfire') => <Icon name={icon} size={TILE_ICON} />;
+  // A card on the page has the one main color (std-26).
+  const taken = useAccentTaken();
+  const small = (icon: 'treasure-map' | 'mountain-climbing' | 'hourglass' | 'campfire') => <Icon name={icon} size={TILE_ICON} />;
   return (
     <div className="scene-page__tiles">
       <RaisedTiles label="Where to">
-        <RaisedTile icon={<DieGlyph die={20} size={TILE_ICON} />} word="Rules" open={open === 'rules'} onClick={() => flip('rules')} />
+        <RaisedTile icon={<DieGlyph die={20} size={TILE_ICON} />} tone="rules" word="Rules" open={open} onClick={() => setOpen((on) => !on)} />
         {session ? (
-          <RaisedTile look="accent" wide icon={small('campfire')} word={session === 'resume' ? 'Resume' : 'Start'} name={session === 'resume' ? 'Resume session' : 'Start session'} onClick={() => mover()?.beginSession()} />
+          <RaisedTile look={taken ? 'quiet' : 'accent'} wide icon={small('campfire')} word={session === 'resume' ? 'Resume' : 'Start'} name={session === 'resume' ? 'Resume session' : 'Start session'} onClick={() => mover()?.beginSession()} />
         ) : (
-          <RaisedTile look={accent ? 'accent' : 'quiet'} wide icon={<StepIcon name="travel" size={TILE_ICON} />} word="Move on" open={step === null ? undefined : open === 'move'} onClick={() => (step === null ? shut(onTravel) : flip('move'))} />
+          <>
+            {step !== null && <RaisedTile icon={small('hourglass')} tone="time" word={step} unavailable={held ?? false} onClick={(event) => onStep(event.currentTarget)} />}
+            <RaisedTile
+              look={accent && !taken ? 'accent' : 'quiet'}
+              wide={step === null}
+              icon={<StepIcon name="travel" size={TILE_ICON} />}
+              word={step !== null && noPlace ? 'Set place' : 'Move on'}
+              unavailable={held ?? false}
+              onClick={() => {
+                setOpen(false);
+                onMoveOn();
+              }}
+            />
+          </>
         )}
       </RaisedTiles>
-      {open === 'rules' && (
-        <RaisedTiles label="Rules">
-          <RaisedTilePlaceholder icon={small('pointy-hat')} />
-          <RaisedTile icon={small('treasure-map')} word="Region" onClick={(event) => onRegion(event.currentTarget)} />
-          <RaisedTile icon={small('mountain-climbing')} word="Adventure" onClick={() => setReading(true)} />
-        </RaisedTiles>
-      )}
-      {open === 'move' && step !== null && !session && (
-        <RaisedTiles columns={2} label="Move on">
-          <RaisedTile icon={small('hourglass')} word={step} onClick={(event) => onStep(event.currentTarget)} />
-          <RaisedTile icon={small('leather-boot')} word={travel} onClick={() => shut(onTravel)} />
+      {open && (
+        <RaisedTiles columns={2} label="Rules">
+          <RaisedTile icon={small('treasure-map')} tone="land" word="Region" onClick={(event) => onRegion(event.currentTarget)} />
+          <RaisedTile icon={small('mountain-climbing')} tone="rules" word="Adventure" onClick={() => setReading(true)} />
         </RaisedTiles>
       )}
       {reading && <CampaignRuleReader db={db} userId={user.id} campaignId={campaignId} gm party={party} onClose={() => setReading(false)} />}
