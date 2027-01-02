@@ -19,6 +19,23 @@ export const pinStarLook = (star: Locator) =>
 /** Pinned, a pop-up's star is the accent with no ground (99-P20, P21, Q11). */
 export const PINNED_STAR = { accent: true, muted: false, ground: 'rgba(0, 0, 0, 0)' };
 
+/** The contrast of an element's words on the nearest filled ground under them. For words that axe gives no answer on: it
+ *  leaves a short word's contrast open ("pseudoContent") where a part around it draws a large pseudo-element (#2216). */
+export const contrast = (at: Locator) =>
+  at.evaluate((el) => {
+    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const light = (colour: string) => {
+      canvas.fillStyle = colour;
+      canvas.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    let under: Element | null = el;
+    while (under && /^(rgba\(0, 0, 0, 0\)|transparent)$/.test(getComputedStyle(under).backgroundColor)) under = under.parentElement;
+    const [a, b] = [light(getComputedStyle(el).color), light(getComputedStyle(under ?? document.body).backgroundColor)].sort((x, y) => y - x);
+    return (a! + 0.05) / (b! + 0.05);
+  });
+
 /** Waits until the page has settled: no CSS transition still running anywhere on it (#246). Every shared measuring
  *  helper here calls it before it reads a box or a colour, so no check measures a sheet still rising or a button
  *  still fading (a box read mid-move has the wrong size or place; a colour read mid-fade can be dark on dark). Only

@@ -305,6 +305,35 @@ describe('Gear (cr-14)', () => {
     await waitFor(() => expect(world.tables.inventory_lines.some((l) => l.name === 'Eel dart')).toBe(door === 'the log’s Undo'));
   });
 
+  // Purpose (#2651): the shop counts the hands that the kindred needs, in its question and in what it then does: a maul of
+  // two hands, held in one by this kindred, asks which of two things goes, and only that one is put away.
+  it('a two-handed weapon that the kindred holds in one hand asks which of two goes', async () => {
+    fenWorld();
+    const folk = world.tables.library_entries.find((e) => e.kind === 'race' && e.pack_entry_id === 'bog-folk')!;
+    folk.data = { ...(folk.data as object), handsAllowed: [{ items: ['great-maul'], hands: 1 }] };
+    for (const [id, name, hands] of [['bog-dart', 'Bog dart', 1], ['great-maul', 'Great maul', 2]] as const)
+      world.tables.library_entries.push({ id: `entry-item-${id}`, pack_id: 'pack-fen', kind: 'item', pack_entry_id: id, name, data: { id, name, category: 'weapon', slot: 'hand', hands, stack: 5, value: { gp: 1 }, weightCoin: 5, slots: 1, weapon: { damage: '1d4' } } });
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left'));
+    const inHand = () => world.tables.inventory_lines.filter((l) => l.actor_id === tam().id && l.equipped && (l.item_data as { slot?: string }).slot === 'hand').map((l) => l.name);
+    await user.click(screen.getByRole('button', { name: 'Open The shop' }));
+    for (const name of ['Bog dart', 'Great maul']) {
+      await user.clear(screen.getByLabelText('Search items'));
+      await user.type(screen.getByLabelText('Search items'), name);
+      await user.click(await screen.findByRole('button', { name: `Buy ${name}, 1 gp` }));
+      await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+      await user.click(screen.getByRole('button', { name: /^Buy 1 / }));
+      if (name === 'Bog dart') await waitFor(() => expect(inHand()).toEqual(['Reed spear', 'Bog dart']));
+    }
+    const question = await screen.findByRole('dialog', { name: 'Both hands full. Which do you replace?' });
+    await user.click(within(question).getByRole('button', { name: 'Reed spear' }));
+    await screen.findByText('Bought Great maul for 1 gp. Great maul in hand; Reed spear put away');
+    await waitFor(() => expect(inHand()).toEqual(['Bog dart', 'Great maul']));
+  });
+
   // Purpose (#2686): one shield at most: a second shield bought In hand takes the first one's place without a question, the
   // toast names it and its Undo gives it back; a kit taken while a shield is in hand puts its own shield in the bag, and
   // its spear in the free hand.
@@ -477,7 +506,7 @@ describe('Gear (cr-14)', () => {
     await next(user);
     expect(await tipSays('2 gp short: put something back, or Decide later.')).toBeTruthy();
     expect(heading()).toBe('Gear');
-    // Putting the kit back fixes it (the pop-up closed first: its closing tap does nothing else).
+    // Putting the kit back fixes it (Escape closes the pop-up first).
     await closeTip(user);
     await pick(user, "Warden's kit");
     await waitFor(() => expect(coin()).toBe('20 rolled'));

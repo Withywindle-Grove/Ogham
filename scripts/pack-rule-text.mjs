@@ -4,7 +4,7 @@
 // rules set, a mode or its camp), and a class's or a kindred's trait note, `abilities[].note` (tfb-5, 2026-11-19; also
 // a kindred's `optionalAbilities.abilities[].note`), and a common player action's rule, `exploration.playerActions[].text`
 // (d5-16, 2026-11-20), and a class's or a kindred's `spread` and `afterLevel[].text` (FX2-10, #751),
-// and a patron's and a trait-list entry's `spread` (#1830), and a spell's words (#2094: warnings only). A trait note's and an action's links stay with the town check, which reads every string in a
+// and a patron's and a trait-list entry's `spread` (#1830), and a light type's `rule.text` (#2463), and a spell's words (#2094: warnings only). A trait note's and an action's links stay with the town check, which reads every string in a
 // pack, so their links are not said twice; everything else is checked here by the one rule.
 // It reads the value the way the app does (src/modules/library/ruleText.ts):
 //   errors    whatever the reader leaves out (a value that is neither words nor { blocks }, a block with no known
@@ -23,6 +23,7 @@
 import { startsUnidentified } from '../src/modules/characters/play.ts';
 import { LINK_KINDS, STYLE_KIND, STYLES, linksIn, markNodes, nodeWords, plainLinks } from '../src/modules/library/linkMarks.ts';
 import { isRuleTextBlocks, readRuleText } from '../src/modules/library/ruleText.ts';
+import { lightRuleFields } from './pack-light-rules.mjs';
 import { entriesWithSpread, takesAfterLevel } from './pack-spread.mjs';
 import { PART_OF } from './pack-town.mjs';
 
@@ -117,24 +118,27 @@ export function ruleTextCheck(value, path, ctx, { links = true } = {}) {
 }
 
 /**
- * Every trait note a pack carries, as [path, value] (tfb-5): a class's and a kindred's `abilities[].note`, a kindred's
- * `optionalAbilities.abilities[].note`, and the abilities a `byOption` choice gives either. A plain string is always valid; `{ blocks }` takes pf-18's shape.
+ * Every ability of a class and of a kindred, as { path, ability }: its `abilities`, a kindred's
+ * `optionalAbilities.abilities`, and the abilities a `byOption` choice gives either.
  */
-export function traitNoteFields(file) {
+export function abilitiesIn(file) {
   if (!isObject(file)) return [];
-  const fields = [];
-  const notes = (path, abilities) => list(abilities).forEach((a, j) => isObject(a) && a.note !== undefined && fields.push([`${path}.abilities[${j}].note`, a.note]));
+  const found = [];
+  const add = (path, abilities) => list(abilities).forEach((ability, j) => isObject(ability) && found.push({ path: `${path}.abilities[${j}]`, ability }));
   for (const part of ['classes', 'races']) {
     list(file[part]).forEach((entry, i) => {
       if (!isObject(entry)) return;
-      notes(`${part}[${i}]`, entry.abilities);
-      if (part === 'races' && isObject(entry.optionalAbilities)) notes(`${part}[${i}].optionalAbilities`, entry.optionalAbilities.abilities);
+      add(`${part}[${i}]`, entry.abilities);
+      if (part === 'races' && isObject(entry.optionalAbilities)) add(`${part}[${i}].optionalAbilities`, entry.optionalAbilities.abilities);
       // A choice's abilities (`byOption`, cs-5 and of-3): read by the app as any other trait once that choice is made.
-      if (isObject(entry.byOption)) for (const [key, change] of Object.entries(entry.byOption)) if (isObject(change)) notes(`${part}[${i}].byOption["${key}"]`, change.abilities);
+      if (isObject(entry.byOption)) for (const [key, change] of Object.entries(entry.byOption)) if (isObject(change)) add(`${part}[${i}].byOption["${key}"]`, change.abilities);
     });
   }
-  return fields;
+  return found;
 }
+
+/** Every trait note a pack carries, as [path, value] (tfb-5). A plain string is always valid; `{ blocks }` takes pf-18's shape. */
+export const traitNoteFields = (file) => abilitiesIn(file).flatMap(({ path, ability }) => (ability.note === undefined ? [] : [[`${path}.note`, ability.note]]));
 
 /**
  * What a skill does, where a pack writes it in blocks (#1838), as [path, value]: a rules set's `skills[].notes` and a
@@ -314,7 +318,7 @@ export function ruleTextFileCheck(file) {
     errors.push(...found.errors);
     warnings.push(...found.warnings);
   }
-  for (const [path, value] of [...traitNoteFields(file), ...skillNoteFields(file), ...playerActionTextFields(file), ...spreadTextFields(file)]) {
+  for (const [path, value] of [...traitNoteFields(file), ...skillNoteFields(file), ...playerActionTextFields(file), ...spreadTextFields(file), ...lightRuleFields(file)]) {
     const found = ruleTextCheck(value, path, ctx, { links: false });
     errors.push(...found.errors);
     warnings.push(...found.warnings);

@@ -4,6 +4,7 @@
 // specialisation, and the penalty or bonus the Attack sheet's rolls count (as-4).
 import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { allows } from '../inventory/equipWarnings.ts';
+import { isWeaponByKind } from '../inventory/packView.ts';
 import { isAmmunition } from '../../core/useWords.ts';
 import { entriesInPlay, layoutKeys, optionSpecOn, specText } from '../library/optionGate.ts';
 import type { DamageRule } from './weaponDamage.ts';
@@ -130,6 +131,9 @@ export const ownedByWeaponSkills = (key: string, setupApplies: boolean): boolean
 /** A weapon is an item with a `weapon` block (07), ammunition aside (its block only carries its magic bonus, mw-3). */
 export const isWeapon = (item: ItemLike) => isRecord(item.data.weapon) && !isAmmunition(item.data.category);
 
+/** Gear that can be used as a weapon and is none (a flask of oil, a torch; #2579, #2638): nobody trains in it. */
+const isGear = (item: ItemLike) => isWeapon(item) && !isWeaponByKind({ category: text(item.data.category), details: item.data });
+
 /**
  * The class may use it: its `weaponsAllowed` passes the weapon (allows(), 07), or names it among its optional weapons
  * (`optional.ids`: the setting keeps them only while their option is on, optionGate.ts); a class without the rule may
@@ -158,12 +162,12 @@ export function weaponLine(item: ItemLike, rule: DamageRule | null = null): stri
 
 /**
  * Whether a weapon item is not a weapon type of its own (R3-12, 2026-11-08), so never a skill pick: a variant, which
- * carries `baseId` (its base type's skill covers it), or an improvised weapon (`weapon.improvised: true`, 07). The one
- * check for both.
+ * carries `baseId` (its base type's skill covers it), an improvised weapon (`weapon.improvised: true`, 07), or gear that
+ * is no weapon (#2638). The one check for all three.
  */
 export function isNotAWeaponType(item: ItemLike): boolean {
   const weapon = isRecord(item.data.weapon) ? item.data.weapon : null;
-  return text(item.data.baseId) !== '' || weapon?.improvised === true;
+  return text(item.data.baseId) !== '' || weapon?.improvised === true || isGear(item);
 }
 
 /** The names of the weapon types in play, sorted: what a trait's second choice `from: "weaponTypes"` offers (G-207, #2107). */
@@ -225,7 +229,8 @@ export interface WeaponSkillModifier {
  * weapon its bonus, and when it is also outside the class both rows, netted in the line (as-7). One not picked (inside
  * the class), the penalty; a picked one, nothing. A variant (`baseId`) counts as skilled, and specialised, through its
  * base type (R3-12). One that the race forbids, opened by the option for restricted weapons, carries the penalty as the
- * class's does; the penalty counts once when both forbid it, by the class's label (#2666). Empty: nothing to add.
+ * class's does; the penalty counts once when both forbid it, by the class's label (#2666). The option for disallowed
+ * gear (#2643) gives the same rows with its own number, also with no weapon skills in play. Empty: nothing to add.
  */
 export function weaponPenalty(
   skills: readonly WeaponSkill[],
@@ -236,12 +241,16 @@ export function weaponPenalty(
   classOk?: boolean,
   /** The race that forbids it, by name, while the option for restricted weapons opens it (openedForKindred); else null. */
   raceNot: string | null = null,
+  /** The penalty to hit of the option for disallowed gear, while it is on (07 `disallowedGear`, #2643): in place of the category's. */
+  disallowed: number | null = null,
 ): WeaponSkillModifier[] {
-  if (!p) return [];
+  if (!p && disallowed === null) return [];
   const outside = classOk === undefined ? !classMayUse(klass, item) : !classOk;
-  const at = { attack: p.penalty, damage: 0 };
+  const at = { attack: disallowed ?? p?.penalty ?? 0, damage: 0 };
   const forbidden: WeaponSkillModifier[] = outside ? [{ ...at, source: "not your class's weapon", label: 'Not your class’s weapon' }] : raceNot ? [{ ...at, source: "not your race's weapon", label: `Not a weapon for ${raceNot}` }] : [];
-  const penalised = p.penalty === 0 ? [] : forbidden;
+  const penalised = at.attack === 0 ? [] : forbidden;
+  // No weapon skills in play, or gear that is no weapon (#2638): nothing to be skilled in.
+  if (!p || isGear(item)) return penalised;
   // A skill picked under the weapon's old id counts (arch2-7; KG-8).
   const pick = skills.find((s) => idsOfEntry(item).includes(s.itemId) || s.itemId === skillIdOf(item));
   if (pick?.specialised && p.specialisation) {

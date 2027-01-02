@@ -126,7 +126,7 @@ describe('the spell list at the top of the first spells step (cl-4)', () => {
     await next(user);
     expect(await tipSays('Pick a spell list first, or Decide later')).toBeTruthy();
     expect(heading()).toBe('First spells');
-    // Next's pop-up (92-8) takes the next tap: closed first. A list's ⓘ opens its entry, with Pick at its foot.
+    // Escape closes Next's pop-up (92-8). A list's ⓘ opens its entry, with Pick at its foot.
     await closeTip(user);
     await user.click(listGroup().getByRole('button', { name: /Lamp lore/ }));
     await user.click(await screen.findByRole('button', { name: 'Pick Lamp lore' }));

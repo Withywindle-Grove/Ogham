@@ -4,7 +4,7 @@
 //   Kept short, because the database allows the whole record 16,000 bytes. Every step's id is made at the tap and is the
 // request's id, so a step sent twice is done once; an added line's id is its step's id.
 import type { InventoryLine, ItemCopy } from '../modules/inventory/inventory.ts';
-import { equipPlan } from '../modules/inventory/wieldHands.ts';
+import { equipPlan, withHandsKept, type HandsKept } from '../modules/inventory/wieldHands.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 
 export type Rec = Record<string, unknown>;
@@ -26,9 +26,10 @@ export type GearStep =
   | { kind: 'more'; id: string; line: string; qty: number; ref: string }
   /**
    * Into the hands by the two-hands rule: what it puts away comes back with its Undo. `first`: taken off before it;
-   * `replace`: what the player picked where both hands are full (#1876).
+   * `replace`: what the player picked where both hands are full (#1876). `hands`: the hands that lines take by the
+   * kindred's or class's own rule (#2651), as the tap read them, so the pack is changed as the player saw it.
    */
-  | { kind: 'hold'; id: string; line: string; first: string[]; replace?: string }
+  | { kind: 'hold'; id: string; line: string; first: string[]; replace?: string; hands?: HandsKept }
   | { kind: 'out'; id: string; line: string; qty: number };
 
 /** The steps of one tap, in order, and what its adds share. */
@@ -54,7 +55,7 @@ const PLACES: AddPlace[] = ['carried', 'bag', 'on'];
 const pack = (step: GearStep): unknown[] => {
   if (step.kind === 'add') return [KINDS.add, step.id, step.ref, step.qty, PLACES.indexOf(step.place)];
   if (step.kind === 'more') return [KINDS.more, step.id, step.line, step.qty, step.ref];
-  if (step.kind === 'hold') return [KINDS.hold, step.id, step.line, ...step.first, ...(step.replace ? [REPLACES + step.replace] : [])];
+  if (step.kind === 'hold') return [KINDS.hold, step.id, step.line, ...step.first, ...(step.replace ? [REPLACES + step.replace] : []), ...(step.hands ? [step.hands] : [])];
   if (step.kind === 'out') return [KINDS.out, step.id, step.line, step.qty];
   return [KINDS.off, step.id, step.line];
 };
@@ -68,7 +69,8 @@ function unpack(value: unknown): GearStep | null {
   if (kind === KINDS.hold) {
     const ids = rest.filter((one): one is string => typeof one === 'string');
     const replace = ids.find((one) => one.startsWith(REPLACES))?.slice(REPLACES.length);
-    return { kind: 'hold', id, line: what, first: ids.filter((one) => !one.startsWith(REPLACES)), ...(replace ? { replace } : {}) };
+    const kept = Object.entries(rest.find(isRecord) ?? {}).filter((one): one is [string, number] => typeof one[1] === 'number');
+    return { kind: 'hold', id, line: what, first: ids.filter((one) => !one.startsWith(REPLACES)), ...(replace ? { replace } : {}), ...(kept.length > 0 ? { hands: Object.fromEntries(kept) } : {}) };
   }
   if (qty === null) return null;
   if (kind === KINDS.add) return { kind: 'add', id, ref: what, qty, place: PLACES[rest[1] as number] ?? 'carried' };
@@ -159,7 +161,8 @@ export function packWith(lines: readonly InventoryLine[], owed: readonly OwedGro
         if (!line) continue;
         if (step.kind === 'more') change(line.id, { qty: line.qty + step.qty });
         else if (step.kind === 'hold') {
-          const away = equipPlan(line, now, step.first, step.replace).putAway.map((l) => l.id);
+          const seen = withHandsKept(now, step.hands);
+          const away = equipPlan(seen.find((l) => l.id === line.id) ?? line, seen, step.first, step.replace).putAway.map((l) => l.id);
           now = now.map((l) => (l.id === line.id ? { ...l, equipped: true, containerLineId: null } : away.includes(l.id) ? { ...l, equipped: false } : l));
         } else if (step.qty >= line.qty) now = now.filter((l) => l.id !== line.id);
         else change(line.id, { qty: line.qty - step.qty });

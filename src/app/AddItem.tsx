@@ -28,6 +28,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { DestinationList, StackedButton, StockRow, StockRows, type Destination } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { rememberPlace, startingPlace, UNTOLD } from './lastPlace.ts';
+import { acStyleOf } from './fromSetting.ts';
 import { ItemEntry } from './ItemEntry.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import { bundleOf, copyOf } from './itemCopy.ts';
@@ -187,7 +188,7 @@ export function AddItem({
   /** What is in both hands, one of which must go first; none when there is room. */
   function handsAsk({ entry }: ShopBuy, takeOff: InventoryLine[]) {
     const copy = copyOf(entry);
-    return equipPlan({ id: 'new', name: copy.name, category: copy.category, details: entry.data, equipped: false }, lines, takeOff.map((l) => l.id)).ask;
+    return equipPlan({ id: 'new', name: copy.name, category: copy.category, details: entry.data, equipped: false, ...shop.takes(entry) }, lines, takeOff.map((l) => l.id)).ask;
   }
   /** Buys it into the hands or on; with both hands full it asks from `button` which thing goes first (#1876). */
   function putOn(what: ShopBuy, button: Element | null, takeOff: InventoryLine[] = []) {
@@ -256,6 +257,7 @@ export function AddItem({
         item={reading}
         links={links}
         rulesSets={setting.rulesSets}
+        acStyle={acStyleOf(setting)}
         cost={shop.price(reading) ?? undefined}
         onPick={() => {
           const entry = reading;

@@ -8,13 +8,20 @@ import type { Db } from '../core/supabase.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { CastingKind, MagicTabTile } from '../modules/characters/magicTabView.ts';
 import type { Patron } from '../modules/characters/patrons.ts';
-import { patronWordsOf, type PatronWordsFrom } from '../modules/library/magicTabFields.ts';
+import { patronWordsOf, type PatronWords, type PatronWordsFrom } from '../modules/library/magicTabFields.ts';
 import { Icon } from '../ui/icons.tsx';
 import { StackedButton, Switch } from '../ui/parts.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { Tile, TileGrid } from '../ui/TileGrid.tsx';
 import { SPELL_BOOKS_TILE } from './magicTabWords.ts';
 import { Portrait } from './Portrait.tsx';
+
+/** A patron still to pick, as the Magic tab's tile shows it. */
+export interface PatronToPick {
+  words: string;
+  icon: PatronWords['icons']['favoured'];
+  onOpen: () => void;
+}
 
 type Tiles = readonly MagicTabTile[];
 
@@ -31,6 +38,7 @@ export function MagicTiles({
   onRest,
   onBooks,
   onPatron,
+  pick,
   onArcana,
   onDivinity,
   onSpellcasting,
@@ -47,6 +55,8 @@ export function MagicTiles({
   onRest: () => void;
   onBooks: () => void;
   onPatron: (patron: Patron) => void;
+  /** The patron still to pick (#2681): the tile's words and sign, and what opens the page. */
+  pick?: PatronToPick | null;
   onArcana: () => void;
   onDivinity: () => void;
   onSpellcasting: () => void;
@@ -90,6 +100,8 @@ export function MagicTiles({
               />
             );
           }
+          case 'pickPatron':
+            return pick && <RaisedTile key="pick-patron" tone="muted" icon={<Icon name={pick.icon} />} word={pick.words} onClick={pick.onOpen} />;
           case 'arcana':
             return <RaisedTile key="arcana" tone="rules" icon={<Icon name="pentacle" />} word="Arcana" onClick={onArcana} />;
           case 'divinity':

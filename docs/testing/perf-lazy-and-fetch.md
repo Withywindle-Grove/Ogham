@@ -28,5 +28,5 @@ gallery doesn't use the lazy screens, and the fonts are declared exactly as on m
    switches to the new version at a calm moment, as before (not in the middle of typing).
 9. [ ] With a form half filled in (e.g. New campaign's name typed), switch away and back after a redeploy: the
    typing is kept; the switch waits until you leave the form.
-10. [ ] Ideally once: if a screen ever says "Couldn't open this screen", tap Try again; if it then offers Reload,
-    tap it and the screen opens on the new version.
+10. [ ] Ideally once: if a screen ever says "The app has probably been updated since you opened it", tap Reload:
+    the screen opens on the new version.

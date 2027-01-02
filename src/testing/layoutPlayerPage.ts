@@ -136,7 +136,7 @@ export function addParts(world: FakeWorld, { character, fenPack, flag }: { chara
     : 'Webbed fingers';
   Object.assign(actor, {
     race_ref: 'stone-kin',
-    edited_fields: [...((actor.edited_fields as string[] | undefined) ?? []), 'saveMire', 'hark', 'title'],
+    edited_fields: [...((actor.edited_fields as string[] | undefined) ?? []), 'saveMire', 'hark', 'title', ...(messy ? ['attack'] : [])],
     ...(messy ? { hp_current: 0, hp_max: 999 } : {}),
     backstory: messy ? 'Kept the beacon for nine winters, until the oil boats did not come up the channel. '.repeat(12) : 'Kept the beacon for nine winters, until the oil boats did not come.',
     fields: {

@@ -1,7 +1,8 @@
 // A weapon already held that a rule's bar now refuses (pp-11, story 48): it stays held, shown in the disallowed state,
 // as gear a pack already disallows is today (equippedProblems). Invented content only (hard rule 2).
 import { describe, expect, it } from 'vitest';
-import { equippedProblems, type EquipContext } from './EquipWarning.tsx';
+import type { EquipContext } from './equipAsItem.ts';
+import { equippedProblems } from './EquipWarning.tsx';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 
 const bow = { id: 'line-bow', name: 'Marsh bow', category: 'weapon', equipped: true, details: { slot: 'hand', weaponTags: ['Reed-bow'], weapon: { damage: '1d6' } }, sourceEntryId: 'marsh-bow' } as unknown as InventoryLine;

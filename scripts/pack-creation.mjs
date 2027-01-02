@@ -150,10 +150,11 @@ function languagesNotes(where, rules, file) {
       if (seen.has(l.id)) notes.push(`${at} appears twice.`);
       seen.add(l.id);
       for (const key of ['blurb', 'note', 'source'].filter((k) => l[k] !== undefined && !isText(l[k]))) notes.push(`${at}: ${key} should be words.`);
-      // cs-6 (G-90): a range on the extra-languages die, and who may learn it (creature types; soft = the GM's leave).
+      // cs-6 (G-90): a range on the extra-languages die, and who may learn it (creature types; soft = the others
+      // with the GM's leave; leave = the named types alone, and they with the GM's leave, #2659).
       if (l.roll !== undefined && !(isObject(l.roll) && isText(l.roll.die) && Number.isInteger(l.roll.min) && (l.roll.max === undefined || (Number.isInteger(l.roll.max) && l.roll.max >= l.roll.min)))) notes.push(`${at}: roll should be { die: "d6", min, max } with whole numbers.`);
       const by = l.learnableBy;
-      if (by !== undefined && !(Array.isArray(by) ? by.every(isText) : isObject(by) && Array.isArray(by.types) && by.types.every(isText) && (by.soft === undefined || typeof by.soft === 'boolean'))) notes.push(`${at}: learnableBy should be a list of creature types (["mortal"]), or { types: [...], soft: true } for "with the GM's leave".`);
+      if (by !== undefined && !(Array.isArray(by) ? by.every(isText) : isObject(by) && Array.isArray(by.types) && by.types.every(isText) && ['soft', 'leave'].every((k) => by[k] === undefined || typeof by[k] === 'boolean') && !(by.soft && by.leave))) notes.push(`${at}: learnableBy should be a list of creature types (["mortal"]), or { types: [...], soft: true } for "the others with the GM's leave", or { types: [...], leave: true } for "these alone, with the GM's leave".`);
       else if (by !== undefined && (Array.isArray(by) ? by.length === 0 : by.types.length === 0 && by.soft !== true)) notes.push(`${at}: learnableBy names no creature type, so it limits nothing; name the types, or write { types: [], soft: true } for "only with the GM's leave".`);
     }
     for (const c of (Array.isArray(lang.common) ? lang.common : []).filter((c) => isText(c) && !seen.has(c))) notes.push(`${where}: languages.common names "${c}", which isn't in languages.list.`);
@@ -548,6 +549,15 @@ function bonusNotes(file) {
   };
   for (const race of entriesOf(file, 'races')) wholeFields(`races: "${label(race)}"`, race);
   for (const [where, entry] of traitEntriesOf(file)) wholeFields(where, entry);
+  // An entry's abilities, those an option's choice brings among them (`byOption`, a race's `optionalAbilities`).
+  const everyAbility = (entry) =>
+    [entry, entry.optionalAbilities, ...Object.values(isObject(entry.byOption) ? entry.byOption : {})]
+      .flatMap((at) => (isObject(at) && Array.isArray(at.abilities) ? at.abilities.filter(isObject) : []));
+  // #2636: two rolls for each hit die is a mark on a kindred's ability; the app reads it nowhere else.
+  for (const [kind, read] of [['races', true], ['classes', false]])
+    for (const entry of entriesOf(file, kind))
+      for (const a of everyAbility(entry).filter((x) => x.hitPointsTwice !== undefined))
+        if (!read || a.hitPointsTwice !== true) notes.push(`${kind}: "${label(entry)}", "${a.name}": hitPointsTwice should be true on a race's ability, or left out; the app doesn't read this one.`);
   return notes;
 }
 

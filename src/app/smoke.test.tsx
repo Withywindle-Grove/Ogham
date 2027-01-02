@@ -891,7 +891,7 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /^Guided/ }));
     await user.click(await screen.findByRole('button', { name: 'Next' }));
     // Rewritten for m5b-0c: the words are "<label> is missing" / "<label> must be 3–18", in the hint and in the pop-up
-    // from Next (92-8), which takes the next tap: closed before typing.
+    // from Next (92-8), which Escape closes before typing.
     expect(await tipSays('Strength is missing')).toBeTruthy();
     await closeTip(user);
     await user.type(screen.getByRole('textbox', { name: 'Strength' }), '25');
@@ -1048,7 +1048,7 @@ describe('invites', () => {
     await user.type(screen.getByLabelText('Search items'), 'eel');
     await user.click(screen.getByRole('button', { name: 'Buy Eel spear, 7 gp 5 sp' }));
     expect(await screen.findByText('5 sp short.', { selector: '.button-tip strong' })).toBeTruthy();
-    // The next tap closes it and does nothing else.
+    // A tap on empty space closes it and does nothing else.
     await user.click(document.body);
     await waitFor(() => expect(shopLeft()).toBe('7 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Done shopping' }));
@@ -1594,6 +1594,23 @@ describe('invites', () => {
     await waitFor(() => expect(world.tables.actors.find((a) => a.id === reed)).toMatchObject({ approval: 'pending', hp_max: 14, fields: { saveR: 11 } }));
   });
 
+  // Purpose: a character sent back can't be set above its class's highest level (#2635).
+  it("a guided character sent back: More stops at the class's highest level", async () => {
+    const { me, campaign } = fillWorld();
+    world.addMember(campaign, me, 'player');
+    (world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!.data as Record<string, unknown>).maxLevel = 3;
+    const reed = world.addCharacter(campaign, 'Reed', { ownerId: me, approval: 'rejected' });
+    Object.assign(world.tables.actors.find((a) => a.id === reed)!, { level: 3, fields: { STR: 12 }, classes: [{ classRef: 'lantern-warden', level: 3, xp: 0 }], creation: { method: null, rolled: { STR: 12 }, scores: { STR: 12 } }, edited_fields: [] });
+    world.signInAs(me);
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await user.click(await screen.findByRole('button', { name: 'Open Reed' }));
+    await waitFor(() => expect(screen.getByText('River: 11')).toBeTruthy());
+    await user.click(screen.getByRole('button', { name: /^Change Who they are/ }));
+    await user.click(await screen.findByRole('button', { name: 'More starting level' }));
+    expect(await screen.findByText('Level 3 is the highest for a Lantern Warden.')).toBeTruthy();
+  });
+
   // A13 / B20 (ruled 2026-10-25): no "From your setting" heading; filled values sit under their block, one tap away.
   // The Player tab (99-P1): the level tile, the vitals with tap-to-explain, the Skills book and the saves from the
   // setting, then the full character sheet from the menu.
@@ -1710,7 +1727,7 @@ describe('invites', () => {
     await user.click(level.getByRole('button', { name: 'Cast Glimmer' }));
     expect(await screen.findByText('None left today.')).toBeTruthy();
     expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:glimmer': 2 });
-    // The next tap only closes that pop-up.
+    // A tap on empty space only closes that pop-up.
     await user.click(document.body);
     // Its rules still open, and say none is left: the way out is the ✕.
     await user.click(level.getByRole('button', { name: /^Glimmer, 0 of 2 left today/ }));
@@ -2283,7 +2300,7 @@ describe('invites', () => {
     // A score tile: the full name, the score, the modifier under it (a screen reader hears what it modifies); its
     // sheet has the full name and, under "Modifiers", each thing it changes with what it gives (plan D; sv-2a).
     await user.click(screen.getByRole('button', { name: /^Strength 5, −1 melee: where it comes from$/ }));
-    expect(within(await screen.findByRole('dialog', { name: 'Strength' })).getByText('Melee: −1.')).toBeTruthy();
+    expect(within(await screen.findByRole('dialog', { name: 'Strength' })).getByText('Melee').closest('.breakdown-sheet__row')!.textContent).toBe('Melee−1');
     await user.click(within(screen.getAllByRole('dialog').at(-1)!).getAllByRole('button', { name: 'Close' })[0]!);
 
     // Tap Level for how it's worked out (ruled 2026-10-26); HP's tap types a value now (hit points in place).
@@ -2417,7 +2434,7 @@ describe('invites', () => {
     // The ability's pop-up: "Modifiers" first (sv-2a), then the setting's words, the blurb before the note (ruled 2026-10-29).
     await user.click(tile);
     const brawn = await screen.findByRole('dialog', { name: 'Brawn' });
-    expect([...brawn.querySelectorAll('.breakdown-sheet__modifiers p.reading')].map((p) => p.textContent)).toEqual(['Melee: −1.', 'AC: −1.']);
+    expect([...brawn.querySelectorAll('.breakdown-sheet__row')].map((p) => p.textContent)).toEqual(['Melee−1', 'AC−1']);
     const lines = [...brawn.querySelectorAll('.breakdown-sheet__rule p.reading')].map((p) => p.textContent);
     expect(lines.slice(0, 2)).toEqual(['Lifting, shoving and hitting hard.', 'Adds to melee hits and to AC.']);
   });
@@ -2449,7 +2466,7 @@ describe('invites', () => {
       await user.click(await screen.findByRole('button', { name: /^(Muscle|Strength) 12(, [^:]+)?: where it comes from$/ }));
       const dialog = await screen.findByRole('dialog', { name: /Muscle|Strength/ });
       // Its effects are under "Modifiers", said once there: a 12 is in the 9–18 row, which gives melee nothing (sv-2a).
-      expect([...dialog.querySelectorAll('.breakdown-sheet__modifiers p.reading')].map((p) => p.textContent)).toEqual(['Melee: no change.']);
+      expect([...dialog.querySelectorAll('.breakdown-sheet__row')].map((p) => p.textContent)).toEqual(['Meleeno change']);
       // The setting's words on the score (the rule's lines, sv-2).
       const shown = [...dialog.querySelectorAll('.breakdown-sheet__rule p.reading')].map((p) => p.textContent);
       cleanup();

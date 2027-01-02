@@ -9,6 +9,7 @@ import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { updateCampaign } from '../../core/campaignCommands.ts';
 import { runCommand } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
+import { FLARE } from '../../testing/layoutP1Ability.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER, type P1Head } from '../../testing/layoutP1Character.ts';
 import { addLeft, ITEM_POWER, TURNING, type LeftFlag } from '../../testing/layoutPlayerLeft.ts';
 import { openTab } from '../../testing/playerTabs.ts';
@@ -242,6 +243,16 @@ describe('what a row does', () => {
     await opens(document.querySelector('.player-page .weapon-tile')!, /Reed spear/);
     await opens(within(document.querySelector<HTMLElement>('.player-tiles__light')!).getByRole('button', { name: /^Storm lantern/ }), /Storm lantern/);
   });
+});
+
+// Purpose: a pinned ability that cites a table by level shows the table in its pop-up with the row of the character's own
+// level marked (#2530); the table it rolls on marks none.
+it('marks the character’s level in a pinned ability’s table', async () => {
+  const user = await open({ head: 'citedtables' });
+  await user.click(tap(FLARE));
+  const sheet = await screen.findByRole('dialog', { name: new RegExp(FLARE) });
+  expect(within(sheet).getAllByRole('table')).toHaveLength(2);
+  expect([...sheet.querySelectorAll('.rule-text__own')].map((el) => el.textContent)).toEqual(['3 to 5, your level20 paces']);
 });
 
 // Purpose: when the GM changes only the campaign's own inventory setting, and no thing moves, the left of an open page

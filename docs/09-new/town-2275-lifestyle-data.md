@@ -1,7 +1,0 @@
-- 2026-12-29 — [data] The dawn asks for a way of living inside the clock's own trigger (`private.dawn_lifestyle`), before the room, and the room's part asks whether the way makes it free; no function of the clock changes — Why: one order for each way that the clock moves, and one Undo (TWN12) — Claude — #2275
-- 2026-12-29 — [items] A room is free only for the nights that a way of that quality, or a better one, was asked for at the dawn; nothing about "free" is kept with the room — Why: twn-35; a pick or the option can change between two dawns — Claude — #2275
-- 2026-12-29 — [items] A way that the purse can't pay is due until dusk, by itself; at dusk the room that it made free is lost, unless its nights were paid in advance; with no such room nothing is lost, and the pick stays — Why: twn-53, TWN12 — Claude — #2275
-- 2026-12-29 — [items] A dash, or words, in place of a price takes no coin and sends no notice, and the way still makes its rooms free — Why: twn-32 — Claude — #2275
-- 2026-12-29 — [items] While the option is off, picks are kept and count for nothing: no price and no free room — Why: twn-32; a table can switch it off and on again — Claude — #2275
-- 2026-12-29 — [perm] A pick, a day and what is due are read by the character's player and the GM; one who shares the room, and everybody else, learns nothing of them — Why: L9 — Claude — #2275
-- 2026-12-29 — [data] The database and the app read the ways of a setting from one table of cases — Why: the price that a player sees is the price that the dawn takes — Claude — #2275

@@ -1,9 +1,9 @@
 ---
 status: written 2027-01-01; not built
 loop: motion effects, a loop of its own
-rulings: docs/design/rulings/motion-effects-2027-01-01.md (std-41 to std-50)
+rulings: docs/design/rulings/motion-effects-2027-01-01.md (std-41 to std-50), docs/design/rulings/row-of-choices-2027-01-01.md (std-51)
 intent: docs/intents/2027-01-01-motion.md
-mockups: december/125-motion-effects.html, 125-1 to 125-9, approved 2027-01-01 (Francis, on the page itself); the phone approved 2027-01-01 (Claude)
+mockups: december/125-motion-effects.html, 125-1 to 125-10, approved 2027-01-01 (Francis, on the page itself); the phone approved 2027-01-01 (Claude)
 migrations: none
 order: after the town (PR 2354) and bundle 6 are on main. MOT1 first
 parent: #2819
@@ -19,9 +19,10 @@ Nine short movements, built into the shared parts. Page 125 is a working sample:
 2. **Every search becomes an icon.** In Add item and Memorise that is one more tap than today.
 3. **A toast no longer closes when you tap elsewhere.** Up to three stay in a stack, each for its own 3 seconds.
 4. Nothing moves on a device that has Reduce Motion on.
-5. No database change and no new library.
-6. **The swiped row waits for one more picture:** the real pack row with its ⋯, on a tablet. You see it before it is built.
-7. Nothing was tried in Safari yet. The sample ran in Chrome only. Each ticket that Safari can break has a Safari run.
+5. **The row of choices gets a new look,** from your picture: a light rose track and a raised white pill, with no lines and no red edge.
+6. No database change and no new library.
+7. **The swiped row waits for one more picture:** the real pack row with its ⋯, on a tablet. You see it before it is built.
+8. Nothing was tried in Safari yet. The sample ran in Chrome only. Each ticket that Safari can break has a Safari run.
 
 ## Problem Statement
 
@@ -78,12 +79,17 @@ Each is Claude's technical choice, unless a ruling stands beside it.
 - Under `prefers-reduced-motion: reduce` no animation runs, and the last state shows at once. Both browser test set-ups ask for it already, so a still picture changes only where a ticket says so.
 - No new dependency.
 
-### MOT1: times, and the gliding mark (std-42)
+### MOT1: times, the new look of the row of choices, and the gliding mark (std-42, std-51)
+- The look of frame 125-10, in place of the lines, the wash and the edge: the track, the raised pill, muted words. Four new tokens: the track, its hair line in dark, the pill, its shadow (`--choice-track`, `--choice-track-line`, `--choice-pill`, `--choice-pill-shadow`; `--track` is in use already). 06, Design tokens gets their rows. Frame 125-1 still draws the old look; 125-10 wins.
+- The pill stands 4 px inside its part. The part keeps its 48 px, so no row changes its height and a tap has all of it.
+- A row of more than one line, and the list, have the same pill and a track corner of 24 px.
+- A row whose parts act at once (`answers`, `reaction`) keeps today's look and has no mark. So does the button group in rows of three (Make an item's six types, pt-38): it is no joined row.
+- ⚑ **One row needs a mark of its own before the build:** in the GM's pop-up of a shop, a make that players do not see has muted words (`quiet`, #2260). In the new look every part that is not chosen has muted words. Claude's proposal: the closed eye before its word. Francis sees a picture first.
+- Forced colors (a device's high contrast): the track and the pill each have an edge.
 - The row has one mark element behind clear parts. The mark takes its place from the picked part and moves by `transform`. The app measures again when the row's size changes.
 - It holds for every shape of the row: one line, `two`, `list`, `words`, `slide`. In a shape of more than one line, the mark also moves down and changes size.
 - A row whose parts have a tone of their own (`data-tone`) keeps the tone: the mark takes the tone of the part it goes to.
-- With no part picked there is no mark. The first pick shows it in place, with no glide.
-- The picked look stays as it is: `--selected`, the `--selected-edge` line, bold words.
+- With no part picked there is no mark, and every word is in ink (std-51c). The first pick shows it in place, with no glide.
 - The phone's tab bar keeps its mark above the tab (A11). The mark moves at the tap, before the page is ready.
 
 ### MOT2: the waiting button, and Import (std-43)
@@ -158,6 +164,8 @@ Each is Claude's technical choice, unless a ruling stands beside it.
 | A swipe on a toast, its bar, its times, its Undo | stay | |
 | "Saving…" and its like on a button | the ring shows in their place; the words stay for a screen reader and with Reduce Motion on | yes, 2027-01-01 (125-2) |
 | The import card and its bar | stay | |
+| The lines, the wash and the red edge of a row of choices | go: the track and the raised pill | yes, 2027-01-01, 23:26 and 23:46 UTC (125-10) |
+| The same on rows that act at once, on chips and on list rows | stay | told, 2027-01-01 |
 | The tap on a pack row, its star, its weight | stay | |
 
 Nothing else goes or moves.

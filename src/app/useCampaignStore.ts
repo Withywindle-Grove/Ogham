@@ -2,6 +2,7 @@
 // React's useSyncExternalStore over src/core/campaignStore.ts. No new dependency (hard rule 9).
 import { useCallback, useSyncExternalStore } from 'react';
 import { campaignStore, type ScreenState, type StoreReader } from '../core/campaignStore.ts';
+import type { SheetCharacter } from '../core/characterSheet.ts';
 import type { Db } from '../core/supabase.ts';
 import { useHeldWhileHidden, useTabShown } from '../ui/tabShown.ts';
 import { readPlayerTabForPlayers, type PlayerTab } from './playerTabForPlayers.ts';
@@ -122,6 +123,19 @@ export function playersSceneFromBefore(db: Db, userId: string, campaignId: strin
  */
 export function usePlayerTab(db: Db, userId: string | null, campaignId: string): StoreRead<PlayerTab> {
   return useCampaignStore(db, userId, campaignId, PLAYER_TAB_SLICE, readPlayerTabForPlayers);
+}
+
+/**
+ * What was just saved of a character's sheet, shown on the Player tab at once (#2778). It stands until a read sent from now
+ * on answers: one sent before the save had ended may still hold the old row.
+ */
+export function showSavedSheet(db: Db, userId: string, campaignId: string, characterId: string, saved: Partial<SheetCharacter>): void {
+  const apply = (value: unknown) => {
+    const tab = value as PlayerTab;
+    const sheet = tab.sheets.get(characterId);
+    return sheet ? { ...tab, sheets: new Map(tab.sheets).set(characterId, { ...sheet, ...saved }) } : tab;
+  };
+  campaignStore(db, userId, campaignId).predict(PLAYER_TAB_SLICE, apply).keep();
 }
 
 /**

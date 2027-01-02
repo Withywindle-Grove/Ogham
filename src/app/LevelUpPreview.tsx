@@ -24,7 +24,7 @@ import { diceRange } from '../modules/characters/creationRules.ts';
 import { previewFootWords, type LevelUpPreview as Preview, type PreviewAbility, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import { levelRolled } from '../modules/characters/levelRoll.ts';
 import { classEntry, raceEntry } from '../modules/characters/listEntries.ts';
-import { hpAskLine, hpAverageLine, hpFromRoll, hpWorkedLine } from '../modules/characters/whoTheyAre.ts';
+import { hpAverageLine, hpFromRoll, hpWorkedLine } from '../modules/characters/whoTheyAre.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
@@ -33,7 +33,7 @@ import { layoutHints, traitListsOf, traitSteps } from '../modules/characters/tra
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { AverageStepper, EntryPanel } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { DiceWords, dieOf, RollRow } from '../ui/dice.tsx';
+import { DiceWords } from '../ui/dice.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { Embers } from '../ui/Embers.tsx';
 import { RuleBookButton } from '../ui/RuleBookButton.tsx';
@@ -43,6 +43,7 @@ import { useRefusal } from '../ui/refusal.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
 import { heldTraits, hpChangeWords, hpGainOf, languageField, levelConfirmOf, levelGains, levelToastGains, levelToastWords, picksOfRecord, sendWithGarb, traitFields } from './levelUpConfirm.ts';
 import { campaignChoices } from './weaponSetup.ts';
+import { HpRollRow } from './HpRollRow.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { ChoicePicker, levelUpFor, offeredSpells, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
@@ -118,10 +119,11 @@ export function LevelUpSheet({
   const gained = hp.kind === 'roll' ? (hpFromRoll(picks.hp.text, hp.rule) ?? null) : null;
   const hpLine = (before: number | null, after: number | null) => (before === null || after === null ? null : `Hit points ${before} → ${after}`);
 
+  const rolledLine = hp.kind === 'roll' ? hpLine(hp.before, hp.before === null ? null : hp.before + (gained ?? hpFromRoll(String(hp.average), hp.rule) ?? 0)) : null;
   const hitPoints =
     hp.kind === 'roll' ? (
       <>
-        <RollRow die={dieOf(hp.rule.dice)}>{hpAskLine(hp.rule)}</RollRow>
+        <HpRollRow rule={hp.rule} />
         <div className="level-up__roll">
           <AverageStepper
             id={`level-up-hp-${to}`}
@@ -140,9 +142,7 @@ export function LevelUpSheet({
             }}
           />
         </div>
-        {hpLine(hp.before, hp.before === null ? null : hp.before + (gained ?? hpFromRoll(String(hp.average), hp.rule) ?? 0)) && (
-          <p className="level-up__quiet">{hpLine(hp.before, hp.before === null ? null : hp.before + (gained ?? hpFromRoll(String(hp.average), hp.rule) ?? 0))}</p>
-        )}
+        {rolledLine && <p className="level-up__quiet">{rolledLine}</p>}
       </>
     ) : hp.kind === 'set' ? (
       <p className="reading level-up__set">

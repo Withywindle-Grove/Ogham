@@ -483,13 +483,29 @@ export const archiveCharacter = defineCommand({
     refResult(db.from('actors').update({ status: 'archived' }).eq('id', input.character.id).select(REF_COLUMNS)),
 });
 
+/**
+ * The character comes back with the status that stood before it was archived (#2194): a dead one is still dead. The log
+ * keeps it, in the newest line that archived the character, an Undo of a restore too; with no such line it is active.
+ */
 export const restoreCharacter = defineCommand({
   name: 'character.restore',
   describe: restoreSentence,
   target: (input: { character: CharacterRef }) => input.character,
   allowed: (user, character) => character.archived && isGm(user, character.campaignId),
-  run: (db, _user, input) =>
-    refResult(db.from('actors').update({ status: 'active' }).eq('id', input.character.id).select(REF_COLUMNS)),
+  run: async (db, _user, { character }) => {
+    const archived = await db
+      .from('events')
+      .select('before')
+      .eq('campaign_id', character.campaignId)
+      .eq('target_table', 'actors')
+      .eq('target_id', character.id)
+      .eq('after->>status', 'archived')
+      .order('seq', { ascending: false })
+      .limit(1);
+    if (archived.error) return fromError(archived.error);
+    const { status } = asRecord(archived.data[0]?.before);
+    return refResult(db.from('actors').update({ status: typeof status === 'string' ? status : 'active' }).eq('id', character.id).select(REF_COLUMNS));
+  },
 });
 
 /**
