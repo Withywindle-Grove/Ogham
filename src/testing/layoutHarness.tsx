@@ -1823,12 +1823,15 @@ if (townFlag === 'town' || townFlag === 'downtime') {
   // Areas and their Locations, one name long enough to wrap. Names are invented. The Harbour's Locations are out of
   // order in the pack, with a 0 and a 10, so the list's own order shows (Q1, F1 a). The Beach has the pack's mark, so its
   // places ask no way of exploring; the Harbour has none.
+  // &beachPart=off|on (#1749): the Beach and its places are an adventure part of the pack, switched off or on.
   const placesFlag = new URLSearchParams(window.location.search).get('places');
   // &startReads=failed (#1695): the GM's standing ways of exploring can't be read, so Start expedition says so.
   if (new URLSearchParams(window.location.search).get('startReads') === 'failed') world.failTable('exploration_choices', 'Failed to fetch');
   if (placesFlag === 'isle' || placesFlag === 'marches') {
-    world.tables.packs.push({ id: 'pack-isle', owner_user_id: gm, campaign_id: null, name: 'Saltwick Isle', version: '1', kind: 'adventure', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-18T12:00:00Z' });
-    world.tables.campaign_packs.push({ id: 'link-isle', campaign_id: quay, pack_id: 'pack-isle', pack_name: 'Saltwick Isle', option_choices: {}, overrides: {}, priority: 2 });
+    const beachPart = new URLSearchParams(window.location.search).get('beachPart');
+    const ofBeach = beachPart ? { part: 'beach' } : {};
+    world.tables.packs.push({ id: 'pack-isle', owner_user_id: gm, campaign_id: null, name: 'Saltwick Isle', version: '1', kind: 'adventure', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-18T12:00:00Z', ...(beachPart ? { extra_meta: { $parts: [{ id: 'beach', name: 'The Shingle Beach', kind: 'adventure' }] } } : {}) });
+    world.tables.campaign_packs.push({ id: 'link-isle', campaign_id: quay, pack_id: 'pack-isle', pack_name: 'Saltwick Isle', option_choices: beachPart ? { '$part:beach': beachPart } : {}, overrides: {}, priority: 2 });
     const isle = [
       { id: 'i01-isle', name: 'Saltwick Island', type: 'region', parentId: null },
       { id: 'i02-harbour', name: 'The Drowned Harbour', type: 'area', parentId: 'i01-isle' },
@@ -1837,9 +1840,9 @@ if (townFlag === 'town' || townFlag === 'downtime') {
       { id: 'i03-anchorage', name: 'The Anchorage', type: 'location', parentId: 'i02-harbour' },
       { id: 'i06-breakwater', name: 'The Breakwater', type: 'location', parentId: 'i02-harbour', key: '0' },
       { id: 'i04-jetty', name: 'The Jetty', type: 'location', parentId: 'i02-harbour', key: '1' },
-      { id: 'i08-beach', name: 'The Shingle Beach', type: 'area', parentId: 'i01-isle', exploration: 'waterborne' },
-      { id: 'i09-landing', name: 'The Landing', type: 'location', parentId: 'i08-beach' },
-      { id: 'i10-stack', name: 'The Sea Stack', type: 'location', parentId: 'i08-beach', key: '1' },
+      { id: 'i08-beach', name: 'The Shingle Beach', type: 'area', parentId: 'i01-isle', exploration: 'waterborne', ...ofBeach },
+      { id: 'i09-landing', name: 'The Landing', type: 'location', parentId: 'i08-beach', ...ofBeach },
+      { id: 'i10-stack', name: 'The Sea Stack', type: 'location', parentId: 'i08-beach', key: '1', ...ofBeach },
     ];
     for (const data of isle) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-isle', kind: 'location', pack_entry_id: data.id, name: data.name, data });
     // &startWays=1 (#2296): The Wreck has a way on, so Start expedition starts on Point to point there.

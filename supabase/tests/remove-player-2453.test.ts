@@ -184,6 +184,8 @@ describe('2. what the removed person can still do', () => {
   });
 
   // Purpose: files have rules of their own, so the person opens no picture and no file of a message, their own neither.
+  // Each file is read at a fresh address, past the storage's stored copy, so the answer is the database's rule on every
+  // kind of database (#2535); how long a stored copy still answers at the old address is #2196's, not covered here.
   it('opens no file of the campaign, and gets no new link to one', async () => {
     const t = await campaign();
     const [, , portrait] = await ready(t, world.playerA, t.wren);
@@ -194,7 +196,7 @@ describe('2. what the removed person can still do', () => {
       const out: string[] = [];
       for (const [bucket, path] of [[BUCKET, portrait], [MESSAGE_BUCKET, sent]] as const) {
         const files = world.playerA.db.storage.from(bucket);
-        if (!(await files.download(path)).error) out.push(`${bucket} opened`);
+        if (!(await files.download(path, { cacheNonce: crypto.randomUUID() })).error) out.push(`${bucket} opened`);
         if (!(await files.createSignedUrl(path, 60)).error) out.push(`${bucket} linked`);
         if (((await files.list(t.id)).data ?? []).length > 0) out.push(`${bucket} listed`);
       }
