@@ -1,11 +1,13 @@
 // Freeform: a character typed on one page (#2403; page 106, frame 106-6a, approved 2026-12-28), in the groups of the
-// setting's sheet layout (crs-11): raised tiles, a line to write on for words and a box with its name for a number.
+// setting's printed character sheet (#2485), else of its sheet layout (crs-11): raised tiles, a line to write on for words and a box with its name for a number.
 // Which boxes stand where is `freeformGroups`; this draws that list. Characters.tsx keeps the values and sends them.
-import type { FormEvent, ReactNode } from 'react';
+import { Fragment, type FormEvent, type ReactNode } from 'react';
 import { freeformGroups, isFigureBox, type FreeformBox, type FreeformGroup } from '../modules/characters/freeform.ts';
 import type { FieldDefinition, FieldInputs } from '../modules/characters/fields.ts';
 import type { TraitList } from '../modules/characters/traitLists.ts';
+import type { PrintedBox } from '../modules/library/printedSheet.ts';
 import { CreationStep } from '../ui/creation.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { SmallName } from '../ui/SmallName.tsx';
 import { FreeformField, PickList } from './CampaignFields.tsx';
 import { BackstoryTile, levelHint, LevelStepper, type Levels } from './WhoFields.tsx';
@@ -20,7 +22,7 @@ export interface FreeformPick {
   onChange: (id: string) => void;
 }
 
-export function FreeformPage({ name, onName, kindred, klass, level, onLevel, levels, hp, backstory, onBackstory, fields, inputs, onField, traitLists, abilities, portrait, sendWords, sending, onSend, onBack }: {
+export function FreeformPage({ name, onName, kindred, klass, level, onLevel, levels, hp, backstory, onBackstory, fields, inputs, onField, traitLists, abilities, sheet, portrait, sendWords, sending, onSend, onBack }: {
   name: string;
   onName: (value: string) => void;
   /** With no options (no pack, or none in it) it is not asked. */
@@ -39,6 +41,8 @@ export function FreeformPage({ name, onName, kindred, klass, level, onLevel, lev
   traitLists: readonly TraitList[];
   /** The setting's ability keys: the level and the hit points stand after the scores. */
   abilities: readonly string[];
+  /** The boxes of the setting's printed sheet that count here: the tiles stand as on it. Null with no such sheet. */
+  sheet: readonly PrintedBox[] | null;
   /** The portrait's picker. */
   portrait: ReactNode;
   sendWords: string;
@@ -47,7 +51,7 @@ export function FreeformPage({ name, onName, kindred, klass, level, onLevel, lev
   onSend: (event?: FormEvent) => void;
   onBack: () => void;
 }) {
-  const groups = freeformGroups({ fields, abilities, asks: { kindred: kindred.options.length > 0, class: klass.options.length > 0, hp: hp !== null } });
+  const groups = freeformGroups({ fields, abilities, asks: { kindred: kindred.options.length > 0, class: klass.options.length > 0, hp: hp !== null }, sheet });
 
   const draw = (box: FreeformBox): ReactNode => {
     switch (box.ask) {
@@ -121,16 +125,19 @@ export function FreeformPage({ name, onName, kindred, klass, level, onLevel, lev
       <CreationStep title="Who are they?" why={null} help={null} hint="" onBack={onBack} nextLabel={sendWords} waitWords={sending ? 'Sending…' : undefined} onNext={() => onSend()}>
         <div className="freeform-page">
           {rowsOf(groups).map((row, at) => (
-            <div key={at} className="freeform-row">
-              {row.map((group, i) => (
-                <Box key={i}>{tile(group)}</Box>
-              ))}
-              {row.some((group) => group.boxes.some((box) => box.ask === 'level')) && (
-                <p className="freeform-row__hint">
-                  {hp && <span id="character-hp-hint">Roll hit points at the table and type the total.</span>} <span>{levelHint(levels)}</span>
-                </p>
-              )}
-            </div>
+            <Fragment key={at}>
+              {row[0]!.offSheet && <SectionHeading level={2}>Not on the sheet</SectionHeading>}
+              <div className="freeform-row">
+                {row.map((group, i) => (
+                  <Box key={i}>{tile(group)}</Box>
+                ))}
+                {row.some((group) => group.boxes.some((box) => box.ask === 'level')) && (
+                  <p className="freeform-row__hint">
+                    {hp && <span id="character-hp-hint">Roll hit points at the table and type the total.</span>} <span>{levelHint(levels)}</span>
+                  </p>
+                )}
+              </div>
+            </Fragment>
           ))}
         </div>
       </CreationStep>

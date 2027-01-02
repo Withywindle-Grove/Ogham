@@ -174,6 +174,10 @@ export function readPrintedSheet(layout: unknown): PrintedSheet | null {
   return { pages, boxes: listOf(printed.boxes).flatMap((raw) => readBox(raw, pages.length, '', []) ?? []) };
 }
 
+/** The boxes that count in a campaign: the choice a box names is on (`inForce`), and load is counted in one of its ways. */
+export const boxesInForce = (sheet: PrintedSheet, loadBy: EncumbranceMode, inForce: (option: unknown) => boolean): PrintedBox[] =>
+  sheet.boxes.filter((box) => (box.option === undefined || inForce(box.option)) && (!box.loadBy || box.loadBy.includes(loadBy)));
+
 /** The pack's `images` by id, the first of each id, as the maps' reader takes them (packMaps.ts). */
 function imagesOf(file: unknown): Map<string, Record<string, unknown>> {
   const images = new Map<string, Record<string, unknown>>();

@@ -8,6 +8,7 @@
 // of a row's words for every screen that shows one (fix-table-row-shapes). Anything a table writes oddly is left out,
 // never guessed. A row's link marks (07 Links) are its labels in `rowText`; `rowMarked` keeps them, for a screen that
 // draws them as the Link in text (#2071). Pure.
+import { nextByTerrain, nextInColumn, readNext, type RowNext, type TerrainKey } from './rowNext.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 
 export interface TableRow {
@@ -45,7 +46,7 @@ export interface TableRow {
    * in the pack's order: the stat block as the pack names it, its id once resolved (rowLinks.ts), and how many.
    */
   creatures?: RowCreature[];
-  /** The table this row opens next by terrain (07 `next: { byTerrain, default }`, ga-2); null for a plain row. */
+  /** The table this row opens next, by terrain (ga-2), by the party's region or by the column rolled (fi-8, fi-8b); null for a plain row. */
   next: RowNext | null;
   /** What the row's encounter has with it (07 `treasure`, the hoard's shape), the GM's alone; absent when it has none. */
   treasure?: unknown[];
@@ -68,17 +69,7 @@ export interface RowCreature {
   ownCount: boolean;
 }
 
-/** A row's next table by terrain (ga-2): a terrain's id or class id → table id, in the pack's order; and the default. */
-export interface RowNext {
-  byTerrain: { key: string; tableId: string }[];
-  default: string | null;
-}
-
-/** Where the party is, for a row's next table by terrain: the terrain's id and its class (07 Terrain). */
-export interface TerrainKey {
-  id: string;
-  classId: string | null;
-}
+export type { TerrainKey } from './rowNext.ts';
 
 export interface ReadTable {
   id: string;
@@ -126,19 +117,6 @@ export function rangeOf(value: unknown): { min: number; max: number } | null {
   if (down) return { min: Number.MIN_SAFE_INTEGER, max: Number(down[1]) };
   const one = /^(\d+)$/.exec(plain);
   return one ? { min: Number(one[1]), max: Number(one[1]) } : null;
-}
-
-/** A row's `next`, read leniently: entries that aren't text are left out; null when nothing is left. */
-function readNext(value: unknown): RowNext | null {
-  if (!isRecord(value)) return null;
-  const byTerrain = isRecord(value.byTerrain)
-    ? Object.entries(value.byTerrain).flatMap(([key, id]) => {
-        const tableId = typeof id === 'string' && id.trim() ? id.trim() : null;
-        return key.trim() && tableId ? [{ key: key.trim(), tableId }] : [];
-      })
-    : [];
-  const fallback = typeof value.default === 'string' && value.default.trim() ? value.default.trim() : null;
-  return byTerrain.length > 0 || fallback ? { byTerrain, default: fallback } : null;
 }
 
 /**
@@ -322,24 +300,14 @@ export function nextTableId(table: ReadTable, result: string, known: TableLookup
 }
 
 /**
- * The table a row's `next` opens (ga-2): the current terrain's (its id first, then its class), else the default; a
- * table the setting rules don't have is passed over. Null when none of them is a table.
- */
-export function nextByTerrain(next: RowNext, terrain: TerrainKey | null, known: TableLookup): string | null {
-  const keyed = (key: string | null) => (key ? next.byTerrain.find((b) => b.key.toLowerCase() === key.toLowerCase()) : undefined);
-  const picked = terrain ? (keyed(terrain.id) ?? keyed(terrain.classId)) : undefined;
-  return (picked ? known(picked.tableId) : null) ?? (next.default ? known(next.default) : null);
-}
-
-/**
  * The table a row leads to (a nested table, 05: "a row pointing to another table opens that table next"): a row's
- * `next` by the terrain (ga-2), else the table the row names (`tableId`, or `tableRef` in another attached pack once
+ * `next` by the party's ground or the column (`nextInColumn`), else the table the row names (`tableId`, or `tableRef` in another attached pack once
  * resolved; December 5a), else through the table's pattern or a result naming a table, in the column picked; null
  * when it leads nowhere.
  */
 export function rowLeadsTo(table: ReadTable, row: TableRow, column: string | null, known: TableLookup, terrain: TerrainKey | null = null): string | null {
-  const byTerrain = row.next ? nextByTerrain(row.next, terrain, known) : null;
-  if (byTerrain) return byTerrain;
+  const next = row.next ? nextInColumn(row.next, column, terrain, known) : null;
+  if (next) return next;
   const named = row.tableLink ? known(row.tableLink) : null;
   if (named) return named;
   const result = resultOf(table, row, column);
@@ -348,10 +316,11 @@ export function rowLeadsTo(table: ReadTable, row: TableRow, column: string | nul
 
 /**
  * Every table a row's `next` may open, the one for this terrain first (ga-2): the GM's pick of the other in the
- * table's header, and the list of linked tables when reading. Only tables the setting rules have; empty for a plain row.
+ * table's header, and the list of linked tables when reading. Only tables the setting rules have; empty for a plain row,
+ * and for one that goes by the region or the column: there the roll has picked, and there is no other to choose.
  */
 export function rowNextChoices(row: TableRow, terrain: TerrainKey | null, known: TableLookup): string[] {
-  if (!row.next) return [];
+  if (!row.next || row.next.regional || row.next.byColumn.length > 0) return [];
   const first = nextByTerrain(row.next, terrain, known);
   const all = [first, ...row.next.byTerrain.map((b) => known(b.tableId)), row.next.default ? known(row.next.default) : null];
   return all.filter((id, i): id is string => !!id && all.indexOf(id) === i);
@@ -359,7 +328,8 @@ export function rowNextChoices(row: TableRow, terrain: TerrainKey | null, known:
 
 /** The tables a table's rows lead to, for reading (Table library ›, the GM reference): each once, in row order. */
 export function linkedTables(table: ReadTable, known: TableLookup, terrain: TerrainKey | null = null): string[] {
-  const ids = table.rows.flatMap((row) => [...rowNextChoices(row, terrain, known), rowLeadsTo(table, row, null, known, terrain)]);
+  const inColumns = (row: TableRow) => (row.next?.byColumn ?? []).map(({ column }) => rowLeadsTo(table, row, column, known, terrain));
+  const ids = table.rows.flatMap((row) => [...rowNextChoices(row, terrain, known), ...inColumns(row), rowLeadsTo(table, row, null, known, terrain)]);
   return ids.filter((id, i): id is string => !!id && ids.indexOf(id) === i);
 }
 

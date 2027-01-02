@@ -253,6 +253,22 @@ export function isDown(hp: number | null, downAt: number | null): boolean {
   return hp !== null && downAt !== null && hp <= downAt;
 }
 
+/** What a marching circle marks: a character who is down, or at half of the most hit points or less (mmo-1, mmo-2). */
+export type Hurt = 'down' | 'half';
+
+/**
+ * The mark of a character's hit points (#1284): down by the rules' own mark (`isDown`), else at half of the most or less.
+ * Null for more than half, and with no hit points set; with no most set there is no half, and with no mark for down in the
+ * rules no one is down (mmo-6). Temporary hit points do not count. The half is Francis's choice; no book gives it.
+ */
+export function hurtOf(hp: number | null, max: number | null, downAt: number | null): Hurt | null {
+  if (isDown(hp, downAt)) return 'down';
+  return hp !== null && max !== null && max > 0 && hp * 2 <= max ? 'half' : null;
+}
+
+/** What a screen reader hears for the mark, after the name (mmo-5). */
+export const HURT_WORDS: Record<Hurt, string> = { down: 'down', half: 'half or less' };
+
 /** "5 of 8" (or "HP 5" with no most recorded). */
 const figureLine = (now: number, max: number | null) => (max === null ? `HP ${now}` : `${now} of ${max}`);
 

@@ -3,6 +3,8 @@
 // circle (PartyCircle.tsx); a player's own has the accent ring. No title to see, no ranks, no words: the circle's label says
 // the name, the light, the hit points and the statuses to a screen reader, only what this viewer may see. A file too
 // long for the card shrinks its circles to 44 px, then goes on in a second line under the first.
+// Who is hurt (#1284; 137-1): a red skull on a circle that is down, a drop at half of the hit points or less, only where
+// this viewer sees those hit points. They are hidden while a circle is dragged, and a bar shows where it lands (137-2).
 // Dragging a circle moves it: at once for the GM; after a hold for a player, so the page can still be scrolled (a mouse
 // drags at once for both). Without a drag: "Edit marching order", a list with up and down (MarchingOrderList.tsx), whose
 // button here shows only with the keyboard's focus and to a screen reader; on the players' Scene it is the ⋯ menu's one
@@ -20,7 +22,7 @@ import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { arrange, moveRow, type Rows } from '../core/marchingRows.ts';
 import type { Db } from '../core/supabase.ts';
-import { bonusHpNow } from '../modules/characters/hp.ts';
+import { bonusHpNow, downAtOf, HURT_WORDS, hurtOf } from '../modules/characters/hp.ts';
 import { leftWords, lightState, loadClockNow, loadLights, secondsLeft, unitOf, type CharacterLight } from '../modules/expedition/lightPlay.ts';
 import {
   loadMarchers,
@@ -279,6 +281,8 @@ export function MarchingOrder({
   const units = campaignUnits(settings, setting?.rulesSets ?? []);
   const lightTypes = new Map((setting?.all ?? []).filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
   const seesHp = (m: Marcher) => seesAsGm || m.ownerUserId === (player ?? user.id) || playersSeeHpOf(settings);
+  // The rules' own mark for down (#1284); none before the setting is read, or where no rules set names one.
+  const downAt = downAtOf(setting?.rulesSets ?? []);
 
   // The caller (mc-76): the party's characters, no hirelings (a caller is a person); kept in the campaign's settings,
   // written by the GM through the settings' own command (the lead, 2026-11-14), with its Undo.
@@ -414,14 +418,16 @@ export function MarchingOrder({
                   const looks = looksOf(id);
                   const { light } = looks;
                   const hp = marcher && seesHp(marcher) && marcher.hpMax !== null ? { current: marcher.hpCurrent, max: marcher.hpMax, bonus: bonusOf(marcher) } : null;
+                  const hurt = marcher && seesHp(marcher) ? hurtOf(marcher.hpCurrent, marcher.hpMax, downAt) : null;
                   const statuses = statusWordsOf(statusBook, id);
                   const tab = (marcher && openTab?.(marcher)) ?? null;
-                  const facts = `${looks.name}${light ? `, ${light.name} lit, ${light.words}` : dark ? ', no light' : ''}${hp ? `, ${hp.current ?? 'not set'} of ${hp.max} hit points${hp.bonus ? `, and ${hp.bonus} temporary` : ''}` : ''}${statuses ? `, ${statuses}` : ''}`;
+                  const facts = `${looks.name}${hurt ? `, ${HURT_WORDS[hurt]}` : ''}${light ? `, ${light.name} lit, ${light.words}` : dark ? ', no light' : ''}${hp ? `, ${hp.current ?? 'not set'} of ${hp.max} hit points${hp.bonus ? `, and ${hp.bonus} temporary` : ''}` : ''}${statuses ? `, ${statuses}` : ''}`;
                   return (
                     <PartyCircle
                       db={db}
                       campaignId={campaign.id}
                       {...looks}
+                      hurt={hurt}
                       label={`${facts}. ${!tab ? 'Details' : looks.you ? 'Open your character' : 'Open their character'}`}
                       onOpen={tab ?? (() => setOpen(id))}
                     />

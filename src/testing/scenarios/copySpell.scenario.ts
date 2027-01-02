@@ -229,6 +229,20 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: "an open table that gives the caster's score no chance, by a missing row or a cell with no figure, has no roll: a failure is refused and a copy is taken; a table kept for the GM or missing takes a failure",
+    mirrors,
+    async run(ctx) {
+      const open = (key: string, chance: string) => [{ ...LEARNING_TABLES.open[0]!, rows: [{ key, values: [chance, '2'] }] }];
+      for (const [table, tables, rolls] of [['no row', open('9-12', '50%'), false], ['no figure', open('≤8', '—'), false], ['closed', LEARNING_TABLES.closed, true], ['missing', LEARNING_TABLES.missing, true]] as const) {
+        const d = await desk(ctx, 'keeps', 'advanced-books', 8, { tables: [...tables] });
+        const reed = await d.give('reed-scroll');
+        const at = `${table} (${ctx.side})`;
+        if (!rolls) expect(await d.why(reed, 'reed-hum', { copied: false }), at).toBe("A copy has no roll in this campaign, so it can't fail.");
+        expect(await d.copy(reed, 'reed-hum', { copied: !rolls }), at).toEqual({ usedUp: false });
+      }
+    },
+  },
+  {
     says: "a supplement's class that follows the setting's rule by the setting's name keeps a failed copy for good while that rule is on",
     mirrors,
     async run(ctx) {

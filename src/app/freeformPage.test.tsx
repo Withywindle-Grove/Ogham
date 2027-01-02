@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
+import { fenPrinted } from '../testing/printSheet/fenSheet.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -84,6 +85,42 @@ describe('the Freeform page', () => {
     await openFullSheetFromMenu(again);
     expect((await screen.findAllByText(/Bog folk/)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Lantern Warden/).length).toBeGreaterThan(0);
+  });
+
+  // Purpose: the setting's printed sheet moves the boxes of the page and nothing else (#2485): the character is saved with
+  // the same values as with no sheet, and only with one does the page say what is not on it.
+  it('saves the same values with a printed sheet as without', async () => {
+    withSetting();
+    const fields = [['MUS', 'MUS', 'number', null], ['affiliation', 'Company', 'text', null], ['movement', 'Movement', 'text', 'movement'], ['motto', 'Motto', 'text', null]] as const;
+    for (const [at, [key, label, type, fill]] of fields.entries())
+      world.tables.field_definitions.push({ id: `field-${key}`, campaign_id: campaign, applies_to: 'pc', key, label, type, choices: [], field_group: at < 1 ? 'Scores' : 'Who', sort_order: at, show_on_card: false, hidden: false, fill, required: false, created_at: '2026-10-19T12:00:00Z' });
+    const save = async () => {
+      const user = await toFreeform(true);
+      const heading = screen.queryByRole('heading', { name: 'Not on the sheet' });
+      const labels = screen.getAllByRole('textbox').map((box) => (box as HTMLInputElement).labels?.[0]?.textContent ?? '');
+      await user.type(screen.getByLabelText('Name'), 'Hollis');
+      await user.selectOptions(screen.getByLabelText('Class'), 'Lantern Warden');
+      for (const [label, value] of [['Muscle', '15'], ['Company', 'The Lamplighters'], ['Movement', '30 ft'], ['Motto', 'Mind the lamp']] as const) await user.type(screen.getByRole('textbox', { name: label }), value);
+      const hp = screen.queryByLabelText('Hit points');
+      if (hp) await user.type(hp, '6');
+      await user.click(send());
+      await screen.findByRole('heading', { name: 'Hollis is ready' });
+      const { fields: saved, level, hp_max, race_ref, classes, backstory, creation } = made()!;
+      world.tables.actors.splice(world.tables.actors.indexOf(made()!), 1);
+      cleanup();
+      forgetCampaignSetting();
+      window.history.replaceState(null, '', '/?new=player');
+      return { heading, labels, saved: { saved, level, hp_max, race_ref, classes, backstory, creation } };
+    };
+    const without = await save();
+    world.tables.library_entries.push({ id: 'entry-layout', pack_id: 'pack-fen', kind: 'fieldTemplate', pack_entry_id: 'fen-sheet-printed', name: 'Fen sheet', data: { id: 'fen-sheet-printed', name: 'Fen sheet', appliesTo: 'pc', fields: [], printed: fenPrinted } });
+    const withSheet = await save();
+    expect(withSheet.saved).toEqual(without.saved);
+    expect(without.saved.saved).toMatchObject({ MUS: 15, affiliation: 'The Lamplighters', movement: '30 ft', motto: 'Mind the lamp' });
+    expect(without.heading).toBeNull();
+    expect(withSheet.heading).toBeTruthy();
+    expect(withSheet.labels.indexOf('Company')).toBeLessThan(withSheet.labels.indexOf('Muscle'));
+    expect(without.labels.indexOf('Company')).toBeGreaterThan(without.labels.indexOf('Muscle'));
   });
 
   // Purpose: above level 1 the class's minimum experience for the level is saved with it, as Guided does (cs-13).

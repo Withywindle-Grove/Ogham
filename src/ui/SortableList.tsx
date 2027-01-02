@@ -7,7 +7,7 @@
 // swipe up or down) and keyboards with the arrow keys. Used by Arrange this screen, the Setting rules order and
 // the character fields. The across variant (`across`; the marching order's one file, SB12): the rows sit side by side
 // and may wrap, so the drag reads the finger's x as well as its y, the row lands at the place whose middle is nearest
-// the lifted row's, and the others hold still until it lands. It has no slider: its screen gives a list with buttons.
+// the lifted row's, and the others hold still until it lands; an upright bar shows the place (#1122). It has no slider: its screen gives a list with buttons.
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 
 // How long a hold lifts a row (ms), and how far a finger may wander before the hold becomes a scroll (px).
@@ -39,7 +39,8 @@ export function SortableList<T extends { key: string; label: string }>({
 }: {
   /**
    * The across variant (the marching order, SB12): rows side by side in either direction, wrapping. A drag reads x and
-   * y; the lifted row lands at the place whose middle is nearest its own; the others hold still. A row is all control
+   * y; the lifted row lands at the place whose middle is nearest its own; the others hold still, and a bar stands where it lands, none without a change of place (#1122;
+   * 137-2). The first place is at the end of the line (the front at the right). A row is all control
    * (a circle to tap), so a hold on it while blocked explains too. No hidden slider: the screen that uses it gives a
    * list with up and down buttons instead (97-P4).
    */
@@ -269,6 +270,9 @@ export function SortableList<T extends { key: string; label: string }>({
           onClickCapture={eatClick}
           onContextMenu={(event) => holding.current && event.preventDefault()}
         >
+          {across && dragging && dragging.over === index && dragging.from !== index && (
+            <span aria-hidden="true" className={`sortable__bar sortable__bar--${dragging.over < dragging.from ? 'ahead' : 'behind'}`} />
+          )}
           <div className="sortable__content">{render(item, index)}</div>
           {!across && (
             <span

@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
 import { MarchingOrder } from './MarchingOrder.tsx';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { moveInList } from '../testing/marchingList.ts';
@@ -35,6 +36,7 @@ vi.mock('./services.ts', async () => {
 let world: FakeWorld;
 beforeEach(() => {
   world = createFakeDb();
+  forgetCampaignSetting();
 });
 afterEach(() => cleanup());
 
@@ -384,6 +386,66 @@ describe('the circles', () => {
     // The GM always sees them.
     show(t, 'gm');
     expect(await screen.findByRole('button', { name: 'Ash, 9 of 12 hit points. Details' })).toBeTruthy();
+  });
+
+  /** Each circle's mark by its letter: the mark's class, or null with none. */
+  const marks = () =>
+    Object.fromEntries(
+      [...document.querySelectorAll('.party-circle')].map((c) => [c.textContent, /party-circle__hurt--(\w+)/.exec(c.querySelector('.party-circle__hurt')?.className ?? '')?.[1] ?? null]),
+    );
+  /** Invented rules that mark Down at 0, Wren at exactly half, Ash at 0. */
+  const hurtTable = () => {
+    const t = table();
+    world.tables.packs.push({ id: 'pack-fen', owner_user_id: t.gm, campaign_id: null, name: 'Fen sample', version: '0.1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z', extra_meta: { shortName: 'Fen sample' } });
+    world.tables.library_entries.push({ id: 'entry-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules', data: { id: 'fen-rules', name: 'Fen rules', death: { at: 0 } } });
+    world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: t.campaign, pack_id: 'pack-fen', pack_name: 'Fen sample', option_choices: {}, overrides: {}, priority: 1 });
+    Object.assign(world.tables.actors.find((a) => a.id === t.wren)!, { hp_current: 6 });
+    Object.assign(world.tables.actors.find((a) => a.id === t.ash)!, { hp_current: 0 });
+    return t;
+  };
+
+  // Purpose (#1284; mmo-1, mmo-2, mmo-5): a skull on who is down by the rules, a drop on who is at half or less, and the
+  // words after the name for a screen reader; for the GM, and for a player who sees each other's hit points.
+  it('marks who is down and who is at half or less, for those who see the hit points', async () => {
+    const t = hurtTable();
+    for (const who of ['gm', 'sam'] as const) {
+      const page = show(t, who);
+      expect(await screen.findByRole('button', { name: 'Ash, down, 0 of 12 hit points. Details' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Wren, half or less, 6 of 12 hit points. Details' })).toBeTruthy();
+      expect(marks()).toEqual({ A: 'down', W: 'half' });
+      page.unmount();
+    }
+  });
+
+  // Purpose (#1284; mmo-3; hard rule 5): with Show each other's HP off, a player's screen has no mark and no word of
+  // another's, not even out of sight, in every part of the page; their own mark stays, and the GM keeps both.
+  it("with Show each other's HP off, a player's screen holds no mark and no word of another's hit points", async () => {
+    const t = hurtTable();
+    world.tables.campaigns.find((c) => c.id === t.campaign)!.settings = { playersSeeHp: false };
+    const sams = show(t, 'sam');
+    await screen.findByRole('button', { name: 'Wren, half or less, 6 of 12 hit points. Details' });
+    const ash = screen.getByRole('button', { name: 'Ash. Details' });
+    expect(ash.outerHTML).not.toMatch(/hurt|down|half|skull|hit points/i);
+    expect(document.body.innerHTML).not.toMatch(/\bdown\b|skull/i);
+    expect(marks()).toEqual({ A: null, W: 'half' });
+    sams.unmount();
+    const jos = show(t, 'jo');
+    await screen.findByRole('button', { name: 'Ash, down, 0 of 12 hit points. Details' });
+    expect(screen.getByRole('button', { name: 'Wren. Details' })).toBeTruthy();
+    expect(marks()).toEqual({ A: 'down', W: null });
+    jos.unmount();
+    show(t, 'gm');
+    await screen.findByRole('button', { name: 'Ash, down, 0 of 12 hit points. Details' });
+    expect(marks()).toEqual({ A: 'down', W: 'half' });
+  });
+
+  // Purpose (mmo-6): rules that name no mark for down put a skull on nobody; the drop still shows, at 0 too.
+  it('with no mark for down in the rules, no skull: the drop alone', async () => {
+    const t = hurtTable();
+    world.tables.library_entries.find((e) => e.id === 'entry-rules')!.data = { id: 'fen-rules', name: 'Fen rules' };
+    show(t, 'gm');
+    await screen.findByRole('button', { name: 'Ash, half or less, 0 of 12 hit points. Details' });
+    expect(marks()).toEqual({ A: 'half', W: 'half' });
   });
 
   // "Show each other's HP" hides on screen only until M6's HP table (docs/03, docs/04): the documented state, not a new gap.

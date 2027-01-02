@@ -314,6 +314,22 @@ describe('A place that lies in two regions (#2434)', () => {
     expect(world.tables.check_results.map((r) => String(r.row_text)).join()).toContain('Lantern eels');
   });
 
+  // Purpose: a row that says "roll on the region's table" says so and opens the table of the region the party is in, and
+  // opens nothing while no region is known (#1997).
+  it('opens the party’s region’s table from a row that leads to it', async () => {
+    const local = { die: 'd6', rows: [{ min: 1, max: 6, result: 'Local folk', next: { regional: true } }] };
+    const { user, campaign } = await scene([WANDER], local, REGIONS);
+    let sheet = await open(user);
+    expect(row(sheet, /^(?!.*opens).*Local folk/)).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: 'Close' }));
+    await standAt(campaign, 'mere', { encounterCheck: { tableRef: 'pack-fen:deeps' } }, REGIONS);
+    await screen.findByText('mere');
+    sheet = await open(user);
+    await user.click(await sheet.findByRole('radio', { name: /Local folk.*Deep things/ }));
+    expect(row(sheet, /Lantern eels/)).toBeTruthy();
+    expect(sheet.queryByRole('group', { name: 'Table by terrain' })).toBeNull();
+  });
+
   // Purpose: a place in one region opens on its table, as before; so does the next place the party moves to from one in
   // two regions.
   it('opens on the region’s table at a place in one region', async () => {

@@ -8,6 +8,7 @@ import {
   burstWordsWithBonus,
   downAtOf,
   hpLine,
+  hurtOf,
   readHpInput,
   shownHp,
   splitHpChange,
@@ -84,6 +85,17 @@ describe('hit points', () => {
     expect(downAtOf([{ id: 'a', death: { at: -3 } }, { id: 'b', death: { at: 0 } }, { id: 'c' }])).toBe(0);
     expect(downAtOf([{ id: 'a', death: { at: -3 } }, { id: 'b', death: { at: 'zero' } }])).toBe(-3);
     expect(downAtOf([{ id: 'a', death: { at: 'zero' } }])).toBeNull();
+  });
+
+  // Purpose (#1284; mmo-1, mmo-2, mmo-6): who gets which mark on the marching order. Down is the rules' mark alone and wins
+  // over half; exactly half counts, one above does not; with no most set there is no half.
+  it('marks who is down, and who is at half of the most or less', () => {
+    expect([hurtOf(0, 12, 0), hurtOf(-2, 12, 0), hurtOf(1, 12, 0)]).toEqual(['down', 'down', 'half']);
+    expect([hurtOf(6, 12, 0), hurtOf(7, 12, 0), hurtOf(5, 11, 0), hurtOf(6, 11, 0), hurtOf(12, 12, 0)]).toEqual(['half', null, 'half', null, null]);
+    // The rules' own mark, above 0 or below it, or none at all.
+    expect([hurtOf(3, 4, 3), hurtOf(0, 12, -3), hurtOf(-3, 12, -3), hurtOf(0, 12, null)]).toEqual(['down', 'half', 'down', 'half']);
+    // No most set, nothing set, and a most of 0.
+    expect([hurtOf(1, null, 0), hurtOf(0, null, 0), hurtOf(null, 12, 0), hurtOf(null, null, null), hurtOf(0, 0, null)]).toEqual([null, 'down', null, null, null]);
   });
 
   it("words a burst's toast: damage, healing, the limits, Down only when the rules say so", () => {

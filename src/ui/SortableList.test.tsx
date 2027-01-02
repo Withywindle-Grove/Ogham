@@ -271,6 +271,32 @@ describe('the across variant', () => {
     expect(onMove).toHaveBeenCalledWith(1, 3);
   });
 
+  // Purpose (#1122; mmo-4): while a rank is dragged one bar stands at the place it will take: behind the rank it passes going
+  // back, ahead of it going forward; none back at its own place, and none after the drop. A list that runs down has none.
+  it('a bar stands where the lifted rank lands, and none without a change of place', () => {
+    const bars = () => screen.getAllByRole('listitem').map((row) => /sortable__bar--(\w+)/.exec(row.querySelector('.sortable__bar')?.className ?? '')?.[1] ?? null);
+    const { unmount } = render(<SortableList across items={ranks} label="Marching order, front to back" onMove={vi.fn()} render={(row) => <span>{row.label}</span>} />);
+    const items = sideBySide();
+    const mouse = { pointerId: 1, pointerType: 'mouse', buttons: 1, clientY: 40 };
+    fireEvent.pointerDown(items[1]!, { ...mouse, clientX: 150 });
+    expect(bars()).toEqual([null, null, null, null]);
+    fireEvent.pointerMove(items[1]!, { ...mouse, clientX: 250 });
+    expect(bars()).toEqual([null, null, 'behind', null]);
+    fireEvent.pointerMove(items[1]!, { ...mouse, clientX: 160 });
+    expect(bars()).toEqual([null, null, null, null]);
+    fireEvent.pointerMove(items[1]!, { ...mouse, clientX: 50 });
+    expect(bars()).toEqual(['ahead', null, null, null]);
+    fireEvent.pointerUp(items[1]!, { ...mouse, clientX: 50 });
+    expect(bars()).toEqual([null, null, null, null]);
+    unmount();
+    render(<SortableList items={rows} label="Player screen sections" onMove={vi.fn()} render={(row) => <span>{row.label}</span>} />);
+    const down = laidOut();
+    fireEvent.pointerDown(down[0]!, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+    fireEvent.pointerMove(down[0]!, { clientX: 10, clientY: 130, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+    expect(down[0]!.className).toContain('sortable__row--lifted');
+    expect(bars()).toEqual([null, null, null]);
+  });
+
   // Purpose (SB12): no hidden slider here: the screen gives the keyboard and a screen reader a list with up and down (97-P4).
   it('has no slider of its own', () => {
     render(<SortableList across items={ranks} label="Marching order, front to back" onMove={vi.fn()} render={(row) => <span>{row.label}</span>} />);

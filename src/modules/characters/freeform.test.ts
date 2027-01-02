@@ -1,5 +1,6 @@
 // What the Freeform page asks for, in groups (#2403; crs-11), and the mark of a character typed there. Names invented.
 import { describe, expect, it } from 'vitest';
+import { boxesInForce, readPrintedSheet } from '../library/printedSheet.ts';
 import type { FieldDefinition } from './fields.ts';
 import { freeformGroups, isFigureBox, madeFreeform, type FreeformBox, type FreeformGroup } from './freeform.ts';
 import { patronNeeded } from './patrons.ts';
@@ -13,6 +14,82 @@ const groupsOf = (fields: FieldDefinition[], asks = ALL, abilities = ['Grit', 'W
 /** A group as one line: its name, then its boxes; "+" first when it stands beside the one before. */
 const boxName = (box: FreeformBox) => (box.ask === 'field' ? box.field.key : box.ask);
 const say = (group: FreeformGroup) => `${group.beside ? '+ ' : ''}${group.name}: ${group.boxes.map(boxName).join(' ')}`;
+
+describe("the groups of the Freeform page from the setting's printed sheet (#2485)", () => {
+  type RawBox = { box: [number, number, number, number]; page?: number } & Record<string, unknown>;
+  const sheetOf = (boxes: RawBox[], loadBy: 'coin' | 'slot' = 'coin') =>
+    boxesInForce(readPrintedSheet({ printed: { pages: [{ imageId: 'front' }, { imageId: 'back' }], boxes: boxes.map((b) => ({ page: 1, ...b })) } })!, loadBy, (option) => option === 'fen-ward=on');
+  const on = (boxes: RawBox[], fields: FieldDefinition[], asks = ALL) => freeformGroups({ fields, abilities: ['Grit', 'Wit'], asks, sheet: sheetOf(boxes) }).map(say);
+  /** A line over the sheet's width, and a small box for a number. */
+  const line = (top: number, show: string, left = 1000): RawBox => ({ box: [left, top, 2500, 170], show });
+  const small = (left: number, top: number, show: string): RawBox => ({ box: [left, top, 300, 300], show });
+  const number = (key: string, fill: string | null = null) => field(key, 'Fight', 'number', { fill });
+
+  // Purpose: the tiles stand in the order of the sheet's places, whatever the order of the boxes and of the fields: who they
+  // are first, the scores in one tile, the hit points with the level, two tiles of one row side by side.
+  it('follows the places on the sheet', () => {
+    const fields = [number('attack', 'attack'), number('wit'), field('oath', 'Who'), number('grit'), number('ac', 'ac')];
+    const boxes = [small(2000, 3000, 'attack'), small(1500, 3010, 'ac'), small(600, 2990, 'hp'), small(600, 2000, 'scores.Grit'), small(1200, 2000, 'scores.Wit'), line(1600, 'oath'), line(1400, 'class'), line(1200, 'race'), line(1000, 'name'), small(600, 4000, 'level')];
+    expect(on(boxes, fields)).toEqual([': name kindred class oath', '+ : portrait', ': grit wit', ': hp level', '+ : ac attack', ': backstory']);
+  });
+
+  // Purpose: two boxes of words side by side on the sheet are two tiles side by side, and those under them go on in the
+  // same two tiles.
+  it('puts two boxes side by side beside each other', () => {
+    const fields = ['tongues', 'omen', 'home', 'kin'].map((key) => field(key, 'Who'));
+    const boxes = [line(1000, 'name'), small(600, 2000, 'level'), line(3000, 'tongues', 300), line(3000, 'omen', 3100), line(3200, 'home', 300), line(3200, 'kin', 3100)];
+    expect(on(boxes, fields, { kindred: false, class: false, hp: false })).toEqual([': name', '+ : portrait', ': level', ': tongues home', '+ : omen kin', ': backstory']);
+  });
+
+  // Purpose: a field that the sheet has no box for is asked last, under its own heading, before the backstory; a box for a
+  // thing the page does not ask, a box with a mark, and a box that the campaign does not use give nothing.
+  it('keeps a field with no box for the end, and leaves out a box it does not ask for', () => {
+    const fields = [field('motto', 'Who'), number('ward')];
+    const boxes: RawBox[] = [line(1000, 'name'), small(600, 2000, 'level'), small(900, 2000, 'xp'), { box: [600, 2600, 90, 90], mark: 'X' }, { ...small(600, 3000, 'ward'), option: 'fen-ward=off' }];
+    const groups = freeformGroups({ fields, abilities: [], asks: { kindred: false, class: false, hp: false }, sheet: sheetOf(boxes) });
+    expect(groups.map(say)).toEqual([': name', '+ : portrait', ': level', ': motto ward', ': backstory']);
+    expect(groups.map((g) => g.offSheet ?? false)).toEqual([false, false, false, true, false]);
+  });
+
+  // Purpose: each shape that packs write is read: `show` as a word, a path, a list and absent; `size` a decimal or absent;
+  // `loadBy` a word or a list; an option's choice.
+  it('reads each shape of a box', () => {
+    const fields = [number('grit'), number('mire', 'saves.mire'), number('ward', 'saveModifiers.ward'), field('languages', 'Who'), field('letters', 'Who', 'text', { fill: 'abilityModifiers.Wit.literacy' }), number('hark', 'skills.hark'), number('creep', 'skills.creep'), field('pace', 'Fight', 'text', { fill: 'movement' })];
+    const boxes: RawBox[] = [
+      { ...line(1000, 'name'), size: 11.5 },
+      small(600, 2000, 'scores.Grit'),
+      { ...small(1100, 2000, 'saves.mire'), option: 'fen-ward=on' },
+      { ...small(2600, 2000, 'movement.round'), loadBy: 'coin' },
+      { ...small(3000, 2000, 'movement.round'), loadBy: ['slot', 'none'] },
+      { box: [600, 3000, 2400, 600], show: [{ show: 'skills', label: 'Knacks.', except: ['creep'] }, { show: 'traits' }], lines: 'many' },
+      { box: [3100, 3000, 2400, 600], show: 'languages', lines: 'many' },
+    ];
+    expect(on(boxes, fields, { kindred: false, class: false, hp: false })).toEqual([': name', '+ : portrait', ': grit', ': level', '+ : mire ward pace', ': hark', '+ : languages letters', ': creep', ': backstory']);
+  });
+
+  // Purpose: the character's own boxes are asked also when the sheet has no place for them, and never under "Not on the sheet".
+  it('asks the name, the kindred, the class and the hit points with no box for them', () => {
+    expect(on([line(1000, 'class'), small(600, 2000, 'scores.Grit')], [number('grit')])).toEqual([': name kindred class', '+ : portrait', ': grit', ': hp level', ': backstory']);
+    expect(on([], [number('grit')])).toEqual([': name kindred class', '+ : portrait', ': hp level', ': grit', ': backstory']);
+  });
+
+  // Purpose: nothing is asked twice or lost: a sheet that has a box twice, on two pages, gives one.
+  it('asks each thing once', () => {
+    const fields = [number('grit'), field('oath', 'Who')];
+    const boxes = [line(1000, 'name'), line(1200, 'oath'), small(600, 2000, 'scores.Grit'), { ...line(1000, 'name'), page: 2 }, { ...line(1200, 'oath'), page: 2 }, { ...small(600, 2000, 'scores.Grit'), page: 2 }, small(900, 3000, 'hp'), small(1300, 3000, 'hpMax')];
+    const all = freeformGroups({ fields, abilities: [], asks: ALL, sheet: sheetOf(boxes) }).flatMap((g) => g.boxes.map(boxName));
+    expect([...all].sort()).toEqual([...new Set(all)].sort());
+    expect(new Set(all)).toEqual(new Set(['name', 'kindred', 'class', 'portrait', 'hp', 'level', 'backstory', 'grit', 'oath']));
+  });
+
+  // Purpose: a setting with no printed sheet keeps the groups of its layout, with nothing "not on the sheet".
+  it('keeps the groups of the layout with no printed sheet', () => {
+    const fields = [field('omen', 'Signs'), number('grit')];
+    const groups = freeformGroups({ fields, abilities: [], asks: ALL, sheet: null });
+    expect(groups).toEqual(freeformGroups({ fields, abilities: [], asks: ALL }));
+    expect(groups.some((g) => g.offSheet)).toBe(false);
+  });
+});
 
 describe('the groups of the Freeform page', () => {
   // Purpose: the groups come in the order of the sheet layout, the hit points and the level right after the scores, who

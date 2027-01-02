@@ -27,6 +27,8 @@ export const HEAP_MB = 4096;
 export const WARN_MB = 3072;
 
 const APP_TESTS = 'src/app/**/*.test.{ts,tsx}';
+/** The one file with a lint run of its own: the React rules take over 1 GB to read its 4,000 lines. */
+const LARGEST_SCREEN = 'src/app/SceneTime.tsx';
 
 /**
  * The groups, in order. Each file ESLint lints falls in exactly one: the first group whose `has` takes it. `args`
@@ -35,11 +37,15 @@ const APP_TESTS = 'src/app/**/*.test.{ts,tsx}';
  * scripts/lint-peak.mjs, under the 4 GB cap): src/app's code 2.7 GB, src/app's tests 1.9 GB, src/modules 2.0 GB, the
  * test folders 2.1 GB, the rest 1.8 GB. With the test folders still in the rest, the rest
  * read 3.1 GB once by an older, rougher measure, and the warning fired; so the test folders became a group.
+ * On 2 Jan 2027 src/app's code needed 3.7 GB and ran out of memory on GitHub. Apart, SceneTime.tsx takes 3.3 GB and
+ * the other files 2.6 GB. SceneTime.tsx still warns: only a smaller file brings it down. When it is split, this group
+ * goes.
  */
 export const LINT_GROUPS = [
+  { name: "src/app's largest screen", args: [LARGEST_SCREEN], has: (path) => path === LARGEST_SCREEN },
   {
     name: "src/app's code",
-    args: ['src/app', '--ignore-pattern', APP_TESTS],
+    args: ['src/app', '--ignore-pattern', APP_TESTS, '--ignore-pattern', LARGEST_SCREEN],
     has: (path) => path.startsWith('src/app/') && !/\.test\.tsx?$/.test(path),
   },
   { name: "src/app's tests", args: [APP_TESTS], has: (path) => path.startsWith('src/app/') },
