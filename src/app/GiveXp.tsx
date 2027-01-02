@@ -31,11 +31,11 @@ import { WithInfo } from '../ui/WithInfo.tsx';
 import { ButtonRow, SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { giveLevel } from '../modules/characters/levelUpData.ts';
-import { atHighest, atHighestTitle, circleWords, giveInput, giveLevelInputs, giveLevelWords, givenLevelWords, givenWords, giveWords, startChosen, toWords, type GiveTo as GiveToWho } from './giveXp.ts';
+import { atHighest, atHighestTitle, circleWords, giveInput, giveLevelInputs, giveLevelWords, givenLevelWords, givenWords, giveWords, notTakenWords, startChosen, toWords, type GiveTo as GiveToWho } from './giveXp.ts';
 import { PartyCircle } from './PartyCircle.tsx';
 import { circleInitials } from './partyCircles.ts';
 import { Portrait } from './Portrait.tsx';
-import { loadSharePeople, type ShareFolk } from './shareXp.ts';
+import { loadGivenLevels, loadSharePeople, type ShareFolk } from './shareXp.ts';
 import './GiveXp.css';
 
 /** How the console runs xp.give and level.give: with the reason on its log line; the answer and the row it changed, or null. */
@@ -103,6 +103,9 @@ export function GiveXp({
     const top = atHighest(who);
     setStopped(anyway && top?.by === 'kindred' ? null : top);
     if (top && !(anyway && top.by === 'kindred')) return;
+    // A level given before and not taken yet stops all of it, and says whose (clw-11, 124-7). Unread, the database refuses it.
+    const waiting = notTakenWords(who, (await loadGivenLevels(db, campaignId).catch(() => null)) ?? new Map());
+    if (waiting) return setMissing(waiting);
     // One request a character (each its own log line with the reason); a refusal stops the rest and says why.
     const given: { who: ShareFolk; on: ChangeTarget | null }[] = [];
     for (const input of giveLevelInputs({ campaignId, why: why.trim(), to: who })) {

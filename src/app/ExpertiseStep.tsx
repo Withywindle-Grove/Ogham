@@ -31,11 +31,13 @@ export function pointsLine(points: number, newPoints: number): string {
 
 /**
  * The heading over the list (ex-3, ex-5): "Spend 3 points"; after approval at a level past the first "1 new point, for
- * level 2"; after approval at level 1, the points still to spend ("Spend 2 points", as the count's "0 of 2 spent").
+ * level 2"; after approval at level 1, the points still to spend ("Spend 2 points", as the count's "0 of 2 spent"). With
+ * every point spent nothing is asked: "1 point", beside "1 of 1 spent" (clw-11, 124-7).
  */
-export function expertiseHeading(allowed: number, toSpend: number, level: number, afterApproval: boolean): string {
+export function expertiseHeading(allowed: number, toSpend: number, level: number, afterApproval: boolean, left: number): string {
   if (afterApproval && level > 1) return `${toSpend} new ${toSpend === 1 ? 'point' : 'points'}, for level ${level}`;
-  return `Spend ${pointWords(afterApproval ? toSpend : allowed)}`;
+  const points = pointWords(afterApproval ? toSpend : allowed);
+  return left > 0 ? `Spend ${points}` : points;
 }
 
 /** The foot's line: what is left ("1 point to spend"), nothing once every point is spent (ex-4, X1). */
@@ -187,7 +189,7 @@ export function useExpertisePicker({ setup, level, saved, chosen, who, title, so
   return {
     body: (
       <>
-        <PickGroupHead title={expertiseHeading(allowed, toSpend, level, afterApproval)} meta={`${spentHere} of ${toSpend} spent`} />
+        <PickGroupHead title={expertiseHeading(allowed, toSpend, level, afterApproval, left)} meta={`${spentHere} of ${toSpend} spent`} />
         <p className="expertise__range">
           {setup.die && <DieGlyph die={setup.die} size={16} />}
           <span>{startsWords(setup)}</span>

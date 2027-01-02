@@ -168,15 +168,19 @@ describe('the first level-0 spells of a caster made before the rule was on', () 
     expect([plan.cantrips.count, plan.cantrips.options.map((o) => o.id), plan.given]).toEqual([2, ['whistle', 'dew'], []]);
   });
 
-  // Purpose: a class whose spells known stand at a higher list level, as powers do, gets no line here.
-  it('asks for level 0 alone', () => {
-    const all = entries().map((e) => (e.packEntryId === 'lantern-warden' ? { ...e, data: { ...e.data, spellcasting: { listId: 'warden-list', known: { listLevel: 1, byLevel: [{ level: 1, count: 1 }] } } } } : e));
-    expect(cantripsOwedPlan(settingOfEntries(all), { classRef: 'lantern-warden', raceRef: null, level: 1, creation: {}, fields: {}, spellBook: [] })).toBeNull();
+  // Purpose: powers, known at a higher list level, are asked for too (Francis, 2027-01-01), but not where the class also
+  // picks first spells from that list: one in the book could then be either.
+  it.each([
+    ['powers alone are asked', {}, 1],
+    ['not beside first spells', { type: 'book', firstSpells: { choose: 1 } }, null],
+  ])('at a higher list level: %s', (_name, casting, count) => {
+    const all = entries().map((e) => (e.packEntryId === 'lantern-warden' ? { ...e, data: { ...e.data, spellcasting: { listId: 'warden-list', known: { listLevel: 1, byLevel: [{ level: 1, count: 1 }] }, ...casting } } } : e));
+    expect(cantripsOwedPlan(settingOfEntries(all), { classRef: 'lantern-warden', raceRef: null, level: 1, creation: {}, fields: {}, spellBook: [] })?.cantrips.count ?? null).toBe(count);
   });
 
   // Purpose: while First spells is put off, its own line asks for them, and no second line stands beside it.
   it('has no line of its own while First spells waits', () => {
-    const lines = (creation: unknown) => finishSteps({ creation, classRef: 'lantern-warden', raceRef: null, fieldDefs: [], setting: settingOfEntries(entries(), { choices: { 'small-lights': 'on' } }), level: 1, weaponSkills: [], spellBook: [] }).map((s) => s.name);
+    const lines = (creation: unknown) => finishSteps({ creation, classRef: 'lantern-warden', raceRef: null, fieldDefs: [], setting: settingOfEntries(entries(), { choices: { 'small-lights': 'on' } }), level: 1, weaponSkills: [], spellBook: ['mire-lamp'] }).map((s) => s.name);
     expect(lines({})).toEqual(['Glimmers: 2 to pick']);
     expect(lines({ toFinish: ['spells'] })).toEqual(['First spells']);
   });
@@ -308,13 +312,18 @@ describe('the first level-0 spells of a caster made before the rule was on', () 
     await waitFor(() => expect([...(bookNow() as string[])].sort()).toEqual(['mire-lamp', 'spark', 'whistle']));
   });
 
-  // Purpose: after approval the book is the GM's to write, so the player's tap says who can pick, and opens nothing.
-  it('after approval the player reads that the GM picks', async () => {
+  // Purpose: after approval the player picks them too, from Notices (Francis, 1 Jan 2027: "The player picks"); they join the
+  // book as it stands, and the line goes.
+  it('the player picks them after approval', async () => {
     const user = await wren({ book: ['mire-lamp'] });
     await user.click(await screen.findByRole('button', { name: /^Notices/ }));
     await user.click(await line());
-    expect(await screen.findByText('Only your GM can pick the glimmers.')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Glimmers' })).toBeNull();
-    expect(bookNow()).toEqual(['mire-lamp']);
+    const sheet = within(await screen.findByRole('dialog', { name: 'Glimmers' }));
+    await user.click(sheet.getByRole('checkbox', { name: /Spark of the fen/ }));
+    await user.click(sheet.getByRole('checkbox', { name: /Reed whistle/ }));
+    await user.click(sheet.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect([...(bookNow() as string[])].sort()).toEqual(['mire-lamp', 'spark', 'whistle']));
+    expect(world.tables.events.map((e) => e.type)).toEqual(['character.pickOwed', 'spell_books.follow']);
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Glimmers/ })).toBeNull());
   });
 });

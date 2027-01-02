@@ -6,7 +6,7 @@ import { loadDoorsKept, type DoorsKept } from '../modules/expedition/doorsStandi
 import { loadGroupPlans, type GroupPlan } from '../modules/expedition/groupPlans.ts';
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { loadPartyLights } from '../modules/expedition/lightPlay.ts';
-import { loadGroupViews, loadLiveReveals, type GroupViewRow, type RevealRow } from '../modules/expedition/playersMap.ts';
+import { loadGroupDrawings, loadGroupViews, loadLiveReveals, type GroupDrawingRow, type GroupViewRow, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { loadSceneSuggestions, type SceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import { loadTakeBacks, type TakeBacks } from '../modules/expedition/takeBacks.ts';
 import { loadTurnFamiliar } from '../modules/expedition/turnFamiliar.ts';
@@ -36,6 +36,8 @@ export interface MapRead {
   radii: Map<number, (string | null)[]>;
   /** Each group's players' copy of each level (HO-2). */
   views: GroupViewRow[];
+  /** Each group's drawing of each level that the app draws (#1865). */
+  drawings: GroupDrawingRow[];
   /** The campaign's groups (1, the party, and each group a character is in), in number order. */
   groups: number[];
 }
@@ -50,7 +52,7 @@ export async function loadMapRead(db: Db, userId: string, campaignId: string, pl
   if (!asOf) return null;
   const membersRead = loadGroupMembers(db, campaignId);
   const groupsRead = membersRead.then((members) => [...new Set([1, ...(members?.values() ?? [])])].sort((a, b) => a - b));
-  const [levels, doors, moves, plans, lines, groups, familiar, lights, members, setting, views, reveals] = await Promise.all([
+  const [levels, doors, moves, plans, lines, groups, familiar, lights, members, setting, views, drawings, reveals] = await Promise.all([
     loadBigMapLevels(db, campaignId, place),
     loadDoorsKept(db, campaignId, place.pack.packId),
     loadGridMoves(db, campaignId),
@@ -62,9 +64,10 @@ export async function loadMapRead(db: Db, userId: string, campaignId: string, pl
     membersRead,
     loadCampaignSetting(db, userId, campaignId),
     loadGroupViews(db, campaignId),
+    loadGroupDrawings(db, campaignId),
     loadLiveReveals(db, campaignId),
   ]);
   if (levels === 'none') return 'none';
-  if (!levels || !doors || !moves || !plans || !views) return null;
-  return { levels, doors, moves, reveals, asOf, readAt, plans, lines: (lines ?? []).filter((s) => s.to === 'gm' && s.path !== null), familiar: new Set(familiar.flatMap(({ g, on }) => (on ? [g] : []))), familiarUnread: new Set(familiar.flatMap(({ g, on }) => (on === null ? [g] : []))), radii: lightRadii(setting, lights ?? [], members), views, groups };
+  if (!levels || !doors || !moves || !plans || !views || !drawings) return null;
+  return { levels, doors, moves, reveals, asOf, readAt, plans, lines: (lines ?? []).filter((s) => s.to === 'gm' && s.path !== null), familiar: new Set(familiar.flatMap(({ g, on }) => (on ? [g] : []))), familiarUnread: new Set(familiar.flatMap(({ g, on }) => (on === null ? [g] : []))), radii: lightRadii(setting, lights ?? [], members), views, drawings, groups };
 }

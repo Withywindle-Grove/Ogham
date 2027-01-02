@@ -1,7 +1,8 @@
 // The players' map in a dungeon (dungeon-maps DM6; sb-1; frame 82-6 of december/82, redrawn and approved 17 Dec 2026;
 // #959). On a player's Scene, in the map's place, for a group whose marker stands on a level with a players' copy:
 //   * the card shows the level's players' copy (sb-1: every square neither explored nor revealed painted dark on the
-//     GM's device); a tap opens the players' big map;
+//     GM's device), or the drawing that the GM's device sent of a level with no map picture (#1865); a tap opens the
+//     players' big map;
 //   * the open map is PlayersBigMap.tsx's: the levels the party visited or was shown that have a copy (DM6), the fog
 //     solid over every square this reader's groups haven't explored and nobody revealed, their markers, and the line
 //     they suggest (scene-build SB23, #1794).
@@ -14,11 +15,13 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { listenToCampaign } from '../core/storeTicks.ts';
 import type { Db } from '../core/supabase.ts';
 import { playersReadKey, readPlayersDungeons, type PlayersDungeon } from '../modules/expedition/playersMap.ts';
+import { DrawnTile } from '../ui/DrawnTile.tsx';
 import { MapTile } from '../ui/MapParts.tsx';
 import { useTabShown } from '../ui/tabShown.ts';
 import { PlayersBigMap, type TurnReach } from './PlayersBigMap.tsx';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { useCopyLink } from './useCopyLink.ts';
+import { playersTile, usePlayersDrawing } from './usePlayersDrawing.ts';
 
 /**
  * Each of the reader's groups' dungeon (by group number), read while `on`: once as it starts, again with the campaign's
@@ -71,11 +74,18 @@ export function usePlayersDungeons(db: Db, campaignId: string, on: boolean, plac
 export function PlayersDungeonCard({ db, campaignId, dungeon, group, label, turn = null, onOpenScene }: { db: Db; campaignId: string; dungeon: PlayersDungeon; group: number; label: string; turn?: TurnReach | null; onOpenScene?: () => void }) {
   const suggested = useContext(PlayersSuggestionsContext)?.line ?? null;
   const [open, setOpen] = useState(false);
-  const { level, name } = dungeon.levels[dungeon.at]!;
+  const here = dungeon.levels[dungeon.at]!;
+  const { level, name } = here;
+  const drawn = usePlayersDrawing(here);
+  const onOpen = onOpenScene ?? (() => setOpen(true));
   const card = useCopyLink(db, campaignId, level.viewAssetId, playersReadKey(level));
   return (
     <>
-      <MapTile source={{ src: card.src, alt: `${name}, the map`, failed: card.failed }} label={label} onOpen={onOpenScene ?? (() => setOpen(true))} {...(onOpenScene ? { opens: 'open the Scene', failedNote: null } : {})} onRetry={card.retry} />
+      {drawn ? (
+        <DrawnTile level={playersTile(here, drawn, group)} label={label} onOpen={onOpen} {...(onOpenScene ? { opens: 'open the Scene' } : {})} />
+      ) : (
+        <MapTile source={{ src: card.src, alt: `${name}, the map`, failed: card.failed }} label={label} onOpen={onOpen} {...(onOpenScene ? { opens: 'open the Scene', failedNote: null } : {})} onRetry={card.retry} />
+      )}
       {/* The caller's tap on a tile opens it too, with that line (97-P33). */}
       {(open || suggested?.looked) && (
         <PlayersBigMap

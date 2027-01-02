@@ -157,13 +157,15 @@ describe('a kindred’s power on the Magic tab (#2577)', () => {
     await waitFor(() => expect(rowNames()).toEqual(['Warm stones, Bog knack, Once a day']));
   });
 
-  // Purpose: the player of an approved character is told who can pick, and nothing is written.
-  it('an approved character’s player is sent to the GM', async () => {
-    const user = await magicTab({ book: [] });
+  // Purpose: the player of an approved character picks the missing power too (Francis, 1 Jan 2027: "The player picks"); it
+  // joins the book, and the row that asked goes.
+  it('an approved character’s player picks a missing one', async () => {
+    const user = await magicTab({ book: ['read-the-mud'] });
     await user.click(list().getByRole('button', { name: 'Pick bog knack' }));
-    expect(await screen.findByText('Sedge is approved, so only your GM can pick the bog knack now.')).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(sedgeRow().spell_book).toEqual([]);
+    await pickRow(user, /Warm stones/);
+    await waitFor(() => expect(sedgeRow().spell_book).toEqual(['read-the-mud', 'warm-stones']));
+    await waitFor(() => expect(list().queryByText('No bog knack yet')).toBeNull());
+    expect(world.tables.events.map((e) => e.type)).toEqual(['character.pickOwed', 'spell_books.follow']);
   });
 
   // Purpose: with the step put off at creation the player picks it here, and the step leaves To finish.

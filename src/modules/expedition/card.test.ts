@@ -7,7 +7,7 @@
 //   A check already run this period comes as the optional "Check again", never as a second count (ruled 2026-10-29).
 //   Check now never adds a line already on the card (M5 gate fix); its Undo takes off only what it added.
 import { describe, expect, it } from 'vitest';
-import { addCheckNow, addHandModifier, allDone, cardFrom, cardView, checkAgain, checkedWords, mergeCard, modifierWords, perGroup, takeOne, withoutLines, type CardLine } from './card.ts';
+import { addCheckNow, addHandModifier, allDone, cardFrom, cardView, checkAgain, checkedWords, markHexEntered, mergeCard, modifierWords, perGroup, stepOnCard, stepsOffCard, takeOne, withoutLines, type CardLine } from './card.ts';
 import { fenRules } from './fixtures.ts';
 import { elapsedSteps } from './clock.ts';
 import { checkPrompt } from './checks.ts';
@@ -209,6 +209,65 @@ describe('Check now on the card (M5 gate fix)', () => {
     const other = line('gm-a', 'gm');
     const { card, added } = addCheckNow([other], [now]);
     expect(withoutLines(card, added)).toEqual([other]);
+  });
+});
+
+describe('a waiting check that moves into other hexes raise again (#2805)', () => {
+  const check = readCheck({ id: 'lurk', name: 'Lurkers', chance: { die: 'd6', on: [1] }, onHit: { regionTables: true } })!;
+  const raised = (regionTable: string | null, move: boolean): CardLine => {
+    const planned = checkPrompt(check, 'encounter', null);
+    const prompt = { ...planned, hit: { ...planned.hit, regionTable }, kind: 'check' as const, stepId: null, count: 1, again: false, source: 'mode' as const };
+    const lines = cardFrom({ prompts: [prompt], rest: null, reminders: [], to: 0 });
+    return (move ? markHexEntered(lines) : lines)[0]!;
+  };
+  const tableOn = (card: readonly CardLine[]) => card.map((l) => [l.count, l.check!.hit.regionTable]);
+
+  // Purpose: each Undo gives back what the line held just before that move, also when no step brought it.
+  it('takes each hex’s table, and each Undo gives the one before it back', () => {
+    const [hills, tarn] = [raised('hills', true), raised('tarn', true)];
+    const first = stepOnCard([raised('marsh', false)], [hills]);
+    const second = stepOnCard(first, [tarn]);
+    expect(tableOn(second)).toEqual([[3, 'tarn']]);
+    expect(tableOn(stepsOffCard(second, [tarn]))).toEqual([[2, 'hills']]);
+    expect(tableOn(stepsOffCard(second, [hills, tarn]))).toEqual([[1, 'marsh']]);
+    expect(stepsOffCard(stepOnCard([], [hills]), [hills])).toEqual([]);
+  });
+
+  // Purpose: after a move with no time, a turn raises the check again in another region; the line is that region's.
+  it('takes the table of the region the party stands in when a turn raises it again', () => {
+    const turn = raised('hills', false);
+    const card = stepOnCard([raised('marsh', false)], [turn]);
+    expect(tableOn(card)).toEqual([[2, 'hills']]);
+    expect(tableOn(stepsOffCard(card, [turn]))).toEqual([[1, 'marsh']]);
+  });
+
+  // Purpose: a turn in the same hex only counts the line up, and what nothing raised again stays as it is.
+  it('keeps its tables and chance in the same region, and a line that nothing raised stays', () => {
+    const entered = { ...raised('hills', true), check: { ...raised('hills', true).check!, chance: { die: 'd6', on: [1, 2, 3] } } };
+    const byHand = { ...raised('marsh', false), key: 'now:lurk' };
+    const card = stepOnCard([entered, byHand], [raised('hills', false)]);
+    expect(card.find((l) => l.key === entered.key)).toMatchObject({ count: 2, check: { chance: { on: [1, 2, 3] } } });
+    expect(card.find((l) => l.key === 'now:lurk')).toEqual(byHand);
+  });
+
+  // Purpose: a hut in the entered hex names no region of its own; a turn there must not take the hex's check away.
+  it('keeps the hex’s tables and chance when a turn raises it at a place that names no region', () => {
+    const entered = { ...raised('hills', true), check: { ...raised('hills', true).check!, chance: { die: 'd6', on: [1, 2, 3] } } };
+    const turn = raised(null, false);
+    const card = stepOnCard([entered], [turn]);
+    expect(card).toMatchObject([{ count: 2, check: { chance: { on: [1, 2, 3] }, hit: { regionTable: 'hills' } } }]);
+    expect(tableOn(stepsOffCard(card, [turn]))).toEqual([[1, 'hills']]);
+  });
+
+  // Purpose: the chance goes with the table; the GM's modifiers by hand, made before the move or after it, stay counted.
+  it('takes the chance too, and keeps the GM’s modifiers by hand through the move and its Undo', () => {
+    const entered = { ...raised('hills', true), check: { ...raised('hills', true).check!, chance: { die: 'd6', on: [1, 2] } } };
+    const chanceOn = (card: readonly CardLine[]) => [card[0]!.check!.hit.regionTable, card[0]!.check!.chance!.on, card[0]!.check!.modifiers.map((m) => m.label)];
+    const moved = stepOnCard([addHandModifier(raised('marsh', false), 'Torches', 1)], [entered]);
+    expect(chanceOn(moved)).toEqual(['hills', [1, 2, 3], ['Torches']]);
+    const louder = [addHandModifier(moved[0]!, 'Shouting', 1)];
+    expect(chanceOn(louder)).toEqual(['hills', [1, 2, 3, 4], ['Torches', 'Shouting']]);
+    expect(chanceOn(stepsOffCard(louder, [entered]))).toEqual(['marsh', [1, 2, 3], ['Torches', 'Shouting']]);
   });
 });
 

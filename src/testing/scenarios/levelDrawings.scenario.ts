@@ -88,6 +88,35 @@ const same = (read: Record<string, unknown> | null) => ({ ...read, grid: null, p
 
 export const scenarios: Scenario[] = [
   {
+    says: 'before the first drawing is sent, a drawn level with a secret way reads as the same level without it: no squares, no walls, and not that it was shown whole',
+    mirrors: { ...mirrors('public.level_for_players'), rule: 'public.level_for_players in supabase/migrations/20270102002180_maps_1865_drawn_before_sent.sql' },
+    async run(ctx) {
+      const reads: unknown[][] = [];
+      for (const secret of [true, false]) {
+        const f = await floor(ctx, secret);
+        await walk(ctx, f);
+        const walked = same(await sent(ctx, f));
+        const squares = await wholeLevel(ctx, f);
+        await ctx.as('gm', revealGrid, { campaignId: f.t.campaign.id, gridId: f.gridId, label: 'The whole Ground floor', squares, whole: true });
+        reads.push([walked, same(await sent(ctx, f))]);
+      }
+      expect(reads[0], ctx.side).toEqual(reads[1]);
+      for (const read of reads[0]!) expect(read, ctx.side).toMatchObject({ drawn: true, found: false, squares: [], walls: [], view: null, held: false, views: [] });
+    },
+  },
+  {
+    says: "a drawn level whose players have a picture of the pack's reads as any level with a picture",
+    mirrors: { ...mirrors('public.level_for_players'), rule: 'public.level_for_players in supabase/migrations/20270102002180_maps_1865_drawn_before_sent.sql' },
+    async run(ctx) {
+      const f = await floor(ctx, true);
+      await walk(ctx, f);
+      const picture = await sendCopy(ctx, f.t.campaign.id, f.gridId, 'the ground floor, painted');
+      const read = (await sent(ctx, f))!;
+      expect(read, ctx.side).toMatchObject({ drawn: false, view: picture, views: [{ group: 1, view: picture, held: false }] });
+      expect(read.squares, ctx.side).toHaveLength(6);
+    },
+  },
+  {
     says: 'a drawn level with a secret way reads as the same level without it: walked past the door, and shown whole',
     mirrors: mirrors('public.level_for_players and public.send_level_drawing'),
     async run(ctx) {

@@ -8,7 +8,7 @@ import type { Db } from '../core/supabase.ts';
 import type { ChangeTarget } from '../core/undo.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { thenWords } from '../modules/expedition/moveOn.ts';
-import { intoNoneOf, methodChangeOf, throughOf } from '../modules/expedition/moveOnRows.ts';
+import { hexEnteredOf, intoNoneOf, methodChangeOf, throughOf } from '../modules/expedition/moveOnRows.ts';
 import type { MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import { loadPlaceChain, type ChainEntry } from '../modules/expedition/placeRules.ts';
 import { placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
@@ -98,6 +98,7 @@ export function useRelocate({ db, reading, words, split, refused, mode, units, p
         way: null,
         throughCheck: through?.check ?? null,
         intoNone: intoNoneOf(into, at.entryId),
+        hex: hexEnteredOf(into, at.entryId),
         method: methodChangeOf(into, at.entryId, method),
         opens: null,
         then: thenWords(intoNoneOf(into, at.entryId) && !through ? null : check, through?.words),

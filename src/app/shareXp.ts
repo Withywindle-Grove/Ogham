@@ -108,3 +108,5 @@ export function sourcesInWords(view: PartyXpView): string {
   const held = view.buckets.filter((b) => b.sum > 0).map((b, i) => `${i === 0 ? b.source.name : b.source.name.charAt(0).toLowerCase() + b.source.name.slice(1)} ${b.sum.toLocaleString('en')}`);
   return held.join(', ');
 }
+
+export { loadGivenLevels } from '../modules/characters/levelTaking.ts';

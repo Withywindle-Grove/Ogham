@@ -11,13 +11,13 @@ export function sentBackPart(section: ReviewSection, onChange: () => void): Revi
   return {
     id: section.id,
     title: section.title,
-    onChange,
+    ...(section.readOnly ? {} : { onChange }),
     ...(flagged ? { flagged: 'Your GM asks for a change' } : {}),
     lines: section.lines.map((l) => ({
       text: l.text,
       ...(l.why ? { why: l.why } : {}),
       // In a marked tile only the GM's line carries the sign.
-      ...(l.mark === 'broken' ? { lead: { text: 'Broken rule:', warn: true, sign: !flagged } } : l.mark === 'override' ? { lead: { text: 'Changed:' } } : {}),
+      ...(l.mark === 'broken' ? { lead: { text: 'Broken rule:', warn: true, sign: !flagged } } : l.mark === 'override' ? { lead: { text: 'Changed:' } } : l.lead ? { lead: { text: `${l.lead}:`, quiet: true } } : {}),
     })),
   };
 }

@@ -45,7 +45,7 @@ export interface TravelGroup extends TravelDay {
   pace: Pace;
   /** The GM's own number for the day's base, when set by hand. */
   gmPerDay: number | null;
-  /** The ground around the group: the mode's terrain and route ids (null until the first Move…). */
+  /** The ground around the group: the mode's terrain and route ids (null until the first Move…; a move into another hex stores its terrain, hexGround.ts). */
   terrainId: string | null;
   routeId: string | null;
   version: number;

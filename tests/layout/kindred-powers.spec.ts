@@ -3,16 +3,16 @@
 // Lantern Warden with no magic of the class, of the Bog folk. At 1180 and 375 px, light and dark. Purposes:
 //   1. A power held is a row with neither embers nor Use; long names, a long limit and a word that cannot break stay
 //      inside the screen; a tap opens its text.
-//   2. With none held the row has its words, then Pick, a 44 px target at the right; for a player who may not pick, Pick
-//      says why.
-//   3. Where it may be picked, Pick opens creation's table in a pop-up in the tab's own typeface.
+//   2. With none held the row has its words, then Pick, a 44 px target at the right; the player of an approved character
+//      picks there (Francis, 2027-01-01: "The player picks"; #2803), and the power's own row stands in its place.
+//   3. Pick opens creation's table in a pop-up in the tab's own typeface.
 //   4. A pinned power stands on the Player tab with its limit and no Cast.
 //   5. First spells, opened from To finish in the notices, is a pop-up of its own with Done whole on the screen, over the
 //      width of the foot.
 //   6. The same for a class that casts from a book: its spells are creation's tiles, level in each row, the name and Pick
 //      in the middle of each.
 //   7. Level-0 spells owed by a rule switched on after the character was made (#2769): the line in To finish, its pop-up
-//      with that group alone, and for an approved character's player the words that the GM picks.
+//      with that group alone, before approval and after it, and the line gone once they are picked.
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks find nothing.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -64,7 +64,7 @@ for (const size of SIZES) {
         });
       }
 
-      test('2. none held, and the player may not pick', async ({ page }) => {
+      test('2. none held, and the player of an approved character picks', async ({ page }) => {
         await openMagic(page, scheme, 'owed');
         const row = page.locator('.prepared-spell--owed');
         await expect(row).toContainText('No bog knack yet');
@@ -76,8 +76,13 @@ for (const size of SIZES) {
         await sound(page);
         await save(page, 'owed', scheme);
         await pick.click();
-        await expect(page.getByText('Ask your GM')).toBeVisible();
-        await save(page, 'ask', scheme);
+        const sheet = page.getByRole('dialog', { name: 'Bog knack' });
+        await sheet.getByRole('radio').first().click({ position: { x: 20, y: 20 } });
+        await sheet.getByRole('button', { name: 'Done' }).click();
+        await expect(row).toHaveCount(0);
+        await expect(page.locator('.prepared-spell')).toHaveCount(1);
+        await waitForSettled(page, 'the picked power');
+        await save(page, 'owed-picked', scheme);
       });
 
       test('4. a pinned power on the Player tab', async ({ page }) => {
@@ -140,28 +145,30 @@ for (const size of SIZES) {
         expect(button!.width, 'Done fills the foot').toBeCloseTo(foot!.width, 0);
       });
 
-      for (const may of ['pick', 'ask'] as const) {
-        test(`7. level-0 spells owed: ${may}`, async ({ page }) => {
-          await openMagic(page, scheme, may === 'pick' ? 'glimmers-pick' : 'glimmers');
+      for (const when of ['before approval', 'after approval'] as const) {
+        test(`7. level-0 spells owed, ${when}`, async ({ page }) => {
+          await openMagic(page, scheme, when === 'before approval' ? 'glimmers-pick' : 'glimmers');
           await openTab(page, 'Player');
           await page.getByRole('button', { name: /^Notices/ }).first().click();
           const line = page.getByRole('region', { name: 'To finish' }).getByText('Glimmers: 2 to pick', { exact: true });
           await expect(line).toBeVisible();
           await waitForSettled(page, 'the notices');
           await sound(page, '.dialog');
-          if (may === 'pick') await save(page, 'glimmers-line', scheme);
+          if (when === 'after approval') await save(page, 'glimmers-line', scheme);
           await line.click();
-          if (may === 'ask') {
-            await expect(page.getByText('Only your GM can pick the glimmers.')).toBeVisible();
-            await save(page, 'glimmers-ask', scheme);
-            return;
-          }
           const pop = page.getByRole('dialog', { name: 'Glimmers' });
           await expect(pop.locator('.pick-rows--three > .pick-row')).toHaveCount(5);
           await expect(pop.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
           await waitForSettled(page, 'the glimmers');
           await sound(page, '.dialog');
+          if (when === 'before approval') return;
           await save(page, 'glimmers-pick', scheme);
+          const picks = pop.locator('.pick-row__picks [role="checkbox"]');
+          await picks.nth(0).click();
+          await picks.nth(1).click();
+          await pop.getByRole('button', { name: 'Done' }).click();
+          await expect(pop).toHaveCount(0);
+          await expect(line).toHaveCount(0);
         });
       }
 

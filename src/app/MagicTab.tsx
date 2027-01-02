@@ -15,8 +15,11 @@ import { divinePowersOf, listedActivities, usesWords } from '../modules/characte
 import { powersGroupOf } from '../modules/characters/powers.ts';
 import { toFinishOf } from '../modules/characters/creationGuide.ts';
 import { NO_PICKS } from '../modules/characters/firstSpells.ts';
+import { madeFreeform } from '../modules/characters/freeform.ts';
 import { startCapital } from '../modules/characters/levelNames.ts';
-import { ownerMayWriteSpellBook, setSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
+import { picksAsPlayer } from '../modules/characters/pickOwed.ts';
+import { ownerMayWriteSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
+import { addToBook } from './addToBook.ts';
 import { powerIconOf } from '../modules/library/magicTabFields.ts';
 import { turnsAt } from '../modules/characters/turning.ts';
 import { BookType } from '../ui/creation.tsx';
@@ -36,7 +39,8 @@ import type { ServedPatron } from './patronStandingRead.ts';
 import { MagicKeptTiles, MagicTiles, type PatronToPick } from './MagicTiles.tsx';
 import { saveChoice, usePlayNow } from './choiceSaves.ts';
 import { SpellPicker } from './levelUpPickers.tsx';
-import { spellListOwed, useSpellListPick } from './SpellListPick.tsx';
+import { spellListOwed } from './spellListOwed.ts';
+import { useSpellListPick } from './SpellListPick.tsx';
 import { spellsDone } from './spellsLeft.ts';
 import { loadRolledSpells } from '../modules/characters/rolledSpells.ts';
 import { saveToFinish } from './toFinish.ts';
@@ -225,10 +229,11 @@ export function MagicTab({
     const row = rowOf.get(key);
     return row ? <EntryPinStar db={db} user={user} character={character} name={choiceOf(row).name} kind="spell" pinKey={row.spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} named plain /> : null;
   };
-  // The power the kindred still owes: picked by who may write the book, as at creation (`setSpellBook`).
+  // The power the kindred still owes: picked by who may write the book, as at creation (`setSpellBook`), and by the player
+  // of a character in play (`pickOwed`, #2803), unless it was made by hand: the database owes that one nothing.
   const { owed } = source.kindred;
   const holder = { ...character, toFinish: toFinishOf(character.creation) };
-  const mayPick = !character.archived && (isGm(user, character.campaignId) || ownerMayWriteSpellBook(holder));
+  const mayPick = !character.archived && (isGm(user, character.campaignId) || ownerMayWriteSpellBook(holder) || (picksAsPlayer(user, character) && !madeFreeform(character.creation)));
   function pickKindred() {
     if (mayPick) setPicking(true);
     else if (character.archived) blocked.explain(`${character.name} is archived`, 'Restore the character to change it.', tappedButton());
@@ -238,7 +243,7 @@ export function MagicTab({
     setPicking(false);
     if (picked.length === 0) return;
     const book = [...spellsKnown(character.spellBook), ...picked];
-    const result = await runCommand(registry, db, user, setSpellBook, { character: holder, spellIds: book });
+    const result = await addToBook(db, user, holder, character.spellBook, picked);
     // The step put off at creation is done when this was the last pick it asked for.
     const rolled = result.ok && holder.toFinish.includes('spells') ? await loadRolledSpells(db, character.id) : null;
     const done = rolled && spellsDone(setting, { ...character, spellBook: book }, rolled) ? await saveToFinish(db, user, character, 'spells', false) : result;
@@ -251,7 +256,7 @@ export function MagicTab({
   const listPick = useSpellListPick({ db, user, character, onSet: onCopied }, lists, blocked.explain);
   const toPick: OwedRow[] = [
     ...(owed ? [{ key: 'kindred', title: `No ${owed.one} yet`, line: 'From your kindred', label: `Pick ${owed.one}`, quiet: !mayPick, onPick: pickKindred }] : []),
-    ...(lists ? [{ key: 'list', title: 'No spell list yet', line: lists.lists.map((l) => l.name).join(' or '), label: 'Pick a spell list', quiet: !listPick.gm || character.archived, onPick: listPick.tap }] : []),
+    ...(lists ? [{ key: 'list', title: 'No spell list yet', line: lists.lists.map((l) => l.name).join(' or '), label: 'Pick a spell list', quiet: !listPick.may || character.archived, onPick: listPick.tap }] : []),
   ];
   const listed = (row: MagicTabViewRow): PreparedSpell => {
     const choice = choiceOf(row);

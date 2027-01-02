@@ -94,6 +94,7 @@ import { castStatusesIn } from './fakeDb/castStatuses.ts';
 import { endAtDawn } from './fakeDb/untilDawn.ts';
 import { weatherStepsIn } from './fakeDb/weatherSteps.ts';
 import { copySpellIn } from './fakeDb/copySpell.ts';
+import { pickOwedIn } from './fakeDb/pickOwed.ts';
 import { movePointsIn, takesPointsBack } from './fakeDb/movePoints.ts';
 import { mayReadPackFile } from './fakeDb/packFiles.ts';
 
@@ -6717,7 +6718,7 @@ export function createFakeDb(): FakeWorld {
     // the reader's groups' markers, and the players' copy of the picture. A level shown whole sends no squares and no
     // walls, only that it is a found map (#1816); one that the app draws neither, nor that it was found (#1863); `fresh`:
     // when the newest of the squares seen was first seen.
-    // mirrors: public.level_for_players from 20270102001350_maps_2619_border_doors.sql
+    // mirrors: public.level_for_players from 20270102002180_maps_1865_drawn_before_sent.sql
     level_for_players: ({ grid, party_group }) => {
       const level = tables.level_grids.find((g) => g.id === grid);
       if (!level || !gridKnown(level, party_group)) return { data: null, error: null };
@@ -6750,7 +6751,8 @@ export function createFakeDb(): FakeWorld {
           return asset ? [{ group: Number(v.group_number), view: back ? null : String(asset.id), held: back }] : [];
         });
       const drawings = drawingsOfLevels.copies(level.id, groups, held);
-      const byApp = drawings.length > 0;
+      // A grid with no picture, and none sent: drawn from the start (#1865).
+      const byApp = drawings.length > 0 || (pictures.length === 0 && !level.asset_id);
       const views = [...pictures, ...drawings].sort((a, b) => a.group - b.group);
       const shownCopy = views[0]?.view ?? null;
       const data = {
@@ -9157,6 +9159,7 @@ export function createFakeDb(): FakeWorld {
   // With `reversed_at_cast` (#2386) the cast's own line, and no other, keeps "way:reversed" as its reason.
   // mirrors: public.cast_spell from 20270102000130_magic_2386_log_cast_way.sql
   const castStatuses = castStatusesIn({ tables, log, changeRow, newId, clockNow, endAtDawn: (row) => endAtDawn(tables, row), together: inTowns.together });
+  const owedPicks = pickOwedIn({ tables, me, isMember: isMemberOf, repeated, log });
   const copies = copySpellIn({ tables, log, newId, mayPlay: mayPlayActor, requestTargets, entryInPlay: castStatuses.entryInPlay, listWithBookInHand: books.listWithBookInHand });
   const movedPoints = movePointsIn({
     actors: () => tables.actors,
@@ -9988,6 +9991,7 @@ export function createFakeDb(): FakeWorld {
             if (name in campRpcs) return campRpcs[name]!(args, readTag(headers));
             if (name in statusRpcs) return statusRpcs[name]!(args, readTag(headers));
             if (name in books.functions) return books.functions[name as keyof typeof books.functions](args, readTag(headers));
+            if (name === 'pick_owed') return owedPicks.pick_owed(args, readTag(headers));
             if (name === 'copy_spell') return copies.copy_spell(args, readTag(headers));
             if (name === 'move_skill_points') return movedPoints.move_skill_points(args, readTag(headers));
             if (name in purseRpcs) return purseRpcs[name]!(args, readTag(headers));
