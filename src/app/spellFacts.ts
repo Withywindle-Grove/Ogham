@@ -1,7 +1,8 @@
 // A spell's facts as a character's class reads them (dec-8 B and C): shared by the Magic tab and Prepare.
 import type { MyCharacter } from '../core/myCharacters.ts';
-import { durationWords, spellChoice, spellDescription, spellHeadings, spellRollOf } from '../modules/characters/firstSpells.ts';
+import { classSpellList, durationWords, spellChoice, spellDescription, spellHeadings, spellRollOf } from '../modules/characters/firstSpells.ts';
 import { levelNameOf, levelWord } from '../modules/characters/levelNames.ts';
+import { kindredMagic } from './listLevelGroup.ts';
 import { runesListIdOf } from '../modules/characters/powers.ts';
 import { listIdsOf } from '../modules/characters/spellListPick.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
@@ -37,9 +38,9 @@ export interface SpellEffect {
  *
  * `rowList` is a list that is not the character's own, for a spell opened from that list's row (Spell lists; #1503,
  * MGT5): the words are then that list's, found by its id, else by a class that casts from it (07 keys a differing
- * field by class id). What a cast does (`reverseOf`, `lightOf`, `castingNeeds`) stays the character's own class's.
+ * field by class id). What a cast does (`reverseOf`, `lightOf`, `castingNeedsOf`) stays the character's own class's.
  */
-export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'klass'>, character: Pick<MyCharacter, 'classRef' | 'level'>, rowList: string | null = null) {
+export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'klass' | 'race'>, character: Pick<MyCharacter, 'classRef' | 'level' | 'spellBook'>, rowList: string | null = null) {
   const spells = setting.all.filter((e) => e.kind === 'spell');
   const casting = figures.klass?.spellcasting && typeof figures.klass.spellcasting === 'object' ? (figures.klass.spellcasting as Record<string, unknown>) : null;
   const castKeys = [character.classRef ?? '', typeof casting?.listId === 'string' ? casting.listId : ''].filter(Boolean);
@@ -135,8 +136,22 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     ].filter((f) => f.text);
     return { name: form.name, facts, blocks: blocksOfRead(form.text, tablesOf(setting.all, choice.entry?.packId ?? null)) };
   };
-  /** What casting needs, in the pack's words (07 `spellcasting.castingNeeds`, sitting B, B3); null where it writes none. */
-  const castingNeeds = plainTrimmed(casting?.castingNeeds) || null;
+  /**
+   * What casting the spell needs, in the pack's words (07 `spellcasting.castingNeeds`, sitting B, B3); null where it
+   * writes none, and for a power that the character has from its kindred alone, which the class's needs don't bind
+   * (#2814). A power on one of the class's own lists keeps the line.
+   */
+  const castingNeedsOf = (spell: string) => {
+    const needs = plainTrimmed(casting?.castingNeeds) || null;
+    if (!needs) return null;
+    const idNow = (id: string) => entryByRef(spells, 'spell', id)?.packEntryId ?? id;
+    const is = (id: string) => idNow(id) === idNow(spell);
+    if (!kindredMagic(setting, figures, character).held.some((k) => is(k.spell))) return needs;
+    const lists = setting.all.filter((e) => e.kind === 'spellList');
+    const classId = entryByRef(setting.all, 'class', character.classRef)?.packEntryId ?? '';
+    const own = [...listIdsOf(figures.klass ?? {}), knownListId(casting), runesListIdOf(casting)];
+    return own.some((list) => [...classSpellList(classId, list ?? '', lists, spells).values()].some((ids) => ids.some(is))) ? needs : null;
+  };
   return {
     packSpells: new Set(spells.map((e) => e.packEntryId)),
     choiceOf,
@@ -154,6 +169,6 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     effectOf,
     reverseOf,
     reversedOf,
-    castingNeeds,
+    castingNeedsOf,
   };
 }
