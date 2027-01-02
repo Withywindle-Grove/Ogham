@@ -1,12 +1,13 @@
-// The app as it is deployed, on this computer, for tests/layout/securityPolicy.spec.ts (#1597): it builds the app with
+// The app as it is deployed, on this computer, for tests/layout/securityPolicy.spec.ts (#1597, #1645): it builds the app with
 // an invented Supabase address, packages it with scripts/vercel-output.mjs (the script the deploys run), and serves the
 // package by its own config.json, so the check meets the headers, the 404s and the caching the package asks for.
 // Two differences from a deploy, both on purpose:
-//   * the Content-Security-Policy-Report-Only header is sent as Content-Security-Policy, so a refused load really fails;
-//   * layout.html (the real screens on the stand-in database) is built beside the app, so signed-in screens can open.
+//   * layout.html (the real screens on the stand-in database) is built beside the app, so signed-in screens can open;
+//     the gallery and the print trial too, as in a preview;
+//   * the stand-in's links to stored pictures lead to the invented Supabase address, as real signed links do.
 // Everything is written to a temporary folder, removed by close().
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
@@ -16,6 +17,8 @@ import { promisify } from 'node:util';
 const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const SUPABASE = 'https://inventedproject.supabase.co';
+/** Where the stand-in database's links to stored pictures lead (src/testing/fakeDb.ts). */
+const STAND_IN_FILES = 'https://files.example/';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -64,8 +67,13 @@ export async function startPackagedApp() {
     const vite = pathToFileURL(join(ROOT, 'node_modules/vite/dist/node/index.js')).href;
     const build = `const { build } = await import(${JSON.stringify(vite)});
       await build({ logLevel: 'error', build: { outDir: ${JSON.stringify(join(work, 'dist'))}, emptyOutDir: true, rollupOptions: { input: { layout: 'layout.html' } } } });`;
-    const env = { ...process.env, NODE_ENV: 'production', VITE_SUPABASE_URL: SUPABASE, VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_invented123' };
+    const env = { ...process.env, NODE_ENV: 'production', BUILD_GALLERY: '1', VITE_SUPABASE_URL: SUPABASE, VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_invented123' };
     await run(process.execPath, ['--input-type=module', '-e', build], { cwd: ROOT, env });
+    const assets = join(work, 'dist/assets');
+    for (const name of readdirSync(assets).filter((file) => file.endsWith('.js'))) {
+      const code = readFileSync(join(assets, name), 'utf8');
+      if (code.includes(STAND_IN_FILES)) writeFileSync(join(assets, name), code.replaceAll(STAND_IN_FILES, `${SUPABASE}/storage/v1/object/sign/`));
+    }
     await run(process.execPath, [join(ROOT, 'scripts/vercel-output.mjs'), SUPABASE], { cwd: work });
   } catch (error) {
     rmSync(work, { recursive: true, force: true });
@@ -80,10 +88,7 @@ export async function startPackagedApp() {
     // new URL() resolves any "..", so a path never leaves the package.
     const { pathname } = new URL(request.url, 'http://localhost');
     const { status, file, headers } = answerFor(routes, pathname, isFile);
-    const { 'Content-Security-Policy': enforced, 'Content-Security-Policy-Report-Only': reported, ...others } = headers;
-    const policies = [enforced, reported].filter(Boolean);
-    if (policies.length) response.setHeader('Content-Security-Policy', policies);
-    for (const [name, value] of Object.entries(others)) response.setHeader(name, value);
+    for (const [name, value] of Object.entries(headers)) response.setHeader(name, value);
     if (file) response.setHeader('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream');
     response.writeHead(status);
     response.end(file ? readFileSync(fileAt(file)) : 'Not found');

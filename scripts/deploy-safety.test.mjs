@@ -1,6 +1,6 @@
 // Guards what reaches the live site (code audit of 2026-12-02, findings 3, 4 and 14): the Vercel token never sits on
-// a command line, every path carries the safety headers (no other site can show the app inside a frame, #1597's
-// report-only policy), and the component gallery is left out of a live build.
+// a command line, every path carries the safety headers (no other site can show the app inside a frame, and the app
+// loads only its own files and its own Supabase project, #1597 and #1645), and the component gallery is left out of a live build.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,11 +12,10 @@ const workflows = readdirSync(dir)
   .filter((f) => /\.ya?ml$/.test(f))
   .map((f) => [f, readFileSync(join(dir, f), 'utf8')])
 
-// The headers every path is served with (#1597). The policy that names what the app may load is report-only until a
-// later ticket enforces it; only the ban on framing is enforced today. `ref` is the Supabase project's own name.
+// The headers every path is served with (#1597). The policy that names what the app may load is enforced (#1645): the
+// browser blocks anything else. `ref` is the Supabase project's own name.
 const everyPathHeaders = (ref) => ({
-  'Content-Security-Policy': "frame-ancestors 'none'",
-  'Content-Security-Policy-Report-Only': [
+  'Content-Security-Policy': [
     "default-src 'none'",
     "script-src 'self'",
     "style-src 'self'",
@@ -59,9 +58,38 @@ describe('the Vercel token', () => {
 })
 
 describe('the headers on every path', () => {
-  // Purpose: vercel.json holds the ban on framing, the report-only policy with "<ref>" where the Supabase project's
-  // name goes, and the smaller safety headers, all on every path.
-  it('vercel.json sends the framing ban, the report-only policy and the safety headers on every path', () => {
+  // Purpose: the app's own connection asks only the addresses that the policy lets through: sign-in, the database, live
+  // updates and the links to stored pictures. A new version of the Supabase library that moves one of them to another
+  // address goes red here, before the browser blocks it.
+  it('the policy lets through every address the Supabase connection uses', async () => {
+    const { createDb } = await import('../src/core/supabase.ts')
+    const asked = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = async (input) => {
+      const url = String(input?.url ?? input)
+      asked.push(url)
+      const links = url.includes('/storage/') ? [{ path: 'heron', signedURL: '/object/sign/pictures/heron?token=invented', error: null }] : []
+      return new Response(JSON.stringify(links), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }
+    try {
+      const db = createDb({ supabaseUrl: 'https://inventedproject.supabase.co', supabasePublishableKey: 'sb_publishable_invented123' })
+      await db.from('campaigns').select('id')
+      await db.auth.signInWithOtp({ email: 'wren@lantern.example' })
+      const { data } = await db.storage.from('pictures').createSignedUrls(['heron'], 60)
+      expect(asked.map((url) => new URL(url).pathname.split('/')[1]).sort()).toEqual(['auth', 'rest', 'storage'])
+      const policy = everyPathHeaders('inventedproject')['Content-Security-Policy']
+      const allowed = (directive) => policy.split('; ').find((part) => part.startsWith(`${directive} `)).split(' ')
+      for (const url of [...asked, db.realtime.endpointURL()]) expect(allowed('connect-src')).toContain(new URL(url).origin)
+      expect(new URL(db.realtime.endpointURL()).protocol).toBe('wss:')
+      expect(allowed('img-src')).toContain(new URL(data[0].signedUrl).origin)
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+
+  // Purpose: vercel.json holds the enforced policy, its ban on framing included, with "<ref>" where the Supabase
+  // project's name goes, and the smaller safety headers, all on every path, and no report-only policy beside them.
+  it('vercel.json sends the enforced policy and the safety headers on every path', () => {
     const config = JSON.parse(readFileSync('vercel.json', 'utf8'))
     const everyPath = (config.headers ?? []).filter((entry) => entry.source === '/(.*)')
     expect(everyPath).toHaveLength(1)
@@ -90,6 +118,15 @@ describe('the headers on every path', () => {
     } finally {
       rmSync(work, { recursive: true, force: true })
     }
+  })
+
+  // Purpose: a change of the policy, or of how a deploy is packaged, runs the picture check, which holds the check of
+  // the packaged app under the policy; a script that no screen needs still skips it.
+  it('a change of the policy alone runs the picture check', () => {
+    const check = workflows.find(([file]) => file === 'check.yml')[1]
+    const screens = new RegExp(/echo "\$screen_files" \| grep -qE '([^']+)'/.exec(check)[1])
+    for (const file of ['vercel.json', 'scripts/vercel-output.mjs', 'scripts/packaged-app.mjs']) expect(file).toMatch(screens)
+    expect('scripts/check-names.mjs').not.toMatch(screens)
   })
 
   // Purpose: the packaging script copies a header source straight into a route's pattern, which reads the same only

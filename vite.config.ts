@@ -55,6 +55,9 @@ export default defineConfig({
     // The app, plus the hidden component gallery only when the build asks for it (src/buildPages.ts).
     // The libraries in files of their own, so a release of ours doesn't make devices fetch them again (src/buildChunks.ts).
     rolldownOptions: { input: buildPages(process.env), output: { codeSplitting: { groups: LIBRARY_CHUNKS } } },
+    // A small picture stays a file: Vite would write it into the code as a `data:` address, which the site's security
+    // policy refuses (vercel.json, #1645).
+    assetsInlineLimit: 0,
   },
   test: {
     // App tests, plus the tests of the repo's own scripts. Database tests run separately with `npm run test:db`.

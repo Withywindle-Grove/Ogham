@@ -198,7 +198,8 @@ jobs:
   # kind: docs when every changed path is a docs or process file (scripts/docs-only.mjs: docs/ except
   # docs/generated/ and the docs code reads, top-level Markdown, Markdown under .claude/); else code.
   # screens: something that can change what a screen looks like changed (app code, styles, the layout tests
-  # and how they are shared out, the page, public files, dependencies or the build and browser settings).
+  # and how they are shared out, the page, public files, dependencies or the build and browser settings), or the
+  # headers a deploy sends and how it is packaged (#1645: the security policy can stop a screen's loads).
   # database: something the database tests can reach changed (anything except screen-only files: src/ui/,
   # src/gallery/, src/app/ screens (.tsx) and styles, CSS, tests/layout/, public/, the pages, the pack scripts,
   # and the CI files other than this one). The tests import src/core/, src/modules/, src/testing/ and three
@@ -332,7 +333,7 @@ jobs:
             echo "package.json changed only its scripts: not a screen change." | tee -a "$GITHUB_STEP_SUMMARY"
             screen_files=$(echo "$files" | grep -vx 'package.json' || true)
           fi
-          if [ -z "$files" ] || echo "$screen_files" | grep -qE '^(src/|tests/layout/|scripts/layout-part|public/|index\.html|gallery\.html|package(-lock)?\.json|vite\.config\.|playwright\.config\.|tsconfig|\.nvmrc|\.github/)'; then
+          if [ -z "$files" ] || echo "$screen_files" | grep -qE '^(src/|tests/layout/|scripts/layout-part|public/|index\.html|gallery\.html|package(-lock)?\.json|vite\.config\.|playwright\.config\.|tsconfig|\.nvmrc|\.github/|vercel\.json$|scripts/(vercel-output|packaged-app)\.mjs$)'; then
             echo "screens=true" >> "$GITHUB_OUTPUT"
           else
             echo "No screen files changed: layout is skipped." | tee -a "$GITHUB_STEP_SUMMARY"
