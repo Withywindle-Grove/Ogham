@@ -300,7 +300,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const noSky = exploring !== null && skyOf({ chain: reads.partyChain, known: sky, way: exploring }) === 'dungeon';
   const atSettlement = isSettlement(place) || (place?.pack ? (reads.partyChainRead ? chainInSettlement(reads.partyChainRead) : null) : false);
 
-  const actions = usePlaceActions({ db, user, campaign, group, groupLabel, regionalTables, onChanged, explain: blocked.explain });
+  const actions = usePlaceActions({ db, user, campaign, group, groupLabel, regionalTables, standing: { expeditionId, from: place?.pack ?? null, places: packPlaces }, onChanged, explain: blocked.explain });
   const { editing, setEditing, who } = actions;
   // sf-16 (page 44, EP1 E): the words "Changes dropped." left, for its Undo to open that piece's form with them again.
   // Every other way in (the arrow, a find sheet's edit row) opens the form from the piece's own words.
@@ -799,6 +799,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           onClose={() => setBigOpen(false)}
           onChanged={onChanged}
           regionalTables={regionalTables}
+          expeditionId={expeditionId}
         />
       )}
       {/* The players' pictures held back are made from here too (#1910); while the big map is open, it makes them. */}

@@ -9,15 +9,18 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { groupArrived } from '../modules/expedition/arrival.ts';
-import { readableEntryAtHand } from '../modules/expedition/placePlay.ts';
+import { groundEntered } from '../modules/expedition/hexGround.ts';
 import { PLACE_NAME_MAX, shownAgainWords } from '../modules/expedition/play.ts';
 import {
   editPiece,
+  loadPackPlaces,
+  readableEntryAtHand,
   removePiece,
   setPlace,
   type Piece,
   type PieceKind,
 } from '../modules/expedition/placePlay.ts';
+import type { PackPlace } from '../modules/expedition/placeTree.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import type { PickedPlace } from './PlacePicker.tsx';
@@ -39,6 +42,7 @@ export function usePlaceActions({
   group,
   groupLabel,
   regionalTables,
+  standing,
   onChanged,
   explain,
 }: {
@@ -48,6 +52,8 @@ export function usePlaceActions({
   group: number;
   groupLabel: string | null;
   regionalTables?: Record<string, unknown>;
+  /** Where the group is on its expedition (#2808), so a move into another hex stores that hex's terrain; `places`: the page's own list, null before it is read. */
+  standing?: { expeditionId: string | null; from: { packId: string; entryId: string } | null; places: readonly PackPlace[] | null };
   onChanged: () => void;
   /** The screen's blocked-action pop-up (`useBlockedSheet`'s `explain`): from `button` when given, else centred. */
   explain: (title: string, why: string, button?: Element | null) => void;
@@ -121,6 +127,9 @@ export function usePlaceActions({
       explain("That place isn't in an attached pack any more.", '');
       return false;
     }
+    const to = picked.kind === 'pack' ? picked.place : picked.kind === 'place' ? picked.place.pack : null;
+    const places = to && standing?.expeditionId ? (standing.places ?? (await loadPackPlaces(db, campaign.id))) : null;
+    const ground = to && places && standing?.expeditionId ? groundEntered(places, standing.from, to, standing?.expeditionId) : null;
     const result = await runCommand(registry, db, user, setPlace, {
       campaignId: campaign.id,
       group,
@@ -130,6 +139,7 @@ export function usePlaceActions({
       packEntry: entry,
       regionalTables,
       ask,
+      ground,
     });
     setBusy(false);
     onChanged();
