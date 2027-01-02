@@ -3,7 +3,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, loadNewCharacterRules, setActiveCharacter } from '../core/campaignCommands.ts';
 import { hpRequiredOf, joinsAtOnce, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
-import { loadActiveCharacterId, loadMyCharacters, loadSentBackBy, myCharactersOf, parseHpMax, type MyCharacter, type MyCharacterRow } from '../core/myCharacters.ts';
+import { loadActiveCharacterId, loadMyCharacters, loadSentBackBy, myCharactersOf, parseHpMax, type MyCharacter, type MyCharacterRow, type SentBackBy } from '../core/myCharacters.ts';
 import { loadCreationRecord, loadSavedExpertise } from '../core/characterSheet.ts';
 import { whenWords } from './SheetParts.tsx';
 import type { Db } from '../core/supabase.ts';
@@ -135,6 +135,8 @@ import { reviewDetails } from './reviewDetails.ts';
 import { creationAcOf, creationMagicOf, magicOf } from './reviewMagic.ts';
 import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
 import { FIXABLE, isReviewStep, reviewSections, SHOPPING, stepTitle, stillToDo, type ReviewStep, type StillToDo } from './reviewSections.ts';
+import { changedSections, sentBackReview } from './sentBackReview.ts';
+import { StillToDoPopUp } from './StillToDoPopUp.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef, idsOfEntry, idsOfRef, resolveReplaced } from '../modules/library/stack.ts';
 import { tablesOf } from '../modules/expedition/placeRules.ts';
@@ -333,6 +335,51 @@ function savedFills(setting: CampaignSetting, choice: GuidedChoice, saved: MyCha
   return Object.fromEntries(fills.map(([key, value]) => [key, saved.editedFields.includes(key) ? value : String(inputs[key] ?? '')]));
 }
 
+/** What the rules fill at a level in the fields that the player did not change by hand. */
+function linkedFills(setting: CampaignSetting, character: MyCharacter, atLevel: number, current: FieldInputs, fieldDefs: FieldDefinition[]): FieldInputs {
+  const { filled, links } = settingFills(setting, { level: atLevel, scores: scoresOf(setting, character.fields, character.creation), classRef: character.classRef, raceRef: character.raceRef, picked: pickedBonuses(setting, { fields: current, raceRef: character.raceRef }, fieldDefs) }, fieldDefs);
+  const gave: FieldInputs = {};
+  for (const def of fieldDefs) {
+    const name = links.get(def.key);
+    if (name && filled[name] !== undefined && !character.editedFields.includes(def.key)) gave[def.key] = showFilled(filled[name]!);
+  }
+  return gave;
+}
+
+/**
+ * A character that was sent back, with the figures that the rules fill at the level it has now (#672): the GM may have
+ * asked for another level, and its saved figures are those of the old one. The same object when nothing differs.
+ */
+function atItsLevel(character: MyCharacter, setting: CampaignSetting, fieldDefs: FieldDefinition[]): MyCharacter {
+  if (character.approval !== 'rejected' || !character.classRef) return character;
+  const inputs = fieldInputsFrom(fieldDefs, character.fields);
+  const gave = linkedFills(setting, character, character.level, inputs, fieldDefs);
+  const values = readFieldInputs(fieldDefs, { ...inputs, ...gave });
+  const changed = values.ok ? Object.keys(gave).filter((key) => values.values[key] !== undefined && String(gave[key]) !== String(inputs[key] ?? '')) : [];
+  if (!values.ok || changed.length === 0) return character;
+  return { ...character, fields: { ...asRecord(character.fields), ...Object.fromEntries(changed.map((key) => [key, values.values[key]])) } };
+}
+
+/** The GM's words on a character that was sent back (clo-2, 22-G5): "Your GM asks for a change", and "Maren, your GM, today". A GM who never chose a name is "Your GM" (nm-1). */
+function SentBackNote({ note, by }: { note: string; by: SentBackBy | null }) {
+  const when = by ? whenWords(by.at) : '';
+  return (
+    <PinnedNote from="your GM" title="Your GM asks for a change" by={by ? `${by.name ? `${by.name}, your GM` : 'Your GM'}${when ? `, ${when}` : ''}` : undefined}>
+      <p>{note || "No note. Check with your GM, change what's needed, and send it again."}</p>
+    </PinnedNote>
+  );
+}
+
+/** On the sent-back review, before creation's ⋯, which holds neither (#2501). */
+function SentBackBar() {
+  return (
+    <>
+      <MessagesButton />
+      <LogButton />
+    </>
+  );
+}
+
 /**
  * A new character's starting level from the campaign's setting (B21, ruled 2026-10-25): set by the campaign
  * ("You start at level N") or proposed by the player with a stepper, and what the line under it says.
@@ -368,13 +415,15 @@ async function joinedToast(db: Db, user: CurrentUser, campaignId: string, charac
 // "Who are they?": with setting rules that have classes, Guided (scores, race, class, adjustments, then this form,
 // filled in) or Freeform first (ruled 2026-10-25); without, freeform only. Then "… is ready". Every creation step's
 // Leave (cw-11) goes where Save and leave goes.
-export function CreateCharacter(props: Omit<Parameters<typeof CreateCharacterSteps>[0], 'onStartOver'>) {
+export function CreateCharacter(props: Omit<Parameters<typeof CreateCharacterSteps>[0], 'onStartOver' | 'onSentBack'>) {
   // Start over (final drafts D): the draft is deleted, and creation begins again at step 1, nothing kept.
   const [round, setRound] = useState(0);
+  // Sent back: the GM's note on the review and on every step opened from it, until it goes again (sb-2).
+  const [note, setNote] = useState<ReactNode>(null);
   return (
     // Creation's ⋯ carries the app's own menu (final draft 9): on a phone the app's row hides while creating.
-    <CreationLeave onLeave={props.onLeave ?? props.onDone} menu={<ShellMenuItems />}>
-      <CreateCharacterSteps key={round} {...props} draft={round === 0 ? props.draft : undefined} onStartOver={() => setRound((n) => n + 1)} />
+    <CreationLeave onLeave={props.onLeave ?? props.onDone} menu={<ShellMenuItems />} note={note}>
+      <CreateCharacterSteps key={round} {...props} draft={round === 0 ? props.draft : undefined} onStartOver={() => setRound((n) => n + 1)} onSentBack={(character, by) => setNote(<SentBackNote note={character.reviewNote} by={by} />)} />
     </CreationLeave>
   );
 }
@@ -387,18 +436,22 @@ function CreateCharacterSteps({
   onDone,
   onLeave = onDone,
   onStartOver,
+  onSentBack,
 }: {
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
-  /** A guided draft reopened from Your characters (m5b-0c slice 7): it opens on its review, every step as saved. */
+  /** A guided draft reopened from Your characters (m5b-0c slice 7), or a guided character that the GM sent back (#672): it opens on its review, every step as saved. */
   draft?: MyCharacter;
   onDone: () => void;
   /** After Start over deleted the draft (final drafts D): creation again from step 1. */
   onStartOver: () => void;
+  /** A character that was sent back has been read: its note, and who sent it. */
+  onSentBack: (character: MyCharacter, by: SentBackBy | null) => void;
   /** Save and leave on the review (defaults to onDone). */
   onLeave?: () => void;
 }) {
+  const sentBack = draft?.approval === 'rejected';
   const [name, setName] = useState('');
   // The level (#2102). Once the draft is saved its own level is the one that counts, and the steps and the review go by
   // it; `who` holds the one being changed on Who they are, and goes when that step closes, by whatever way out.
@@ -544,7 +597,8 @@ function CreateCharacterSteps({
   // The guided steps' redo says it itself (GuidedCreation).
   // Freeform with no Guided to go back to: Back leaves, so it is not "Back to the step before".
   const freeformOnly = path === 'form' && !chosen && !setting?.all.some((e) => e.kind === 'class');
-  useBackWord(!!later?.review || (whoChange && !walkBack) ? 'Back to review' : freeformOnly ? 'Back' : null);
+  // The sent-back review's goes to Your characters.
+  useBackWord(!!later?.review || (whoChange && !walkBack) ? 'Back to review' : freeformOnly || (sentBack && reviewShown) ? 'Back' : null);
   const toast = useToast();
 
   // What a step after "Who are they?" has picked but not saved yet, so Back keeps it (cr-2; m5b-0c slice 6).
@@ -559,8 +613,9 @@ function CreateCharacterSteps({
   const settled = (step: string) => setUnsaved((was) => (was.includes(step) ? was.filter((s) => s !== step) : was));
   // A draft reopened (m5b-0c slice 7): the choice, the values and the picks as saved, so every step and the review
   // read them as if the walk had just ended. Without its class in the setting it stays on the older review (below).
-  function resumeDraft(found: MyCharacter, setting: CampaignSetting, fieldDefs: FieldDefinition[]) {
+  function resumeDraft(saved: MyCharacter, setting: CampaignSetting, fieldDefs: FieldDefinition[]) {
     setResumed(true);
+    const found = atItsLevel(saved, setting, fieldDefs);
     const creation = asRecord(found.creation);
     const klass = entryByRef(setting.all, 'class', found.classRef);
     if (!klass) return;
@@ -672,9 +727,10 @@ function CreateCharacterSteps({
     else setNewLevel(value);
     if (chosen) refill(chosen, value, fieldInputs);
   };
-  const setLevels = rules ? levelChoice(rules.settings, rules.lowest, level) : undefined;
+  // Sent back, the level is between the player and the GM, who may have asked for another: no starting level of the campaign's holds it.
+  const setLevels = rules ? (sentBack ? { max: null, hint: levelHint(undefined) } : levelChoice(rules.settings, rules.lowest, level)) : undefined;
   const levels = setLevels && { ...setLevels, max: setLevels.max !== null && cap !== null ? Math.min(cap, setLevels.max) : setLevels.max, highest };
-  const atOnce = rules ? joinsAtOnce(rules.settings, level, rules.lowest) : false;
+  const atOnce = rules && !sentBack ? joinsAtOnce(rules.settings, level, rules.lowest) : false;
   // HP only when a sheet layout asks (ruled 2026-10-24): the dice from the class at this level, rolled at the table.
   const hitDice = chosen && setting ? hitDiceFor(setting, chosen, level, fieldDefs) : null;
   // What the setting fills for this choice at this level (A5): the HP line's modifier, the language hint.
@@ -1074,10 +1130,12 @@ function CreateCharacterSteps({
   // A draft reopened: wait for its values before showing a step.
   if (draft && !resumed) return <CreationLoading line="Opening your character…" />;
 
+  // Sent back, the figures the rules fill are read at the level it has now, which the GM may have changed (Send saves them).
+  const asReviewed = (c: MyCharacter) => (sentBack && setting ? atItsLevel(c, setting, fieldDefs) : c);
   // The review (cr-18; m5b-0c slice 7; mockup creation/09): a step opened from it (Change ›, Do it now ›) comes back.
   // Steps before the draft (scores, race, class) can't change yet (scope check 1).
   const openFromReview = (step: string, data: ReviewData) => {
-    const c = data.character;
+    const c = asReviewed(data.character);
     const ref = refOf(c);
     setDraftRef(ref);
     // A step opened from the review starts from what's saved (another device may have changed it since).
@@ -1097,7 +1155,7 @@ function CreateCharacterSteps({
     if (step === 'who') {
       setName(c.name);
       setBackstory(c.backstory);
-      setSavedPortrait(data.character.portraitAssetId);
+      setSavedPortrait(c.portraitAssetId);
       setPortraitChoice(null);
       setError(null);
       // A draft saved above its class's highest level (before #2635) opens at the highest, its figures with it.
@@ -1123,7 +1181,7 @@ function CreateCharacterSteps({
   };
   // What each section says and every step's check, from the draft as saved.
   const buildReview = (data: ReviewData): ReviewBuilt => {
-    const c = data.character;
+    const c = asReviewed(data.character);
     const rs = setting?.rulesSets ?? [];
     const creation = asRecord(c.creation);
     const values = asRecord(c.fields);
@@ -1241,18 +1299,11 @@ function CreateCharacterSteps({
     });
     const alignmentMissing = !!alignmentField?.required && alignments.length > 0 && !alignmentValue;
     const whoFields = readFieldInputs(fieldDefs, fieldInputsFrom(fieldDefs, c.fields), { creating: true });
-    checks.push({
-      step: 'who',
-      problem: !c.name.trim()
-        ? 'Give your character a name.'
-        : hpRule && c.hpMax === null
-          ? 'Type the hit points you rolled.'
-          : alignmentMissing
-            ? `Pick your ${(alignmentField?.label ?? 'alignment').toLowerCase()}.`
-            : whoFields.ok
-              ? null
-              : whoFields.message,
-    });
+    checks.push(
+      { step: 'who', problem: c.name.trim() ? null : 'Give your character a name.' },
+      { step: 'who', problem: hpRule && c.hpMax === null ? 'Type the hit points you rolled.' : null, hitPoints: true },
+      { step: 'who', problem: alignmentMissing ? `Pick your ${(alignmentField?.label ?? 'alignment').toLowerCase()}.` : whoFields.ok ? null : whoFields.message },
+    );
     // A patron left on Decide later must not reach approval unfinished (the lead's ruling, 2026-11-11): Send to the GM
     // stays tappable, says why, and opens the Patron step (pt-10). So must a closed one kept from before (nit 1 of #665).
     checks.push({ step: 'patron', problem: patronProblemIn(setting?.all ?? [], c.classRef, creation, alignmentNames, setting?.rulesSets ?? [], atOnce) });
@@ -1385,11 +1436,51 @@ function CreateCharacterSteps({
     // Every exception called out before sending (final drafts D): first, above the step cards, with the sign (clo-1, 22-G2).
     const exceptions = exceptionsPart(creationShown(setting, creation));
     if (exceptions) parts.unshift(exceptions);
+    const back = sentBack
+      ? sentBackReview({
+          parts,
+          checks,
+          ticked: c.reviewSections,
+          changed: data.sentBack ? changedSections(data.sentBack.changes, campaignFields) : new Set(),
+          hpAsked: hpAsk && c.hpMax === null,
+          whoHoldsFields: alignmentValue !== '' || shown.length > 0,
+        })
+      : null;
     return {
-      parts,
+      parts: back?.parts ?? parts,
+      ...(back ? { sentBack: back } : {}),
       toFinish: putOffs.filter((id) => !nothingLeftToPick(id, lists, traits, values)).map((id) => ({ id, name: lists.find((l) => l.id === id)?.name ?? (id === 'spells' && spellPlan ? spellsTitle(rs, spellPlan) : id === 'expertise' && planned.expertise ? planned.expertise.rule.name : toFinishName(id)) })),
-      problem: firstProblem(checks),
+      problem: back ? back.problem : firstProblem(checks),
     };
+  };
+  const sendReviewed = async (data: ReviewData): Promise<boolean> => {
+    // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
+    const owed = setting ? await settleGear(gearOf(db, user, refOf(data.character), setting), data.character.creation) : null;
+    if (owed && owed !== gearTold.current) {
+      gearTold.current = owed;
+      stepFailed(owed);
+      return false;
+    }
+    if (sentBack) {
+      const now = asReviewed(data.character);
+      const values = now === data.character ? null : readFieldInputs(fieldDefs, fieldInputsFrom(fieldDefs, now.fields));
+      if (values?.ok) {
+        const filled = await runCommand(registry, db, user, editCharacter, { character: refOf(data.character), changes: { fields: { ...keptValues(data.character.fields, fieldsOffNow), ...values.values } } });
+        if (!filled.ok) {
+          stepFailed(filled.message);
+          return false;
+        }
+      }
+    }
+    const sent = await runCommand(registry, db, user, sentBack ? resubmitCharacter : sendCharacter, { character: refOf(data.character) });
+    if (!sent.ok) {
+      stepFailed(sent.message);
+      return false;
+    }
+    // The player lands on the campaign after sending (A6).
+    toast(sent.value.approval === 'approved' ? await joinedToast(db, user, campaign.id, data.character, toast) : { text: `Sent ${data.character.name} to your GM${sentBack ? ' again' : ''}.` });
+    onDone();
+    return true;
   };
   const reviewScreen = () =>
     draftRef && drafted ? (
@@ -1400,15 +1491,20 @@ function CreateCharacterSteps({
         campaignId={campaign.id}
         characterId={drafted}
         version={reviewVersion}
-        counter={draft ? undefined : { at: totalSteps, of: totalSteps }}
+        counter={draft && !sentBack ? undefined : { at: totalSteps, of: totalSteps }}
         // The draft's level as read now: another device, or the GM, may have changed it (#2102).
-        onRead={(c) => setDraftLevel(c.level)}
+        onRead={(data) => {
+          setDraftLevel(data.character.level);
+          if (sentBack) onSentBack(data.character, data.sentBack?.by ?? null);
+        }}
         build={buildReview}
         onOpen={openFromReview}
         // Back (cs-39a): the last step walked, opened as an ordinary step of the walk, not as Change › opens it: its Back
         // goes on to the step before it, and its Next returns here. With none after Who they are, Who they are, walked
         // back to in the same way. Change › (onOpen) still opens a step that returns to the review.
+        // Sent back, it goes to Your characters, and what was changed stays (sb-6).
         onBack={(data) => {
+          if (sentBack) return onLeave();
           const last = laterPlanned.at(-1);
           openFromReview(last?.replace(/^trait:/, '') ?? 'who', data);
           if (last) setLater({ character: refOf(data.character), creation: asRecord(data.character.creation), steps: laterPlanned, at: laterPlanned.length - 1 });
@@ -1418,24 +1514,7 @@ function CreateCharacterSteps({
             setWalkBack(true);
           }
         }}
-        onSend={async (data) => {
-          // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
-          const owed = setting ? await settleGear(gearOf(db, user, refOf(data.character), setting), data.character.creation) : null;
-          if (owed && owed !== gearTold.current) {
-            gearTold.current = owed;
-            stepFailed(owed);
-            return false;
-          }
-          const sent = await runCommand(registry, db, user, sendCharacter, { character: refOf(data.character) });
-          if (!sent.ok) {
-            stepFailed(sent.message);
-            return false;
-          }
-          // The player lands on the campaign after sending (A6).
-          toast(sent.value.approval === 'approved' ? await joinedToast(db, user, campaign.id, data.character, toast) : { text: `Sent ${data.character.name} to your GM.` });
-          onDone();
-          return true;
-        }}
+        onSend={sendReviewed}
         onLeave={() => {
           toast({ text: `${name.trim() || 'Your character'} is saved. Carry on from Your characters.` });
           // Through the host's Leave, so a leave to an item of the app's menu goes there instead (final draft 9).
@@ -1457,6 +1536,8 @@ function CreateCharacterSteps({
         // No approval needed (cs-24): "Add to the party".
         sendLabel={atOnce ? 'Add to the party' : 'Send to the GM'}
         sendHint={atOnce ? 'Joins the party at once' : 'Goes to the GM for approval'}
+        sentBack={sentBack}
+        barActions={sentBack ? <SentBackBar /> : undefined}
       />
     ) : null;
 
@@ -1476,6 +1557,7 @@ function CreateCharacterSteps({
           toast(sent);
           onDone();
         }}
+        onBack={sentBack ? onLeave : undefined}
       />
     );
   }
@@ -2994,8 +3076,8 @@ export function PlayerCampaign({
 
   // A sent-back character, or a draft not sent yet, opens on its review (B18; ruled 2026-10-26).
   const sentBack = current.find((c) => c.id === reviewing && (c.approval === 'rejected' || c.approval === 'draft'));
-  // A guided draft reopens on the creation review (cr-18, m5b-0c slice 7), every step as saved.
-  if (sentBack && sentBack.approval === 'draft' && sentBack.classRef) {
+  // A guided one reopens on the creation review, every step as saved: a draft (cr-18, m5b-0c slice 7), or sent back (#672).
+  if (sentBack && sentBack.classRef && (sentBack.approval === 'draft' || !madeFreeform(sentBack.creation))) {
     const leave = () => {
       setReviewing(null);
       reload();
@@ -3274,7 +3356,7 @@ function CharacterReview({
   const [shopChoice, setShopping] = useState<boolean | null>(null);
   const [shopped, setShopped] = useState(false);
   // Sent back: who sent it and when, for the note's author line (22-G5); null until read, or when the log has none.
-  const [sentBy, setSentBy] = useState<{ name: string | null; at: string } | null>(null);
+  const [sentBy, setSentBy] = useState<SentBackBy | null>(null);
   useEffect(() => {
     if (draft) return;
     let current = true;
@@ -3298,12 +3380,7 @@ function CharacterReview({
   const refillAt = (found: CampaignSetting, atLevel: number, current: FieldInputs) => {
     // A Freeform character's numbers are the player's own (#2403), with a class or without.
     if (!character.classRef || madeFreeform(character.creation)) return;
-    const { filled, links } = settingFills(found, { level: atLevel, scores: scoresOf(found, character.fields, character.creation), classRef: character.classRef, raceRef: character.raceRef, picked: pickedBonuses(found, { fields: current, raceRef: character.raceRef }, fieldDefs) }, fieldDefs);
-    const gave: FieldInputs = {};
-    for (const def of fieldDefs) {
-      const name = links.get(def.key);
-      if (name && filled[name] !== undefined && !character.editedFields.includes(def.key)) gave[def.key] = showFilled(filled[name]!);
-    }
+    const gave = linkedFills(found, character, atLevel, current, fieldDefs);
     const next = { ...current, ...gave };
     setFilledNow(gave);
     setFieldInputs(next);
@@ -3485,17 +3562,7 @@ function CharacterReview({
     );
   }
 
-  // Sent back (clo-2, frame 22-G5; supersedes cs-53): "Your GM asks for a change", with the sign.
-  // The author line (22-G5): "Maren, your GM, today"; a GM who never chose a name is "Your GM" (nm-1).
-  const sentBackNote = (
-    <PinnedNote
-      from="your GM"
-      title="Your GM asks for a change"
-      by={sentBy ? `${sentBy.name ? `${sentBy.name}, your GM` : 'Your GM'}${whenWords(sentBy.at) ? `, ${whenWords(sentBy.at)}` : ''}` : undefined}
-    >
-      {character.reviewNote ? <p>{character.reviewNote}</p> : <p>No note. Check with your GM, change what's needed, and send it again.</p>}
-    </PinnedNote>
-  );
+  const sentBackNote = <SentBackNote note={character.reviewNote} by={sentBy} />;
 
   return (
     <>
@@ -3529,12 +3596,7 @@ function CharacterReview({
           onExplain={() => setAsking(todo)}
           onBack={onBack}
           menu={<ShellMenuItems />}
-          barActions={
-            <>
-              <MessagesButton />
-              <LogButton />
-            </>
-          }
+          barActions={<SentBackBar />}
         />
       )}
       {editing && (
@@ -3579,31 +3641,14 @@ function CharacterReview({
         </Dialog>
       )}
       {asking && (
-        <Dialog label={`${asking.length} ${asking.length === 1 ? 'thing' : 'things'} still to do`} onClose={() => setAsking(null)}>
-          <ul className="reading">
-            {asking.map((item) => (
-              <li key={item.text}>{item.text}</li>
-            ))}
-          </ul>
-          <p className="reading">{draft ? 'You can send now; the GM will see these marked.' : 'You can resend now; the GM will see these marked.'}</p>
-          <div className="dialog__actions">
-            <button type="button" className={firstFix ? 'button-secondary button-secondary--small' : 'button-primary'} onClick={() => void send()}>
-              Send anyway
-            </button>
-            {firstFix && (
-              <button
-                type="button"
-                className="button-primary"
-                onClick={() => {
-                  setAsking(null);
-                  fix(firstFix.step);
-                }}
-              >
-                Fix {stepTitle(firstFix.step).toLowerCase()}
-              </button>
-            )}
-          </div>
-        </Dialog>
+        <StillToDoPopUp
+          items={asking.map((item) => item.text)}
+          line={draft ? 'You can send now; the GM will see these marked.' : 'You can resend now; the GM will see these marked.'}
+          sendWords={draft ? 'Send anyway' : 'Resend anyway'}
+          onSend={() => void send()}
+          fix={firstFix ? { words: `Fix ${stepTitle(firstFix.step).toLowerCase()}`, onFix: () => (setAsking(null), fix(firstFix.step)) } : null}
+          onClose={() => setAsking(null)}
+        />
       )}
     </>
   );
@@ -3628,6 +3673,7 @@ function DraftReview({
   fieldDefs,
   off,
   onSent,
+  onBack,
 }: {
   db: Db;
   user: CurrentUser;
@@ -3638,6 +3684,8 @@ function DraftReview({
   off?: ReadonlySet<string>;
   /** What the toast says once it went (with Play as when a second character joined at once). */
   onSent: (sent: ToastRequest) => void;
+  /** Sent back: the foot's Back, to Your characters. */
+  onBack?: () => void;
 }) {
   const [character, setCharacter] = useState<MyCharacter | null | 'error'>(null);
   const [version, setVersion] = useState(0);
@@ -3664,11 +3712,9 @@ function DraftReview({
     );
   }
   if (!character) return <p role="status">Opening…</p>;
-  return (
-    <section className="auth">
-      <CharacterReview key={character.id} db={db} user={user} character={character} fieldDefs={fieldDefs} off={off} onChanged={() => setVersion((v) => v + 1)} onSent={onSent} />
-    </section>
-  );
+  const review = <CharacterReview key={character.id} db={db} user={user} character={character} fieldDefs={fieldDefs} off={off} onChanged={() => setVersion((v) => v + 1)} onSent={onSent} onBack={onBack} />;
+  // Sent back, it is as wide as creation's own review (#2501).
+  return onBack ? review : <section className="auth">{review}</section>;
 }
 
 /**

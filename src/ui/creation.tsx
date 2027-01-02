@@ -79,6 +79,9 @@ const MenuContext = createContext<{ items: ReactNode; leaveElsewhere: (leave: ()
  */
 const BackWordContext = createContext<{ word: string | null; setWord: (word: string | null) => void }>({ word: null, setWord: () => {} });
 
+/** At the top of every step and of the review (#672, sb-2): the GM's note, until a character that was sent back goes again. */
+const StepNoteContext = createContext<ReactNode>(null);
+
 /**
  * The book's type (dec-10 S2; cs-1, ts-1 to ts-3): what it holds, and the pop-ups opened from it, are drawn in the
  * book's faces (`.book-type`, creationType.css). Creation's host (`CreationLeave`) uses it; so do the gallery's creation
@@ -108,7 +111,7 @@ export function LeaveKeeps({ keep }: { keep: KeepOnLeave }) {
   return null;
 }
 
-export function CreationLeave({ onLeave, menu = null, children }: { onLeave: () => void; menu?: ReactNode; children: ReactNode }) {
+export function CreationLeave({ onLeave, menu = null, note = null, children }: { onLeave: () => void; menu?: ReactNode; /** Stands at the top of every step: the GM's note on a character that was sent back (#672). */ note?: ReactNode; children: ReactNode }) {
   // "Save and leave" while any step claims something is kept (a draft, or picks on this device); else "Leave". One
   // item, never both (final draft 9).
   const [claims, setClaims] = useState(0);
@@ -181,7 +184,9 @@ export function CreationLeave({ onLeave, menu = null, children }: { onLeave: () 
         <BackWordContext.Provider value={{ word: backWord, setWord: setBackWord }}>
           {/* Every pop-up in creation is a Sheet (final drafts A7), and creation is drawn in the book's type (dec-10 S2). */}
           <SheetScope.Provider value>
-            <BookType>{children}</BookType>
+            <StepNoteContext.Provider value={note}>
+              <BookType>{children}</BookType>
+            </StepNoteContext.Provider>
           </SheetScope.Provider>
         </BackWordContext.Provider>
       </LeaveWordContext.Provider>
@@ -437,6 +442,7 @@ export function CreationStep({
 }) {
   const id = useId();
   const hostLeave = useContext(LeaveContext);
+  const note = useContext(StepNoteContext);
   const leave = hostLeave ? (onLeave ?? hostLeave) : null;
   const leaveWord = useContext(LeaveWordContext).word;
   // Save and leave waits for the step's own save, and the step's saves wait while it keeps the picks: one at a time.
@@ -528,6 +534,7 @@ export function CreationStep({
           {strip}
         </div>
       )}
+      {leave && note}
       <div className="creation-step__why">
         {/* No empty line (a trait list without notes has only its Roll row; Design on #570). */}
         {intro ? <div className="creation-step__intro">{intro}</div> : why ? <GuidedInstruction>{why}</GuidedInstruction> : null}

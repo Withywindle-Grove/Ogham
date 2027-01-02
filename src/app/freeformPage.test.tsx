@@ -151,7 +151,7 @@ describe('the Freeform page', () => {
     await again.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await again.click(await screen.findByRole('button', { name: 'Open Hollis' }));
     await again.click((await screen.findAllByRole('button', { name: 'Send to the GM' })).at(-1)!);
-    const anyway = screen.queryByRole('button', { name: 'Send anyway' });
+    const anyway = screen.queryByRole('button', { name: 'Resend anyway' });
     if (anyway) await again.click(anyway);
     await waitFor(() => expect(made()!.approval).toBe('pending'));
     expect(attack()).toBe(7);

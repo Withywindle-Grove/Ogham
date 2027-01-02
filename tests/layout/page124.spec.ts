@@ -300,12 +300,12 @@ for (const view of VIEWS) {
     await checked(page, '5-player-review', view);
   });
 
-  // Purpose (#2644; clw-9): sent back, the player reads the armour class and the spells the GM read.
+  // Purpose (#2644; clw-9): sent back, the player reads on creation's review (#672) the spells the GM read.
   test(`the sent-back review's spells (${at})`, async ({ page }) => {
     await open(page, view, 'as=new&creation=full&page124=sentback');
     await page.getByRole('button', { name: /The Fen Census/ }).click();
     await page.getByRole('button', { name: 'Open Tam' }).click();
-    const spells = page.getByText('with nothing worn').first();
+    const spells = page.getByText('From the class:');
     await spells.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await expect(spells).toBeVisible();
     await checked(page, '5-sent-back', view);

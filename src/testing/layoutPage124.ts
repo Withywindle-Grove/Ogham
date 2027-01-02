@@ -155,9 +155,15 @@ export function sentBackState(world: FakeWorld, campaign: string, jo: string): v
   const tam = world.addCharacter(campaign, 'Tam', { ownerId: jo, approval: 'rejected' });
   const scores = Object.fromEntries(['MUS', 'NIM', 'GRT', 'WIT', 'LORE', 'CHARM'].map((key) => [key, 10]));
   Object.assign(world.tables.actors.find((a) => a.id === tam)!, {
-    level: 1, classes: [{ classRef: 'reed-witch', level: 1, xp: 0 }], race_ref: 'bog-folk', hp_max: 3, fields: scores,
-    creation: { method: null, rolled: scores, scores }, spell_book: ['glimmer', 'reed-whisper'],
+    level: 1, classes: [{ classRef: 'reed-witch', level: 1, xp: 0 }], race_ref: 'bog-folk', hp_max: 3, fields: { ...scores, alignment: 'Reed' },
+    creation: { method: null, rolled: scores, scores, startingMoney: 110, spentBase: 0, gearDone: true, patron: { id: 'the-drowned-lamp', name: 'The Drowned Lamp' } }, spell_book: ['glimmer', 'reed-whisper'],
     review_note: 'Please say where Tam learned the ferry songs.', review_sections: ['story'],
+  });
+  // The GM's line in the log: the note's author and day (#672).
+  const gm = world.tables.members.find((m) => m.campaign_id === campaign && m.base_role === 'gm')!.user_id;
+  world.tables.events.push({
+    id: 'event-tam-sent-back', seq: 12401, campaign_id: campaign, type: 'character.review', level: 'simple', actor_user_id: gm, target_table: 'actors', target_id: tam, before: { approval: 'pending' }, after: { approval: 'rejected' },
+    fiat: false, reason: null, reverts_event_id: null, audience: 'all', owner_user_id: null, reveal_at: 'now', request_id: null, created_at: new Date().toISOString(),
   });
 }
 
