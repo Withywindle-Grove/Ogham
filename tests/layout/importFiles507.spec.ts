@@ -8,6 +8,7 @@
 //   4. Files that hold no rules: "Nothing to update". No connection: why not, from the tapped button.
 //   5. The note names things by kind and name, and "and N more" opens every one.
 //   6. Wield on an item its pack no longer holds says so from the button (92-8), and what can still be done.
+//   7. Wield on a weapon the class's rule refuses says the rule and its note from the button (92-8).
 //   Each at 1180 and 375 px, light and dark. Saves `test-results/layout-screens/507-<state>-<width>-<scheme>.png`.
 import { expect, type Page } from '@playwright/test';
 import { lookFaults } from '../../scripts/look-check.mjs';
@@ -164,6 +165,18 @@ for (const size of SIZES) {
         await expect(tip).toContainText("The Reed cutter is no longer in River Rules, so it is off. It can't be worn, held or used. You can still drop it or give it away.");
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await check(page, 'removed', '.button-tip');
+      });
+
+      // Purpose 7.
+      test("a class's rule refuses Wield from the button", async ({ page }) => {
+        await page.goto('/layout.html?as=player&removedItem=class');
+        await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+        await page.getByRole('button', { name: 'Wield Reed cutter' }).click();
+        const tip = page.locator('.button-tip');
+        await expect(tip).toContainText("Lantern Warden can't use Reed cutter");
+        await expect(tip).toContainText('Knives only: a warden keeps one hand for the lantern.');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await check(page, 'refused', '.button-tip');
       });
     });
   }

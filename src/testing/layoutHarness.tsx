@@ -5017,10 +5017,16 @@ if (new URLSearchParams(window.location.search).get('fx3') === '1') {
   });
 }
 // An item its pack no longer holds (#466; page 61, frame 61-2), only with ?removedItem=1: Wren's Reed cutter, which an
-// Update of River Rules left out, kept because she carries it. Her Wield says why it can't be held.
-if (new URLSearchParams(window.location.search).get('removedItem') === '1') {
-  const cutter = { id: 'reed-cutter', name: 'Reed cutter', description: 'A hooked blade on a short haft.', slot: 'hand', hands: 1, category: 'weapon', weightCoin: 30 };
-  world.tables.library_entries.push({ id: 'entry-reed-cutter', pack_id: 'pack-river', kind: 'item', pack_entry_id: cutter.id, name: cutter.name, data: cutter, removed: true });
+// Update of River Rules left out, kept because she carries it. Her Wield says why it can't be held. With
+// ?removedItem=class the pack still holds it, and her class's own rule refuses it (92-8).
+const cutterScene = new URLSearchParams(window.location.search).get('removedItem');
+if (cutterScene === '1' || cutterScene === 'class') {
+  const cutter = { id: 'reed-cutter', name: 'Reed cutter', description: 'A hooked blade on a short haft.', slot: 'hand', hands: 1, category: 'weapon', weightCoin: 30, ...(cutterScene === 'class' ? { weaponTags: ['Melee'] } : {}) };
+  world.tables.library_entries.push({ id: 'entry-reed-cutter', pack_id: 'pack-river', kind: 'item', pack_entry_id: cutter.id, name: cutter.name, data: cutter, removed: cutterScene === '1' });
+  if (cutterScene === 'class') {
+    Object.assign(world.tables.actors.find((a) => a.id === wren)!, { classes: [{ classRef: 'lantern-warden', level: 3, xp: 0 }] });
+    for (const klass of world.tables.library_entries.filter((e) => e.kind === 'class' && e.pack_entry_id === 'lantern-warden')) Object.assign(klass.data as object, { weaponsAllowed: { mode: 'list', ids: ['knife'], note: 'Knives only: a warden keeps one hand for the lantern.' } });
+  }
   line('line-reed-cutter', wren, cutter.name, { category: 'weapon', weight_coin: 30, pinned: true, source_pack_id: 'pack-river', source_entry_id: cutter.id, item_data: cutter });
 }
 
