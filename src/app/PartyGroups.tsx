@@ -822,7 +822,7 @@ function PartyGroupsNow({
         mode={(tripMode && wayOfExploring({ chain: [], known: storeTime?.exploring?.get(n) ?? null, method: tripMode })) ?? 'wilderness'}
         units={units}
         now={now}
-        hours={setting && units.day ? townTime(setting, settings).hours : null}
+        hours={setting && settings && units.day ? townTime(setting, settings).hours : null}
         rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries, gm: isGm(user, campaign.id) }) })}
         mapGrids={dungeons?.get(n)?.levels.map((l) => l.level.gridId)}
         lineAbove={errorLine}
