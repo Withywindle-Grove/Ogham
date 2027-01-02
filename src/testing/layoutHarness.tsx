@@ -3350,6 +3350,8 @@ if (p1Page && p1Head) {
 //                "Lamp oil ×12", fx3-13), and a Crate of six flasks of marsh-fire, a weapon with a bonus of +1 (77-G1's
 //                stand-in, fx3-9), Damage and Range and its words in `notes` (fxl-7); both shown. `&fx1=messy`: the
 //                lamp oil ×999, and the flask a bonus of +999, a long name and long notes.
+//   &itemLink=1|messy  with details=1 (#1019): the book's text links a heron hook, a weapon with a bonus of +2, a range and
+//                two qualities, that lies elsewhere; `messy`: a long name and +999.
 //   &eb5=1|messy with details=1 (EB5, #802; 69-14 B and D): the hold's creature, a coil of rope and Old Harl's block
 //                named from the setting ("river-rules:…"); the hold's line with its own hit points (9; `messy`: a long
 //                name, ×999 and 999); a Loft whose creature is of a pack not attached, which draws no row.
@@ -3612,6 +3614,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       const fx1 = fx1Flag === '1' || fx1Flag === 'messy';
       const fx1Messy = fx1Flag === 'messy';
       const longFerry = 'Ferryman of the Nine Drowned Tides and the Long Sedge Causeway';
+      const itemLink = new URLSearchParams(window.location.search).get('itemLink');
       // &ownHp=1|messy (#2010, chp-1; #2096): the crabs are two entries with hit points of their own (9; 4 and 4), and the
       // eels two groups that the pack marks apart, of one size. `messy`: 31 crabs, each with its number. `mixed` (chp-3,
       // chp-4): the second crab entry has no number, and a third is a dice count with its own.
@@ -3637,6 +3640,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
               { lead: 'Hold', text: 'Black water to the knee. Something moves in it.' },
               { lead: 'Sailcloth', text: 'Three men sleep under the sailcloth, a boat hook beside them.' },
               { list: ['Wants: the wreck stripped before the tide turns.', 'Fears: Old Harl at dusk.'] },
+              ...(itemLink ? [{ p: 'A [[item:reed-heron-hook|heron hook]] hung over the hatch until the wardens took it.' }] : []),
               { source: 'p. 41' },
             ],
           },
@@ -3675,6 +3679,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         ['npc', 'reed-old-harl', 'Old Harl', { role: 'a ferryman', locationId: 'the-wreck', statBlockId: details === 'own' ? 'reed-old-harl-stats' : 'reed-ferryman', playerView: { description: 'Works the ferry at the jetty.' } }],
       ] as const)
         world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+      if (itemLink) {
+        const data = { category: 'weapon', slot: 'hand', weapon: { damage: '1d8', range: '10 / 20 ft', qualities: ['Hooked', 'Thrown'], magicBonus: itemLink === 'messy' ? 999 : 2 }, description: 'A boat hook with a beak of grey iron.' };
+        const name = itemLink === 'messy' ? 'Long-hafted Heron Hook of the Drowned Wardens of Saltwick' : 'Heron hook';
+        world.tables.library_entries.push({ id: 'entry-reed-heron-hook', pack_id: 'pack-reed', kind: 'item', pack_entry_id: 'reed-heron-hook', name, data: { id: 'reed-heron-hook', name, ...data } });
+      }
       // &eb5=1|messy (EB5, #802; 69-14 B and D): the hold's creature, a find and Old Harl's block named from the setting
       // (River Rules, "river-rules:…"), the hold's line with its own hit points (9; messy: a long name, ×999 and 999),
       // and a Loft whose creature is of a pack not attached (no row). Invented.
