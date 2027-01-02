@@ -1,9 +1,26 @@
 // How scripts/guard-test-shell.mjs reads `git apply` and `git am` (#2054): whether a patch they name holds a test file.
 import { posix, resolve } from 'node:path';
-import { pathOf, programOf, segments, words } from './guard-shell-words.mjs';
+import { pathOf, programOf, segments } from './guard-shell-words.mjs';
 
 /** An option of `git apply` or `git am` whose value may be the next word. */
 const PATCH_VALUE = /^(?:-p|-C|--directory|--include|--exclude|--whitespace|--build-fake-ancestor|--patch-format)$/;
+
+/**
+ * The words of a part, up to a `#` comment. A quoted value stays one word with the key it is joined to (`body="a b"`),
+ * and `quoted` lists each word that holds quotes; but double quotes with a
+ * `$(` or a backtick in them run what they hold, so those words are read one by one.
+ */
+function wordsOf(part) {
+  const out = [];
+  const quoted = new Set();
+  for (const [word, whole] of part.matchAll(/((?:[^\s"']|"(?:\\.|(?!\$\()[^"\\`])*"|'[^']*')+)|\S+/g)) {
+    if (word.startsWith('#')) break;
+    if (whole !== undefined && /["']/.test(word)) quoted.add(out.length);
+    out.push(whole === undefined ? word : word.replace(/["']/g, ''));
+  }
+  out.quoted = quoted;
+  return out;
+}
 
 /** The files a patch's text names: its `diff --git`, `---`, `+++`, rename and copy lines. */
 function patchedFiles(text) {
@@ -41,6 +58,8 @@ function patchesTest(sub, rest, { bases, world, before, isTestWord }) {
   const folder = pathOf(joined ?? (has('--directory') ? (rest[rest.indexOf('--directory') + 1] ?? '') : ''));
   return patches.some((patch) => {
     const name = pathOf(patch);
+    // `git format-patch` names the files it writes by itself.
+    if (before.some((segment) => /\bgit\s.*\bformat-patch\b/.test(segment))) return true;
     if (before.some((segment) => namesFile(segment, posix.basename(name)))) return true;
     return bases.some((base, at) => {
       let text;
@@ -84,7 +103,7 @@ export function appliesTestPatch(command, { bases, world, isTestWord }) {
   const lines = withoutNotes(command);
   const parts = segments(lines.replace(/\\\r?\n/g, ' '));
   return parts.some((part, index) => {
-    const w = words(part);
+    const w = wordsOf(part);
     if (/^(?:echo|printf|e?grep|rg)$/.test(programOf(w[0] ?? ''))) return false;
     const before = parts.slice(0, index).filter((segment) => !WRITES_NO_PATCH.test(segment.replace(/(?:\d*|&)>{1,2}\s*(?:&\d|\/dev\/null)/g, '')));
     return w.some((word, verb) => {

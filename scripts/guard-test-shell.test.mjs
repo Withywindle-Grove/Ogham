@@ -114,6 +114,10 @@ describe('a patch', () => {
     'bash <<EOF\ngit apply tests.patch\nEOF',
     "cat > note.txt <<'EOF'\nthe guard's rule\nEOF\ngit apply tests.patch",
     'echo "a <<b"\ngit apply tests.patch',
+    'git apply --directory="tests" bare.patch',
+    'git apply tests.patch # the "second" part',
+    'OUT="$(git apply tests.patch)"',
+    'OUT="`git apply tests.patch`"',
   ])('blocks %s, whose patch holds a test file', (command) => expect(apply(command)).toBe(MESSAGE));
 
   it.each([
@@ -127,6 +131,8 @@ describe('a patch', () => {
     'git apply --stat tests.patch > app.patch && git apply app.patch',
     'git format-patch -1 --stdout | git am',
     'git am not-there.patch',
+    // An older app.patch is on disk, and the first part writes it again.
+    'git format-patch -1 -o /w && git am app.patch',
   ])('blocks %s, whose patch it cannot read', (command) => expect(apply(command)).toBe(MESSAGE));
 
   it.each([
@@ -151,6 +157,12 @@ describe('a patch', () => {
     "cat > msg <<'E'\n- git apply and git am of a patch are refused\nE\ngit add -A",
     "scripts/check-slot.sh git commit -F - <<'E'\n- git apply and git am of a patch are refused\nE",
     'git apply --check app.patch 2>&1 && git apply app.patch',
+    // Words in quotes joined to a key, and a comment, run nothing.
+    'gh api repos/x/y/issues/1/comments -f body="Gap 2 is closed: git apply and git am of a test patch are refused."',
+    "gh api repos/x/y/issues -f title='Guard: git am of a mailbox' -f body=ok",
+    'git commit --message="The guard reads git apply now"',
+    'NOTE="then git apply the patch"; echo "$NOTE"',
+    'git apply app.patch  # only the app part',
   ])('lets %s through', (command) => expect(apply(command)).toBeNull());
 });
 

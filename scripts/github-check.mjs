@@ -74,8 +74,8 @@ export function nameNote(branch, { on = ON_GITHUB, env = process.env, platform =
   if (!on || !inCloud(env, platform) || !branch || branch === 'main' || branch.startsWith('fix-') || branchRole(branch, on) === 'ticket') return null;
   return (
     `github-check: "${branch}" is not the name of a ticket branch, so this commit gets the full check here (about 25 minutes). ` +
-    'For the quick check, with the full one on GitHub, name a ticket\'s branch <loop>-<ticket number>-<words>, in lower case: ' +
-    'git branch -m <new name>, before its first push. An integration branch keeps its name (docs/testing.md, A ticket\'s check on GitHub).'
+    'A ticket\'s branch named <loop>-<ticket number>-<words>, in lower case, gets the quick check, with the full one on GitHub. ' +
+    'If this is a ticket, tell the driver, who names the branch; any other branch keeps its name (docs/testing.md, A ticket\'s check on GitHub).'
   );
 }
 
