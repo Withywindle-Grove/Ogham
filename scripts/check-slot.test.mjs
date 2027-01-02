@@ -25,6 +25,8 @@ function setUp(extraEnv = {}) {
     OGHAM_CHECK_TMP: locks,
     // No disk floor unless a test sets one: the host may have under 5 GB free (review of #681, finding 4).
     OGHAM_CHECK_MIN_FREE_GB: '0',
+    // Not under Claude Code unless a test says so: these tests may run in a foreground call themselves.
+    CLAUDECODE: '',
     GIT_AUTHOR_NAME: 'Test',
     GIT_AUTHOR_EMAIL: 'test@example.invalid',
     GIT_COMMITTER_NAME: 'Test',
@@ -68,6 +70,49 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     const result = run('git', 'commit', '--allow-empty', '-qm', 'a');
     expect(result.status).toBe(0);
     expect(existsSync(join(repo, 'hook-ran'))).toBe(true);
+  });
+
+  // Purpose: under Claude Code the slot refuses a commit or merge in a foreground call by itself, also where the command's
+  // text hides it from the hook, and runs the same words in a background call (#1397). The call is started as Claude
+  // Code starts one, after the real hook has noted it. Other uses of the slot, and a call that no hook noted, go ahead.
+  it.skipIf(!existsSync('/proc/self/cmdline'))('refuses a commit in a foreground call, whatever its text', { timeout: 60_000 }, () => {
+    const { repo, env, log } = setUp({ CLAUDECODE: '1' });
+    env.HOME = root;
+    mkdirSync(join(repo, 'hooks'));
+    for (const hook of ['pre-commit', 'pre-merge-commit']) {
+      writeFileSync(join(repo, 'hooks', hook), '#!/bin/sh\n');
+      chmodSync(join(repo, 'hooks', hook), 0o755);
+    }
+    execFileSync('git', ['config', 'core.hooksPath', join(repo, 'hooks')], { cwd: repo, env });
+    const guard = fileURLToPath(new URL('./guard-slot-background.mjs', import.meta.url));
+    const call = (command, { background = false, noted = true } = {}) => {
+      const input = JSON.stringify({ tool_input: { command, run_in_background: background } });
+      if (noted) expect(spawnSync('node', [guard], { env, input }).status, `the hook lets ${command} through`).toBe(0);
+      const quoted = `'${command.replaceAll("'", `'"'"'`)}'`;
+      return spawnSync('bash', ['-c', `shopt -u extglob && eval ${quoted} < /dev/null && pwd -P`], { cwd: repo, env, encoding: 'utf8' });
+    };
+    const commits = () => Number(spawnSync('git', ['rev-list', '--count', 'HEAD'], { cwd: repo, env, encoding: 'utf8' }).stdout);
+    writeFileSync(join(repo, 'run.sh'), `bash ${slot} git commit --allow-empty -qm a\n`);
+    const hidden = [
+      `S=${slot}; bash $S git commit --allow-empty -qm a`,
+      `bash ${slot} git \\\n  commit --allow-empty -qm a`,
+      `bash ${slot} git commit --allow-empty -qm a & wait`,
+      `bash ${slot} git commit --allow-empty -qm R\\&D & wait`,
+      `S='${slot}'; bash "$S" git merge --no-ff side | tail -5`,
+      'bash run.sh',
+    ];
+    for (const command of hidden) expect(call(command).stdout, command).toContain('Run the same command with run_in_background: true');
+    expect(commits()).toBe(0);
+    expect(log()).toMatch(/ end args rc=1 secs=0 /);
+    for (const command of hidden.filter((text) => !text.includes('merge'))) {
+      const before = commits();
+      call(command, { background: true });
+      expect(commits(), command).toBe(before + 1);
+    }
+    expect(call(`bash ${slot} echo ran`).stdout).toContain('ran');
+    const before = commits();
+    call(`T=${slot}; bash $T git commit --allow-empty -qm b`, { noted: false });
+    expect(commits()).toBe(before + 1);
   });
 
   /**

@@ -8,6 +8,7 @@
 // - A `--` or `/*` inside quoted text is text, and a `/*` inside a `--` comment opens nothing.
 // - The problem names private.stock_trim.
 // - It checks a new migration and refuses it (exit 1), but not one on main; with no origin/main it passes with a note.
+// - A migration already pushed is checked again after an edit, and one older than main's newest is checked too (#1730).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -147,6 +148,21 @@ describe('which migrations it checks', () => {
     expect(code).toBe(1);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/^supabase\/migrations\/20261210000000_mossy_tower\.sql:1: btrim\(\)/);
+  });
+
+  it('refuses a pushed migration that a later edit gives a one-argument btrim', () => {
+    for (const name of ['20261210000000_mossy_tower.sql', '20261001000000_older_than_main.sql']) write(name, 'select 1;\n');
+    git('add', '.');
+    git('commit', '-qm', 'ticket');
+    git('update-ref', 'refs/remotes/origin/mossy', 'HEAD');
+    expect(problems()).toEqual({ code: 0, lines: [] });
+    for (const name of ['20261210000000_mossy_tower.sql', '20261001000000_older_than_main.sql']) write(name, TRIM);
+    const { code, lines } = problems();
+    expect(code).toBe(1);
+    expect(lines.map((line) => line.split(':')[0])).toEqual([
+      'supabase/migrations/20261001000000_older_than_main.sql',
+      'supabase/migrations/20261210000000_mossy_tower.sql',
+    ]);
   });
 
   it('passes with a note when there is no origin/main', () => {

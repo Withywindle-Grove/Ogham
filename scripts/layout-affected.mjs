@@ -20,17 +20,11 @@
 // (`/^Nothing waiting\. XP from foes/`) matches. Within one hunk, only words that go from
 // JSX text to a quoted value count as moved (`<p>…</p>` to `words="…"`): any other form looks like an edit around them.
 // A component moved whole to another file looks like moved words, so it is listed.
-import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { diffBase } from './diff-base.mjs';
-import { withoutGitVariables } from './git-test-env.mjs';
+import { forkPoint, git } from './changed-files.mjs';
 import { diffWithoutComments, withoutComments } from './source-comments.mjs';
-
-function git(args, cwd) {
-  return execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-}
 
 /** A name too short or too common to point at one screen is left out. */
 const MIN_LENGTH = 4;
@@ -311,8 +305,7 @@ function newFilesDiff(cwd) {
 
 /** Runs the command; returns the exit code. */
 export function run(argv, { cwd = process.cwd(), log = console.log } = {}) {
-  const from = argv[0] ?? diffBase({ cwd });
-  const base = argv[0] ?? git(['merge-base', 'HEAD', from], cwd).trim();
+  const { from, base } = argv[0] ? { from: argv[0], base: argv[0] } : forkPoint(cwd);
   log(`layout:affected: compared with ${from}${argv[0] ? '' : ` (where HEAD left it, ${base.slice(0, 8)})`}`);
   // The form is fixed here, whatever the person's git settings: the paths are read from it.
   const form = ['-c', 'core.quotepath=off', 'diff', '--no-ext-diff', '--no-color', '--src-prefix=a/', '--dst-prefix=b/', '--unified=0'];

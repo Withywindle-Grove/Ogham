@@ -8,7 +8,8 @@
 // lines just above it, allows that one call: the reason says why spaces only is right. A call with two arguments names
 // its own set and passes. Not covered: no trim at all, trim(x), ltrim(x), rtrim(x), and SQL put together at run time
 // (supabase/CLAUDE.md keeps that duty).
-// "New" is as in scripts/migration-realtime-writes.mjs (newer than main's newest, on no remote branch, not excepted).
+// "New" is every migration that origin/main lacks and scripts/migration-applied-exceptions.mjs does not name, pushed or
+// not: until #1730 a call that a later edit added to a pushed file passed.
 // Part of `npm run check` (so of the pre-commit hook) and `npm run check:quick`. It fetches nothing itself. Without
 // origin/main (a fresh CI checkout of a pull request) it passes with a note.
 import { pathToFileURL } from 'node:url';
@@ -200,7 +201,7 @@ export const fileProblems = (file, text) =>
 
 /** Runs the check; returns the exit code. */
 export function run({ cwd = process.cwd(), log = console.log, error = console.error, exceptions } = {}) {
-  const found = newMigrations({ cwd, exceptions });
+  const found = newMigrations({ cwd, exceptions, pushedToo: true });
   if (found === null) {
     log('One-argument btrim in new migrations: no origin/main here (run git fetch origin), so nothing to compare with.');
     return 0;

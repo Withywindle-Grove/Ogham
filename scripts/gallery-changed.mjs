@@ -16,6 +16,7 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { forkPoint, git } from './changed-files.mjs';
 import { diffBase } from './diff-base.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
@@ -51,10 +52,6 @@ export function changedPictures(before, after, compare) {
 /** The one line for the pull request's text. */
 export function galleryLine(names) {
   return `Gallery pictures expected to change: ${names.length === 0 ? 'none' : names.join(', ')}`;
-}
-
-function git(args, cwd) {
-  return execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), encoding: 'utf8' });
 }
 
 /** Draws the gallery's section pictures in a folder (the gallery's "fits" test, Chromium). */
@@ -117,7 +114,7 @@ export async function run(argv, { cwd = process.cwd(), log = console.log, error 
   if (!base) {
     try {
       from = diffBase({ cwd });
-      base = git(['merge-base', 'HEAD', from], cwd).trim();
+      base = forkPoint(cwd, from).base;
     } catch {
       error(`gallery:changed: no merge base with ${from}. Run \`git fetch origin\`, or name a base: npm run gallery:changed -- <commit>.`);
       return 2;
