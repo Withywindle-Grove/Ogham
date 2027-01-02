@@ -50,11 +50,15 @@
 // for a plain `rm` with a wildcard (`*` read as git reads it, across folders: `rm *.ts` at the top is blocked). The words
 // a brace stands for (`{a,b}`) are not read. A whole repository in the temporary folder may go when nothing runs in it. A
 // `git mv <folder> <new folder>` goes through as one safe move does, when each test file in it could move alone.
+// `git apply` and `git am` (#2054: a patch that held test files went through, for four commits) are blocked when a patch
+// they name holds a test file, or when the guard cannot read it: from stdin, a pipe or a `<` redirect, not on disk yet, or
+// named by an earlier part of the command, which may write it. A form that only reads (`--stat`, `--check`) goes through.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
 import { posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeadTestFile, isTestFile } from './guard-tests.mjs';
 import { INTERPRETER, pathOf, programOf, redirectTargets, segments, startsCommand, words, WRITES } from './guard-shell-words.mjs';
+import { appliesTestPatch } from './guard-patches.mjs';
 import { shellDecide } from './guard-migrations.mjs';
 import { endingOf, groupOf, realWorld } from './guard-test-shell-world.mjs';
 
@@ -65,7 +69,8 @@ export const MESSAGE =
   'command on one line, plain paths only: `git mv <test file> <new test file>` (same folder group and ending, not on a ' +
   'fix branch) and `rm [-f] <file> …` of a test file you made that no branch holds, while no test file the last commit ' +
   'holds is deleted (commit that deletion first). A folder that holds test files counts as one. To change a test any other way, ' +
-  'stop and report to the driver. A live test file or a gallery picture goes only by `git rm <file> …`, alone on its line, when ' +
+  'stop and report to the driver. `git apply` and `git am` go through when each patch is a file on disk that holds no test ' +
+  'file, made by an earlier command and named only here. A live test file or a gallery picture goes only by `git rm <file> …`, alone on its line, when ' +
   'scripts/approved-test-removals.json on origin/main names it. A file gets on that list by Francis\'s yes to the exact ' +
   'list of files, then a reviewed pull request to main; then run `git fetch origin main`, and take main in when the list names a kind ' +
   'of file this branch\'s guard does not know.';
@@ -330,6 +335,7 @@ export function decide(input, world = realWorld(typeof input?.cwd === 'string' ?
     if (folder) context.bases.push(resolve(context.bases[context.bases.length - 1], pathOf(folder)));
   }
   if (parts.some((segment) => writesTest(segment, world, context))) return MESSAGE;
+  if (appliesTestPatch(command, { bases: context.bases, world, isTestWord })) return MESSAGE;
   // `world.tracked` is undefined outside a repository: the script is read then (retro of the Notices loop, finding 5).
   return parts.some((segment) => runsTestWriter(segment, command, world)) ? MESSAGE : null;
 }

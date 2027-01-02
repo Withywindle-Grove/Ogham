@@ -47,10 +47,13 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 - The driver runs the `reviewer` once on each code pull request before it merges. A spec's pull request is reviewed once, on the whole integration branch, after its last ticket merges (ib-1). **A loop of more than 25 tickets gets one review at its middle too** (`.claude/agents/driver.md`, The middle review): the last review then reads only what came after it, and what it did not reach. A plan batch is reviewed once, after its last row (lc-2). Docs-only and scripts-only pull requests are skipped. A pull request with a migration or access rules is always reviewed.
 - The findings go in one comment on the pull request. The pull request's text says "Reviewed: local reviewer, N findings, fixed / not". For a pull request that draws a screen, the comment names the mockup or ruling it was compared against.
 - The reviewer reports first. A pull request that gets a review merges only after its comment is on it (`CLAUDE.md`, Branches and pull requests: on whose word).
-- One fresh worker fixes the findings (`CLAUDE.md`, One integration branch per spec; Plan batches).
+- One fresh worker fixes the findings (Workers, One integration branch per spec).
 - The CI review is not automatic (24 Dec 2026). It runs the same file only when a person adds the **review** label, and it costs API credit. It does not replace the local review.
 
 ## Seats
+
+- Francis talks to one driver session. It starts short-lived workers from a brief, within the limits below. No board. A PC session's worktree: `claude --worktree <name>`.
+- **Account switch.** Two Claude accounts drive Tome in turn, never at the same time, by usage left. Each has the same set-up: a Claude Code project with Ogham and the private notes repository, the same cloud environment, and the PC's Remote Control sessions (switched with `/login` while idle, then restarted). The handover stays in the notes repository, so it carries over; at a switch it names the account that takes over. Both accounts' usage is read at the Thursday reset.
 
 **In a cloud driver session**
 - At most three builders at once. Reviewers do not count.
@@ -79,23 +82,35 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 
 ## Workers
 
-The branch rule (one integration branch per spec, a fresh worker per ticket and per fix round, who opens the pull request) is in `CLAUDE.md`; plan work keeps its batches (Plan batches there). A ticket is a row.
+**One integration branch per spec** (ib-1, `docs/design/rulings/process-integration-branch-2026-11-27.md`). The driver makes the branch `<spec-name>` from `main`. A fresh builder per ticket works on its own branch from the integration branch's tip (a ticket chained after another: from that ticket's pushed tip, `.claude/agents/driver.md`), opens no pull request, pushes, and writes its status to `pr-text.md`. The driver merges each finished ticket branch into the integration branch. One draft pull request per spec, `Spec: <name> (Rows: #a, #b, …)`, opens after the first merge and goes to `main`. One review at the end (the local one; no CI review starts by itself), and one more at the middle of a loop of more than 25 tickets (Review before a merge), one fresh fix worker, then the `ready` label, one layout run and sitting C. The driver adds `ready` after the local review and the fixes (Saving CI minutes). A ticket still blocked leaves the branch and follows from `main`. Three or more tickets from one list share one integration branch in the same way (`.claude/agents/driver.md`, Start workers). Other work has its own pull request. A ticket is a row.
 
 - **Brief.** Every worker starts from a brief in a file (`driver.md`, Brief every worker). It keeps its own files in the scratch subfolder its brief names.
 - **Context.** A ticket is sized to about 100,000 tokens of its worker's own reading and work, on top of what a thread holds at its start (`docs/agents/issue-tracker.md`). No hook counts a worker. A worker past its ticket's size, or past the session limit (Short conversations), finishes its task and keeps its replies lean.
 - **Push.** A branch with no pull request is pushed each time its check passes (a branch push alone starts no CI run); a ticket's builder opens none. Plan work, once its pull request is open: one push per row, and one per round of review fixes. On a spec's pull request the driver's merges and the fix round are the pushes.
-- **Builders do not wait for CI.** A builder pushes, reports and stops (except on the Player tab's ticket branches in the cloud: there it reports only when its GitHub check is green, or "check only" when it owes no database result; `docs/testing.md`, The GitHub check trial). A Sonnet or Haiku worker watches CI and fetches the pictures. If something fails, the driver starts a fresh worker with the findings.
+- **Builders do not wait for CI.** A builder pushes, reports and stops (except on a ticket branch in the cloud: there it reports only when its GitHub check is green, or "check only" when it owes no database result; `docs/testing.md`, A ticket's check on GitHub). A Sonnet or Haiku worker watches CI and fetches the pictures. If something fails, the driver starts a fresh worker with the findings.
 - **The check slot.** In a cloud container a worker runs the full check through `scripts/check-slot.sh <command>`, and only the tests it touches while it works; before it queues for the full check it runs `npm run check:quick` (types, lint and related tests on its changes, a few minutes, outside the slot; `docs/testing.md`, The quick check). One slot; each run's time is logged to `/tmp/ogham-check-times.log`. The second slot (`OGHAM_CHECK_SLOTS=2`) was timed on Home One on 28 Nov and dropped: under the PC's memory rule (Seats) the second check was stopped both times, so it gained no time (#213, `docs/09-decisions-log.md`). Leave `OGHAM_CHECK_SLOTS` unset.
 - **Waiting for a check in a cloud thread: keep the turn open.** A background run does not outlive the turn: the cloud environment shuts down a few minutes after the turn ends and takes the run with it. So never end the turn while your commit or merge is queued or running: wait for its `end … rc=` line (`.claude/briefs/builder-brief.md`, "Wait for your commit's end line"). A guard also holds the turn while your run is in the slot (`scripts/guard-stop-slot.mjs`, #2294), but not without end: five times for one run. A Stop-hook "uncommitted changes" during the wait is no reason to end the turn or to commit again. A run that was stopped writes no end line: read its kept output (`.claude/briefs/builder-brief.md`), clear a half-done merge (`git merge --abort`), then start it again.
-- **The commit hook is the check.** A worker commits through `scripts/check-slot.sh git commit …` and does not run the full check by hand first. The slot refuses a commit when the hooks are off in its worktree, and says to run `npm run hooks:install`. On the ticket branches of the Player tab (`player-tab-<ticket number>…`), the Scene (`scene-<ticket number>…`), the Magic tab (`magic-tab-<ticket number>…`) and the town (`town-<ticket number>…`) in the cloud the hook runs the quick check, and the full check is a GitHub run on the pushed commit: a trial until each loop's retro (`docs/testing.md`, The GitHub check trial). How a merge into `scene-build`, `magic-tab` or `town` is proved, and what to do when GitHub is slow: The five runs on GitHub there.
+- **The commit hook is the check.** A worker commits through `scripts/check-slot.sh git commit …` and does not run the full check by hand first. The slot refuses a commit when the hooks are off in its worktree, and says to run `npm run hooks:install`. On a ticket branch in the cloud, named `<loop>-<ticket number>-<words>`, the hook runs the quick check, and the full check is a GitHub run on the pushed commit (`docs/testing.md`, A ticket's check on GitHub). A cloud commit on a branch of another name gets the full check on the spot (the hook says so when the name may be a mistake). How a merge into the integration branch is proved, and what to do when GitHub is slow: The five runs on GitHub there.
 - **Docs only.** A change of docs or mockups only runs `npm run docs:check`, not the full check. Committed through the slot as any other commit, it doesn't wait for the slot's lock: the slot lets it straight through (`docs/testing.md`, The docs fast lane).
 - **Worktrees.** In a new worktree, cloud ones included, a worker runs `npm run hooks:install` once: it turns the hooks on in that worktree only (`docs/testing.md`, Git hooks). The check slot removes a `node_modules/node_modules` link left by `cp -al` before it runs.
+
+## The build loop
+
+`docs/intents/` (what Francis wants, in his words; a loop starts from one) → a design sitting, `docs/design/rulings/` and mockups → a spec, `docs/specs/<name>.md` → tickets, GitHub issues, each sized for one fresh worker → the spec's one pull request, reviewed against `REVIEW.md` and `docs/12-coding-standards.md` → a retro. Each stage starts from what the last one committed. Ruled: `docs/design/rulings/process-loop-2026-11-27.md`.
+
+- The spec's pull request text gathers each ticket's status and the builder's departures, from its `pr-text.md` (no status file).
+- All new and remaining work goes through the loop (2026-11-28). No new plan batch (Work begun from a plan, below).
+- No old gate walk is owed (Francis, 2026-12-22).
+- A spec is merged to `main` before a builder branches from it.
+- The spec line of a ruling: the design agent writes it, in the same commit for its own rulings; for a builder's departure, after the merge (lc-3).
+- **After each loop:** its docs-sync adds a `CHANGELOG.md` entry (newest first, plain language a player could read). The security advisor runs with every push to the main database. Every third loop, an architecture pass with a code health check (step 7 of the table in Skills).
+- A spec is a file in `docs/specs/`; a ticket is a GitHub issue (`docs/agents/issue-tracker.md`). The domain is in `docs/04-data-model.md`; decisions are lines in `docs/09-decisions-log.md` and `docs/09-new/`, not ADR files (`docs/agents/domain.md`).
 
 ## Skills
 
 Where this section differs from the rules above or in `CLAUDE.md`, those rules win. Load the named skill before the work it covers; where two could apply, use the one named here. Say which skill you used in one line. If a named skill is not available in the session, say so and continue without it (several are installed only on Francis's PC).
 
-**The build loop** (`docs/design/rulings/process-loop-2026-11-27.md`). The project's skills are in `.claude/skills/`.
+**The build loop's steps.** The project's skills are in `.claude/skills/`.
 
 | Step | What | Skill | Model |
 |---|---|---|---|
@@ -211,10 +226,10 @@ At a sitting or a retest, collect Francis's feedback without acting on it until 
 
 ## Saving CI minutes
 
-When each check runs (by day, on a merge, at night) is in `CLAUDE.md`, Checks, and `docs/testing.md`, The GitHub check. The push rule is under Workers.
+Pull requests run check, database and layout by day. A merge to `main` runs check and database, and going live waits for those only. The night run (07:00 UTC) checks everything on `main`, pictures included; a red one is fixed first thing next day (`docs/testing.md`, The GitHub check). Previews use the **test** Supabase project. The push rule is under Workers.
 
 - **The layout job runs only on a pull request labelled `ready`.** The driver adds the label after the local review and its fixes, so the layout checks run once per spec at its end (once per batch for plan work; a loop that moves screens also gets one run by hand mid-loop, `.claude/agents/driver.md`). After adding it, re-run the labelled run, not the push run. Once it is on, every push runs layout: leave it on, except where `docs/testing.md` (Announced redraws) asks for a fresh labelled run. Taking it off and putting it back starts a second full layout run on the same commit. Before adding it, check the gallery line (`docs/testing.md`, Announced redraws). Docs-only pull requests never get the label.
-- **No updating for its own sake.** A pull request merely behind `main` is not updated (except an integration branch before its first ticket and its review, or one that lacks a **stop** tooling change: `.claude/agents/driver.md`, Start workers, `tooling:behind`); one that conflicts merges `main` in (`npm run tip:green -- <branch>` exits 1 and says so: `docs/testing.md`, Git hooks). When that merge stops on conflicts in `docs/05-features.md` or `docs/06-screens-and-design.md`, run `npm run docs:merge`: it keeps both sides' rows, line by line, and stages the file; when it refuses, it names the row both sides changed, which is merged by hand.
+- **No updating for its own sake.** A pull request merely behind `main` is not updated (except an integration branch before its first ticket and its review, or one that lacks a **stop** tooling change: `.claude/agents/driver.md`, Start workers, `tooling:behind`); one that conflicts merges `main` in (`npm run tip:green -- <branch>` exits 1 and says so: `docs/testing.md`, Git hooks). When that merge stops on conflicts in `docs/05-features.md` or `docs/06-screens-and-design.md`, run `npm run docs:merge`: it keeps both sides' rows, line by line, and stages the file; when it refuses, it names the row both sides changed, which is merged by hand. After a long wait, bring the pull request's text and spec lines up to date in the same push (`.claude/agents/driver.md`, Review and merge).
 - **Main's pictures sooner than the night run:** `gh workflow run check.yml --ref main`.
 - **Re-run only a machine fault.** A real failure goes to a fresh worker.
 - **Trial:** a local layout run before the push, to catch unannounced picture changes without a CI round (local renders differ slightly: a filter, not the final pictures).
@@ -240,4 +255,4 @@ A test-only correction, where the test is wrong and the app is right, goes on a 
 
 ## Work begun from a plan
 
-None from 28 November 2026: a plan's unbuilt rows enter a loop (`CLAUDE.md`, The build loop); their approved mockups and rulings carry into sitting A. Work already merged from a plan is unaffected.
+None from 28 November 2026: a plan's unbuilt rows enter a loop (The build loop, above); their approved mockups and rulings carry into sitting A. Work already merged from a plan is unaffected.

@@ -53,6 +53,8 @@ describe('the full check', () => {
       'node scripts/migration-stamp-order.mjs',
       'node scripts/migration-realtime-writes.mjs',
       'node scripts/migration-btrim.mjs',
+      'node scripts/migration-place-chain.mjs',
+      'node scripts/migration-list-order.mjs',
     ]);
     // The second step: the unit tests.
     const runner = readFileSync(fileURLToPath(new URL('./check.mjs', import.meta.url)), 'utf8');

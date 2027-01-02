@@ -45,8 +45,8 @@ on:
         type: choice
         options: [run, skip]
         default: run
-      # The full check alone (npm run check, in its four parts): the GitHub check trial's run on a ticket branch (#1899,
-      # scripts/github-check.mjs; docs/testing.md, The GitHub check trial). Neither the database tests nor the pictures
+      # The full check alone (npm run check, in its four parts): the run on a cloud ticket branch (#1899, #2233,
+      # scripts/github-check.mjs; docs/testing.md, A ticket's check on GitHub). Neither the database tests nor the pictures
       # count as passed: the database job is named "database (left out)", and layout ends red.
       check_only:
         description: 'the full check alone: no database tests, no layout shards'

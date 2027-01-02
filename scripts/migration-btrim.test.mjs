@@ -96,6 +96,18 @@ describe('comments and quoted text', () => {
     expect(oneArgumentCalls('select "a--b", btrim(a);\n')).toEqual([1]);
     expect(oneArgumentCalls("select E'it\\'s -- ', btrim(a);\n")).toEqual([1]);
   });
+
+  // #2868: an apostrophe in dollar-quoted words opens no quote for what follows them.
+  it('reads a comment after dollar-quoted words with an apostrophe as a comment', () => {
+    const sql = "comment on table t is $$the GM's lanterns$$;\n-- btrim(x)\nselect $f$ -- btrim(y)\n btrim(a) $f$;\n";
+    expect(oneArgumentCalls(sql)).toEqual([4]);
+  });
+
+  // #2868: a marker is a comment; the same words in quoted text allow nothing.
+  it('takes no marker from quoted text', () => {
+    expect(fileProblems('x.sql', "select '-- btrim-ok: only words', btrim(a);\n")).toHaveLength(1);
+    expect(fileProblems('x.sql', "select btrim(a), '\n-- btrim-ok: only words', btrim(b);\n")).toHaveLength(2);
+  });
 });
 
 describe('which migrations it checks', () => {
