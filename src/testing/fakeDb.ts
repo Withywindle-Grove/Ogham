@@ -1451,6 +1451,8 @@ export function createFakeDb(): FakeWorld {
           (!change.request_id || l.request_id !== change.request_id) &&
           // A tap that opened the town there goes with the visit (#2098).
           !(l.target_table === 'group_places' && l.before && l.after && 'town_shown_at' in (l.after as Row)) &&
+          // The pack's map, tied to the place by the GM's device, while it is the GM's alone (#2841; 20270102002310).
+          !(l.target_table === 'places' && l.type === 'place.setMap' && l.before && tables.assets.some((a) => a.id === (l.after as Row | null)?.map_asset_id && a.campaign_id === l.campaign_id && a.map_entry_id && a.visibility === 'gm')) &&
           !tables.events.some((r) => r.reverts_event_id === l.id),
       );
       if (later) return refused("That's changed since. Undo the later change first.");

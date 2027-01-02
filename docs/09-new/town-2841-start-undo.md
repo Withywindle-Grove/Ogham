@@ -1,0 +1,1 @@
+- 2027-01-01 — [expedition] The tie of a pack's own map to a place is no later change for Undo: the start of an expedition, and a place made from its pack, go back after it — Why: the GM's device makes that tie by itself, and its line shows only with Verbose on; a map that players see, a map of the GM's own, or one taken off, still comes first — Claude (technical) — #2841

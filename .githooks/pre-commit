@@ -35,7 +35,7 @@ elif node scripts/checked-tree.mjs known || node scripts/github-check.mjs known;
   KNOWN_TREE=1
   echo "Full check skipped: this merge's tree is the merged tip's own, and that tip passed the full check on it (its Checked-tree trailer, or its green GitHub check)."
   # These read the remote branches as last fetched, not only the tree, so they run again (seconds; review of #1114).
-  node scripts/migration-stamp-order.mjs && node scripts/migration-realtime-writes.mjs && node scripts/migration-btrim.mjs && node scripts/migration-place-chain.mjs ||
+  node scripts/migration-stamp-order.mjs && node scripts/migration-realtime-writes.mjs && node scripts/migration-btrim.mjs && node scripts/migration-place-chain.mjs && node scripts/migration-list-order.mjs ||
     { echo "Nothing was committed: a migration check failed. Fix what it names above, then merge again."; exit 1; }
   unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES
 elif node scripts/github-check.mjs quick ${MERGED:+"$MERGED"}; then

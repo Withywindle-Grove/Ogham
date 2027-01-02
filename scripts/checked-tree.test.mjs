@@ -63,8 +63,8 @@ console.log(JSON.stringify(run
   // The repository's own .gitignore: what it leaves untracked decides whether a commit gets its trailer.
   cpSync(here('../.gitignore'), join(dir, '.gitignore'));
   for (const name of ['check-names.mjs', 'guard-fix-commit.mjs']) writeFileSync(join(dir, 'scripts', name), '');
-  // The four migration checks run on a skipped merge too: they note that they ran.
-  for (const name of ['migration-stamp-order.mjs', 'migration-realtime-writes.mjs', 'migration-btrim.mjs', 'migration-place-chain.mjs'])
+  // The five migration checks run on a skipped merge too: they note that they ran.
+  for (const name of ['migration-stamp-order.mjs', 'migration-realtime-writes.mjs', 'migration-btrim.mjs', 'migration-place-chain.mjs', 'migration-list-order.mjs'])
     writeFileSync(join(dir, 'scripts', name), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, 'migrations\\n');\n");
   // The repeat's stand-in notes its arguments, so a test can tell the changed-tests run from the related run.
   writeFileSync(join(dir, 'scripts', 'test-repeat.mjs'), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, `repeat ${process.argv.slice(2).join(' ')}\\n`);\n");
@@ -131,7 +131,7 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     expect(checks()).toBe(1);
     expect(repeats()).toBe(1);
     expect(repeatArgs()).toBe('--staged');
-    expect(migrationChecks()).toBe(4);
+    expect(migrationChecks()).toBe(5);
     expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
   });
 
@@ -392,7 +392,7 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     const known = merge();
     expect(known.full).toBe(0);
     expect(known.out).toMatch(/Full check skipped/);
-    expect([migrationChecks(), repeatArgs(), count('quick')]).toEqual([4, '--staged', 1]);
+    expect([migrationChecks(), repeatArgs(), count('quick')]).toEqual([5, '--staged', 1]);
     expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
   });
 
