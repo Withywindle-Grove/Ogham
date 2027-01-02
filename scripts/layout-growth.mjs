@@ -45,7 +45,7 @@ export function growth(now, stored) {
   const row = (name, f) => `| ${name} | ${f.tests} | ${Math.round(f.minutes)} | ${Math.round(f.longest)} | ${f.secondsPerTest.toFixed(2)} |`;
   // In whole hundredths of a second, as the table shows them, so exactly 20% is not above 20%.
   const slow = Math.round(now.secondsPerTest * 100) > Math.round(stored.secondsPerTest * LIMIT * 100);
-  const more = Math.round((now.secondsPerTest / stored.secondsPerTest - 1) * 100);
+  const more = ((now.secondsPerTest / stored.secondsPerTest - 1) * 100).toFixed(1);
   const lines = [
     '| The picture check | Tests | Machine minutes | Longest part (min) | Seconds per test |',
     '|---|---|---|---|---|',
@@ -66,7 +66,9 @@ function main([command, value, night]) {
     const files = readdirSync(value, { recursive: true }).filter((file) => file.endsWith('layout-figures.json'));
     const { slow, text } = growth(runFigures(files.map((file) => read(join(value, file)))), read(STORED));
     console.log(text);
-    return slow && night === '--night' ? 1 : 0;
+    if (!slow || night !== '--night') return 0;
+    console.error(`::error::One test takes over ${Math.round((LIMIT - 1) * 100)}% longer than the stored figure. Find the cause before anyone raises it (#2866).`);
+    return 1;
   }
   console.error('Usage: node scripts/layout-growth.mjs --part <n> | --sum <folder> [--night]');
   return 3;

@@ -1,8 +1,8 @@
 // Playwright's `test`, with `test.fails` as another name for its `test.fail` (a test that must fail). On a fix- branch
 // the failing test comes first, marked `.fails` (bq-6), and the guard (scripts/guard-tests.mjs) knows that mark by
 // Vitest's name; this lets a layout check be written the same way, then the fix removes `.fails` alone.
-// Its `page` also waits for the web fonts on every layout or gallery page it opens (`fontsAfterDrawing`), so the layout
-// specs take `test` from here, never from '@playwright/test'.
+// Its `page` also waits for the web fonts on every layout or gallery page it opens (`fontsAfterDrawing`), and then for
+// the first page to have its list (`firstPageOpened`), so the layout specs take `test` from here, never from '@playwright/test'.
 import { test as base, type Page, type Response } from '@playwright/test';
 
 /** How long a page may stay empty after it opens before it is opened again (#217). A page draws in about 0.1 s, and
@@ -71,6 +71,23 @@ export async function fontsAfterDrawing(
   });
 }
 
+/**
+ * What Your campaigns shows before its list is there: the app's own code on its way, the account, then the list. No
+ * other screen's "Opening…" counts, so the same fault on one of them still fails its test.
+ */
+const OPENING = ['.shell__main > .skeleton', '.shell__main > .book-faces > p[role="status"]', '.picker > p[role="status"]'].join(', ');
+
+/**
+ * Waits until Your campaigns has its list. "+ Start a new campaign" shows before the list does, and the list then pushes
+ * it down: a tap in that instant is lost (seen in a recorded WebKit run). That is a fault of the app with a ticket of
+ * its own, which #2866 names; when it is repaired, this wait can go. A list that does not come in `most` ms is no
+ * failure here: the test goes on, and the report keeps a `list-not-there` note.
+ */
+export async function firstPageOpened(page: Page, most = 3_000): Promise<void> {
+  const there = await page.locator(OPENING).first().waitFor({ state: 'detached', timeout: most }).then(() => true, () => false);
+  if (!there) base.info().annotations.push({ type: 'list-not-there', description: `${page.url()} still said "Opening…" after ${most} ms` });
+}
+
 const own = base.extend({
   // `provide` is Playwright's `use` (renamed: the React hooks lint takes `use` for a hook).
   // Every page of the test's context is watched from its start, the fixture's `page` and any `context.newPage()`.
@@ -86,6 +103,7 @@ const own = base.extend({
         await fontsAfterDrawing(page, async () => {
           response = await goto(url, options);
         });
+        if (/\/layout\.html/.test(url)) await firstPageOpened(page);
       }
       return response;
     };

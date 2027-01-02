@@ -515,8 +515,29 @@ describe('the workflow uses the plan', () => {
     expect(workflow).toMatch(/- name: List the pictures drawn\n {8}if: always\(\)\n/);
     expect(workflow).toContain("find test-results -name '*.png' | sed 's|^test-results/||' | sort; fi > layout-screens-index.txt");
     expect(workflow).toMatch(
-      /- name: Keep the pictures index\n {8}if: always\(\)\n {8}continue-on-error: true\n {8}uses: actions\/upload-artifact@[^\n]+\n {8}with:\n {10}name: layout-screens-index-\$\{\{ matrix\.shard \}\}\n {10}path: layout-screens-index\.txt\n/,
+      /- name: Keep the pictures index\n {8}if: always\(\)\n {8}continue-on-error: true\n {8}uses: actions\/upload-artifact@[^\n]+\n {8}with:\n {10}name: layout-screens-index-\$\{\{ matrix\.shard \}\}\n {10}path: \|\n {12}layout-screens-index\.txt\n {12}layout-figures\.json\n/,
     );
+  });
+
+  // One test got slower for ten days and only the time limit was raised (#2866): each part writes its figures, and the
+  // layout job adds them up. Only the night run can go red for them, so a pull request is never held by a slow machine.
+  it('adds up the twelve parts’ figures after the plan, and only the night run can be red for them', () => {
+    // Through a second name, so a part whose script failed leaves no empty file.
+    expect(workflow).toContain('--part ${{ matrix.shard }} > figures.tmp && mv figures.tmp layout-figures.json');
+    const job = workflow.slice(workflow.indexOf('\n  layout:\n'), workflow.indexOf('\n  triage:\n'));
+    const steps = job.slice(job.indexOf('- name: Follow the plan')).split(/\n {6}- /).slice(1);
+    expect(steps).toHaveLength(3);
+    for (const step of steps) {
+      expect(step).toContain("if: \"!cancelled() && needs.changes.outputs.layout_plan == 'run'\"");
+      expect(step).toContain('timeout-minutes: 1\n'); // a hang ends as a step, never as the job's own time limit
+    }
+    // Figures that can't be fetched turn no run red, the night run included.
+    expect(steps[0]).toContain('continue-on-error: true\n');
+    expect(steps[1]).toContain('continue-on-error: true\n');
+    expect(steps[2]).toContain("continue-on-error: ${{ github.event_name != 'schedule' }}");
+    expect(steps[2]).toContain("steps.growth_script.outcome == 'success' && steps.growth_figures.outcome == 'success'");
+    expect(job).toContain("--sum layout-figures ${{ github.event_name == 'schedule' && '--night' || '' }}");
+    expect(job).toContain('set -o pipefail');
   });
 
   // A full artifact store (2026-11-09) must not turn a run red; the run says so instead, so nobody approves missing pictures.
@@ -655,6 +676,14 @@ describe('the workflow uses the plan', () => {
     it('starts by hand only, on six machines at once', () => {
       expect(/\non:\n((?: .*\n)+)/.exec(webkit)?.[1].match(/^ {2}\w+/gm)).toEqual(['  workflow_dispatch']);
       expect(webkit).toContain('      max-parallel: 6\n');
+    });
+
+    // Purpose: recording makes a run slower, so it is asked for; then the record is kept also when the second try passes.
+    it('records a test\'s first failure only when asked, and then keeps it on a green run too', () => {
+      expect(webkit).toMatch(/\n {6}record:\n {8}description: [^\n]+\n {8}type: boolean\n {8}default: false\n/);
+      expect(webkit).toContain("TRACE: ${{ inputs.record && 'retain-on-first-failure' || 'off' }}");
+      expect(webkit).toContain('--trace "$TRACE"');
+      expect(webkit.match(/if: failure\(\) \|\| \(success\(\) && inputs\.record\)/g)).toHaveLength(2);
     });
 
     // Purpose: the ready label reuses a green check named "layout"; this run leaves out the approved pictures, so it

@@ -23,7 +23,7 @@ describe('the warning', () => {
     expect(growth(at(3.5), stored).slow).toBe(false);
     expect(growth(at(3.6), stored).slow).toBe(false); // exactly 20%
     expect(growth(at(3.61), stored).slow).toBe(true);
-    expect(growth(at(3.7), stored).text).toContain('One test takes 23% longer than the stored figure.');
+    expect(growth(at(3.61), stored).text).toContain('One test takes 20.3% longer than the stored figure.');
   });
 
   // Purpose: twice the tests at the same speed is not a slower test.
@@ -86,6 +86,7 @@ describe('the figures', () => {
       const run = (...options) => spawnSync(process.execPath, ['scripts/layout-growth.mjs', '--sum', folder, ...options], { encoding: 'utf8' });
       expect(run('--night').status).toBe(1);
       expect(run('--night').stdout).toContain('longer than the stored figure');
+      expect(run('--night').stderr).toContain('::error::One test takes over 20% longer'); // the run's page shows this line
       expect(run().status).toBe(0);
       rmSync(join(folder, 'part-12'), { recursive: true });
       expect(run('--night')).toMatchObject({ status: 0, stdout: 'The picture check: no figures, because a part is missing.\n' });
