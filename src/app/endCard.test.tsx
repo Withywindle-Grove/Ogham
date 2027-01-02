@@ -58,7 +58,7 @@ describe('the end card (S19)', () => {
   it('just ended: the row of choices with neither side lit, Full rest the accent, Done plain, no rows yet', () => {
     render(<Card rested={false} />);
     const question = within(card()).getByRole('group', { name: 'In a safe place?' });
-    expect(question.className).toBe('button-row');
+    expect(question.className).toBe('button-row button-row--choice');
     for (const side of within(question).getAllByRole('button')) expect(side.getAttribute('aria-pressed')).toBe('false');
     expect(within(card()).getByRole('button', { name: 'Full rest' }).className).toContain('button-primary');
     expect(within(card()).getByRole('button', { name: 'Done' }).className).not.toContain('button-primary');

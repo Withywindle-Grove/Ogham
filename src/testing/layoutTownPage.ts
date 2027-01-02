@@ -5,6 +5,7 @@
 //   &map=none         the town has no map: the Places tile (twn-16);
 //   &offers=none      no shop and no service in the town (twn-18);
 //   &read=wait|fail   the pack's places never come (loading), or can't be read;
+//   &open=none        nothing of the town is shown to the players (#2842);
 //   &read=entry|watch only the town's own entry, or only the watch's stat block, can't be read;
 //   &refuse=1|undo    an eye is refused, or an Undo is;
 //   &name=long       the town's name of 72 characters;
@@ -23,6 +24,7 @@
 //   &open=none        nothing is shown, and no place is named: the name alone;
 //   &tiles=many       nine full tiles, one with a long name;
 //   &read=wait        the campaign's settings never come (loading);
+//   &read=again       a read while a pop-up is open has no names of the town yet, nor who is where (#2843);
 //   &trip=1           still on the expedition, the town opened to the group; with ?as=gm&viewScene=1 (the GM's view as the
 //                     player), &read=fail: the place can't be read.
 // The big map's own settings: layoutTownMap.ts (#2250). Those of the shops and services: layoutTownTrade.ts (#2256).
@@ -202,7 +204,7 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
     if (was) world.signInAs(was);
     return;
   }
-  for (const rowId of ['arrive', 'folk']) await runCommand(registry, world.db, signed, showBookRow, { campaignId: campaign, placeId: String(rowOf('lake-town')!.id), group: 1, rowId });
+  if (query.get('open') !== 'none') for (const rowId of ['arrive', 'folk']) await runCommand(registry, world.db, signed, showBookRow, { campaignId: campaign, placeId: String(rowOf('lake-town')!.id), group: 1, rowId });
   if (!world.tables.sessions?.some((s) => s.campaign_id === campaign && !s.ended_at)) await world.db.rpc('start_session' as never, { campaign } as never);
   if (query.get('between') === '1') {
     const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone)!;
@@ -299,6 +301,16 @@ async function playersTown(world: FakeWorld, { campaign, signed, registry, place
     await run(moveInTown, { campaignId: campaign, who: who.map((a) => ({ id: String(a.id), campaignId: campaign, ownerUserId: String(a.owner_user_id) })), to: `place:${here}` });
   }
   await setTownMap(world, { campaign, signed, registry }, query);
+  if (query.get('read') === 'again') {
+    const rpc = world.db.rpc.bind(world.db) as unknown as (name: string, args: unknown) => PromiseLike<{ data: { parts?: Record<string, unknown> } | null }>;
+    Object.assign(world.db, {
+      rpc: async (name: string, args: unknown) => {
+        const answer = await rpc(name, args);
+        const known = answer.data?.parts?.town_known;
+        return known && document.querySelector('[role="dialog"]') ? { ...answer, data: { ...answer.data, parts: { ...answer.data!.parts, town_known: { ...known, where: null, names: null } } } } : answer;
+      },
+    });
+  }
   if (query.get('read') === 'wait') {
     // The campaign's settings, which the page reads beside the Scene's own answer.
     const from = world.db.from.bind(world.db) as unknown as (table: string) => { select: (columns: string) => unknown };

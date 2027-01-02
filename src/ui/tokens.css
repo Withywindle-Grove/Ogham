@@ -45,6 +45,11 @@
   --track-edge: var(--tint);
   --track-chosen: var(--popup);
   --track-chosen-text: var(--accent);
+  /* The row of choices (std-51, page 125, 125-10): a soft track, the chosen part a raised pill */
+  --choice-track: #f6ebe8; /* light rose (Francis, 2027-01-01) */
+  --choice-track-line: transparent;
+  --choice-pill: var(--popup);
+  --choice-pill-shadow: 0 0 1px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 24%), 0 3px 8px rgb(0 0 0 / 12%);
   --book-label: #b5482c; /* a stat block's labels and an entry's name (cr-c2, cef-2): brick in light, a rose brick in dark (cef-11) */
   --book-subhead: var(--book-label); /* the sub-headings inside a book’s entry: red, as every heading (std-23) */
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
@@ -250,6 +255,7 @@
   --radius: 4px;
   --radius-card: 8px;
   --radius-sheet: 20px;
+  --radius-track: 24px; /* a row of choices of more than one line (std-51): its pill, 4 px inside, has the sheet's 20 */
   --radius-pill: 999px;
   --divider: var(--line-strong) double var(--rule);
   --row-rule: var(--line-hair) solid var(--rule);
@@ -373,6 +379,13 @@
   --weather-name: calc(120px * var(--text-scale, 1));
   --weather-effect-floor: calc(64px * var(--text-scale, 1));
   --press-flash: 150ms;
+  /* The app's movements (std-41; page 125, docs/specs/motion.md), one curve for all. With Reduce Motion on, none runs */
+  --move-glide: 220ms; /* the mark of a row of choices and of the phone's tab bar */
+  --move-grow: 180ms; /* a menu from its button */
+  --move-morph: 260ms; /* a button into its ring; the search from its icon */
+  --move-wipe: 450ms; /* the theme */
+  --move-roll: 260ms; /* a number */
+  --move-curve: cubic-bezier(0.2, 0, 0, 1);
   /* The arrival in a town (#2252): its name and picture fade in, and the picture comes slowly closer. */
   --arrival-shade-over: min(240px, 30vh); /* how far over the words its shade begins */
   --arrival-fade: 900ms;
@@ -484,6 +497,11 @@
     --track-edge: var(--rule);
     --track-chosen: var(--chosen-face);
     --track-chosen-text: var(--accent-4);
+    /* The row of choices (std-51): darker than the page, with a hair line, as the bare page would hide it */
+    --choice-track: #1d1914;
+    --choice-track-line: var(--rule);
+    --choice-pill: #574b3a;
+    --choice-pill-shadow: 0 1px 3px rgb(0 0 0 / 55%), inset 0 1px 0 rgb(255 255 255 / 8%);
     --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
     --book-subhead: var(--book-label);
     --book-band: #36312a;
@@ -629,6 +647,11 @@
   --track-edge: var(--rule);
   --track-chosen: var(--chosen-face);
   --track-chosen-text: var(--accent-4);
+  /* The row of choices (std-51): darker than the page, with a hair line, as the bare page would hide it */
+  --choice-track: #1d1914;
+  --choice-track-line: var(--rule);
+  --choice-pill: #574b3a;
+  --choice-pill-shadow: 0 1px 3px rgb(0 0 0 / 55%), inset 0 1px 0 rgb(255 255 255 / 8%);
   --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
   --book-subhead: var(--book-label);
   --book-band: #36312a;

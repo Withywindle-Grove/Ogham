@@ -116,6 +116,21 @@ describe.skipIf(process.platform === 'win32')('npm run docs:merge in a repositor
     expect(git('diff', '--name-only', '--diff-filter=U').stdout.trim()).toBe('');
   });
 
+  // A doc longer than 1 MiB, Node's default limit for a child process's output, is read and merged whole (#2861).
+  it('merges a file longer than 1 MiB', () => {
+    const long = `| Reed punt | ${'carries two. '.repeat(90_000)}|`;
+    const { file, git, run } = conflicted(['| Lantern | lit for an hour |', '| Lantern oil | a flask |', '| Rope | ten feet |', long], ['| Lantern | lit for an hour |', '| Lamp wick | a spare |', '| Rope | ten feet |', long]);
+    const result = run();
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    const text = readFileSync(file, 'utf8');
+    expect(text).toContain('| Lantern oil | a flask |');
+    expect(text).toContain('| Lamp wick | a spare |');
+    expect(text).toContain(long);
+    expect(text.endsWith('The end.\n')).toBe(true);
+    expect(git('diff', '--name-only', '--diff-filter=U').stdout.trim()).toBe('');
+  });
+
   // The same row changed differently on both sides: non-zero, the row named, and the file left as git left it.
   it('refuses, naming the row, and leaves the file unresolved', () => {
     const { file, git, run } = conflicted(['| Lantern | lit for two hours |', '| Rope | ten feet |'], ['| Lantern | lit for three hours |', '| Rope | ten feet |']);

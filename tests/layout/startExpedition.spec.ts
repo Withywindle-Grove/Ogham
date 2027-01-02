@@ -3,7 +3,7 @@
 // adventure (`?places=isle`: The Shingle Beach has the pack's mark, The Drowned Harbour has none). What it checks:
 //   1. 97-G55, H17: with a place the pack does not mark, Where with the place's name bold over its Area, then the way
 //      of exploring as one control of four equal joined buttons, two by two on a phone (#2296, approved 2026-12-27), the
-//      chosen one bold with the wash and a 2 px edge, then Start, the sheet's one accent; the ✕ stands on the word
+//      chosen one bold on a raised pill, then Start, the sheet's one accent; the ✕ stands on the word
 //      Where's line. With a way on from the place the chosen one is Point to point.
 //   2. 97-G53, H15: with a marked place there is no Way of exploring row.
 //   3. The messy case: a long place name wraps inside its box, the chevron still in it.

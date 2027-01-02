@@ -360,13 +360,12 @@ describe('a player’s page of a town', () => {
     for (const secret of SECRETS) expect(document.body.innerHTML).not.toContain(secret);
   });
 
-  // Purpose (review of #2840): a player who reads the town's page from a shop keeps it while who is where is read again, as
-  // when the GM opens an eye: not read yet is not moved. Once the answer has the character elsewhere, the reading ends.
-  it('keeps the town’s page while who is where is read again', async () => {
+  /** Sam's page with Wren at a shop of the town, which has two; `at` null: who is where, and the names, are read again. */
+  const samsPage = () => {
     const { user, actor } = people.sam;
     const named = (key: string, name: string) => ({ key, name, mapNumber: null, inKey: false, listed: true, shop: true, service: false, common: false });
     const names = [named('place:net-loft', 'The Net Loft'), named('place:eel-hut', 'The Eel Hut')];
-    const drawn = (at: string | null, name: string) => (
+    return (at: string | null, name: string) => (
       <PlayersTownPage
         db={world.db}
         userId={user}
@@ -383,6 +382,12 @@ describe('a player’s page of a town', () => {
         trade={{ rules: { services: [], lodgings: [], lifestyles: [] }, lifestyle: false, character: { id: actor, campaignId: campaign, ownerUserId: user, name: 'Wren' }, unread: null }}
       />
     );
+  };
+
+  // Purpose (review of #2840): a player who reads the town's page from a shop keeps it while who is where is read again, as
+  // when the GM opens an eye: not read yet is not moved. Once the answer has the character elsewhere, the reading ends.
+  it('keeps the town’s page while who is where is read again', async () => {
+    const drawn = samsPage();
     const { rerender } = render(drawn('place:net-loft', 'The Net Loft'));
     const title = (name: string) => expect(screen.getByRole('heading', { name })).toBeTruthy();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Reedmouth' }));
@@ -393,6 +398,21 @@ describe('a player’s page of a town', () => {
     title('Reedmouth');
     rerender(drawn('place:eel-hut', 'The Eel Hut'));
     title('The Eel Hut');
+  });
+
+  // Purpose (#2843): while the town's names are read again the list Places says that it loads: it is not empty, and a name from
+  // before, which may be shut since, does not stand in it. Then the names come.
+  it('says that Places loads while the names are read again', async () => {
+    const drawn = samsPage();
+    const { rerender } = render(drawn('place:net-loft', 'The Net Loft'));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Places' }));
+    const list = within(await screen.findByRole('dialog', { name: 'Places' }));
+    const stands = () => ({ hut: list.queryByText('The Eel Hut') !== null, loads: list.queryByRole('status', { name: 'Reading the places here' }) !== null });
+    expect(stands()).toEqual({ hut: true, loads: false });
+    rerender(drawn(null, 'The Net Loft'));
+    expect(stands()).toEqual({ hut: false, loads: true });
+    rerender(drawn('place:net-loft', 'The Net Loft'));
+    expect(stands()).toEqual({ hut: true, loads: false });
   });
 
   // Purpose (M117): a place that couldn't be read says so in the card, and Try again asks again.

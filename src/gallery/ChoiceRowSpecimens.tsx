@@ -42,6 +42,28 @@ export function ChoiceRowSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       <Specimen name="No answer yet: no part looks picked">
         <Row label="Load" words={['In coins', 'In slots']} />
       </Specimen>
+      <Specimen name="A state's own colour, and a choice that players do not see">
+        <ButtonRow
+          label="The snare"
+          options={[
+            { value: 'set', label: 'Set', tone: 'danger' },
+            { value: 'safe', label: 'Safe', tone: 'safe' },
+            { value: 'sprung', label: 'Sprung', tone: 'spent' },
+          ]}
+          value="safe"
+          onChange={none}
+        />
+        <ButtonRow
+          label="Make"
+          options={[
+            { value: 'plain', label: 'Plain' },
+            { value: 'fine', label: 'Fine', quiet: true, said: 'Fine, not shown to players' },
+            { value: 'silvered', label: 'Silvered', quiet: true, said: 'Silvered, not shown to players' },
+          ]}
+          value="fine"
+          onChange={none}
+        />
+      </Specimen>
       <Specimen name="Answers that act at once, and a reaction's">
         <ButtonRow
           answers

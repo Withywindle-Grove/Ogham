@@ -107,17 +107,17 @@ for (const scheme of ['light', 'dark'] as const) {
         const grips = popup.getByRole('group', { name: 'Grip' });
         const [content, row] = [await box(popup.locator('.item-popup__rolls')), await box(grips)];
         expect([Math.round(row.x), Math.round(row.right)]).toEqual([Math.round(content.x), Math.round(content.right)]);
-        const fill = (name: string) => grips.getByRole('button', { name, exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
-        // The grip in use has the row of choices' wash, not a fill of ink (105-3; std-7).
-        const wash = await grips.evaluate((el) => {
+        const fill = (name: string) => grips.getByRole('button', { name, exact: true }).evaluate((el) => getComputedStyle(el, '::before').backgroundColor);
+        // The grip in use has the row of choices' raised pill, not a fill of ink (125-10; std-51).
+        const pill = await grips.evaluate((el) => {
           const probe = el.appendChild(document.createElement('i'));
-          probe.style.color = 'var(--selected)';
+          probe.style.color = 'var(--choice-pill)';
           const colour = getComputedStyle(probe).color;
           probe.remove();
           return colour;
         });
-        expect(await fill('One hand')).toBe(wash);
-        expect(await fill('Two hands, d8')).not.toBe(wash);
+        expect(await fill('One hand')).toBe(pill);
+        expect(await fill('Two hands, d8')).not.toBe(pill);
         const [hit, damage] = [await box(popup.locator('.item-popup__roll').first()), await box(popup.locator('.item-popup__roll').last())];
         if (phone) expect(damage.y).toBeGreaterThanOrEqual(hit.bottom);
         else {
@@ -128,7 +128,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await sound(page, popup);
         await grips.getByRole('button', { name: 'Two hands, d8' }).click();
         await expect(popup.locator('.item-popup__figure').last()).toHaveText('d8 damage');
-        expect(await fill('Two hands, d8')).toBe(wash);
+        expect(await fill('Two hands, d8')).toBe(pill);
         await shot(page, 'P18-two-hands');
       });
 
