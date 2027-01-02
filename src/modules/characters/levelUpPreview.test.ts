@@ -85,7 +85,8 @@ describe('What changes', () => {
     expect(p.changes.map((c) => [c.what, c.now, c.then])).toEqual([
       ['Hit dice', '3d6', '4d6'],
       ['Attack', '2', '3'],
-      ['Spells a day, level 2', '0', '1'],
+      // The level's word and its number stay on one line (124-4a): a space that does not break.
+      ['Spells a day, level\u00a02', '0', '1'],
     ]);
     expect(p.source).toBe('p. 20');
   });

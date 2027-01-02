@@ -11,6 +11,10 @@ export const BIG_MAP_WORDS = {
   noMarker: 'The party has no marker on this level yet. Tap a square to put it there.',
   /** A level that keeps no grid yet. */
   noGrid: 'This level has no map file yet. Add it on the level’s place page.',
+  /** The pack names no map file, and its squares are not enough for the app to draw the level. */
+  noMap: 'This level has no map.',
+  /** The app can draw the level, and its squares were not kept yet: the page tries again by itself. */
+  notDrawn: 'This level isn’t drawn yet. Check your connection: the app tries again.',
   /** The level has a map with the names of its rooms and no blank one, so players get no picture of it (#2044). */
   noPlayersPicture: 'Players have no picture of this level.',
   /** No open path to the square tapped. */
@@ -18,6 +22,8 @@ export const BIG_MAP_WORDS = {
   tooLong: 'That is too far for one move. Move in two steps.',
   /** A level with no map file has no square to stand on: the button stays and says so. */
   wayNoGrid: (level: string) => `${level} has no map file yet. Add it on the level’s place page, then take the way.`,
+  wayNotDrawn: (level: string) => `${level} isn’t drawn yet. Check your connection and try again.`,
+  wayNoMap: (level: string) => `${level} has no map. Use Relocate to put the party there.`,
   /** The toast after the GM put a group anywhere (82-9): where, then what did not happen. */
   placed: (who: string, where: string) => `${who} is in ${where}`,
   placedDetail: 'Put there by the GM. No time passed; nothing was checked.',
@@ -89,3 +95,9 @@ export function feetLeft({ squares, squareFeet, spent, distance, stop = null }: 
     beside: distance?.kind === 'figure' && next > 0 ? `${next} ${distance.unit} next turn` : squares > 0 && stop ? `Stops at a ${stop}` : null,
   };
 }
+
+type WithoutGrid = { name: string; hasFile?: boolean | undefined; squares?: object | null | undefined };
+/** What the map says in place of a level that keeps no grid: it waits for its file, for the app's drawing, or has no map. */
+export const levelWithoutGrid = ({ hasFile, squares }: WithoutGrid): string => (hasFile ? BIG_MAP_WORDS.noGrid : squares ? BIG_MAP_WORDS.notDrawn : BIG_MAP_WORDS.noMap);
+/** The same for a way to such a level. */
+export const wayWithoutGrid = ({ name, hasFile, squares }: WithoutGrid): string => (hasFile ? BIG_MAP_WORDS.wayNoGrid : squares ? BIG_MAP_WORDS.wayNotDrawn : BIG_MAP_WORDS.wayNoMap)(name);

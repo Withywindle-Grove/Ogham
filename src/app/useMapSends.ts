@@ -25,7 +25,7 @@ export function useMapSends({
   make?: CopyMaker;
   onReadAgain: () => void;
 }): { doorsFailed: boolean; copiesFailed: boolean; noPicture: ReadonlySet<string> } {
-  const painted = useMemo(() => read && { ...read, levels: read.levels.levels }, [read]);
+  const painted = useMemo(() => read && { ...read, levels: read.levels.levels, shownWays: read.levels.shownWays }, [read]);
   const copies = usePlayersCopies({ db, user, campaignId, read: painted, make, onReadAgain });
   // Which door is which way. A copy may go before them; the effect below covers that.
   const doors = useSentDoors(db, user, campaignId, read?.levels ?? null);

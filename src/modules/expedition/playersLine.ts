@@ -6,6 +6,7 @@
 //     says that a line stopped, or at what.
 import type { PathAsk } from '../requests/moveOnAsk.ts';
 import type { PlayersLevel, Square } from './dungeonMaps.ts';
+import type { LevelDrawing } from './levelDrawing.ts';
 import { footWords } from './bigMapWords.ts';
 import { pathFeet } from './gridFeet.ts';
 import { openBeyond, openGrid, shutWhereEither } from './gridPath.ts';
@@ -28,11 +29,14 @@ export type LineTo = 'Caller' | 'GM';
  *  device has sent the level's doors: the map's file alone never says how a door stands. */
 export const playersDoors = (level: Pick<PlayersLevel, 'looks'>) => level.looks.map(({ line, open }) => ({ line, closed: !open }));
 
-/** The level as a player's finger meets it. */
-export function playersLineLevel(level: Pick<PlayersLevel, 'width' | 'height' | 'squares' | 'walls' | 'looks'>): LineLevel {
+/** The level as a player's finger meets it. `drawing`: what the app draws of it for them (#1865), which then holds the
+ *  squares they see and the walls; the floor and the walls that the drawing shows, and nothing else, are what stops a line. */
+export function playersLineLevel(level: Pick<PlayersLevel, 'width' | 'height' | 'squares' | 'walls' | 'looks'>, drawing: LevelDrawing | null = null): LineLevel {
   const { width, height } = level;
   const seen = new Set(level.squares.map(([x, y]) => y * width + x));
-  const walls = openBeyond(openGrid({ width, height, walls: level.walls }), seen);
+  for (const [x, y, length] of drawing?.floor ?? []) for (let i = 0; i < length; i += 1) seen.add(y * width + x + i);
+  const drawn = (drawing?.walls ?? []).map(([x0, y0, x1, y1]) => ({ line: [[x0, y0], [x1, y1]] as [number, number][] }));
+  const walls = openBeyond(openGrid({ width, height, walls: [...level.walls, ...drawn] }), seen);
   const doors = openGrid({ width, height, walls: level.looks.filter((d) => !d.open) });
   return { grid: { width, height }, walls, open: shutWhereEither(walls, doors) };
 }

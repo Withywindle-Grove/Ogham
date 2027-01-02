@@ -17,6 +17,12 @@ export const ROLL_PASS = ['atOrOver', 'atOrUnder'] as const;
 export type RollPass = (typeof ROLL_PASS)[number];
 
 /**
+ * A check against a score by an optional rule (clw-11, 124-7): the die and the score's modifier, against a number the GM
+ * says. `abilityCheck` alone takes it: no other roll type reads it, and the score is then no target.
+ */
+export const ADD_MODIFIER = 'addModifier';
+
+/**
  * The dice the Die glyph can draw (`DieSize` in src/ui/dice.tsx, kept here too so the pack checker and the library
  * don't reach into the UI; a test keeps the two lists the same).
  */
@@ -57,9 +63,18 @@ export function readRoll(value: unknown): Roll | null {
  * draw, a `pass` it doesn't know; pf-28's own forms until they come) gives no line, and never falls through to a set
  * below. Null when no set carries the roll type.
  */
-export function rollInForce(rulesSets: readonly Record<string, unknown>[], type: RollType): Roll | null {
+export const rollInForce = (rulesSets: readonly Record<string, unknown>[], type: RollType): Roll | null => readRoll(rollGiven(rulesSets, type));
+
+/** The roll type as the highest rules set that carries it writes it; undefined when none does. */
+function rollGiven(rulesSets: readonly Record<string, unknown>[], type: RollType): unknown {
   const top = [...rulesSets].reverse().find((rules) => isRecord(rules.rolls) && rules.rolls[type] !== undefined);
-  return top && isRecord(top.rolls) ? readRoll(top.rolls[type]) : null;
+  return top && isRecord(top.rolls) ? top.rolls[type] : undefined;
+}
+
+/** The die of a score's check that adds the modifier (`ADD_MODIFIER`); null where the check in force is another. */
+function modifierDie(rulesSets: readonly Record<string, unknown>[]): RollSides | null {
+  const given = rollGiven(rulesSets, 'abilityCheck');
+  return isRecord(given) && given.pass === ADD_MODIFIER ? rollDie(given.die) : null;
 }
 
 /** A line's parts: the die (its name for the words, its sides for the glyph) and the words. */
@@ -79,13 +94,20 @@ const lineOf = (roll: Roll | null, what: string): RollLine | null => (roll ? { d
 /** The Saves line (sv-1): "Roll d20: your save's number or higher succeeds."; null when the rules carry no roll for saves. */
 export const savesLine = (rulesSets: readonly Record<string, unknown>[]): RollLine | null => lineOf(rollInForce(rulesSets, 'save'), "your save's number");
 
-/** The scores' line (sv-3): "Roll d20: your score or lower succeeds."; null when the rules carry no check against a score. */
-export const scoresLine = (rulesSets: readonly Record<string, unknown>[]): RollLine | null => lineOf(rollInForce(rulesSets, 'abilityCheck'), 'your score');
+/** The scores' line (sv-3): "Roll d20: your score or lower succeeds."; with the option to roll high, the die and the modifier (clw-11). Null when the rules carry no check against a score. */
+export function scoresLine(rulesSets: readonly Record<string, unknown>[]): RollLine | null {
+  const sides = modifierDie(rulesSets);
+  if (sides) return { die: `d${sides}`, sides, words: `Roll d${sides} and add the modifier for your score. Your GM says the number to reach.` };
+  return lineOf(rollInForce(rulesSets, 'abilityCheck'), 'your score');
+}
 
 /** The same two lines as the Player page's headings say them (page 99, 99-P1): "d20, the number or higher"; '' for no roll. */
 const shortLine = (roll: Roll | null, what: string): string => (roll ? `${roll.die}, ${what} ${roll.pass === 'atOrOver' ? 'or higher' : 'or lower'}` : '');
 export const savesShortLine = (rulesSets: readonly Record<string, unknown>[]): string => shortLine(rollInForce(rulesSets, 'save'), 'the number');
-export const scoresShortLine = (rulesSets: readonly Record<string, unknown>[]): string => shortLine(rollInForce(rulesSets, 'abilityCheck'), 'your score');
+export function scoresShortLine(rulesSets: readonly Record<string, unknown>[]): string {
+  const sides = modifierDie(rulesSets);
+  return sides ? `d${sides} + modifier, your GM's number` : shortLine(rollInForce(rulesSets, 'abilityCheck'), 'your score');
+}
 
 /**
  * The Skills line (tfs-2, 2026-11-19): "Roll d6: target or higher succeeds."; null when the rules carry no roll for

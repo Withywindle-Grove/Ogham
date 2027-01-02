@@ -224,6 +224,8 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('character.pickPatron', 'actors', 'actor-wren', { creation: {} }, { creation: { patron: { id: 'circle-ombrey', name: 'Circle Ombrey' } } }, bySam)),
   row('character.undoPickPatron', playerReads, 'Priya undid the pick of Circle Ombrey for Wren.',
     event('character.undoPickPatron', 'actors', 'actor-wren', { creation: { patron: { id: 'circle-ombrey', name: 'Circle Ombrey' } } }, { creation: {} })),
+  row('character.pickOwed', playerReads, 'You picked new spells for Wren.',
+    event('character.pickOwed', 'actors', 'actor-wren', { spell_book: ['glow'] }, { spell_book: ['glow', 'mist'] }, bySam)),
   row('character.prepare', playerReads, 'You prepared 2 spells for Wren.',
     event('character.prepare', 'character_play', 'actor-wren', { prepared: [] }, { prepared: ['spell-glow', 'spell-mist'] }, bySam)),
   row('character.chooseSpells', playerReads, 'You chose 1 spell for Wren’s next rest.',

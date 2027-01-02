@@ -219,15 +219,15 @@ describe('the doors of every dungeon (#1961)', () => {
     await waitFor(async () => expect(world.tables.level_door_ties).toHaveLength(10));
     await settle();
     // Which are owed; the pack's shape, places and ways, with what it keeps of both for the GM, the ways as players may read
-    // them, the shown ways and the pack's format; the levels' places and grids; the send; which pictures are held.
+    // them, the shown ways and the pack's format; the levels' places and grids; the send; which pictures and which drawings are held (#1865).
     expect(first.filter((name) => name === 'send_doors_of_levels')).toHaveLength(1);
-    expect(first).toHaveLength(13);
+    expect(first).toHaveLength(14);
     cleanup();
     vi.restoreAllMocks();
     const later = requests();
     open(t);
     await settle();
-    expect(later).toEqual(['door_levels', 'assets']);
+    expect(later).toEqual(['door_levels', 'assets', 'level_drawings']);
   });
 
   it('sends more levels than one request takes in several', async () => {

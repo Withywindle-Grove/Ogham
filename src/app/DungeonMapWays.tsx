@@ -14,10 +14,12 @@ import { levelNow, loadDoorsKept, type LevelNow } from '../modules/expedition/do
 import { doorsInSight, roomsEntered } from '../modules/expedition/doorSights.ts';
 import { placeParty, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { fogCleared, sightRadius } from '../modules/expedition/gridFog.ts';
-import { readableEntryAtHand, setPlace } from '../modules/expedition/placePlay.ts';
+import { groundEntered } from '../modules/expedition/hexGround.ts';
+import { loadGroupPlaces, loadPackPlaces, readableEntryAtHand, setPlace } from '../modules/expedition/placePlay.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { registry } from './services.ts';
+import { drawGrids } from './useDrawnGrids.ts';
 import { whyNotUndone } from './undoWords.ts';
 
 /** Who a toast names: the party, or a group of a split party. */
@@ -39,8 +41,11 @@ function seenFrom(level: BigMapLevel, now: LevelNow, at: Square, radius: number 
  * feet, no time). Gives back the placing for the move's Undo; null where there is nothing to set down (not a room on
  * a level with a grid, or the read or the command failed).
  */
-export async function markAtRoom(db: Db, user: CurrentUser, campaignId: string, group: number, pack: { packId: string; entryId: string }): Promise<{ name: string; target: ChangeTarget | null } | null> {
-  const found = await loadBigMapLevels(db, campaignId, { pack });
+export async function markAtRoom(db: Db, user: CurrentUser, campaignId: string, group: number, pack: { packId: string; entryId: string }, regionalTables?: Record<string, unknown>): Promise<{ name: string; target: ChangeTarget | null } | null> {
+  let found = await loadBigMapLevels(db, campaignId, { pack });
+  if (!found || found === 'none') return null;
+  // A level that the app draws gets its grid now, so that the party has its marker from the first step (#1864).
+  if ((await drawGrids(db, user, campaignId, found.packId, found.levels.slice(found.at, found.at + 1), regionalTables)).kept > 0) found = await loadBigMapLevels(db, campaignId, { pack });
   if (!found || found === 'none') return null;
   const level = found.levels[found.at];
   const room = level?.rooms.find((r) => r.entryId === found.entryId);
@@ -68,6 +73,7 @@ export function usePutDown({
   busyRef,
   changed,
   regionalTables,
+  expeditionId,
 }: {
   db: Db;
   user: CurrentUser;
@@ -86,6 +92,8 @@ export function usePutDown({
   changed: () => void;
   /** The setting's regional tables: the place made there keeps its region (#2085). */
   regionalTables: Record<string, unknown> | undefined;
+  /** The expedition under way, if one is. */
+  expeditionId: string | null;
 }): (g: number, to: Square) => Promise<void> {
   const show = useToast();
 
@@ -98,6 +106,13 @@ export function usePutDown({
       }
     }
     changed();
+  }
+
+  /** The ground another group enters when it is put down here (#2808); the page's own group is in the dungeon's hex. */
+  async function groundOf(g: number, to: { packId: string; entryId: string }) {
+    if (!expeditionId || g === group) return null;
+    const [standing, places] = await Promise.all([loadGroupPlaces(db, campaignId, expeditionId), loadPackPlaces(db, campaignId)]);
+    return standing && places ? groundEntered(places, standing.get(g)?.place?.pack ?? null, to, expeditionId) : null;
   }
 
   return async (g, to) => {
@@ -116,7 +131,7 @@ export function usePutDown({
     const wasIn = before && !other ? roomAt(level.rooms, before.at) : null;
     const entryId = roomAt(level.rooms, to)?.entryId ?? (other || wasIn ? level.entryId : null);
     const entry = entryId ? await readableEntryAtHand(db, { userId: user.id, campaignId }, levels.packId, entryId) : null;
-    const moved = entry ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry, regionalTables }) : null;
+    const moved = entry && entryId ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry, regionalTables, ground: await groundOf(g, { packId: levels.packId, entryId }) }) : null;
     busyRef.current = false;
     if (moved && !moved.ok) show({ text: moved.message, error: true });
     groupArrived({ registry, db, user, campaignId, group: g }, moved, countTreasureOnArrival);

@@ -8,7 +8,7 @@ import type { Check, Mode } from './modes.ts';
 import { obstacleExtraWords, obstacleNameOf, takesWords, thenWords, throughCheckOf, type MoveCheck } from './moveOn.ts';
 import { UNTIMED_WAY, wayKeyOf, type MoveOnRead, type WayFromHere } from './moveOnWays.ts';
 import { WAY_WORDS } from './wayStates.ts';
-import { placeCheckOf } from './placeRules.ts';
+import { placeCheckOf, type ChainEntry } from './placeRules.ts';
 import { keyedName } from './placeTree.ts';
 
 /**
@@ -58,6 +58,19 @@ export function throughOf(read: MoveOnRead, through: string | null): { words: { 
 export function intoNoneOf(read: Pick<MoveOnRead, 'farChains' | 'switches'>, destinationId: string): boolean {
   const found = placeCheckOf(read.farChains.get(destinationId) ?? [], read.switches);
   return found?.inForce === true && found.none;
+}
+
+/** The hex a place is in, itself or the nearest round it; null outside every hex. */
+const hexOf = (chain: readonly ChainEntry[]): ChainEntry | null => chain.find((e) => typeof e.data.hex === 'string' && e.data.hex.trim() !== '') ?? null;
+
+/**
+ * The hex a move takes the party into (#2805; Francis, 2027-01-01: "Enter"): its encounter checks use that hex's table.
+ * Null for a move within one hex, and into a place that is in no hex.
+ */
+export function hexEnteredOf(read: Pick<MoveOnRead, 'hereChain' | 'farChains'>, destinationId: string): ChainEntry | null {
+  const into = hexOf(read.farChains.get(destinationId) ?? []);
+  const from = hexOf(read.hereChain);
+  return into && !(from?.packId === into.packId && from.entryId === into.entryId) ? into : null;
 }
 
 /**

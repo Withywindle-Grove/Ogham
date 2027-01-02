@@ -256,6 +256,8 @@ export const undoPickPatronSentence: LogSentence = (entry, { by, names, named })
   const line = characterLine(entry);
   return by(`undid the pick of ${pickedName(line.before?.creation) || 'whom to follow'} for ${named(names.characters, line.targetId, 'a character')}`);
 };
+// A pick that was owed since the character was made (#2803): the spell list, or spells for the book.
+export const pickOwedSentence: LogSentence = ({ main }, { by, character }) => by(main.after && 'creation' in main.after ? `picked ${possessive(character())} spell list` : `picked new spells for ${character()}`);
 
 // The GM's changes to a character's books (MGT2, #996). A book's change holds only what changed, so its line names the
 // character where the line has it (a book added, a spell new to the character or gone from it) and else says "a spell

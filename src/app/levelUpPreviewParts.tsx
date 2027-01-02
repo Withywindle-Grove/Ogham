@@ -65,10 +65,10 @@ export function madeSub(choice: PreviewChoice, picks: LevelUpPicks, pickers: Lev
 /** Whether a choice can't be made before the GM picks the character's spell list (#2575). */
 export const waitsForList = (choice: PreviewChoice, pickers: LevelUpPickers): boolean => !!pickers.listFirst?.choices.includes(choice);
 
-/** The level's choices, a row each: its words, or what was picked, and the act at its right. `gm`: who reads may pick a missing spell list. */
-export function ChoiceRows({ preview, made, picks, pickers, gm, onOpen }: { preview: LevelUpPreview; made: readonly (string | null)[]; picks: LevelUpPicks; pickers: LevelUpPickers; gm: boolean; onOpen: (choice: PreviewChoice) => void }) {
+/** The level's choices, a row each: its words, or what was picked, and the act at its right. `mayPickList`: who reads may pick a missing spell list. */
+export function ChoiceRows({ preview, made, picks, pickers, mayPickList, onOpen }: { preview: LevelUpPreview; made: readonly (string | null)[]; picks: LevelUpPicks; pickers: LevelUpPickers; mayPickList: boolean; onOpen: (choice: PreviewChoice) => void }) {
   if (preview.choices.length === 0) return <p className="reading level-up__quiet">{`Nothing to choose at level ${preview.to}.`}</p>;
-  const sub = (c: PreviewChoice, done: boolean) => (waitsForList(c, pickers) ? `No spell list yet.${gm ? '' : ' Ask your GM.'}` : done ? madeSub(c, picks, pickers) : c.sub);
+  const sub = (c: PreviewChoice, done: boolean) => (waitsForList(c, pickers) ? `No spell list yet.${mayPickList ? '' : ' Ask your GM.'}` : done ? madeSub(c, picks, pickers) : c.sub);
   return (
     <RowList tile>
       {preview.choices.map((c, i) => (

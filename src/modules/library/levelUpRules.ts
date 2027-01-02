@@ -250,13 +250,20 @@ function rowLevels(rows: unknown): number[] {
 /**
  * An ability's levels (07, classes' `abilities`): the level it comes at (`fromLevel`; null: from the start) and the
  * levels at which it changes, the rows of its `uses.byLevel` and its own `byLevel` table (the pack check, gap 7) after
- * the first, so the preview lists it as New at `fromLevel` and Changed at each of these.
+ * the first, so the preview lists it as New at `fromLevel` and Changed at each of these. A first row above the level the
+ * ability comes at is a change too: a daily use that begins later (#2641), or new words from that level.
  */
 export function abilityLevelsOf(ability: Record<string, unknown>): { fromLevel: number | null; changesAt: number[] } {
   const uses = isRecord(ability.uses) ? ability.uses.byLevel : undefined;
-  const levels = [...new Set([...rowLevels(uses).slice(1), ...rowLevels(ability.byLevel).slice(1)])].sort((a, b) => a - b);
-  return { fromLevel: isLevel(ability.fromLevel) ? ability.fromLevel : null, changesAt: levels };
+  const fromLevel = isLevel(ability.fromLevel) ? ability.fromLevel : null;
+  const changes = (rows: unknown) => rowLevels(rows).filter((level, at) => at > 0 || level > (fromLevel ?? 1));
+  const levels = [...new Set([...changes(uses), ...changes(ability.byLevel)])].sort((a, b) => a - b);
+  return { fromLevel, changesAt: levels };
 }
+
+/** The challenge a class's level asks for (`progression[].challenge`, #2641; clw-8), in the book's words; null for none. */
+export const challengeAt = (klass: Record<string, unknown> | null, level: number): string | null =>
+  (Array.isArray(klass?.progression) ? klass.progression : []).filter(isRecord).flatMap((row) => (row.level === level && orNull(row.challenge) ? [orNull(row.challenge)] : []))[0] ?? null;
 
 /** A trait list's picks at set levels (`atLevels` with `forClasses`, ZS-F5, G-263); null when it has none. */
 export function traitListLevelsOf(list: Record<string, unknown>): { atLevels: number[]; forClasses: string[] } | null {

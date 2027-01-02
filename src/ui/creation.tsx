@@ -2173,9 +2173,9 @@ export interface ReviewPart {
    * alignment, a trait, each language); `after`: plain words after them (" · level 1"). `sub`: a muted line under the
    * text (cw-11: a row's what-it-is, "Warden's kit" over what it gave, a spell over "From your class"). `fold`: a
    * folded row ("Given · 6 items", a + square), its items one per line once opened. `lead`: bold words before the text
-   * ("Changed:"; "Broken rule:" in the warning colour, with the sign), on the review that the GM sent back (#2501).
+   * ("Changed:"; "Broken rule:" in the warning colour, with the sign), on the review that the GM sent back (#2501); `quiet`: muted words, not bold ("Picked:"; #2644).
    */
-  lines: { text: string; strong?: boolean; why?: string; values?: ReviewValue[]; joiner?: string; after?: string; sub?: string; fold?: { note?: string; items: string[] }; onChange?: () => void; changeLabel?: string; warn?: string[]; tiles?: ReviewTiles; lead?: { text: string; warn?: boolean; sign?: boolean } }[];
+  lines: { text: string; strong?: boolean; why?: string; values?: ReviewValue[]; joiner?: string; after?: string; sub?: string; fold?: { note?: string; items: string[] }; onChange?: () => void; changeLabel?: string; warn?: string[]; tiles?: ReviewTiles; lead?: { text: string; warn?: boolean; sign?: boolean; quiet?: boolean } }[];
   /** After the title, muted ("given"). */
   note?: string;
   /** Left out where nothing is changed here (Derived values). */
@@ -2269,7 +2269,7 @@ export function ReviewSections({
       <>
         {line.lead && (
           <>
-            <strong className={line.lead.warn ? 'creation-review__lead--warn' : undefined}>
+            <strong className={line.lead.quiet ? 'creation-review__lead--quiet' : line.lead.warn ? 'creation-review__lead--warn' : undefined}>
               {line.lead.sign && <WarningSign />}
               {line.lead.text}
             </strong>{' '}
