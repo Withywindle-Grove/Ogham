@@ -13,6 +13,8 @@ import { CELLAR, CHAPEL, DEN, eye, HEALER, inTheMarket, keyEye, LOFT, MAP, type 
 
 const mirrors = { rule: "public.town_spots_for_players (#2250's migration)", test: 'supabase/tests/scenarios.test.ts (this scenario)' };
 
+const stayMirrors = { rule: "public.map_for_players, public.town_spots_for_players (#2751's migration)", test: 'supabase/tests/scenarios.test.ts (this scenario)' };
+
 /** Each place's spot: no two alike in either number, so that a number in an answer names its place. */
 const SPOT: Record<string, [number, number]> = {
   [SMITHY.key]: [11.25, 12.5],
@@ -46,9 +48,9 @@ async function withMap(ctx: ScenarioContext, { pins = PINS as unknown, keepsMap 
 }
 const share = (ctx: ScenarioContext, m: Mapped, shown: boolean) => ctx.as('gm', shareMap, { campaignId: m.h.campaign.id, assetId: m.assetId, shown });
 /** The spots this person is sent, by the place's key. */
-const spots = (ctx: ScenarioContext, who: Who, m: Market, { asPlayer, group = 1 }: { asPlayer?: Who; group?: number } = {}): Promise<Record<string, [number, number]>> =>
+const spots = (ctx: ScenarioContext, who: Who, m: Market, { asPlayer, group = 1, stays = false }: { asPlayer?: Who; group?: number; stays?: boolean } = {}): Promise<Record<string, [number, number]>> =>
   ctx.read(who, async (db) => {
-    const read = await loadTownSpots(db, m.h.campaign.id, group, asPlayer ? ctx.who(asPlayer).userId : undefined);
+    const read = await loadTownSpots(db, m.h.campaign.id, group, asPlayer ? ctx.who(asPlayer).userId : undefined, stays ? m.market.id : null);
     if (!read) throw new Error(`The spots could not be read (${ctx.side})`);
     return Object.fromEntries(read.map(({ key, x, y }) => [key, [x, y]]));
   });
@@ -127,8 +129,8 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "a player has the spots on an expedition in the town too; one who stays behind while the party is away has none, for the map is the group's",
-    mirrors,
+    says: 'a player has the spots on an expedition in the town too; while the party is away the one who stays keeps those of the town, by the names told to them there, and the one who went has none',
+    mirrors: stayMirrors,
     async run(ctx) {
       const m = await withMap(ctx, { ended: false });
       await eye(ctx, m, SMITHY, true);
@@ -136,8 +138,17 @@ export const scenarios: Scenario[] = [
       await endTrip(ctx, m);
       await go(ctx, 'gm', m, [m.h.ash], SMITHY);
       await leaveWithout(ctx, m, m.h.ash, m.hut);
-      expect(await spots(ctx, 'playerA', m), `gone from the town (${ctx.side})`).toEqual({});
-      expect(await spots(ctx, 'playerB', m), `who stays (${ctx.side})`).toEqual({});
+      expect(await spots(ctx, 'playerA', m, { stays: true }), `gone from the town (${ctx.side})`).toEqual({});
+      expect(await spots(ctx, 'playerB', m, { stays: true }), `who stays (${ctx.side})`).toEqual(only(SMITHY.key));
+      expect(await spots(ctx, 'playerB', m), `and nothing of the group's (${ctx.side})`).toEqual({});
+      expect(await spots(ctx, 'gm', m, { stays: true, asPlayer: 'playerB' }), `the GM as the one who stays (${ctx.side})`).toEqual(only(SMITHY.key));
+      expect(await spots(ctx, 'playerA', m, { stays: true, asPlayer: 'playerB' }), `another player as them (${ctx.side})`).toEqual({});
+      // A place told to them in the town since has its spot; a shut one loses it; the map's own eye takes them all.
+      await eye(ctx, m, HEALER, true);
+      expect(await spots(ctx, 'playerB', m, { stays: true }), `named since (${ctx.side})`).toEqual(only(SMITHY.key, HEALER.key));
+      await share(ctx, m, false);
+      expect(await spots(ctx, 'playerB', m, { stays: true }), `the map's eye shut (${ctx.side})`).toEqual({});
+      expect(leaksIn(await everyTownRead(ctx, 'playerB', m), [...UNNAMED, m.assetId]), `nothing of the map or the places unnamed (${ctx.side})`).toEqual([]);
     },
   },
   {

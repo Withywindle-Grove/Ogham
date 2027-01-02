@@ -87,6 +87,8 @@ export interface CampCardProps {
    * sees (no GM-only lines); the GM's taps still run as his, through `can()`.
    */
   player?: string;
+  /** This player only watches the group (#2685): they read the camp, and nothing in it asks for a tap. */
+  watching?: boolean;
 }
 
 type Sheet = { kind: 'fuel' } | { kind: 'cook' } | { kind: 'eat'; member: CampMember } | null;
@@ -104,7 +106,7 @@ export function effectWords(effects: readonly Record<string, unknown>[]): string
 
 const kindWord = (kind: string | null) => (kind ? ` (${kind})` : '');
 
-export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, members, now, hour, forcedMarch = false, onChanged, atOnce = false, player }: CampCardProps) {
+export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, members, now, hour, forcedMarch = false, onChanged, atOnce = false, player, watching = false }: CampCardProps) {
   const show = useToast();
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
   const refusal = usePartRefusal();
@@ -214,9 +216,11 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
         return (
           <>
             <p className="camp__state">{`${info.fire?.name ?? 'Campfire'}, ${fireLine()}`}</p>
-            <button type="button" className="button-secondary" onClick={() => setSheet({ kind: 'fuel' })}>
-              Add firewood from packs
-            </button>
+            {!watching && (
+              <button type="button" className="button-secondary" onClick={() => setSheet({ kind: 'fuel' })}>
+                Add firewood from packs
+              </button>
+            )}
           </>
         );
       case 'cooking':
@@ -224,24 +228,28 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
           <>
             <p className="camp__state">{pot.made === 0 ? 'Nothing cooked yet' : `The pot: ${pot.left} of ${pot.made} ${pot.made === 1 ? 'portion' : 'portions'} left`}</p>
             {cooking?.bonus.length ? <p className="camp__note">{`A portion also gives: ${effectWords(cooking.bonus)}`}</p> : null}
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() =>
-                !cooking
-                  ? refusal.refuse('The setting has no cooking rule: cook at the table, and eat from your packs.')
-                  : mine.length === 0
-                    ? refusal.refuse(ONLY_IN_CAMP_COOKS, NOT_IN_THIS_CAMP)
-                    : setSheet({ kind: 'cook' })
-              }
-            >
-              Cook
-            </button>
+            {!watching && (
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() =>
+                  !cooking
+                    ? refusal.refuse('The setting has no cooking rule: cook at the table, and eat from your packs.')
+                    : mine.length === 0
+                      ? refusal.refuse(ONLY_IN_CAMP_COOKS, NOT_IN_THIS_CAMP)
+                      : setSheet({ kind: 'cook' })
+                }
+              >
+                Cook
+              </button>
+            )}
           </>
         );
       case 'talk':
         return talk ? (
           <p className="camp__state">{`${nameOf(talk.actorId)} led it, ${talk.outcome === 'worked' ? 'it worked' : 'it didn’t work'}`}</p>
+        ) : watching ? (
+          <p className="camp__state">Nobody has led it yet</p>
         ) : (
           <div className="camp__buttons camp__talk">
             {/* A button group (la-4; 79-4 G2; #1121): one height, equal widths, filling the step's row. */}
@@ -291,6 +299,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
             info={info}
             members={members}
             mine={mine}
+            watching={watching}
             watches={watchesOf(entries)}
             casters={casters}
             order={order}

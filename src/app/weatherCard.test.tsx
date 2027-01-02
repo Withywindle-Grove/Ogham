@@ -18,8 +18,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { nextStep } from '../testing/nextStep.ts';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { characterDies } from '../modules/characters/dies.ts';
 import { Root } from './App.tsx';
+import { createAppRegistry } from './commandRegistry.ts';
 import { useWeather } from './WeatherCard.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { forgetFileLinks } from '../core/files.ts';
@@ -345,6 +347,30 @@ describe("the players' weather roll (M5b)", () => {
     expect(within(shown).getByText("The GM rolls today's weather.")).toBeTruthy();
     expect(screen.queryByLabelText(FIELD)).toBeNull();
     expect(shown.classList.contains('raised-tile--glowing')).toBe(false);
+  });
+
+  // Purpose (#2685): one whose only character died watches the group and acts for nobody: the roll due is not asked of
+  // them, on the Scene or behind the "!"; the weather a player enters they read as everyone does.
+  it('one who only watches the group is not asked for the roll, and reads the weather once it is in', async () => {
+    const { campaign, gm, sam } = await table();
+    const wren = String(world.tables.actors.find((a) => a.owner_user_id === sam)!.id);
+    const died = await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' } }, characterDies, { character: { id: wren, campaignId: campaign, ownerType: 'user', ownerUserId: sam, approval: 'approved', archived: false } });
+    expect(died.ok).toBe(true);
+    // The Weather tile comes with the session.
+    await world.db.rpc('start_session', { campaign });
+    await open(sam, 'Scene');
+    expect((await weatherFact()).getAttribute('aria-label')).toMatch(/^Weather/);
+    await act(async () => new Promise((done) => setTimeout(done, 400)));
+    expect(screen.queryByText('Roll for weather')).toBeNull();
+    expect(screen.queryByText("The GM rolls today's weather.")).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Urgent, [1-9]/ })).toBeNull();
+    cleanup();
+    world.signInAs(gm);
+    const expedition = String(world.tables.expeditions[0]!.id);
+    await world.db.rpc('enter_weather', { campaign, expedition, period: 0, starts_at: 0, table_id: 'spring-sky', roll: '5' });
+    expect(weatherOf()).toHaveLength(1);
+    await open(sam, 'Scene');
+    expect((await weatherFact()).getAttribute('aria-label')).toMatch(/^Weather: Sucking mud\./);
   });
 
   // Purpose (#2452; std-28, std-30): the roll due is what the page asks for: its card glows, its field starts at the

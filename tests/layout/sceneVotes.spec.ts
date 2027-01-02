@@ -180,6 +180,67 @@ for (const size of [
         await clean(page);
       });
 
+      // Purpose (#2685; 108-1, 108-1b; ssc-2 to ssc-5): one whose only character died reads the vote with no button, no red
+      // edge and no "!" lit; the page has no Move on, no Vote, no ⋯ and no circle of theirs, and Notes has its whole row.
+      test('one who only watches', async ({ page }) => {
+        await openScene(page, '&map=shown&vote=watch');
+        const tile = page.getByRole('region', { name: 'Briar calls for a decision!' });
+        await expect(tile.getByRole('timer')).toHaveText('2:41');
+        await expect(tile.locator('.rune__line')).toHaveCount(phone ? 12 : 24);
+        await expect(tile.getByRole('button')).toHaveCount(0);
+        const card = page.locator('[data-area="card"] .players-page__card').first();
+        // A plain tile: the ground and the shadow of the tile beside it, no red line round it.
+        const look = (at: ReturnType<Page['locator']>) => at.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).boxShadow]);
+        expect(await look(tile)).toEqual(await look(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Caller/ })));
+        expect((await box(tile)).y).toBeLessThan((await box(card)).y);
+        const words = (area: string) => page.locator(`.players-page__area[data-area="${area}"] .raised-tile__word`);
+        await expect(words('top')).toHaveText(['Briar', 'Light']);
+        await expect(words('bottom')).toHaveText(['Quest', 'Adventure']);
+        // Front first, which the arrow draws at the right.
+        await expect(page.locator('.party-circle')).toHaveText(['A', 'B', 'R']);
+        // The Scene's ⋯ menu, not the Scene tab.
+        // eslint-disable-next-line tome/layout-open-tab
+        await expect(page.getByRole('button', { name: 'Scene options' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Urgent, nothing waiting' })).toBeVisible();
+        await shot(page, 'watch');
+        await clean(page);
+        await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Caller/ }).click();
+        const notes = page.getByRole('group', { name: 'Caller' }).getByRole('button');
+        await expect(notes).toHaveText(['Notes']);
+        expect(Math.abs((await box(notes)).width - (await box(page.getByRole('group', { name: 'Scene facts' }))).width)).toBeLessThanOrEqual(1);
+        await shot(page, 'watch-caller');
+        await clean(page);
+        // Light opens the group's lights to read.
+        await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Light/ }).click();
+        await expect(page.getByRole('dialog').getByText(/Reed/)).toBeVisible();
+        await shot(page, 'watch-light');
+        await clean(page);
+      });
+
+      // Purpose (#2685; ssc-3, ssc-4): one whose only character died reads the camp, each step and who is on each watch,
+      // with nothing to tap but the book's words, and is not asked for the day's weather. Its pictures are for approval:
+      // no frame draws a watcher's camp.
+      test('the camp of one who only watches', async ({ page }) => {
+        await page.goto('/layout.html?as=player&vote=camp');
+        await page.getByRole('button', { name: /The Reed Camp/ }).click();
+        await openTab(page, 'Scene');
+        const camp = page.locator('section.camp');
+        await expect(camp.getByText('Nobody has led it yet')).toBeVisible();
+        await expect(camp.getByText('Moss', { exact: true })).toBeVisible();
+        // The one button left is an ⓘ, which only says words.
+        await expect(camp.getByRole('button')).toHaveCount(1);
+        await expect(camp.locator('.info-button')).toHaveCount(1);
+        // The roll due today is asked of the players, not of them.
+        await expect(page.getByText('Roll for weather')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Force march' })).toHaveCount(0);
+        await page.evaluate(() => document.fonts.ready);
+        await shot(page, 'watch-camp-top');
+        await camp.scrollIntoViewIfNeeded();
+        await camp.getByText('Moss', { exact: true }).scrollIntoViewIfNeeded();
+        await shot(page, 'watch-camp');
+        await clean(page);
+      });
+
       // Purpose (hard rule 5; a ballot is secret from the GM too): the GM in a player's view sees the tile with no answer
       // chosen, and a tap says whose it is.
       test('in the GM’s view of a player', async ({ page }) => {

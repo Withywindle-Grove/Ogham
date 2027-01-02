@@ -60,6 +60,22 @@ for (const width of [1180, 820, 375] as const) {
         await clean(page);
       });
 
+      // Purpose (TWN14, #2751): one who stays while the party is away keeps the town's map in its place, and it opens with
+      // the town's places on it.
+      test('the town of one who stays', async ({ page }) => {
+        await openTown(page, 'town&trip=stays');
+        const map = page.locator('.town-page__map .map-tile');
+        await expect(map.locator('img')).toBeVisible();
+        await expect(words(page)).toHaveText(['Shops', 'Services']);
+        await shot(page, 'stays');
+        await clean(page);
+        await page.locator('.town-page__map').getByRole('button').first().click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Move on' })).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/town-player-stays-map-${width}-${scheme}.png` });
+        await clean(page);
+      });
+
       // Purpose (#2249): nine tiles hold, one with a name of three lines, all open too.
       test('nine full tiles', async ({ page }) => {
         await openTown(page, 'town&tiles=many&name=long');

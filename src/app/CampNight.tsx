@@ -31,7 +31,7 @@ export const WATCH_WORDS = {
 
 const hoursWords = (minutes: number) => (minutes % 60 === 0 ? `${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'}` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`);
 
-export function WatchesStep({ info, members, mine, watches, casters, order, onSet }: {
+export function WatchesStep({ info, members, mine, watches, casters, order, watching = false, onSet }: {
   info: CampInfo;
   members: readonly CampMember[];
   mine: readonly CampMember[];
@@ -40,6 +40,8 @@ export function WatchesStep({ info, members, mine, watches, casters, order, onSe
   casters: ReadonlySet<string>;
   /** The group's marching order, front to back (Split evenly follows it); anyone missing goes at the back, by name. */
   order?: readonly string[];
+  /** One who only watches the group reads who is on each watch, and sets none (#2685). */
+  watching?: boolean;
   onSet: (next: string[][] | 'full') => void;
 }) {
   const [adding, setAdding] = useState<number | null>(null);
@@ -72,13 +74,13 @@ export function WatchesStep({ info, members, mine, watches, casters, order, onSe
           const at = watchNumberOf(watches, m.id);
           return <p key={m.id} className="camp__state">{`${m.name}, ${at ? `your watch: ${ordinal(at)}` : 'not on watch'}`}</p>;
         })}
-      {!night.watches && members.length > 0 && (
+      {!watching && !night.watches && members.length > 0 && (
         <div className="camp__count" role="group" aria-label="How many watches tonight?">
           <p className="camp__name" aria-hidden="true">How many watches tonight?</p>
           <Stepper label="watches tonight" value={askCount} min={range.min} max={range.max} onChange={setAsked} onLimit={setLimit} />
         </div>
       )}
-      {members.length > 0 && (
+      {!watching && members.length > 0 && (
         <div className="camp__buttons camp__split">
           <button type="button" className="button-secondary" onClick={() => onSet(splitEvenly(marching, splitCount, casters))}>
             Split evenly
@@ -108,13 +110,14 @@ export function WatchesStep({ info, members, mine, watches, casters, order, onSe
                 {time && <span className="camp__note">{time}</span>}
               </p>
               <div className="camp__chips">
-                {on.map((id) => (
+                {watching && on.length > 0 && <span className="camp__state">{on.map(nameOf).join(', ')}</span>}
+                {(watching ? [] : on).map((id) => (
                   <RemoveChip key={id} label={`Take ${nameOf(id)} off the ${ordinal(n)} watch`} onRemove={() => onSet(putOnWatch(watches, id, null))}>
                     {nameOf(id)}
                   </RemoveChip>
                 ))}
                 {on.length === 0 && <span className="camp__note camp__nobody">{open ? 'No one yet' : `No one yet, fill the ${ordinal(watches.length + 1)} first`}</span>}
-                {open && on.length < WATCH_MAX && (
+                {!watching && open && on.length < WATCH_MAX && (
                   <button type="button" className="button-secondary button-secondary--small" aria-label={`Add to the ${ordinal(n)} watch`} onClick={() => setAdding(n)}>
                     + Add
                   </button>

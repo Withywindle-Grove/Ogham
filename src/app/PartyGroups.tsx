@@ -14,7 +14,7 @@ import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
 import { firstWay } from '../modules/expedition/exploration.ts';
-import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
+import { chooseGroup, joinUp, loadGroupMembers, loadWatchedGroup, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, readExploration } from '../modules/expedition/modes.ts';
 import { neverSetOut } from '../modules/expedition/sceneTop.ts';
@@ -89,7 +89,7 @@ import { PlayersPlaceCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
 import { onTownsPage, placeInTown, PlayersTownLoading, PlayersTownPage, PlayersTownUnread, townKnownBy, townKnownFrom, useGroupTownNames } from './PlayersTownPage.tsx';
 import { useSceneAsPlayer } from './useSceneAsPlayer.tsx';
 import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
-import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
+import { watchedGroupOf, withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { PlaceInTown } from '../modules/expedition/townForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
@@ -107,6 +107,8 @@ const NOTHING_BETWEEN = 'This works during an expedition: open ⋯ and tap Start
 export interface Loaded {
   members: GroupOf;
   marchers: Marcher[];
+  /** The group this page's player watches since their only character died (ssc-1; #2685); null for none, and the GM's page. */
+  watches?: number | null;
   /** Places per group (M5 step 11): the expedition under way, each group's current place, and which groups meet. */
   expedition: Expedition | null;
   places: Map<number, GroupPlace>;
@@ -167,13 +169,14 @@ export interface Loaded {
  * and the pack bands' inventory, outside it, are read there. Null while the store's first read is out; 'error' when it
  * got no answer with nothing read, or was refused: the page's own "Couldn't load" (the emptied state of page 71 is P8's).
  */
-function withStore(read: Loaded | null | 'error', status: 'unread' | 'read' | 'refused', scene: PlayersScene | null, failed: boolean): Loaded | null | 'error' {
+function withStore(read: Loaded | null | 'error', status: 'unread' | 'read' | 'refused', scene: PlayersScene | null, failed: boolean, me: string): Loaded | null | 'error' {
   if (status === 'refused') return 'error';
   if (!scene) return failed ? 'error' : null;
   if (read === null || read === 'error') return read;
   const under = read.expedition !== null;
   return {
     ...read,
+    watches: watchedGroupOf(scene.time?.marchers, scene.shared?.host, me) ?? null,
     meeting: scene.meeting,
     scene: under ? withPictures(scene.places, read.pictures) : new Map<number, ScenePlace>(),
     towns: scene.towns,
@@ -354,7 +357,7 @@ function PartyGroupsNow({
   const gm = isGm(user, campaign.id) && player === undefined;
   const gmScene = useGmScene(db, gm ? user.id : null, campaign.id);
   const { loaded: gmLoaded, refreshFailed } = useGmPartyPage(db, gm ? user.id : null, campaign.id, gmScene, version);
-  const loaded = useMemo(() => (gm ? gmLoaded : onStore ? withStore(ownRead, storeStatus, stored, storeFailed) : ownRead), [gm, gmLoaded, onStore, ownRead, storeStatus, stored, storeFailed]);
+  const loaded = useMemo(() => (gm ? gmLoaded : onStore ? withStore(ownRead, storeStatus, stored, storeFailed, user.id) : ownRead), [user.id, gm, gmLoaded, onStore, ownRead, storeStatus, stored, storeFailed]);
   // Try again: the GM's Scene and what is read beside it, or a player's own reads.
   const gmRetry = gmScene.retry;
   const readAgain = useCallback(() => {
@@ -443,9 +446,12 @@ function PartyGroupsNow({
       setAside(read);
     };
     void Promise.all([storeTime ? storeTime.members : loadGroupMembers(db, campaign.id), storeTime ? storeTime.marchers : loadMarchers(db, campaign.id)]).then(async ([members, marchers]) => {
+      // In the GM's view of a player with no character in play, the group they watch.
+      const watchedByThem = readAs !== undefined && marchers && !marchers.some((m) => m.ownerUserId === readAs) ? loadWatchedGroup(db, campaign.id, readAs) : null;
       const places = await loadPlaces(db, user, campaign.id, members, marchers, me, readAs, storeTime, onStore ? aside : null, firstAside);
+      const watches = await watchedByThem;
       if (!current) return;
-      setLoaded(members && marchers && places ? { members, marchers, ...places } : 'error');
+      setLoaded(members && marchers && places ? { members, marchers, watches, ...places } : 'error');
     });
     return () => {
       current = false;
@@ -534,7 +540,10 @@ function PartyGroupsNow({
   const mine = groups.filter((g) => g.ids.some((id) => marchers.find((m) => m.id === id)?.ownerUserId === me));
   // The groups this viewer may look at: every one for the GM, their own for a player; the page shows one of them, the
   // one picked, else the group of the character they play now (a player), else the first.
-  const open = gm ? groups : mine.length > 0 ? mine : groups.slice(0, 1);
+  // One whose only character died watches the group they were in (ssc-1; #2685), with nobody living in it too.
+  const watched = gm ? null : (loaded.watches ?? null);
+  const watching = watched !== null;
+  const open = gm ? groups : mine.length > 0 ? mine : watching ? [groups.find((g) => g.number === watched) ?? { number: watched, ids: [] }] : groups.slice(0, 1);
   const shownFocus = (open.find((g) => g.number === focus) ?? (gm ? undefined : open.find((g) => actor && g.ids.includes(actor.id))) ?? open[0]!).number;
 
   /** The group on the page sleeps (SB26, #1805): nobody joins or leaves it, and the tap says why. */
@@ -586,6 +595,7 @@ function PartyGroupsNow({
           recent={recent}
           regionalTables={regionalTables}
           onChanged={changed}
+          watching={watching}
           activities={
             actor && !gm && mine.some((g) => g.number === n) && !camps.has(n)
               ? (row) =>
@@ -631,6 +641,7 @@ function PartyGroupsNow({
           onChanged={changed}
           atOnce={onStore}
           player={player}
+          watching={watching}
         />
       )}
     </>
@@ -650,6 +661,7 @@ function PartyGroupsNow({
       player={player}
       menuPlace={gm ? null : menuPlace}
       callerApart={callerApart}
+      watching={watching}
       openTab={openTab}
       onInvite={onInvite}
     />
@@ -800,7 +812,8 @@ function PartyGroupsNow({
 
   // What a player may suggest, on an expedition only (SB16, scn-8; #1690), round their group's page.
   const suggestionsRound = (n: number, page: ReactNode, placeKey: string | undefined) => {
-    if (!expedition || !units) return page;
+    // One who watches suggests nothing: no Move on (ssc-3; #2685).
+    if (!expedition || !units || watching) return page;
     const peopleHere = suggestPeople.filter((p) => groupOf(members, p.id) === n);
     const theirs = peopleHere.filter((p) => p.ownerUserId === me);
     return (
@@ -854,7 +867,7 @@ function PartyGroupsNow({
         knowledge={here ? [] : (placeCards.read?.knowledge ?? []).filter((k) => k.group === n)}
         rules={here ? here.rules.map((rule) => ({ ...rule, group: n })) : placeRules.filter((r) => r.group === n)}
         picture={!here && at?.pictureAssetId ? { db, campaignId: campaign.id, assetId: at.pictureAssetId } : null}
-        map={(withGroup && townScene?.maps.get(n)) || null}
+        map={(townId && townScene?.stayersMaps.get(townId)) || (withGroup && townScene?.maps.get(n)) || null}
         known={here ? townScene && townKnownBy(townScene.town, who) : groupTownNames && townKnownFrom(groupTownNames.get(n) ?? [], true)}
         moves={{
           user,
@@ -940,9 +953,11 @@ function PartyGroupsNow({
             people={callerPeople}
             caller={callerId}
             own={marchers.find((m) => m.kind === 'pc' && !m.archived && m.ownerUserId === user.id && groupOf(members, m.id) === n) ?? null}
+            watching={watching}
             gm={isGm(user, campaign.id)}
             view={pageFacts}
-            ownLight={light}
+            // With no character to hold one, Light opens the group's lights to read.
+            ownLight={watching ? null : light}
             // Only a player has Notes (scn-3): theirs, or in the GM's view of them that player's, to read.
             notesOf={readAs !== undefined ? { player: readAs } : isGm(user, campaign.id) ? null : 'own'}
             onChanged={changed}
@@ -956,7 +971,7 @@ function PartyGroupsNow({
             initials={callerInitials}
           />
         }
-        marching={marchingOf(n, { ownGroup: mine.length === 1, callerApart: true })}
+        marching={marchingOf(n, { ownGroup: mine.length === 1 || watching, callerApart: true })}
         card={
           <>
             {placeCard}

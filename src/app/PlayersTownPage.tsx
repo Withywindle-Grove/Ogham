@@ -213,7 +213,7 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
   // The road where they stand, by what they were sent of it: a hidden one says nothing.
   const at = moves.people.find((person) => person.id === id)?.at ?? null;
   const onRoad = at !== null && moves.names.some((name) => name.key === at && name.wayOut);
-  const townMap = { db, campaignId, group, explain: blocked.explain, onSuggest, ...ofTown };
+  const townMap = { db, campaignId, group, stays: map?.town ?? null, explain: blocked.explain, onSuggest, ...ofTown };
   const explain = (words: string) => (event: { currentTarget: Element }) => blocked.explain(words, '', event.currentTarget);
   const mapIcon = <Icon name="treasure-map" size={TILE_ICON} />;
   // The Weather tile, where the setting has weather (twn-5): the map's then has twice its width (M57).

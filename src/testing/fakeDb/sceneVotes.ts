@@ -1,14 +1,17 @@
 // The stand-in's copy of votes and secret ballots (M8 of the Scene build, #1660; …_m8v_1660_votes.sql). Held to the
 // database by src/testing/scenarios/sceneVotes.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.scene_voters from 20270102001740_town_2245_who_is_where.sql
-// mirrors: private.finish_scene_vote from 20261226021545_m8v_1660_votes.sql
+// mirrors: private.finish_scene_vote from 20270102002220_scene_2685_watchers.sql
 // mirrors: public.call_scene_vote from 20270102001870_town_2254_start_with_who_goes.sql
-// mirrors: public.cast_scene_ballot from 20261226021545_m8v_1660_votes.sql
+// mirrors: public.cast_scene_ballot from 20270102002220_scene_2685_watchers.sql
+// mirrors: private.all_voted from 20270102002220_scene_2685_watchers.sql
+// mirrors: private.log_audience_scene_votes from 20270102002220_scene_2685_watchers.sql
 // mirrors: public.end_scene_vote from 20261226021600_m9_1666_timers.sql
 // mirrors: public.scene_votes_now from 20261226021600_m9_1666_timers.sql
 import { sceneVoteSeconds, secondsLeft, timeOver } from './timers.ts';
 
 import { staysBehind, type WhereTables } from './townWhere.ts';
+import { watchersOf, watchesVote, watchOf } from './watchers.ts';
 
 type Row = Record<string, unknown>;
 
@@ -28,9 +31,9 @@ export const SCENE_VOTE_TABLES: readonly string[] = ['scene_votes', 'scene_ballo
 const ballotsOf = (tables: SceneVoteTables, vote: unknown) => tables.scene_ballots.filter((b) => b.vote_id === vote);
 const memberOf = (tables: SceneVoteTables, campaign: unknown, person: unknown) => tables.members.find((m) => m.campaign_id === campaign && m.user_id === person);
 
-/** The access rules: a ballot is its own player's alone, never the GM's; a vote, the GM's and those who vote in it. */
+/** The access rules: a ballot is its own player's alone, never the GM's; a vote, the GM's, those who vote in it and those who watch its group (#2685). */
 export const sceneVoteReadable = (tables: SceneVoteTables, table: string, row: Row, me: unknown, gm: boolean): boolean =>
-  !!memberOf(tables, row.campaign_id, me) && (table === 'scene_ballots' ? row.player_user_id === me : gm || ballotsOf(tables, row.id).some((b) => b.player_user_id === me));
+  !!memberOf(tables, row.campaign_id, me) && (table === 'scene_ballots' ? row.player_user_id === me : gm || ballotsOf(tables, row.id).some((b) => b.player_user_id === me) || watchesVote(tables, row, me));
 
 const groupOf = (tables: SceneVoteTables, actor: unknown) => Number(tables.party_group_members.find((m) => m.actor_id === actor)?.group_number ?? 1);
 const plays = (a: Row) => (a.kind ?? 'pc') === 'pc' && (a.owner_type ?? 'user') === 'user' && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active';
@@ -47,7 +50,8 @@ const votersOf = (tables: SceneVoteTables, campaign: unknown, group: number): st
 /** private.log_audience_scene_votes: who reads a vote's line beside the GM. */
 export const sceneVoteReaders = (tables: SceneVoteTables, vote: Row): string[] => {
   const kept = ballotsOf(tables, vote.id).flatMap((b) => (typeof b.player_user_id === 'string' ? [b.player_user_id] : []));
-  return kept.length > 0 ? kept : votersOf(tables, vote.campaign_id, Number(vote.group_number));
+  const voters = kept.length > 0 ? kept : votersOf(tables, vote.campaign_id, Number(vote.group_number));
+  return [...new Set([...voters, ...watchersOf(tables, vote.campaign_id, Number(vote.group_number))])];
 };
 
 type Result = { data: unknown; error: { message: string; code?: string } | null };
@@ -75,7 +79,7 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
   const denied = (message = "You don't have permission to do that."): Result => ({ data: null, error: { message, code: '42501' } });
   const raised = (message: string): Result => ({ data: null, error: { message, code: 'P0001' } });
   const answer = (vote: Row): Result => ({ data: { ...vote }, error: null });
-  const allVoted = (vote: Row) => ballotsOf(tables, vote.id).every((b) => b.choice !== null || !memberOf(tables, b.campaign_id, b.player_user_id));
+  const allVoted = (vote: Row) => ballotsOf(tables, vote.id).every((b) => b.choice !== null || !memberOf(tables, b.campaign_id, b.player_user_id) || watchOf(tables, b.campaign_id, b.player_user_id) !== null);
   const finish = (vote: Row, tag?: Tag) => {
     const given = (choice: string) => ballotsOf(tables, vote.id).filter((b) => b.choice === choice).length;
     const lead = given('yay') - given('nay');
@@ -84,6 +88,7 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
   };
   const isGm = (campaign: unknown) => memberOf(tables, campaign, parts.me())?.base_role === 'gm';
   const mayRead = (vote: Row) => sceneVoteReadable(tables, 'scene_votes', vote, parts.me(), isGm(vote.campaign_id));
+  const mayEnd = (vote: Row) => !!memberOf(tables, vote.campaign_id, parts.me()) && (isGm(vote.campaign_id) || ballotsOf(tables, vote.id).some((b) => b.player_user_id === parts.me()));
   return {
     call_scene_vote: ({ campaign, actor }, tag) => {
       const settings = tables.campaigns.find((c) => c.id === campaign)?.settings as { caller?: unknown } | undefined;
@@ -111,7 +116,7 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
     cast_scene_ballot: ({ vote: id, choice }) => {
       const mine = ballotsOf(tables, id).find((b) => b.player_user_id === parts.me());
       const vote = tables.scene_votes.find((v) => v.id === id);
-      if (!mine || !vote || !memberOf(tables, mine.campaign_id, parts.me())) return denied();
+      if (!mine || !vote || !memberOf(tables, mine.campaign_id, parts.me()) || watchOf(tables, mine.campaign_id, parts.me())) return denied();
       if (!['yay', 'nay', 'abstain'].includes(String(choice))) return raised('A vote is Yay, Nay or Abstain.');
       if (vote.undone || vote.state === 'ended' || timeOver(vote)) return raised('That vote has ended.');
       Object.assign(mine, { choice, updated_at: new Date().toISOString() });
@@ -120,7 +125,7 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
     },
     end_scene_vote: ({ vote: id }, tag) => {
       const vote = tables.scene_votes.find((v) => v.id === id);
-      if (!vote || !mayRead(vote)) return denied();
+      if (!vote || !mayEnd(vote)) return denied();
       if (vote.undone || vote.state === 'ended') return answer(vote);
       if (!timeOver(vote)) return raised("The vote isn't over yet.");
       finish(vote, tag);

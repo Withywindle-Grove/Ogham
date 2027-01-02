@@ -4735,9 +4735,10 @@ if (referenceFlag === 'one' || referenceFlag === 'five' || referenceFlag === 'le
 const stillShownFlag = new URLSearchParams(window.location.search).get('stillShown');
 if (stillShownFlag) (await import('./layoutStillShown.ts')).addStillShown(world, { campaign, flag: stillShownFlag });
 
-// &vote=open|long|last|mine|ready|over|paused|result (#1686; layoutPlayersVote.ts).
+// &vote=open|long|last|mine|ready|over|paused|watch|camp|result (#1686; layoutPlayersVote.ts).
 const voteFlag = new URLSearchParams(window.location.search).get('vote');
 if (voteFlag) await (await import('./layoutPlayersVote.ts')).addPlayersVote(world, { campaign, sams: wren, flag: voteFlag });
+if (voteFlag === 'camp') await (await import('./layoutPlayersVote.ts')).addCampWatcher(world, { campaign: reedCamp.id, sam, reed: reedCamp.reed });
 
 // &suggest=way|wait|rest|long|several (#1690; layoutPlayersSuggest.ts).
 const suggestFlag = new URLSearchParams(window.location.search).get('suggest');

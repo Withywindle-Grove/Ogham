@@ -285,7 +285,7 @@ export function MoveHere({ elsewhere, circles, moving, quiet, onMove }: { elsewh
  * since has its spot, and one shut has none. A failed read keeps the last; none until the first answer (null). `unread`: that
  * one failed; reads again.
  */
-export function useTownSpots(db: Db, campaignId: string, group: number, open: boolean, asPlayer?: string): { spots: readonly TownPin[] | null; unread: (() => void) | null } {
+export function useTownSpots(db: Db, campaignId: string, group: number, open: boolean, asPlayer?: string, stays: string | null = null): { spots: readonly TownPin[] | null; unread: (() => void) | null } {
   const logVersion = useLogVersion();
   const [spots, setSpots] = useState<readonly TownPin[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -298,11 +298,11 @@ export function useTownSpots(db: Db, campaignId: string, group: number, open: bo
       setFailed(read === null);
       if (read) setSpots(read);
     };
-    void loadTownSpots(db, campaignId, group, asPlayer).then(answer, () => answer(null));
+    void loadTownSpots(db, campaignId, group, asPlayer, stays).then(answer, () => answer(null));
     return () => {
       live = false;
     };
-  }, [db, campaignId, group, open, asPlayer, logVersion, tries]);
+  }, [db, campaignId, group, open, asPlayer, stays, logVersion, tries]);
   const again = () => {
     setFailed(false);
     setTries((n) => n + 1);

@@ -1,7 +1,7 @@
 // The stand-in's copy of where a player's ways lead on the map they are shown (#2390). The map and the ways are the
 // stand-in's own two reads, as the database's are its two; held to the database by
 // src/testing/scenarios/mapWays.scenario.ts. The copy, checked by the function-lineage check:
-// mirrors: public.map_ways_for_players from 20270102001573_map_2390_ways_on_the_map.sql
+// mirrors: public.map_ways_for_players from 20270102002230_town_2751_stayers_map_and_eyes.sql
 
 type Row = Record<string, unknown>;
 type Tables = Record<'assets' | 'places' | 'library_entries' | 'library_entry_secrets' | 'campaign_packs', Row[]>;
@@ -24,6 +24,8 @@ export function mapWays(tables: Tables, { shownMaps, waysOn, currentVisit, entry
   return ({ campaign, as_player }: Row): Row[] => {
     const ways = waysOn(campaign, as_player);
     return shownMaps(campaign, as_player).flatMap((shown) => {
+      // The ways are the group's: the map of one who stays in a town has none (#2751).
+      if (shown.town) return [];
       const copy = tables.assets.find((a) => a.id === shown.asset_id);
       const map = tables.library_entries.find((e) => e.id === copy?.map_entry_id && e.kind === 'map');
       const here = map && tables.places.find((p) => p.id === currentVisit(campaign, Number(shown.group_number))?.place_id && p.pack_id === map.pack_id && !p.undone);

@@ -400,7 +400,7 @@ describe('the stand-in mirrors check', () => {
     expect(problems).toEqual([]);
   });
 
-  // Purpose: all 661 markers are found (39 of #1546, 4 of #2453, 1 of #1273, 3 of the review of PR 1629, E1, 2 of #1632, 1 each of #1510 and
+  // Purpose: all 671 markers are found (39 of #1546, 4 of #2453, 1 of #1273, 3 of the review of PR 1629, E1, 2 of #1632, 1 each of #1510 and
   // #1588, 2 of #1591, 7 of #1589, 6 of the audit's rows 70, 82, 83, 87, 90 and 92, 1 each of #1607, #1608 and #1609, 2 of
   // #2030, 1 of #1995, 2 of #2047, 8 of #2103, 4 of #2157, the Magic tab's (6 of #996, 8 of #1002, 6 of #2140, 1 of its review, PR 2182, 2 of a copy with a supplement attached), and the Scene build's: the six of #1657, the four
   // of #1658, the four of #1659, the six of #1660, the nine of #1661, the three of #1662, the six of #1663, the seven of
@@ -414,12 +414,12 @@ describe('the stand-in mirrors check', () => {
   // #2429's one; the two of #2505; the fifteen of #2487 and the one after it; #1862's one; #2425's one; #2426's one;
   // #2438's one; #2432's one; #2462's two; the four of #1863; #1977's one; #2390's one; the two of #2285; the seven
   // of #2388; #1550's one; the three of #1858 and #2129; #2619's one; #1992's one; the one of names from every pack; the
-  // two of #2628; the two of the weather rolls' small repair; and the town's: the four of #2243, the two of #2244, the nine of #2257, the thirteen of #2245, the six of #2247, the ten of #2259, the two of #2251, the seven of #2266, the eleven of #2269, the eight of #2264, the eight of #2270, the thirteen of #2271, the seventeen of #2275, the eleven of #2265, the three of #2254, the sixteen of #2268, the thirteen of #2261, the seventeen of #2273, the four of #2262, the four of #2246, the two of #2255, the six of #2274, the nine of #2272, the fifteen of #2263, the twelve of #2252, #2248's one, the nine of the middle repairs, #2250's one, the three of #2277, the five of #2278, the eleven of #2680, #2256's one, the three of #2421, the fifteen of #2683 and the two of giving up a room (#2271)), so the real-stand-in test above is not passing on fewer; a marker
+  // two of #2628; the two of the weather rolls' small repair; and the town's: the four of #2243, the two of #2244, the nine of #2257, the thirteen of #2245, the six of #2247, the ten of #2259, the two of #2251, the seven of #2266, the eleven of #2269, the eight of #2264, the eight of #2270, the thirteen of #2271, the seventeen of #2275, the eleven of #2265, the three of #2254, the sixteen of #2268, the thirteen of #2261, the seventeen of #2273, the four of #2262, the four of #2246, the two of #2255, the six of #2274, the nine of #2272, the fifteen of #2263, the twelve of #2252, #2248's one, the nine of the middle repairs, #2250's one, the three of #2277, the five of #2278, the eleven of #2680, #2256's one, the three of #2421, the fifteen of #2683, the two of giving up a room (#2271), the nine of #2685 and #2751's one), so the real-stand-in test above is not passing on fewer; a marker
   // added or taken away changes this count on purpose.
-  it('finds all 661 of the real stand-in\'s markers', () => {
+  it('finds all 671 of the real stand-in\'s markers', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
     const found = readSources(join(root, 'src', 'testing'), root).flatMap((s) => readMarkers(s.text));
     expect(found.filter((m) => m.bad)).toEqual([]);
-    expect(found).toHaveLength(661);
+    expect(found).toHaveLength(671);
   });
 });
