@@ -50,7 +50,7 @@ export function PatronEntrySheet({
   user: CurrentUser;
   character: MyCharacter;
   setting: CampaignSetting;
-  figures: Pick<ReturnType<typeof characterFigures>, 'klass'>;
+  figures: Pick<ReturnType<typeof characterFigures>, 'klass' | 'race'>;
   play: CharacterPlay;
   chapter: readonly ChapterPack[];
   /** The class's spells a day by level, for the GM's Reduced spellcasting. */

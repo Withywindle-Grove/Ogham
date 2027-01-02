@@ -47,6 +47,9 @@ type ByRef = ReturnType<typeof bookReader>['byRef'];
 /** A Detail row's whole entry, as the place card's lines build it (the BookDetail of BookDetail.tsx). */
 type Detail = NonNullable<NonNullable<ReturnType<ReturnType<typeof bookReader>['lineOf']>>['detail']>;
 
+/** The id other packs name a pack by. */
+const refIdOf = (read: AtHandRead, packId: string | null): string | null => read.packs.find((p) => p.packId === packId)?.refId ?? null;
+
 /** A creature's piece that names nobody: "a creature", with its count or its note. */
 const UNNAMED = new RegExp(`^${UNNAMED_CREATURE}(?=$| ×| \\()`);
 
@@ -164,7 +167,7 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
   // The creatures of the place's lines: once each, and not beside a piece of the GM's own that names the creature, unless
   // the pack marks them a group apart. One met only by chance is not there now: neither its line nor its piece is listed (#2446).
   const { lineOf, lines } = linesOfPieces(pieces, list(place?.data.contents), place?.packId ?? null, byRef);
-  const creatures = creaturesOf(lines).map((c) => ({ ...c, ...lineCreatureOf({ kind: 'statBlock', id: c.id, pack: c.pack }, place?.packId ?? null, byRef) }));
+  const creatures = creaturesOf(lines, refIdOf(read, place?.packId ?? null)).map((c) => ({ ...c, ...lineCreatureOf({ kind: 'statBlock', id: c.id, pack: c.pack }, place?.packId ?? null, byRef) }));
   type Creatures = (typeof creatures)[number];
   const met = new Set<Creatures>();
   /** The ids of the creatures the GM's own pieces name. */
@@ -228,7 +231,7 @@ export function entryToMeet(read: AtHandRead, home: string | null, place: Record
   const entry = bookReader(read, home).byRef(`${kind}/${id}`);
   const boxed = kind === 'statBlock' ? box.filter((foe) => foe.statBlockId === id) : [];
   if (boxed.length > 0) return foesToMeet(boxed);
-  if (kind === 'statBlock') return foesToMeet(creaturesNamed(place.contents, [id]).map((met) => ({ ...met, entry })));
+  if (kind === 'statBlock') return foesToMeet(creaturesNamed(place.contents, [id], refIdOf(read, home)).map((met) => ({ ...met, entry })));
   const name = entry?.name.trim() ?? '';
   return entry && name ? [{ key: `npc/${id}`, name, count: null, meet: { npcId: id }, other: { kind, id, name, data: entry.data } }] : [];
 }

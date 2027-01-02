@@ -22,7 +22,7 @@ import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { mayReadAsset, mayReadAssetRow, type AssetReader } from './fakeDb/assets.ts';
 import { mapTitles } from './fakeDb/mapTitles.ts';
 import { mapWays } from './fakeDb/mapWays.ts';
-import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShows, waitingAhead, placeInTown, rowWords, shownBookRows, townRows, specialLine, locationNow, placeClaims } from './fakeDb/bookRowShows.ts';
+import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShows, waitingAhead, placeInTown, rowWords, shownBookRows, townRows, specialLine, locationNow, oneLevelUnder, placeClaims } from './fakeDb/bookRowShows.ts';
 import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasure.ts';
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
 import { addedNotes, markThatStands, playerAdds, putAwayUpTo, takeBackAnswer, takenBack } from './fakeDb/addedNotes.ts';
@@ -1389,7 +1389,7 @@ export function createFakeDb(): FakeWorld {
     // Like private.undo_body and private.undo_check_garb (LU12a, deletion exception 5): a level's garb lines come out
     // while untouched (version 1, no later change from another request, nothing inside); once touched, nothing is undone.
     // So does the line that a purchase made (#2259).
-    // mirrors: private.undo_body from 20270102001990_town_middle_repairs.sql
+    // mirrors: private.undo_body from 20270102002260_db_2185_characters_in_one_order.sql
     const garbMade = picked.type === 'level.confirm' || picked.type === 'shop.buy' ? changes.filter((e) => !e.before && e.after && e.target_table === 'inventory_lines') : [];
     const garbIds = new Set(garbMade.map((e) => e.target_id));
     for (const change of garbMade) {
@@ -2306,7 +2306,7 @@ export function createFakeDb(): FakeWorld {
         .flatMap((s) => {
           const piece = tables.place_pieces.find((pc) => pc.id === s.piece_id && !pc.undone && pc.kind !== 'person');
           const part = piece && tables.places.find((p) => p.id === piece.place_id && !p.undone && p.campaign_id === town.campaign_id);
-          if (!piece || !part || part.pack_id !== town.pack_id || part.pack_parent_id == null || part.pack_parent_id !== town.pack_entry_id) return [];
+          if (!piece || !part || !oneLevelUnder(tables, part, town)) return [];
           const entryKey = `place:${String(part.pack_entry_id)}`;
           const entry = ((town.town ?? {}) as Record<string, { shown?: boolean }>)[entryKey];
           if (entry?.shown !== true) return [];
@@ -3647,7 +3647,7 @@ export function createFakeDb(): FakeWorld {
     },
     // A place in town's pieces (W4b, W4c), like …_dec_3_w4b_w4c_place_in_town.sql: Show / Hide one (the GM's), on the
     // group's visit to the TOWN, for a live piece of a place one level under it that the town's list holds
-    // (private.town_part_of); and the GM's eyes (town_parts_shown). No reset markers: a group never empties here.
+    // (private.town_part_of, the town by any id it had: #1138); and the GM's eyes (town_parts_shown). No reset markers: a group never empties here.
     show_town_place_piece: ({ visit, piece, show_it }, tag) => {
       const made = madeBy('town_piece_shows', tag);
       if (made) return copy(tables.town_piece_shows.find((s) => s.id === made.target_id));
@@ -3658,7 +3658,7 @@ export function createFakeDb(): FakeWorld {
       const town = tables.places.find((t) => t.id === here.place_id && !t.undone && (t.safety != null || t.settlement != null));
       const part = thisPiece && tables.places.find((p) => p.id === thisPiece.place_id && !p.undone);
       const listed = (list: unknown, key: string) => !!list && typeof list === 'object' && key in (list as Row);
-      if (!thisPiece || !town || !part || part.pack_id !== town.pack_id || part.pack_parent_id == null || part.pack_parent_id !== town.pack_entry_id || !listed(town.town, `place:${String(part.pack_entry_id)}`)) {
+      if (!thisPiece || !town || !part || !oneLevelUnder(tables, part, town) || !listed(town.town, `place:${String(part.pack_entry_id)}`)) {
         return plain("That piece isn't in a place in this town any more.");
       }
       const row = tables.town_piece_shows.find((s) => s.group_place_id === visit && s.piece_id === piece && !s.undone);
@@ -5022,8 +5022,8 @@ export function createFakeDb(): FakeWorld {
   };
   // TC12's review fix (private.shop_offered_to): a shop offered where the asker's group is: its town's list has it
   // (`service:<id>`, or a pack shop's own `place:<entry id>` key) shown and open, and a pack shop's place is live, one
-  // level under that town. Never to one who stays in another town.
-  // mirrors: private.shop_offered_to from 20270102001990_town_middle_repairs.sql
+  // level under that town, by any id the town had (#1138). Never to one who stays in another town.
+  // mirrors: private.shop_offered_to from 20270102002290_town_1138_renamed_town.sql
   function shopOfferedTo(campaign: unknown, actor: unknown, service: string): boolean {
     if (service.length < 1 || service.length > 200 || staysBehind(tables, actor)) return false;
     const town = townPlaceOf(campaign, groupNumberOf(actor));
@@ -5033,7 +5033,7 @@ export function createFakeDb(): FakeWorld {
     if (!entry || entry.shown !== true || entry.open !== true) return false;
     return (
       !packShop ||
-      tables.places.some((p) => p.campaign_id === campaign && !p.undone && p.pack_id === town.pack_id && p.pack_parent_id === town.pack_entry_id && p.pack_entry_id === service.slice(6))
+      tables.places.some((p) => p.campaign_id === campaign && !p.undone && p.pack_entry_id === service.slice(6) && oneLevelUnder(tables, p, town))
     );
   }
   // Like private.class_level_of: a character's one class is at the character's level; one of several at its own, or the
@@ -7223,7 +7223,7 @@ export function createFakeDb(): FakeWorld {
     },
     // Like public.give_xp (LU2; xp.give to characters, lu-29): each character's XP raised class by class at once, with no
     // gate (private.add_class_xp); checked whole first. A repeat of the call changes nothing and gives back every character it names.
-    // mirrors: public.give_xp from 20261226010240_db_2030_xp_and_spells_once.sql
+    // mirrors: public.give_xp from 20270102002260_db_2185_characters_in_one_order.sql
     give_xp: ({ campaign, gives }, tag) => {
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
       const each = Array.isArray(gives) ? (gives as Row[]) : [];

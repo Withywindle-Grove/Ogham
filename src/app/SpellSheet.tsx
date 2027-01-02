@@ -138,7 +138,8 @@ function reversedFacts(own: readonly Fact[], reversed: readonly Fact[]): Fact[] 
 /**
  * A spell opened: its Duration, Range and Save, its whole text, its reversed form under a sub-heading with that form's
  * own figures and words (`reversed.text`, #1293), and "To cast" where the pack says what casting needs
- * (`spellcasting.castingNeeds`). At its foot **Cast**, the one accent. A spell whose way is chosen at the cast
+ * (`spellcasting.castingNeeds`; not for a power from the kindred alone, #2814).
+ * At its foot **Cast**, the one accent. A spell whose way is chosen at the cast
  * (`reverseAt: "cast"`, G-250) shows one way at a time, its own first: **Reverse**, at the left, turns the pop-up to the
  * other way and casts nothing, and Cast casts the way that shows (#2370, Francis 2026-12-28; it replaces 104-B2's button
  * for each way). Opened from a list, a book or a light it is only to read: no embers, no Cast. With none left Cast
@@ -179,6 +180,7 @@ export function SpellSheet({
   memorisedReversed?: boolean;
 }) {
   const described = facts.describe(choice);
+  const needs = facts.castingNeedsOf(spell);
   const lines = facts.linesOf(choice);
   const reversed = facts.reversedOf(choice);
   const reversedName = reversed ? reversed.name || `${choice.name}, reversed` : '';
@@ -230,7 +232,7 @@ export function SpellSheet({
         )
       }
     >
-      {(second || facts.castingNeeds || cast?.risk) && (
+      {(second || needs || cast?.risk) && (
         <>
           {second && (
             <>
@@ -239,9 +241,9 @@ export function SpellSheet({
               {second.blocks.length > 0 && <RuleText marked blocks={second.blocks} />}
             </>
           )}
-          {facts.castingNeeds && (
+          {needs && (
             <p className="book-line cast-sheet__fact">
-              <span className="book-label">To cast</span> {facts.castingNeeds}
+              <span className="book-label">To cast</span> {needs}
               {!staysReady && (
                 <>
                   {' '}

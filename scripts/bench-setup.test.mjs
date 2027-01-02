@@ -1,6 +1,7 @@
 // Tests for the Pack bench's set-up (scripts/bench-setup.mjs and scripts/bench.mjs; ticket #321). Invented content
 // only: the fixture pack is scripts/fixtures/m5b-creation.fixture.json. No network: the steps that reach the test
 // project are stand-ins that note when they run.
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -154,6 +155,17 @@ describe('the real steps, on the stand-in database', () => {
     expect(world.tables.packs).toHaveLength(1);
     const packId = world.tables.packs[0].id;
     expect(world.tables.campaign_packs.map((link) => link.pack_id)).toEqual([packId, packId]);
+  });
+});
+
+describe('the script loads as `npm run bench:setup` runs it', () => {
+  // Purpose: Node itself, not the test runner, loads the script, so a name it imports that its source no longer exports
+  // stops here (the review of #2048: `campaignPresets` moved to another file; seed-test-campaigns.test.mjs has the same).
+  it('imports every name it asks for', () => {
+    const script = new URL('./bench-setup.mjs', import.meta.url).href;
+    const loaded = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(script)});`], { encoding: 'utf8' });
+    expect(loaded.stderr).not.toMatch(/does not provide an export named/);
+    expect(loaded.status).toBe(0);
   });
 });
 

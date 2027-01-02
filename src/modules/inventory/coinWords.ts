@@ -3,8 +3,9 @@
 // Pure: these only format what they are given and read no purse (hidden means hidden: the caller has already
 // been allowed to see the coins it passes in).
 //
-// Amounts are whole numbers (hard rule 8). One that isn't (a fraction, a negative, not a number) is never printed:
-// the coin line leaves that coin out as if none, and amountWords refuses it (null).
+// Amounts are whole numbers (hard rule 8). In the coin line, `amountWords` and `priceWords`, one that isn't (a fraction, a
+// negative, not a number) is never printed: the coin line leaves that coin out as if none, and amountWords refuses it
+// (null). `priceText` alone prints a pack's own price as written, a fraction too.
 
 /** The metals a pack may name (`currency[].metal`, PKT3): the coin icon's colour, never worked out from the worth. */
 export const COIN_METALS = ['gold', 'silver', 'copper', 'pale'] as const;
@@ -33,6 +34,8 @@ const whole = (value: unknown): value is number => typeof value === 'number' && 
 const words = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 /** Thousands with a comma, as the Pack tab prints them (`num` in app/LoadSummary.tsx; a module doesn't import a screen). */
 const count = (n: number) => n.toLocaleString('en');
+/** An amount as a pack or a purse holds it: a whole one with its thousands, any other as written, never rounded (#571). */
+export const amountText = (n: number): string => (whole(n) ? count(n) : String(n));
 
 /**
  * The setting's coins in the order it lists them: the `currency` of the top rules set that names any. A coin is valid
@@ -157,7 +160,7 @@ export function priceText(value: unknown, times = 1): string {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
   return Object.entries(value as Record<string, unknown>)
     .filter((part): part is [string, number] => typeof part[1] === 'number')
-    .map(([coin, amount]) => `${whole(amount) ? count(amount * times) : amount} ${coin}`)
+    .map(([coin, amount]) => `${amountText(whole(amount) ? amount * times : amount)} ${coin}`)
     .join(' ');
 }
 

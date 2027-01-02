@@ -6,12 +6,11 @@
 import type { SetIconName } from '../../ui/iconSet.ts';
 import type { RouteWay, WayMode } from '../library/routes.ts';
 import type { WayOn } from '../library/waysOn.ts';
-import { calendarStartOf, dateOnClock, monthsOf, startIndex, toSeconds, type TimeUnits } from './clock.ts';
-import { daylightOf, daylightOn, type Daylight } from './daylight.ts';
+import { toSeconds, type TimeUnits } from './clock.ts';
+import { nextDawnOrDusk, type DawnAndDusk } from './dawns.ts';
 import { inSentence, wayTimeWords } from './moveOn.ts';
 import { UNTIMED_WAY } from './moveOnWays.ts';
 import { inPlaceOrder, nameWithoutKey } from './placeTree.ts';
-import { minuteOfDay } from './sceneReading.ts';
 import type { SceneSuggestion, SuggestedWay, WaitFor } from './sceneSuggestions.ts';
 import { lengthWords, NO_TIME_GIVEN, waysInMode } from './travelRows.ts';
 
@@ -26,32 +25,20 @@ export interface WaitRow {
   words: string;
 }
 
-/** When the sun rises and sets on the campaign's day at `at`, by the setting's own daylight; null where it gives none. */
-export function sunToday(setting: { calendar: Record<string, unknown> | null; rulesSets: readonly Record<string, unknown>[] }, calendarStart: unknown, at: number, units: TimeUnits): Daylight | null {
-  const months = monthsOf(setting.calendar);
-  const start = startIndex(months, calendarStartOf(calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
-  const date = start && units.day ? dateOnClock(months, start, at, 0, units) : null;
-  return daylightOn(daylightOf(setting.rulesSets), { date, season: date?.season ?? null });
-}
-
 /**
  * What a player may suggest to wait for: a turn; with hours in the campaign's clock, an hour, until dusk and until dawn
- * too, each with its turns. Dusk and dawn have a number only where the setting says when the sun sets and rises.
+ * too, each with its turns. Dusk and dawn are the campaign's own (`hours`, dawnAndDusk.ts; twn-53, #2431), never the
+ * setting's sunset and sunrise, which are about light; with `hours` null, while the setting is not read, they have no number.
  */
-export function waitRows(units: TimeUnits, now: number, sun: Daylight | null): WaitRow[] {
+export function waitRows(units: TimeUnits, now: number, hours: DawnAndDusk | null): WaitRow[] {
   const { day, hour, turn } = units;
   const rows: WaitRow[] = [{ wait: 'turn', icon: 'hourglass', name: 'A turn', words: '' }];
   if (!hour) return rows;
   rows.push({ wait: 'hour', icon: 'hourglass', name: 'An hour', words: turn && hour % turn === 0 ? plural(hour / turn, 'turn') : '' });
   if (!day) return rows;
-  const until = (minute: number | undefined) => {
-    if (minute === undefined || !turn) return '';
-    const minutes = day / 60;
-    // At the very minute it is the next day's: nobody waits for what is now.
-    const left = (minute - minuteOfDay(now, units) + minutes) % minutes || minutes;
-    return `about ${plural(Math.max(1, Math.round((left * 60) / turn)), 'turn')}`;
-  };
-  rows.push({ wait: 'dusk', icon: 'sunset', name: 'Until dusk', words: until(sun?.sunset) }, { wait: 'dawn', icon: 'sunrise', name: 'Until dawn', words: until(sun?.sunrise) });
+  // At the very second it is the next day's: nobody waits for what is now.
+  const until = (what: 'dusk' | 'dawn') => (hours && turn ? `about ${plural(Math.max(1, Math.round((nextDawnOrDusk(now, what, hours, units) - now) / turn)), 'turn')}` : '');
+  rows.push({ wait: 'dusk', icon: 'sunset', name: 'Until dusk', words: until('dusk') }, { wait: 'dawn', icon: 'sunrise', name: 'Until dawn', words: until('dawn') });
   return rows;
 }
 

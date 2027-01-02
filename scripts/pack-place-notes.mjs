@@ -13,7 +13,7 @@
 
 import { areaOf, areaPlacesOf, readArea } from '../src/modules/expedition/areas.ts';
 import { isLocation } from '../src/modules/expedition/placeTree.ts';
-import { refWords, settingEntryOf, settingRefOf } from '../src/modules/expedition/settingEntries.ts';
+import { refWords, settingEntryOf, settingRefOf, withoutOwnPack } from '../src/modules/expedition/settingEntries.ts';
 import { packRefId } from '../src/modules/library/packMeta.ts';
 import { resolveReplaced, stackOrder } from '../src/modules/library/stack.ts';
 import { areaNotes } from './pack-areas.mjs';
@@ -75,7 +75,7 @@ const isOneBeing = (count) => count === undefined || count === null || words(Str
 function statBlockOf(entry, ownPack) {
   const ref = settingRefOf(entry, 'statBlock');
   if (!ref) return '';
-  return refWords(ref.pack === ownPack ? { ...ref, pack: null } : ref);
+  return refWords(withoutOwnPack(ref, ownPack));
 }
 
 /**

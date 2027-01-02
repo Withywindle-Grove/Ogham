@@ -14,7 +14,8 @@ import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { attachPack } from '../modules/library/campaignPacks.ts';
 import { importOnce, loadLibrary, loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
-import { campaignPresets, newCampaignChoices, readOptions, resolveRules, rulesSetsInForce, type Choices } from '../modules/library/options.ts';
+import { newCampaignChoices, readOptions, resolveRules, type Choices } from '../modules/library/options.ts';
+import { campaignPresets, rulesSetsInForce } from '../modules/library/rulesInForce.ts';
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { rulesLeftToPick } from '../modules/library/leftToPick.ts';
 import { missingBases, missingWords, setupOrder, type RuleSource } from '../modules/library/ruleGroups.ts';
@@ -120,16 +121,6 @@ export function NewCampaign({
 
   const packs = Array.isArray(library) ? library : [];
   const chosen = picked.map((id) => ({ id, name: packs.find((p) => p.id === id)?.name ?? 'Setting rules', entries: entries[id] ?? [] }));
-  const presets = campaignPresets(chosen.map((p) => ({ entries: p.entries, choices: choices[p.id] ?? {} })));
-  const packChoices = chosen.map((p) => ({ entries: p.entries, choices: choices[p.id] ?? {} }));
-  // A mode is offered only when the chosen setting rules give its data (2026-10-23); "Not tracked" always is.
-  const offered = modesOfferedBy(packChoices);
-  const rulesSets = rulesSetsInForce(packChoices).map(({ pack, entry }) => resolveRules(entry.data, pack.choices));
-  const setApp = (key: string, value: Json) => setAppSettings((all) => ({ ...all, [key]: value }));
-  const appGroups = appRuleGroups(appSettings, { set: setApp, onAboutCompanies: () => setAboutCompanies(true), rulesSets });
-  // The same reading as a later change of the rule (A3, loadMethod.ts).
-  const presetMode = loadMethodOf(packChoices);
-  const named = (list: readonly LibraryPack[]) => list.map((l) => ({ refId: packRefId(l.extraMeta, l.name), name: l.name }));
   // The picked packs as the one builder of rule sources reads them (spec setting-in-play), in the order picked.
   const sourcePacks = chosen.map((p, at): RuleSourcePack => {
     const pack = packs.find((l) => l.id === p.id);
@@ -155,6 +146,16 @@ export function NewCampaign({
       ...(pack?.formatVersion !== undefined ? { formatVersion: pack.formatVersion } : {}),
     };
   });
+  const packChoices = chosen.map((p, at) => ({ entries: p.entries, choices: choices[p.id] ?? {}, link: sourcePacks[at]! }));
+  const presets = campaignPresets(packChoices);
+  // A mode is offered only when the chosen setting rules give its data (2026-10-23); "Not tracked" always is.
+  const offered = modesOfferedBy(packChoices);
+  const rulesSets = rulesSetsInForce(packChoices).map(({ pack, entry }) => resolveRules(entry.data, pack.choices));
+  const setApp = (key: string, value: Json) => setAppSettings((all) => ({ ...all, [key]: value }));
+  const appGroups = appRuleGroups(appSettings, { set: setApp, onAboutCompanies: () => setAboutCompanies(true), rulesSets });
+  // The same reading as a later change of the rule (A3, loadMethod.ts).
+  const presetMode = loadMethodOf(packChoices);
+  const named = (list: readonly LibraryPack[]) => list.map((l) => ({ refId: packRefId(l.extraMeta, l.name), name: l.name }));
   // The picked packs as one value (ap4-3). A picked pack as its gate reads it, for what every pack allows (a list's
   // "nobody can make a character"): its link from the attached packs value, with its own entries.
   const attached = attachedPacksOf(sourcePacks);
@@ -169,7 +170,7 @@ export function NewCampaign({
   // Read only where it matters (step 3, or a choice made there), not on every key of the name.
   const packCarries =
     (step === 2 || encumbrance !== null) &&
-    loadSwitchesOf(sources.map((s) => ({ entries: entries[s.packId] ?? [], choices: s.choices, rules: s.rules }))).length > 0;
+    loadSwitchesOf(sources.map((s) => ({ entries: entries[s.packId] ?? [], choices: s.choices, rules: s.rules, ...(s.link ? { link: s.link } : {}) }))).length > 0;
   const mode = !packCarries && encumbrance && offered.includes(encumbrance) ? encumbrance : presetMode;
   const presetTime = { ...DEFAULT_TIME, ...presets.time };
   // Time lengths come from the setting rules, or the usual ones (ruled 2026-10-24); the GM changes them later in Rules.

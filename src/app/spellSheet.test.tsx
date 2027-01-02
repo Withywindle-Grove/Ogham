@@ -5,7 +5,8 @@
 //      the screen. Under it Duration, Range and Save are a line each, then the text, then the source as the pack has it.
 //   2. A reversible spell that is only to read shows its reversed form under its own sub-heading, with that form's own
 //      figures and words. One whose way is chosen at the cast shows one way at a time (#2370).
-//   3. A class whose pack says what casting needs shows "To cast" as a labelled line; without it there is no line.
+//   3. A class whose pack says what casting needs shows "To cast" as a labelled line; without it there is no line, and
+//      none on a power that only the kindred gives (#2814).
 //   4. A reversible spell chosen at the cast asks which way: Cast on its row opens the pop-up with Reverse and Cast.
 //      Reverse turns the pop-up and casts nothing; Cast casts the way that shows once, with no toast; the log's Undo
 //      gives the casting back (#2370).
@@ -53,9 +54,10 @@ afterEach(() => {
 /**
  * Brother Aldo, a level 1 Lantern Warden, a divine caster, with Unmake fear (reversible: Make fear, its own range) ready
  * twice and Marsh light once. `casting` adds to the class's `spellcasting` (its `castingNeeds`, its `reverseAt`),
- * `reversed` to Unmake fear's reversed form; `wayMemorised` readies Unmake fear its reversed way.
+ * `reversed` to Unmake fear's reversed form; `wayMemorised` readies Unmake fear its reversed way; `kindred` makes
+ * Aldo of the Bog folk, who hold these powers (Bog hush is on no list of the class).
  */
-async function aldo(casting: Record<string, unknown> = {}, { pins = [] as { kind: string; key: string }[], tab = 'Magic', reversed = {} as Record<string, unknown>, wayMemorised = false } = {}) {
+async function aldo(casting: Record<string, unknown> = {}, { pins = [] as { kind: string; key: string }[], tab = 'Magic', reversed = {} as Record<string, unknown>, wayMemorised = false, kindred = [] as string[] } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -77,11 +79,16 @@ async function aldo(casting: Record<string, unknown> = {}, { pins = [] as { kind
     reversed: { name: 'Make fear', range: '30 ft', ...reversed },
     source: 'Fen rules p. 9',
   });
-  entry('spell', 'marsh-light', 'Marsh light', { range: '30 ft' });
+  entry('spell', 'marsh-light', 'Marsh light', { range: '30 ft', notes: 'The words of Marsh light.' });
+  if (kindred.length) {
+    entry('spell', 'bog-hush', 'Bog hush', { notes: 'The words of Bog hush.' });
+    entry('spellList', 'bog-knacks', 'Bog knacks', { levels: [{ level: 1, spells: ['bog-hush'] }] });
+    entry('race', 'bog-folk', 'Bog folk', { firstSpells: { given: kindred } });
+  }
   entry('spellList', 'warden-list', 'Warden spells', { levels: [{ level: 1, spells: ['unmake-fear', 'marsh-light'] }] });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
   const actor = world.addCharacter(campaign, 'Brother Aldo', { ownerId: me });
-  Object.assign(world.tables.actors.find((a) => a.id === actor)!, { level: 1, hp_current: 6, hp_max: 6, fields: { STR: 10 }, classes: [{ classRef: 'lantern-warden', level: 1, xp: 0 }] });
+  Object.assign(world.tables.actors.find((a) => a.id === actor)!, { level: 1, hp_current: 6, hp_max: 6, fields: { STR: 10 }, classes: [{ classRef: 'lantern-warden', level: 1, xp: 0 }], ...(kindred.length ? { race_ref: 'bog-folk', spell_book: kindred } : {}) });
   world.tables.character_play.push({
     actor_id: actor,
     campaign_id: campaign,
@@ -198,6 +205,20 @@ describe('the spell’s pop-up (104-B1)', () => {
     forgetCampaignSetting();
     const again = await openUnmakeFear(await aldo());
     expect(again.queryByText(/To cast/)).toBeNull();
+  });
+
+  // Purpose (#2814): a power from the kindred alone shows no "To cast" line from the class, and keeps its own words; a
+  // power that both the kindred and the class give keeps the line, also one on the class's list of runes.
+  it.each([
+    ['Bog hush', false, {}],
+    ['Marsh light', true, {}],
+    ['Bog hush', true, { runesListId: 'bog-knacks' }],
+  ])('says what casting needs for %s, a power of the kindred: %s %o', async (name, line, casting) => {
+    const user = await aldo({ castingNeeds: 'Speak freely.', ...casting },{ pins: [{ kind: 'spell', key: 'bog-hush' }, { kind: 'spell', key: 'marsh-light' }], tab: 'Player', kindred: ['bog-hush', 'marsh-light'] });
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }));
+    const sheet = within(await screen.findByRole('dialog', { name: new RegExp(`^${name}`) }));
+    expect(sheet.getByText(`The words of ${name}.`)).toBeTruthy();
+    expect(sheet.queryByText('To cast') !== null).toBe(line);
   });
 
   // Purpose: with no casting left Cast stays in the pop-up; a tap casts nothing and says why (hard rule 10).

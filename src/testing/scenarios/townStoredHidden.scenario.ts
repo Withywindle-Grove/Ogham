@@ -5,7 +5,7 @@ import { askCoins, cancelCoins, giveCoins, storeCoins, takeCoins } from '../../m
 import { sentences } from './buying.ts';
 import { CHANGER, type Changing } from './changing.ts';
 import { everything } from './heron.ts';
-import { logRead, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { logRead, readText, tableRows, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { everyRead } from './stiltMarket.ts';
 import { ask, cancel, done, give, morning, readStore, readStores, refTo, store, storing, take, these, time, undo, WREN } from './storing.ts';
 
@@ -20,7 +20,7 @@ const allOf = async (ctx: ScenarioContext, who: Who, m: Changing): Promise<strin
   readText(await logRead(ctx, who, m.h.campaign.id)),
   await ctx.read(who, async (db) => {
     const campaign = m.h.campaign.id;
-    const tables = await Promise.all((['events', 'purses', 'requests', 'messages', 'carrier_loads', 'town_deposits', 'town_coin_asks', 'character_settlements'] as const).map(async (table) => (await db.from(table as 'events').select('*').eq('campaign_id', campaign)).data));
+    const tables = await Promise.all((['events', 'purses', 'requests', 'messages', 'carrier_loads', 'town_deposits', 'town_coin_asks', 'character_settlements'] as const).map(async (table) => tableRows((await db.from(table as 'events').select('*').eq('campaign_id', campaign)).data)));
     const reads = await Promise.all([
       ...[m.h.wren, m.h.ash].map(async (c) => (await db.rpc('stored_coins_for_players', { campaign, who: c.id, entry_key: CHANGER.key })).data),
       (async () => (await db.rpc('stored_coins_for_gm', { campaign })).data)(),

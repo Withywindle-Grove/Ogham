@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { townPlaceName } from './town.ts';
-import { loadSceneTowns } from './townPlaces.ts';
+import { toPlace } from './placePlay.ts';
+import { loadSceneTowns, showTownPlace } from './townPlaces.ts';
 
 function setup() {
   const fake = createFakeDb();
@@ -50,6 +51,21 @@ function setup() {
   fake.tables.piece_shows.push({ id: 'show-town', campaign_id: camp, group_place_id: 'visit', piece_id: 'piece-town', group_number: 1, shown: true, undone: false });
   return { fake, camp, playerId };
 }
+
+// Purpose (#569, point 5): the eye of a renamed place opens nothing while the pack's places can't be read: under which id
+// the place was made is not known, and a wrong one would list it twice. The GM reads what to do.
+it('a renamed place is not shown while the pack’s places can’t be read', async () => {
+  const { fake, camp } = setup();
+  const gm = { id: String(fake.tables.campaigns[0]!.created_by), roles: { [camp]: 'gm' as const } };
+  fake.signInAs(gm.id);
+  const town = fake.tables.places.find((p) => p.id === 'town')!;
+  const before = structuredClone(town.town);
+  fake.failTable('library_entries', 'Failed to fetch');
+  const entry = { key: 'place:new-loft', oldKeys: ['place:old-loft'], name: 'The New Loft', group: 'shop' as const };
+  const answer = await showTownPlace.run(fake.db, gm, { campaignId: camp, place: toPlace(town, null), entry, shown: true });
+  expect(answer).toMatchObject({ ok: false, message: "Couldn't read the town's places. Check your connection and try again." });
+  expect(town.town).toEqual(before);
+});
 
 describe("the players' town list sends a shown pack place's map number (stand-in database)", () => {
   // Purpose: a shown pack place is sent with its number, from its own row or from its location when it has no row yet,

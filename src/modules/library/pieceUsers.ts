@@ -53,12 +53,6 @@ export function whoUsesWords(names: readonly string[], what = 'it'): string {
   return `${who} use ${what}.`;
 }
 
-/** The toast when a piece is switched off (56-3): "Switched off Ash-kin. Wren and Pell use it."; no one, the plain one. */
-export function switchedOffWords(name: string, users: readonly string[]): string {
-  return [`Switched off ${name}.`, whoUsesWords(users)].filter(Boolean).join(' ');
-}
-
-
 /**
  * The campaign's characters as the GM reads them, for `entryUses`: every character (a player's or the GM's own) not
  * archived, oldest first, with its play row (spells prepared and chosen) and the soft pointers of what it holds. The

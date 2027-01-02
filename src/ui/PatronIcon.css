@@ -2,7 +2,7 @@
 .patron-icon {
   display: inline-flex;
   flex: none;
-  color: var(--light-glow);
+  color: var(--favoured);
   vertical-align: middle;
 }
 

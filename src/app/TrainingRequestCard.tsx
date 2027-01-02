@@ -13,6 +13,7 @@ import { loadTraining } from '../modules/characters/trainingData.ts';
 import { undoAllowedTraining } from '../modules/characters/trainingUndo.ts';
 import { answeredRow, undoAnswered } from './undoWords.ts';
 import { coinLine, type Denomination } from '../modules/inventory/coinWords.ts';
+import { coinNamesOf } from '../modules/inventory/purse.ts';
 import type { Request } from '../modules/requests/requests.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -92,7 +93,7 @@ export function TrainingRequestCard({
       return failed('Couldn’t read that training. Check your connection and try again.', button);
     }
     // Each coin's name in the setting's words, for a purse that can't pay (#1454).
-    const names = Object.fromEntries(coins.map((c) => [c.key, c.pluralName ?? c.label]));
+    const names = coinNamesOf(coins);
     const done = allow ? await runCommand(registry, db, user, allowTraining, { training, names }) : await runCommand(registry, db, user, notYetTraining, { training });
     setBusy(false);
     if (!done.ok) return failed(done.message, button);

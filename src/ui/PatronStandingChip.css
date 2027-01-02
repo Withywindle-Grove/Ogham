@@ -1,6 +1,6 @@
 /* The patron's standing on its page (PatronStandingChip.tsx; 104-F1, F2, Q21). Tokens only. */
 .patron-chip {
-  --patron-chip-edge: var(--light-glow);
+  --patron-chip-edge: var(--favoured);
 
   display: inline-flex;
   flex: none;

@@ -10,7 +10,6 @@ import { wordPair } from './libraryList.ts';
 import type { EntryKind } from './packFile.ts';
 import type { SupplementItem } from './supplementList.ts';
 import { partOff, type SupplementPart } from './supplementParts.ts';
-import { switchedOffWords } from './pieceUsers.ts';
 
 const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const none = (n: number) => (n === 0 ? 'none' : String(n));
@@ -80,11 +79,8 @@ export function partFold(rows: readonly PartRow[], held: readonly string[] | nul
   };
 }
 
-/**
- * The toast after an article's switch on the Rules tab (page 56's words: "Allowed 3 kin-classes.", "Switched off
- * Ash-kin."); switched off, it names the characters holding something from it (#328: "Wren and Pell use it.").
- */
-export const partToastWords = (name: string, allowed: boolean, users: readonly string[] = []): string => (allowed ? `Allowed ${name}.` : switchedOffWords(name, users));
+/** The toast once a piece is allowed again (page 56's words: "Allowed Ash-kin."). */
+export const allowedWords = (name: string): string => `Allowed ${name}.`;
 
 /** The library's mark on an entry of an article the campaign doesn't allow (sp-12; spec C, "The campaign's allowed state"). */
 export const NOT_IN_CAMPAIGN = 'Not in this campaign';
