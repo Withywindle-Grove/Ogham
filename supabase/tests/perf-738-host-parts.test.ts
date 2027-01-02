@@ -53,10 +53,12 @@ async function todaysReads(person: Person): Promise<Record<string, unknown>> {
   const mine = must(await db.from('actors').select(MY_COLUMNS).eq('campaign_id', c).eq('kind', 'pc').eq('owner_user_id', person.id)) as { id: string; created_at: string }[];
   const member = await db.from('members').select('active_actor_id').eq('campaign_id', c).eq('user_id', person.id).maybeSingle();
   if (member.error) throw new Error(member.error.message);
+  const watched = await db.rpc('watched_group', { campaign: c });
+  if (watched.error) throw new Error(watched.error.message);
   return {
     // loadMyCharacters sorts by created_at on the device.
     my_characters: [...mine].sort((a, b) => a.created_at.localeCompare(b.created_at)),
-    my_member: member.data ? [member.data] : [],
+    my_member: member.data ? [{ ...member.data, watches: watched.data }] : [], // the group they only watch (#2685): none for these three
     my_alignments: sorted(mine.length === 0 ? [] : must(await db.from('character_alignments').select('actor_id, alignment').in('actor_id', mine.map((a) => a.id))), 'actor_id'),
     field_definitions: sorted(must(await db.from('field_definitions').select(FIELD_COLUMNS).eq('campaign_id', c).eq('applies_to', 'pc'))),
     companies: sorted(must(await db.from('companies').select('id, name').eq('campaign_id', c))),
@@ -131,8 +133,8 @@ describe("the Player screen's host and the casters in the players' one read (P3d
     expect(ids(b.parts.my_characters).sort()).toEqual([world.ashId, waitingId].sort());
     expect(ids(a.parts.my_alignments, 'actor_id')).toEqual([world.wrenId]);
     expect(ids(b.parts.my_alignments, 'actor_id')).toEqual([world.ashId]);
-    expect(a.parts.my_member).toEqual([{ active_actor_id: world.wrenId }]);
-    expect(b.parts.my_member).toEqual([{ active_actor_id: null }]);
+    expect(a.parts.my_member).toEqual([{ active_actor_id: world.wrenId, watches: null }]);
+    expect(b.parts.my_member).toEqual([{ active_actor_id: null, watches: null }]);
     for (const answer of [a, b]) expect(ids(answer.parts.party).sort()).toEqual([world.wrenId, world.ashId].sort());
   });
 

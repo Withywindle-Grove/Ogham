@@ -93,17 +93,27 @@ function table() {
   return chain;
 }
 
-function show(entries: CampEntry[] = [], user: CurrentUser = player) {
+function show(entries: CampEntry[] = [], user: CurrentUser = player, watching = false) {
   const db = { rpc, from: () => table() } as unknown as Db;
   const info = campInfo({ setting, mode, modes: exploration.modes, units, choices: {}, gm: user === gmUser })!;
   return render(
     <ToastHost>
-      <CampCard db={db} user={user} campaign={campaign} groupLabel={null} info={info} camp={camp} entries={entries} members={members} now={0} hour={3600} onChanged={() => undefined} />
+      <CampCard db={db} user={user} campaign={campaign} groupLabel={null} info={info} camp={camp} entries={entries} members={members} now={0} hour={3600} onChanged={() => undefined} watching={watching} />
     </ToastHost>,
   );
 }
 
 describe('the camp card (M5b step 4)', () => {
+  // Purpose (#2685): a player whose only character died reads the group's camp, its fire, its pot and its watches, and no
+  // step asks them for a tap, for the database would refuse each.
+  it('has nothing to tap for one who only watches the group', () => {
+    show([entry('watches', { actorId: 'moss', qty: 1 })], { id: 'ana', roles: { camp: 'player' } }, true);
+    expect(screen.getByText('Reed fire, Not lit yet')).toBeTruthy();
+    expect(screen.getByText('Nothing cooked yet')).toBeTruthy();
+    expect(screen.getByText('Nobody has led it yet')).toBeTruthy();
+    expect(screen.queryAllByRole('button').map((b) => b.textContent)).toEqual([]);
+  });
+
   it("shows the camp's steps in the pack's order, with the campfire, cooking, talk and eating in their place", () => {
     const { container } = show();
     expect([...container.querySelectorAll('.camp__step > .camp__name')].map((s) => s.textContent)).toEqual(['Pitch camp', 'Campfire', 'Cooking', 'Campfire talk', 'Eat', 'Set watches']);

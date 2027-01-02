@@ -4,6 +4,11 @@
   gap: var(--space-4);
 }
 
+/* To one who watches it is a tile to read (108-1; #2685): the raised tile's own ground and shadow, with no red edge. */
+.notice-tile.vote-tile--read {
+  background: var(--tile-fill);
+}
+
 .vote-tile .vote-tile__title {
   flex: 1;
 }

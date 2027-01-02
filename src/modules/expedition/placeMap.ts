@@ -335,6 +335,8 @@ export async function readPackPicture(db: Db, path: string): Promise<Blob | 'mis
 export interface PlayersMap {
   assetId: string;
   title: string;
+  /** The town where the reader's character stays while the party is away (#2751): this is the town's map. Absent: the group's own. */
+  town?: string;
 }
 
 /**
@@ -347,9 +349,17 @@ export async function loadPlayersMaps(db: Db, campaignId: string, asPlayer?: str
   return readPlayersMaps(data ?? []);
 }
 
-/** The rows of public.map_for_players (its own read, or the part of the players' Scene read, perf P2), by group. Pure. */
-export function readPlayersMaps(rows: readonly { group_number: unknown; asset_id: unknown; title?: unknown }[]): Map<number, PlayersMap> {
-  return new Map(rows.map((r) => [Number(r.group_number), { assetId: String(r.asset_id), title: String(r.title ?? '') }]));
+type PlayersMapRow = { group_number: unknown; asset_id: unknown; title?: unknown; town?: unknown };
+const playersMapOf = (r: PlayersMapRow): PlayersMap => ({ assetId: String(r.asset_id), title: String(r.title ?? ''), ...(typeof r.town === 'string' && { town: r.town }) });
+
+/** The groups' own rows of public.map_for_players (its own read, or the part of the players' Scene read, perf P2), by group. Pure. */
+export function readPlayersMaps(rows: readonly PlayersMapRow[]): Map<number, PlayersMap> {
+  return new Map(rows.map((r) => [Number(r.group_number), playersMapOf(r)] as const).filter(([, map]) => map.town === undefined));
+}
+
+/** The maps of the towns where the reader's characters stay while the party is away (#2751), by the town's id. Pure. */
+export function readStayersMaps(rows: readonly PlayersMapRow[]): Map<string, PlayersMap> {
+  return new Map(rows.map(playersMapOf).flatMap((map) => (map.town === undefined ? [] : [[map.town, map] as const])));
 }
 
 /** A way on whose far place stands on the players' map (#2390): the way's route (null: the place the group is at), and its spot as a percentage of the picture. */

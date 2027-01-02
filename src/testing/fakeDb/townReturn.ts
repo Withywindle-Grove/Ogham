@@ -85,7 +85,7 @@ function visitsOn(tables: ReturnTables, trip: Row, actor: unknown, current = fal
 const placeOf = (tables: ReturnTables, id: unknown) => tables.places.find((p) => p.id === id && !p.undone);
 
 /** private.trip_ends_in. */
-function endsIn(tables: ReturnTables, trip: Row, actor: unknown, town: unknown): boolean {
+export function endsIn(tables: ReturnTables, trip: Row, actor: unknown, town: unknown): boolean {
   const last = visitsOn(tables, trip, actor, true)[0];
   const [place, there] = [placeOf(tables, last?.place_id), placeOf(tables, town)];
   return !!place && !!there && standsIn(tables, place, there);

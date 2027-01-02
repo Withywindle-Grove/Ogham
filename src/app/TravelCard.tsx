@@ -75,6 +75,8 @@ export interface TravelCardProps {
    * (docs/06 "Wilderness on Scene": one group, laid out evenly by count). Null or nothing: Force march alone.
    */
   activities?: (row: TravelGroup) => ReactNode;
+  /** This player only watches the group (#2685): they read the day, and have no Force march. */
+  watching?: boolean;
 }
 
 const STOPS_MAX = 12;
@@ -107,7 +109,7 @@ export function DayRoad({ total, left, name }: { total: number; left: number; na
 
 const chanceWords = (prompt: CheckPrompt) => prompt.chanceText ?? (prompt.always ? 'always' : prompt.ruledOut ? 'no roll' : 'your call');
 
-export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mine, recent, regionalTables, onChanged, activities }: TravelCardProps) {
+export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mine, recent, regionalTables, onChanged, activities, watching = false }: TravelCardProps) {
   const show = useToast();
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
   const refusal = usePartRefusal();
@@ -133,7 +135,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
   const weatherDelta = budget.lines.filter((l) => l.kind === 'weather').reduce((sum, l) => sum + l.amount, 0);
   const terrainNow: Terrain | null = terrainOf(mode, row?.terrainId);
   const stale = gm && (!row || row.day < day);
-  const forcedNow = row ? forcedMarchOf(mode, row, budget) : null;
+  const forcedNow = row && !watching ? forcedMarchOf(mode, row, budget) : null;
   const activityButtons = !gm && row && activities ? activities(row) : null;
 
   /**

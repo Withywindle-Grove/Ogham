@@ -57,7 +57,7 @@ export interface PlaceBookProps {
    * a picture's says why not (`ahead`); or why an eye shows nothing here (between expeditions); or the party is on its
    * way there (#2302): which eyes are open is not known, so none is drawn on a row, and a picture's says so.
    */
-  eyes: BookRowEyesAt | { ahead: () => void; group: number } | { blocked: () => void; group: number } | { coming: () => void; group: number };
+  eyes: BookRowEyesAt | { ahead: () => void; group: number; first?: BookRowEyesAt['first'] } | { blocked: () => void; group: number } | { coming: () => void; group: number };
   /** The screen's pop-up for a refusal. */
   explain: (title: string, why: string, button?: Element | null) => void;
   onTap: (tap: BookTap<BookEntry>, button: Element) => void;
@@ -99,7 +99,7 @@ export function PlaceBook({ db, user, campaignId, data, packId, entryId, read, e
   const [open, setOpen] = useState<string | null>(null);
   const parts = allParts(card);
   const hasRows = parts.some(({ row, under }) => row.id !== null || under.some((list) => list.row.id !== null));
-  const live = useBookRowEyes({ db, user, campaignId, at: !hasRows ? null : 'placeId' in eyes ? eyes : 'ahead' in eyes ? { placeId: null, group: eyes.group } : null, book: { packId, entryId }, explain });
+  const live = useBookRowEyes({ db, user, campaignId, at: !hasRows ? null : 'placeId' in eyes ? eyes : 'ahead' in eyes ? { placeId: null, group: eyes.group, first: eyes.first } : null, book: { packId, entryId }, explain });
   const pictures = allPictures(card);
   const drawn = usePlacePictures({ db, user, at: { campaignId, group: eyes.group, packId }, pictures, held: 'blocked' in eyes ? eyes.blocked : 'coming' in eyes ? eyes.coming : 'ahead' in eyes ? eyes.ahead : null, explain });
 

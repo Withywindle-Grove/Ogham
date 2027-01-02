@@ -68,6 +68,8 @@ interface Loaded {
   settings: Record<string, unknown> | null;
 }
 
+/** A circle dragged by one who only watches: no drawing has the words. */
+const WATCHING_WHY = 'You watch this group: its players set the order.';
 
 export function MarchingOrder({
   db,
@@ -82,6 +84,7 @@ export function MarchingOrder({
   player,
   menuPlace = null,
   callerApart = false,
+  watching = false,
   openTab,
   onInvite,
 }: {
@@ -118,6 +121,8 @@ export function MarchingOrder({
    * is the page's: no banner in the card.
    */
   callerApart?: boolean;
+  /** This player only watches the group (ssc-4; 108-1; #2685): they read the order and change nothing of it. */
+  watching?: boolean;
   /** What a tap on a marcher's circle opens in place of the overview: their Player tab, or null where this viewer has none to open. */
   openTab?: (marcher: Marcher) => (() => void) | null;
   /** The GM's: "Invite a player" under an empty order (#2381). */
@@ -267,7 +272,7 @@ export function MarchingOrder({
   // In the GM's view the circles' labels and the overview read as the player's (C15f): hit points as that player sees them.
   const seesAsGm = gm && player === undefined;
   const target: MarchingTarget = { campaignId: campaign.id, group, playersReorder: playersReorderOf(settings) };
-  const why = whyNot(user, target);
+  const why = watching ? WATCHING_WHY : whyNot(user, target);
   const rows = moving ?? arrange(order?.rows ?? [], party.map((m) => m.id));
   // PL6: a player's own group alone needs no group name; one line says who is elsewhere (their names only).
   const elsewhere = split && ownGroup;
@@ -434,7 +439,7 @@ export function MarchingOrder({
           {/* Drawn out of the Scene's kept tab into the top row (cs-45). While the tab is hidden it does not show: its
               place is there only while the Scene is the tab (PlayerScreen.tsx, `sceneMenu`), so it goes with the tab and
               is never a dead ⋯. */}
-          {menuPlace ? (
+          {watching ? null : menuPlace ? (
             createPortal(
               <MoreMenu label="Scene options">
                 <MenuItems>
