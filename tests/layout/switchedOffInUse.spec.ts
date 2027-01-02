@@ -12,6 +12,10 @@
 //   for the built screen beside the approved one (56-3, 92-6):
 //   switched-off-in-use-<width>-<scheme>.png (the list as the pop-up closes, its row glowing), -list- (the pick list
 //   after), -row- (the list's row once the glow has gone) and -article- (the toolkit row).
+//   With several pieces already off and in use (`&inuse=2`; mockup december/60, frames 60-6 and 60-7, approved
+//   2026-12-03): the pick list's row names two, then "and N more off and in use" with its words in line with theirs and
+//   no sign of its own (#449); the 17th toolkit article stands above its fold with its warning (#448). Pictures
+//   off-and-in-use-list-<width>-<scheme>.png and off-and-in-use-articles-<width>-<scheme>.png.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -21,8 +25,8 @@ const ZINE = /^The Reed Zine, issues 1 to 7/;
 const KIN = 'Ash-born warden of the burnt marches and the cinder roads beyond them';
 
 /** The Rules tab, the zine's kinds opened as named (they start folded there). */
-async function openRulesTab(page: Page, kinds: readonly RegExp[]) {
-  await page.goto('/layout.html?as=gm&supplement=1&inuse=1');
+async function openRulesTab(page: Page, kinds: readonly RegExp[], inUse = 1) {
+  await page.goto(`/layout.html?as=gm&supplement=1&inuse=${inUse}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Rules');
   const group = page.getByRole('region', { name: ZINE });
@@ -101,6 +105,38 @@ for (const size of [
         // The list's row alone once the glow has gone, its line in full.
         await expect(page.locator('.reveal-glow')).toHaveCount(0, { timeout: 15000 });
         await pick.screenshot({ path: `test-results/layout-screens/switched-off-in-use-row-${size.width}-${scheme}.png` });
+      });
+
+      test('several off and in use: two named and the rest counted, an article out of the fold', async ({ page }) => {
+        const group = await openRulesTab(page, [/^Optional rules, 9/, /^GM toolkit, /], 2);
+        const pick = group.getByRole('group', { name: 'Kin-classes' });
+        const lines = pick.locator('.rule-row__used');
+        await expect(lines).toHaveCount(3);
+        await expect(lines.nth(0)).toHaveText(`${KIN} is off and used by 1 character`);
+        await expect(lines.nth(2)).toHaveText(/^and \d more off and in use$/);
+        const at = await lines.evaluateAll((all) =>
+          all.map((line) => {
+            const sign = line.querySelector('.warning-sign')!;
+            const range = document.createRange();
+            range.selectNodeContents(line.querySelector('.warning-sign ~ *')!);
+            return { left: Math.round(range.getClientRects()[0]!.left), sign: getComputedStyle(sign).visibility };
+          }),
+        );
+        expect(new Set(at.map((l) => l.left)).size, `the words start in one line: ${JSON.stringify(at)}`).toBe(1);
+        expect(at.map((l) => l.sign)).toEqual(['visible', 'visible', 'hidden']);
+        for (let n = 0; n < 3; n += 1) expect(await lineFits(lines.nth(n), pick), `line ${n + 1} inside the row`).toBe(true);
+        await pick.evaluate((row) => row.scrollIntoView({ block: 'center' }));
+        await page.screenshot({ path: `test-results/layout-screens/off-and-in-use-list-${size.width}-${scheme}.png` });
+
+        const article = group.getByRole('switch', { name: /^Toolkit article 17 ?\./ });
+        await expect(article.getByText('Used by 1 character')).toBeVisible();
+        const fold = group.getByRole('button', { name: /^996 more/ });
+        expect((await article.boundingBox())!.y, 'the article above the fold').toBeLessThan((await fold.boundingBox())!.y);
+        expect((await targets(group)).close, 'every target 8 px from the others').toEqual([]);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await article.evaluate((row) => row.scrollIntoView({ block: 'center' }));
+        await page.screenshot({ path: `test-results/layout-screens/off-and-in-use-articles-${size.width}-${scheme}.png` });
       });
 
       test('a toolkit article: no toast, its row says who uses it', async ({ page }) => {

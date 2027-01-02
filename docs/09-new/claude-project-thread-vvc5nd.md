@@ -1,0 +1,5 @@
+- 2027-01-02 — [ui] An optional rule's ⓘ shows the book's whole words where the pack marks them with `optionalRule`, in place of `notes`; a rule that is off reads the same, and words of a `gmOnly` panel are there too, as only the GM sees these rows (#2493) — std-39: the book's text whole, where the GM decides
+- 2027-01-02 — [ui] A pack's own panels are read by their first page for that ⓘ (#2493) — the database gives entries back in no set order, and the pack stores none for panels
+- 2027-01-02 — [ui] An adventure allowed again keeps the GM's earlier choices: the stored part key tells "allowed before" from "first time", so nothing new is stored (#446; 60-4) — a choice the GM made is not lost by a switch
+- 2027-01-02 — [ui] Reset to the books' defaults on Rules for this campaign puts an adventure's own rules to on, which is how they start (#446) — it stored off before, and allowing the adventure again would now read that as the GM's own choice
+- 2027-01-02 — [ui] An on/off rule is still known by its choices' ids or names (C-2 A stands), now held by a test (#452) — the ticket asked for it to be settled

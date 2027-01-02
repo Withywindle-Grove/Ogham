@@ -74,8 +74,10 @@ for (const size of SIZES) {
         await page.getByRole('button', { name: 'From your library', exact: true }).click();
         await page.getByRole('button', { name: 'Add Open River to this campaign' }).click();
         const adding = page.locator('.optional-rules');
-        await expect(adding).toContainText('Default: Off');
-        await expect(adding.getByRole('group', { name: 'Who boards first', exact: true })).not.toContainText(/default/i);
+        await adding.getByRole('switch', { name: 'Reed songs' }).click();
+        await expect(adding.getByRole('group', { name: 'Reed songs', exact: true })).toContainText('changed (the book: Off)');
+        await adding.getByRole('switch', { name: 'Reed songs' }).click();
+        await expect(adding.getByRole('group', { name: 'Who boards first', exact: true })).not.toContainText(/changed|the book:|default/i);
         await adding.getByRole('button', { name: 'Draw lots' }).click();
         await expect(adding).toContainText('All defaults');
         await check(page, 'adding', adding);

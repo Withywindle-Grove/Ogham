@@ -373,6 +373,13 @@ describe('the GM toolkit and Adventures rows (C05; 56-3)', () => {
     expect(partFold(rows(999)).name).toBe('997 more');
   });
 
+  // Purpose (#448; 60-6): an article off that characters use shows wherever it sits, so its warning is never in the
+  // fold; the fold counts the rest only.
+  it('keeps an article off and in use out of the fold', () => {
+    const fold = partFold(rows(30, [1]), null, (r) => r.part.id === 'a17');
+    expect([ids(fold.shown), fold.name, fold.count]).toEqual([['a1', 'a2', 'a17'], '27 more', 'none allowed']);
+  });
+
   // Purpose: a fold never hides one row alone, and two articles or fewer have no fold at all.
   it('draws no fold for one row left over', () => {
     expect(partFold(rows(3)).folded).toEqual([]);

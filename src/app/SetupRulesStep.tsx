@@ -39,6 +39,7 @@ import { SettingGroup } from '../ui/settingGroup.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { PickFirst } from './PickFirst.tsx';
+import { ruleBook } from './ruleBook.tsx';
 import { usePhone } from './useWide.ts';
 
 const RULES_HELP =
@@ -157,6 +158,7 @@ export function SetupRulesStep({
         key={own.asked ? `${source.packId}:${rule.id}` : rule.id}
         name={rule.name}
         about={rule.notes}
+        book={ruleBook(source.ruleWords?.[rule.id], rule.name)}
         source={own.source ?? [source.shortName, rule.source, WHEN_WORDS[rule.changeLater]].filter(Boolean).join(', ')}
         choices={own.choices ?? rule.choices}
         current={current}

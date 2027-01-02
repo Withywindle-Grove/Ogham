@@ -53,11 +53,12 @@ import { picksByPack } from '../modules/library/joinedPicks.ts';
 import { pickMembers, supplementLayout, supplementRow, type PickMember } from '../modules/library/supplementList.ts';
 import { kindsIn, pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
-import { withMoved, withoutKept, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
+import { adventureDefaults, withMoved, withoutKept, withPartAllowed, withPicks } from '../modules/library/campaignAllowed.ts';
 import { inChapters, type SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
 import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadInUse, loadMethodOf, loadStackOf, loadSwitchesOf } from './loadMethod.ts';
+import { ruleBook } from './ruleBook.tsx';
 import { usePhone } from './useWide.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -562,6 +563,7 @@ export function RulesForCampaign({
       key={option.id}
       name={option.name}
       about={withFieldsAdded(option.notes, fieldsAddedBy(setting?.all ?? [], option.id))}
+      book={ruleBook(source.ruleWords?.[option.id], option.name, withFieldsAdded('', fieldsAddedBy(setting?.all ?? [], option.id)))}
       source={[
         own.source ?? [source.shortName, option.source, WHEN_WORDS[option.changeLater]].filter(Boolean).join(', '),
         loadUnmet.includes(option.id) ? `This campaign counts load another way: ${ENCUMBRANCE_WORDS[campaignLoad].name}` : '',
@@ -721,10 +723,15 @@ export function RulesForCampaign({
     if (retired) return refuse(RETIRED_WORDS, button);
     if (busy) return;
     const edits: Record<string, Choices> = {};
-    for (const { packId, rules, choices } of sources) {
+    for (const { packId, rules, choices, supplement } of sources) {
+      // An adventure's own rules go back to on, as they start with it (sp-4; #446).
+      const starts = adventureDefaults(choices, supplement?.parts ?? [], supplement?.entries ?? []);
       const open = rules.filter((r) => r.changeLater !== 'lock' && !r.noDefault);
       const next = withoutKept(choices, open.map((o) => o.id));
-      for (const o of open) if (isChanged(o, choices)) next[o.id] = o.defaultChoice;
+      for (const o of open) {
+        const start = starts[o.id] ?? o.defaultChoice;
+        if (choiceOf(o, choices) !== start) next[o.id] = start;
+      }
       edits[packId] = next;
     }
     const plan = planOf(changesWith(sources, edits));

@@ -8,8 +8,7 @@
 //     picked (`settings.ruleGroups`, by pack id), else the pack on top of the stack (homebrew on top). A pick naming a
 //     pack that isn't attached, or has no such rule any more, falls back to the order. ruleClashes keeps only the
 //     groups with two or more offers (the callout).
-//     A losing pack's own `byOption` keys and gates keep reading that pack's own choice (ruled 2026-11-02): the group
-//     decides only the topic's effective choice (`winner`), read by `groupChoice`.
+//     A losing pack's `byOption` keys and gates keep reading its own choice: the group decides only `winner` (`groupChoice`).
 //   * withExtends: an option that `extends` another pack's option (of-1) shown as one: the base's choices, then the
 //     overlay's, each labelled with its pack; the overlay's own row goes. The choice is the base option's (stored with
 //     the base pack's choices), so the overlay's `byOption` keys name the base option ("encumbrance=items").
@@ -19,13 +18,13 @@
 //   * offeredSources / changesWith: an add-on (`requires`, 07; A1, bq3-13) is offered only while its parent has a
 //     choice it needs; a change that hides one sets it back to its default too, in the same change (Undo puts both
 //     back). The parent is read from the add-on's own pack first, else the first pack (top of the stack) with it.
-//   * presetChanges: a pack's preset (`optionPresets`, each option's `presets`; A8): what using it would change, and
-//     what it leaves (a locked rule once the campaign has started).
+//   * presetChanges: a pack's preset (`optionPresets`; A8): what using it would change, and what it leaves (a locked rule).
 import { keepingHidden, keptKey, withKeptBack, withoutKept } from './campaignAllowed.ts';
 import type { OptionalRule, Choices, OptionPreset } from './options.ts';
 import { requiresOn } from './optionGate.ts';
 import { atDefault, extendsOption, isChanged, ownChoice, pickedChoice } from './renamedChoices.ts';
 import type { PackKind } from './packFile.ts';
+import type { RuleWords } from './ruleWords.ts';
 import { stackOrder } from './stack.ts';
 import type { SupplementSource } from './supplementList.ts';
 import { inChapters } from './supplementParts.ts';
@@ -65,6 +64,7 @@ export interface RuleSource {
   choices: Choices;
   /** The pack's presets (its rules sets' `optionPresets`, A8); absent or empty when it names none. */
   presets?: readonly OptionPreset[];
+  ruleWords?: Readonly<Record<string, RuleWords>>; // the book's whole words (#2493), by rule id; absent when none are marked
   /** A supplement's parts and groups (sp-8, sp-10; supplementList.ts): the list draws it as the supplement's group. Absent: as before. */
   supplement?: SupplementSource;
 }

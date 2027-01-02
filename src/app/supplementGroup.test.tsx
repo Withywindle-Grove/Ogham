@@ -9,7 +9,8 @@
 //     holding a choice open first; the timing once on the topic's line, a row that differs saying its own;
 //   * a pick-one says "Pick one." before its source and its first choice is the setting's name;
 //   * a switch there saves as any rule does, and the counts follow;
-//   * a pack without parts beside it draws as today.
+//   * a pack without parts beside it draws as today;
+//   * on the Rules tab, an adventure allowed again shows its rules as the GM left them (#446; december/60, frame 60-4).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -226,5 +227,48 @@ describe("the Rules tab: a supplement's group (56-3)", () => {
     expect(world.tables.events.filter((e) => e.type === 'rules.setOptions')).toHaveLength(1);
     await waitFor(() => expect(within(zine.getByRole('group', { name: 'Sharp reeds' })).getByRole('switch').getAttribute('aria-checked')).toBe('true'));
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  const stored = () => world.tables.campaign_packs.find((l) => l.id === 'link-zine')?.option_choices;
+
+  // Purpose: an adventure switched off and allowed again brings back the GM's earlier choice: the rule comes back off, and
+  // its row says so as any changed rule does (60-4).
+  it("brings back an adventure's rules as the GM left them", async () => {
+    campaign({ '$part:abbey': 'on', 'rising-water': 'on' });
+    const { user, rules } = await openRules();
+    const zine = within(await rules.findByRole('region', { name: 'The Reed Zine, issues 1 to 7' }));
+    await user.click(zine.getByRole('button', { name: 'Adventures, 1, 1 allowed' }));
+    await user.click(within(zine.getByRole('group', { name: 'Rising water' })).getByRole('switch', { checked: true }));
+    await waitFor(() => expect(stored()).toEqual({ '$part:abbey': 'on', 'rising-water': 'off' }));
+    await user.click(await zine.findByRole('switch', { name: /^The Drowned Abbey/, checked: true }));
+    await waitFor(() => expect(zine.queryByRole('group', { name: 'Rising water' })).toBeNull());
+    await user.click(await zine.findByRole('switch', { name: /^The Drowned Abbey/, checked: false }));
+    const row = await zine.findByRole('group', { name: 'Rising water' });
+    expect(within(row).getByRole('switch').getAttribute('aria-checked')).toBe('false');
+    expect(row.textContent).toContain('From The Drowned Abbey, changed (the book: On)');
+    expect(stored()).toEqual({ '$part:abbey': 'on', 'rising-water': 'off' });
+  });
+
+  // Purpose: Reset to the books' defaults puts the own rules of an adventure allowed now or before to on, which is how they
+  // start, so a reset is never read later as the GM's own "off"; the adventure itself stays as it is.
+  it.each([
+    ['allowed', 'on'],
+    ['switched off', 'off'],
+  ])("resets the rules of an adventure that is %s to on", async (_state, part) => {
+    campaign({ '$part:abbey': part, 'rising-water': 'off' });
+    const { user, rules } = await openRules();
+    await rules.findByRole('region', { name: 'The Reed Zine, issues 1 to 7' });
+    await user.click(screen.getByRole('button', { name: "Reset to the books' defaults" }));
+    await waitFor(() => expect(stored()).toMatchObject({ '$part:abbey': part, 'rising-water': 'on' }));
+  });
+
+  // Purpose: the rules of an adventure never allowed start on by themselves, so a reset has nothing to change there.
+  it('leaves the rules of an adventure never allowed', async () => {
+    campaign({ 'rising-water': 'off' });
+    const { user, rules } = await openRules();
+    await rules.findByRole('region', { name: 'The Reed Zine, issues 1 to 7' });
+    await user.click(screen.getByRole('button', { name: "Reset to the books' defaults" }));
+    expect(await screen.findByText(/at the books' defaults already/)).toBeTruthy();
+    expect(stored()).toEqual({ 'rising-water': 'off' });
   });
 });

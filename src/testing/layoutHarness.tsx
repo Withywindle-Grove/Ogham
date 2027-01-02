@@ -443,6 +443,15 @@ if (new URLSearchParams(window.location.search).get('supplement') === '1') {
   // holding a herb from it, so switching either off names who uses it ("Wren of the Lantern Wardens, Hollis and 1 more
   // use it.") and its rows say so.
   const inUse = new URLSearchParams(window.location.search).get('inuse') === '1';
+  // &inuse=2 (#448, #449; 60-6, 60-7): several pieces already off and in use. The same four characters take two
+  // kin-classes each, none allowed, and Wren holds a thing from the 17th toolkit article, which is off.
+  if (new URLSearchParams(window.location.search).get('inuse') === '2') {
+    world.tables.actors.filter((a) => a.campaign_id === campaign && a.kind === 'pc').slice(0, 4).forEach((actor, n) => {
+      actor.classes = [n + 1, n + 5].map((kinNo) => ({ classRef: `kin-0${kinNo}`, level: 1, xp: 0 }));
+    });
+    zineEntry('item', 'bog-candle', 'tool-17');
+    world.tables.inventory_lines.push({ id: 'line-bog-candle', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Bog candle', category: 'gear', qty: 1, stack: 1, approval: 'approved', item_data: {}, source_pack_id: 'pack-reed-zine', source_entry_id: 'bog-candle', version: 1 });
+  }
   // The GM's flag (#329; 56-4), only with &flag=1 instead: the same characters take the long-named kin-class, which the
   // GM switched off on 2 December (a logged rules.setOptions line), so their rows and sheets carry its Warning line.
   // &flag=2 (#450; 60-8): the same, and Moss is of a kindred that is off too, a second piece.

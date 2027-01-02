@@ -65,12 +65,13 @@ export const PARTS_SHOWN = 2;
 
 /**
  * A GM toolkit or Adventures kind's rows, split (C9; 56-1, 56-3): the allowed articles always show, with the first two
- * in the pack's order; the rest fold under "28 more, none allowed". A fold would hide one row only, so one row left over
+ * in the pack's order; one switched off that characters still use shows too, so its warning never hides (#448; 60-6,
+ * `inUse`); the rest fold under "28 more, none allowed". A fold would hide one row only, so one row left over
  * shows. `held` is the folded ids as the fold opened: while it is open its rows stay in it, so a row switched on there
  * doesn't jump out of it (as tf-2's order holds while a group stays open).
  */
-export function partFold(rows: readonly PartRow[], held: readonly string[] | null = null): { shown: PartRow[]; folded: PartRow[]; name: string; count: string } {
-  const out = held ? rows.filter((r) => held.includes(r.part.id)) : rows.filter((r, i) => i >= PARTS_SHOWN && !r.allowed);
+export function partFold(rows: readonly PartRow[], held: readonly string[] | null = null, inUse: (row: PartRow) => boolean = () => false): { shown: PartRow[]; folded: PartRow[]; name: string; count: string } {
+  const out = held ? rows.filter((r) => held.includes(r.part.id)) : rows.filter((r, i) => i >= PARTS_SHOWN && !r.allowed && !inUse(r));
   const folded = !held && out.length < 2 ? [] : out;
   return {
     shown: rows.filter((r) => !folded.includes(r)),

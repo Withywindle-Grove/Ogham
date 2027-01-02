@@ -116,4 +116,17 @@ describe('Rules for this campaign (lr-7)', () => {
     expect(screen.getByRole('radio', { name: /^Party's lowest/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByText('The app')).toBeNull();
   });
+
+  // Purpose (#443; 60-1): a changed yes or no names its default as its toggle shows it, "on" or "off", because no Yes or
+  // No stands on the screen; a rule of more choices names its default by that choice's own words.
+  it('a changed rule says its default: on or off for a toggle, the choice for a list', () => {
+    const yesNo = [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }];
+    const rules = [
+      { id: 'a', name: 'Lamps burn low', source: 'The app', choices: yesNo, value: 'no', defaultValue: 'yes' },
+      { id: 'b', name: 'Tolls are secret', source: 'The app', choices: yesNo, value: 'yes', defaultValue: 'no' },
+      { id: 'c', name: 'Boats arrive', source: 'The app', choices: [{ value: 'dawn', label: 'At dawn' }, { value: 'noon', label: 'At noon' }], value: 'noon', defaultValue: 'dawn' },
+    ];
+    render(<RulesForThisCampaign groups={[{ ...GROUPS[0]!, rules }]} onChange={() => undefined} open={['characters']} onOpen={() => undefined} />);
+    expect([...document.querySelectorAll('.campaign-rules__changed')].map((p) => p.textContent)).toEqual(['Changed. Default: on', 'Changed. Default: off', 'Changed. Default: At dawn']);
+  });
 });

@@ -158,4 +158,17 @@ describe('the Rules tab: switching off a piece in use (56-3)', () => {
     expect(screen.queryByText('Switched off Reed boats.')).toBeNull();
     expect(zine.getByRole('switch', { name: /^Reed boats\./ }).textContent).not.toMatch(/Used by/);
   });
+
+  // Purpose (#448; 60-6): with more articles than the two that always show, one that is off and that Wren holds
+  // something from stands outside the fold with its warning; the others stay in it.
+  it('shows an article off and in use outside the fold', async () => {
+    campaign({});
+    const pack = world.tables.packs.find((p) => p.id === 'pack-zine')!;
+    const parts = ['Reed boats', 'Eel traps', 'Marsh lights', 'Fen herbs and remedies', 'Mud maps'].map((name) => ({ id: name === 'Fen herbs and remedies' ? 'herbs' : name.toLowerCase().replace(/ /g, '-'), name, kind: 'toolkit' }));
+    Object.assign(pack.extra_meta as Record<string, unknown>, { $parts: [{ id: 'reed-1', name: 'Reed Zine 1', kind: 'rules' }, ...parts] });
+    const { zine } = await openRules();
+    expect(zine.getByRole('switch', { name: /^Fen herbs and remedies\./ }).textContent).toMatch(/Used by 1 character$/);
+    expect(zine.queryByRole('switch', { name: /^Marsh lights\./ })).toBeNull();
+    expect(zine.getByRole('button', { name: /^2 more/ })).toBeTruthy();
+  });
 });
