@@ -50,7 +50,7 @@ export function lightActsOf(view: CharacterLightView | null, lineId: string): { 
 /**
  * The light's own pop-up's first rows (lsc-3, answered as drawn; page 91, frames 91-R5 and 91-RP's R5), above Give to and
  * Drop: "Refill (3 left)" where the holder has refills, then "Use a charge (2 left)" where the lit light's item has Use.
- * The counts are words (no embers here). Each row closes the pop-up and acts as the tile's button did, with its toast.
+ * The counts are words (no embers here). Each row closes the pop-up and acts at once.
  */
 export function LightPopupRows({
   refill,

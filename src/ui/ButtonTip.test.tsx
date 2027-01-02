@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { useCallback, useRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useBlockedSheet } from './BlockedSheet.tsx';
+import { ButtonAsk } from './ButtonAsk.tsx';
 import { ButtonTip } from './ButtonTip.tsx';
 import { controlAt, tappedButton } from './onScreen.ts';
 import { tipPlace } from './useAnchored.ts';
@@ -485,6 +486,18 @@ describe('where the pop-up stands', () => {
     expect(at.top).toBe(40 + 44 + 12);
   });
 
+  // Purpose (#2544): a field or its label that the pop-up would cover above the button sends it below; one beside it or
+  // higher up does not, and with no room below it stays above.
+  it('stands below the button rather than over a field, where it fits there', () => {
+    const at = { button: box(400, 24, 327, 56), tip: { width: 343, height: 90 }, view: { width: 375, height: 812 }, margin: 16, gap: 12 };
+    const name = box(320, 40, 295, 44);
+    expect(tipPlace(at).side).toBe('above');
+    expect(tipPlace({ ...at, clear: [name] })).toMatchObject({ side: 'below', top: 400 + 56 + 12 });
+    expect(tipPlace({ ...at, clear: [box(200, 40, 295, 44)] }).side).toBe('above');
+    expect(tipPlace({ ...at, clear: [box(320, 365, 10, 44)] }).side).toBe('above');
+    expect(tipPlace({ ...at, view: { width: 375, height: 560 }, clear: [name] }).side).toBe('above');
+  });
+
   // Purpose: it never runs off the right edge: a button at the right keeps the pop-up inside the margin, and its point
   // still aims at the button's middle.
   it('keeps inside the screen at the right, pointing at the button', () => {
@@ -528,5 +541,29 @@ describe('where the pop-up stands', () => {
     expect(screen.getByRole('status').closest('[data-side]')!.getAttribute('data-side')).toBe('above');
     fireEvent.scroll(window);
     button.remove();
+  });
+
+  // Purpose (#2544): only the pop-up of a blocked button keeps clear of its form's fields. The question from the button,
+  // which shares its place, stands above the same button in the same form, as before.
+  it("keeps clear of its form's fields; the question from the button keeps its place", () => {
+    const at = (rect: ReturnType<typeof box>) => ({ ...rect, x: rect.left, y: rect.top, toJSON: () => ({}) }) as DOMRect;
+    const form = document.createElement('form');
+    const field = form.appendChild(document.createElement('input'));
+    const button = form.appendChild(document.createElement('button'));
+    document.body.append(form);
+    vi.spyOn(field, 'getBoundingClientRect').mockReturnValue(at(box(330, 24, 300, 44)));
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(at(box(400, 24, 120, 44)));
+    const side = () => document.querySelector('[data-side]')!.getAttribute('data-side');
+    // jsdom lays nothing out: the pop-up's own box.
+    const real = HTMLDivElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLDivElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLDivElement) {
+      return this.classList.contains('button-tip') ? at(box(0, 0, 280, 80)) : real.call(this);
+    });
+    render(<ButtonTip title="Name it first." why="" anchor={button} onClose={() => undefined} />);
+    expect(side()).toBe('below');
+    cleanup();
+    render(<ButtonAsk title="Both hands full." question="Which do you replace?" answers={[]} anchor={button} onPick={() => undefined} onClose={() => undefined} />);
+    expect(side()).toBe('above');
+    form.remove();
   });
 });

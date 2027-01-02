@@ -204,7 +204,7 @@ describe('what a row does', () => {
     const user = await open({ left: 'ten' });
     const before = JSON.stringify(play().spells_cast);
     await user.click(screen.getByRole('button', { name: 'Cast Reed whisper' }));
-    expect((await screen.findByRole('dialog')).textContent).toMatch(/Reed whisper/);
+    expect((await screen.findByText("Can't cast Reed whisper")).closest('.button-tip')).not.toBeNull();
     expect(JSON.stringify(play().spells_cast)).toBe(before);
   });
 

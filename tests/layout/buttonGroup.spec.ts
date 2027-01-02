@@ -83,13 +83,14 @@ for (const size of [
           const b = await boxes(page, caption);
           expect(b.length).toBeGreaterThan(1);
           const first = b[0]!;
-          // On a phone an engine whose words run wider (WebKit) may make the list of a row Chromium keeps: then the
-          // list's shape holds instead, one under another, 8 px apart. On a tablet the row always holds.
+          // On a phone an engine whose words run wider (WebKit) makes the list of the icons' row, which Chromium may keep:
+          // then the list's shape holds instead, one under another, 8 px apart. The other three, and every one on a
+          // tablet, are a row in both engines (#1123).
           const listed = await specimen(page, caption)
             .locator('.button-group')
             .first()
             .evaluate((el) => el.classList.contains('button-group--list'));
-          if (size.name === 'tablet') expect(listed).toBe(false);
+          if (size.name === 'tablet' || caption !== 'Icons beside their words') expect(listed, caption).toBe(false);
           for (const one of b) {
             expect(one.height).toBeGreaterThanOrEqual(44);
             expect(one.width).toBeGreaterThanOrEqual(44);
@@ -219,6 +220,18 @@ for (const size of [
         const [b] = await boxes(page, 'One button left standing keeps its own width');
         expect(b!.width).toBeGreaterThanOrEqual(44);
         expect(b!.width).toBeLessThan(stage.width / 2);
+      });
+
+      // Purpose (#1123): the same button with words wider than a narrow row wraps them and stays inside the row.
+      test('one button alone with long words stays inside its row', async ({ page }) => {
+        const group = specimen(page, 'One button left standing keeps its own width').locator('.button-group').first();
+        await group.evaluate((el) => {
+          el.style.inlineSize = '200px';
+          el.firstElementChild!.textContent = 'Ask the wardens at the gate of the drowned mill';
+        });
+        const [row, button] = [(await group.boundingBox())!, (await group.locator('button').boundingBox())!];
+        expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
+        expect(await group.locator('button').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       });
 
       // Purpose: the group's specimens as one named picture per width and theme, for sitting C beside 79-4 G2.

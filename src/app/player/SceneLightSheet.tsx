@@ -7,13 +7,13 @@ import { Dialog } from '../../ui/Dialog.tsx';
 import { Embers } from '../../ui/Embers.tsx';
 import { Icon, StatusIcon } from '../../ui/icons.tsx';
 import { ListRow, RowList, SkeletonRows } from '../../ui/parts.tsx';
-import { castWays, LightRingHost, ringGoneWords, ringSheetOf, type CharacterLightView, type LightCast, type LightWay } from '../LightSection.tsx';
+import { castWays, LightRingHost, ringGoneWords, ringSheetOf, takeWay, type CharacterLightView, type LightCast, type LightWay } from '../LightSection.tsx';
 import './SceneLightSheet.css';
 
 /** What a way takes, under its name: "At will", or nothing, for a spell, whose castings stand at the row's right. */
 const costOf = (way: LightWay): string => (way.cast ? (way.cast.castings ? '' : 'At will') : way.refill ? `Uses one refill (${way.refill.left} left)` : (way.cost ?? ''));
 
-/** The sheet. A row closes it and acts at once; the act's toast carries its Undo. */
+/** The sheet. A row acts at once and closes it, a cast's once it is answered (`takeWay`); the act's toast carries its Undo. */
 export function SceneLightSheet({ view, casts, onClose }: { view: CharacterLightView; casts: readonly LightCast[]; onClose: () => void }) {
   const sheet = ringSheetOf(view, casts);
   // Lit meanwhile, from another device: there is nothing left to choose.
@@ -65,10 +65,7 @@ export function SceneLightSheet({ view, casts, onClose }: { view: CharacterLight
                 value={castings ? <Embers {...castings} size="large" /> : undefined}
                 {...(castings ? { openLabel: `${words}, ${castings.left} of ${castings.left + castings.spent} left` } : {})}
                 chevron={false}
-                onOpen={() => {
-                  onClose();
-                  void way.run();
-                }}
+                onOpen={() => void takeWay(way, onClose)}
               />
             );
           })}

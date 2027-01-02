@@ -8,6 +8,7 @@ import type { CharacterPlay } from '../../modules/characters/playState.ts';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import type { EmberKind } from '../../ui/Embers.tsx';
+import { tappedButton } from '../../ui/onScreen.ts';
 import { castingKindOf } from '../../modules/characters/magicTabView.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { characterFigures } from '../fromSetting.ts';
@@ -95,7 +96,7 @@ export function usePinnedSpells({
   const risk = useCastRisk(db, setting, character.id);
   const blocked = useBlockedSheet();
   const facts = spellFacts(setting, figures, character);
-  const castNow = useCast({ db, user, character, play, onChanged, facts, lightUnits });
+  const castNow = useCast({ db, user, character, play, onChanged, facts, lightUnits, explain: blocked.explain });
   const choiceOf = (b: (typeof blocks)[number]) => facts.choiceOf(b.spell, b.readAt, facts.packSpells.has(b.spell));
   const shown = open ? blocks.find((b) => b.spell === open) : undefined;
   // The caster chip's colour, for the embers (loop 9a, RC-5; mt-23).
@@ -105,12 +106,12 @@ export function usePinnedSpells({
   function cast(b: (typeof blocks)[number], { reversed = false, fromBlock = false }: { reversed?: boolean; fromBlock?: boolean } = {}) {
     const name = choiceOf(b).name;
     const level = b.ready ? b.castLevel : null;
-    if (b.ready && b.withheld !== undefined) return blocked.explain(`Can't cast ${name}`, withheldCastWords(setting, served.patron, b.withheld).join(' '));
+    if (b.ready && b.withheld !== undefined) return blocked.explain(`Can't cast ${name}`, withheldCastWords(setting, served.patron, b.withheld).join(' '), tappedButton());
     if (b.ready && b.unread) {
       if (served.standing === null) served.again();
-      return blocked.explain(`Can't cast ${name}`, unreadCastWords(setting, served.patron, served.standing).join(' '));
+      return blocked.explain(`Can't cast ${name}`, unreadCastWords(setting, served.patron, served.standing).join(' '), tappedButton());
     }
-    if (level === null) return blocked.explain(`Can't cast ${name}`, cantCastWords(b, name, firstSpellsOpen(play), chooseIn(castingKindOf(figures.klass))));
+    if (level === null) return blocked.explain(`Can't cast ${name}`, cantCastWords(b, name, firstSpellsOpen(play), chooseIn(castingKindOf(figures.klass))), tappedButton());
     // A reversible spell whose way is chosen at the cast asks which way first, on its sheet (G-250; 84-F1).
     if (fromBlock && facts.packSpells.has(b.spell) && facts.reverseOf(b.spell)?.at === 'cast') return setOpen(b.spell);
     setOpen(null);

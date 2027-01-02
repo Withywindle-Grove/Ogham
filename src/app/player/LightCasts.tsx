@@ -1,6 +1,7 @@
 // The light ring's casts (#1326, lsc-3; page 91, frame 91-R4): the spells the character can cast now that make light
 // (MG6's cast light), as one more way to light in the ring's pop-up, "Cast ‹spell›", from the tile or the toast (lsc-b1). The cast is the Magic tab's own
-// (`useCast`): the same command, toast and Undo, and the same question of who it goes on (#1005).
+// (`useCast`): the same command and Undo, the same question of who it goes on (#1005), and a refusal said at the tapped row.
+import { useRef } from 'react';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { magicTabLevels } from '../../modules/characters/magicView.ts';
@@ -10,7 +11,8 @@ import { useCast } from '../MagicTab.tsx';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
 import { unreadCastWords } from '../withheldWords.ts';
-import { useToast } from '../../ui/ToastHost.tsx';
+import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
+import { tappedButton } from '../../ui/onScreen.ts';
 import { LightPopUp } from './SceneLightSheet.tsx';
 import type { PinnedSpellsInput } from './PinnedSpells.tsx';
 
@@ -60,18 +62,52 @@ export function lightSpellsOf(
  */
 export function LightRingWithCasts({ db, user, spells, view }: { db: Db; user: CurrentUser; spells: PinnedSpellsInput; view: CharacterLightView }) {
   const { setting, figures, character, play, onChanged, lightUnits = null, served } = spells;
-  const toast = useToast();
   // Worked out on each draw, with no memo: `figures` is new on each draw of the screen, and the pop-up is drawn only
   // while open.
   const facts = spellFacts(setting, figures, character);
   const found = lightSpellsOf(spells, facts);
-  const castNow = useCast({ db, user, character, play, onChanged, facts, lightUnits });
+  const blocked = useBlockedSheet();
+  // A cast's row keeps the pop-up open until the cast is answered, so a refusal is said at the row (#1398). `said`: one was.
+  const said = useRef(false);
+  const castNow = useCast({
+    db,
+    user,
+    character,
+    play,
+    onChanged,
+    facts,
+    lightUnits,
+    explain: (...words) => {
+      said.current = true;
+      blocked.explain(...words);
+    },
+  });
+  // One cast at a time: its row can be tapped again while the first tap is being answered, and would spend another casting.
+  const casting = useRef(false);
   const kind = castingKindOf(figures.klass);
-  // The pop-up closes on a tap, so the reason is a toast, as a cast's own refusal here is.
-  const sayUnread = async () => {
-    if (served.standing === null) served.again();
-    toast({ text: unreadCastWords(setting, served.patron, served.standing).join(' '), error: true });
-  };
-  const casts: LightCast[] = found.map((s) => ({ key: s.spell, name: s.name, castings: s.castings && { ...s.castings, kind }, run: () => (s.unread ? sayUnread() : castNow(s.spell, s.level, s.name, s.usesPerDay)) }));
-  return <LightPopUp view={view} casts={casts} />;
+  /** Casts `s`, or says why not at its row; true when the pop-up has no more to say. */
+  async function cast(s: LightSpell): Promise<boolean> {
+    if (casting.current) return false;
+    if (s.unread) {
+      if (served.standing === null) served.again();
+      const [title, why] = unreadCastWords(setting, served.patron, served.standing);
+      blocked.explain(title, why, tappedButton());
+      return false;
+    }
+    casting.current = true;
+    said.current = false;
+    try {
+      await castNow(s.spell, s.level, s.name, s.usesPerDay);
+    } finally {
+      casting.current = false;
+    }
+    return !said.current;
+  }
+  const casts: LightCast[] = found.map((s) => ({ key: s.spell, name: s.name, castings: s.castings && { ...s.castings, kind }, run: () => cast(s) }));
+  return (
+    <>
+      <LightPopUp view={view} casts={casts} />
+      {blocked.sheet}
+    </>
+  );
 }

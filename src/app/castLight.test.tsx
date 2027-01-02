@@ -323,6 +323,68 @@ describe("the ring's Cast row (91-R4)", () => {
     await waitFor(() => expect(light()).toMatchObject({ spell_id: 'spark-of-the-fen', lit_at: null, out_at: 2 * TURN }));
   });
 
+  /** Holds the answer of each cast until `release`; `refusal`: the database then refuses it. */
+  function holdCasts(refusal?: string) {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown>;
+    const sent = vi.fn();
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      if (name !== 'cast_spell') return rpc(name, args);
+      sent();
+      return gate.then(() => (refusal ? { data: null, error: { message: refusal } } : rpc(name, args)));
+    }) as never);
+    return { release: () => release(), sent };
+  }
+
+  // Purpose (#1398): a cast that the database refuses leaves "Light which?" open and says so from the tapped row, with no
+  // toast; nothing is lit, and the row can be tapped again.
+  it('a refused cast is said from its row, the pop-up still open, with no toast', async () => {
+    const { me } = wrenWithASpark(ENDED);
+    const user = await open(me, 'Player');
+    const dialog = await ringPopup(user, 'Light Spark of the Fen', 'Light which?');
+    const { release, sent } = holdCasts('Something broke.');
+    release();
+    await user.click(within(dialog).getByRole('button', { name: /^Cast Spark of the Fen/ }));
+    await waitFor(() => expect(document.querySelector('.button-tip')).not.toBeNull());
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Light which?' })).toBeTruthy();
+    expect(light()).toMatchObject({ lit_at: null });
+    await user.click(within(dialog).getByRole('button', { name: /^Cast Spark of the Fen/ }));
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(2));
+  });
+
+  // Purpose (#1398): the row stays while its cast is being answered, so a second tap on it must not spend a second casting.
+  it('a second tap while the cast is being answered casts nothing more; the answer closes the pop-up', async () => {
+    const { me } = wrenWithASpark(ENDED);
+    const user = await open(me, 'Player');
+    const dialog = await ringPopup(user, 'Light Spark of the Fen', 'Light which?');
+    const { release, sent } = holdCasts();
+    const row = within(dialog).getByRole('button', { name: /^Cast Spark of the Fen/ });
+    await user.click(row);
+    await user.click(row);
+    expect(screen.getByRole('dialog', { name: 'Light which?' })).toBeTruthy();
+    release();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light which?' })).toBeNull());
+    expect(await screen.findByRole('button', { name: 'Put out Spark of the Fen' })).toBeTruthy();
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  // Purpose (#1398; 92-10): closed while the cast is being answered, the pop-up has no row to say a refusal from, so the
+  // error toast says it.
+  it('closed before the answer, a refusal is an error toast', async () => {
+    const { me } = wrenWithASpark(ENDED);
+    const user = await open(me, 'Player');
+    const dialog = await ringPopup(user, 'Light Spark of the Fen', 'Light which?');
+    const { release } = holdCasts('Something broke.');
+    await user.click(within(dialog).getByRole('button', { name: /^Cast Spark of the Fen/ }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light which?' })).toBeNull());
+    release();
+    await waitFor(() => expect(document.querySelector('.toast')).not.toBeNull());
+    expect(document.querySelector('.button-tip')).toBeNull();
+  });
+
   // Purpose: with the spell the only way (no rushlights carried), the pop-up is "Light which?" with the one Cast row,
   // and nothing says there is nothing to light (91-R4). Without the spell, "Nothing to light" says so.
   it('with the spell the only way, "Light which?" with the one Cast row; without it, nothing to light', async () => {

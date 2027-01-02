@@ -5,12 +5,13 @@
 // reading order (B19). A choice is not a group: it is the row of choices (`ButtonRow`). One choice still stands on this
 // group's track, the six types of Make an item, until its own drawing (prt-9; `rowsOfThree`).
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { keepMeasure } from './groupMeasures.ts';
 import { onFonts, wordWidths } from './wordWidths.ts';
 import './ButtonGroup.css';
 
 /**
  * Whether the group stands as the list: a button whose words overflow it turns the row into the list. Measured after
- * each draw, on a resize and after each load of a webfont. The list goes back to the row only when the group gets wider
+ * each draw, on a move (`measureGroups`), on a resize and after each load of a webfont. The list goes back to the row only when the group gets wider
  * than where it gave up, its words change, or a webfont changes how wide they are drawn (so the two never flip each
  * other).
  */
@@ -47,6 +48,7 @@ function useGroupList(): [RefObject<HTMLDivElement | null>, boolean] {
     const el = ref.current;
     if (!el) return;
     let open = true;
+    const forget = keepMeasure(el, () => measure.current());
     // Measured in the next frame: a change of look inside the observer's own call is a loop to the browser.
     let frame = 0;
     const size =
@@ -68,6 +70,7 @@ function useGroupList(): [RefObject<HTMLDivElement | null>, boolean] {
     });
     return () => {
       open = false;
+      forget();
       fontsDone();
       cancelAnimationFrame(frame);
       size?.disconnect();
