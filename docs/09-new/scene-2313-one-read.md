@@ -1,1 +1,0 @@
-- 2026-12-27 — [core] On the GM's device a row of `group_place_signals` or `places` no longer reloads the screens when a line of the log comes with it; a row that comes alone still does (#2313; technical ownership) — the GM reads those lines, so his own tap read every part of the Scene twice; players get no such line, and keep the rows as before

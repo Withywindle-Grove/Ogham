@@ -1,1 +1,0 @@
-- 2027-01-02 — [expedition] A player's list Places shows the loading lines while the town's names are read again — Why: it stood empty for that time, as if the town had no place; an older name may be shut since, so none stays — Claude (the app's loading lines, as in every list) — #2843

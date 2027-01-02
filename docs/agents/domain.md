@@ -7,7 +7,7 @@ How the loop's skills (`domain-modeling`, `improve-codebase-architecture`, `code
 | A skill asks for | In this repository |
 |---|---|
 | `GLOSSARY.md` | Not written yet. Until it is: the entities and fields in `docs/04-data-model.md`, and the words players see in `docs/06-screens-and-design.md` ("Words and voice"). Read the section you need, not the file |
-| `docs/adr/` | `docs/09-decisions-log.md`, "Standing rulings" (the rulings in force). Search the rest of `09`, and the new lines waiting in `docs/09-new/`, by tag (`[core]`, `[data]`, `[perm]`, …) |
+| `docs/adr/` | `docs/09-decisions-log.md`, "Standing rulings" (the rulings in force). Search the rest of `09`, its archives (`docs/09a` to `docs/09d`), and the new lines waiting in `docs/09-new/`, by tag (`[core]`, `[data]`, `[perm]`, …) |
 
 ## Rules
 

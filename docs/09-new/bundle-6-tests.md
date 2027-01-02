@@ -1,1 +1,0 @@
-- 2027-01-01 — [testing] The Down rule's refused Dies has both repairs that two branches made: the character dies as the command arrives (#2729), and the test looks for the words with no wait after the tap — technical (Claude): on the joined code the screen's next read takes the button and its words away sooner than the older test looked.

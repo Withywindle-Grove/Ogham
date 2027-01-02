@@ -1,1 +1,0 @@
-- 2027-01-02 — [process] The seventh set joins PRs 2802, 2804, 2806, 2809, 2810 and 2818 in one pull request; a move from a town into a drawn level gives the level's place its region's encounter tables too, as a move from outdoors does — Why: the joined code read the region on one of the two ways only — Claude (technical) — #1864

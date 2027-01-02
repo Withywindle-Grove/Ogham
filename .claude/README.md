@@ -1,6 +1,6 @@
 # .claude/ — agents, roles, budget
 
-`CLAUDE.md` holds the rules of every session. This file holds who runs what, on which model, how workers are run, and how the budget is watched. Each rule has one home; the other files link to it. The date and the reason of a rule are in `docs/09-decisions-log.md` (search `[process]`) and in `docs/design/rulings/process-*.md`.
+`CLAUDE.md` holds the rules of every session. This file holds who runs what, on which model, how workers are run, and how the budget is watched. Each rule has one home; the other files link to it. The date and the reason of a rule are in `docs/09-decisions-log.md` and its archives, `09a` to `09d` (search `[process]`) and in `docs/design/rulings/process-*.md`.
 
 | For | Read |
 |---|---|

@@ -1,1 +1,0 @@
-- 2027-01-01 — [testing] A gallery section's picture is cut from the whole page, not taken of the section — Why: Safari's engine moved the page by 55 px between pictures of a tall section, so "− and +" came out too low in some — Claude (technical) — #2770
