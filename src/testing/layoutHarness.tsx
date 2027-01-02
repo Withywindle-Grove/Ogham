@@ -2340,7 +2340,7 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   //   rolled: the witch's kit costs 20 gold and has a roll, so it can be rolled again when the coin is gone (#2111).
   if (states.includes('rolled')) more(entryOf('startingKit', 'witch-kit'), { costGp: 20, rolls: [{ name: 'Armour', die: 'd6', rows: [{ min: 1, max: 3, items: [] }, { min: 4, max: 6, items: [{ itemId: 'waxed-coat', qty: 1 }] }] }] });
   // &page129=1 (#2817): a knack that an optional rule switches off (layoutOffTalent.ts).
-  offKnackAtCreation(world, entryOf('traitList', 'fen-backgrounds-stone-kin'));
+  offKnackAtCreation(world, entryOf('traitList', 'fen-backgrounds-stone-kin'), census, jo);
   if (states.includes('money')) {
     const list = entryOf('traitList', 'fen-backgrounds-stone-kin');
     more(list, { entries: (list.data as { entries: Record<string, unknown>[] }).entries.map((e) => (e.id === 'causeway-mason' ? { ...e, money: 15 } : e)) });

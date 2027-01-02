@@ -69,7 +69,7 @@ describe('a talent switched off before the approval', () => {
     const user = await openCampaign();
     await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
-    expect(await screen.findByText(`${WHY} Send it back to change it.`)).toBeTruthy();
+    expect(await screen.findByText(`${WHY.replace(' Pick another.', '')} Send it back to change it.`)).toBeTruthy();
     expect(row().approval).toBe('pending');
   });
 

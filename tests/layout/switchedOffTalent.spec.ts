@@ -4,6 +4,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { width: 1180, height: 820 },
@@ -13,10 +14,10 @@ const SIZES = [
 const picture = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/2817-${name}.png` });
 
 /** Creation as far as the stone kin's knacks: everything before them is put off or answered shortly. */
-async function toKnacks(page: Page) {
+async function toKnacks(page: Page, state = '1') {
   const next = () => page.getByRole('button', { name: 'Next', exact: true }).click();
   const title = page.getByRole('heading', { level: 1 }).first();
-  await page.goto('/layout.html?as=new&creation=full&page129=1');
+  await page.goto(`/layout.html?as=new&creation=full&page129=${state}`);
   await page.getByRole('button', { name: /The Fen Census/ }).click();
   await page.getByRole('button', { name: 'Create your character' }).click();
   await page.getByRole('button', { name: /^Guided/ }).click();
@@ -70,6 +71,41 @@ for (const size of SIZES) {
         await expect(entry.getByText('This campaign uses Weapon skills, so Blade oath can’t be picked.')).toBeVisible();
         await expect(entry.getByRole('button')).toHaveCount(1);
         await picture(page, `creation-entry-${end}`);
+        expect(await layoutProblems(page)).toEqual([]);
+      });
+
+      // Purpose (sot-8): with nothing left to pick, the foot asks for nothing and Next goes on.
+      test('creation, no other talent left', async ({ page }) => {
+        await toKnacks(page, 'none');
+        await expect(page.getByText('1 to choose from')).toBeVisible();
+        await expect(page.getByText('Pick one, or Decide later')).toHaveCount(0);
+        await picture(page, `none-left-${end}`);
+        expect(await layoutProblems(page)).toEqual([]);
+        await page.getByRole('button', { name: 'Next', exact: true }).click();
+        await expect(page.getByRole('heading', { level: 1 }).first()).not.toHaveText('Fen knack');
+      });
+
+      // Purpose (sot-6): Tam's talent was switched off before the draft was sent: Send says why and opens the list.
+      test('Send to the GM', async ({ page }) => {
+        await page.goto('/layout.html?as=new&creation=full&page129=draft');
+        await page.getByRole('button', { name: /The Fen Census/ }).click();
+        await page.getByRole('button', { name: 'Open Tam' }).click();
+        await page.evaluate(() => document.fonts.ready);
+        await page.getByRole('button', { name: 'Send to the GM' }).click();
+        await expect(page.getByText('This campaign uses Weapon skills, so Blade oath can’t be picked. Pick another.').first()).toBeVisible();
+        await picture(page, `send-${end}`);
+        expect(await layoutProblems(page)).toEqual([]);
+      });
+
+      // Purpose (sot-6): the GM's Approve says why, and to send Tam back.
+      test('Approve', async ({ page }) => {
+        await page.goto('/layout.html?as=gm&creation=full&page129=waiting');
+        await page.getByRole('button', { name: /The Fen Census/ }).first().click();
+        await openTab(page, 'Players');
+        await page.evaluate(() => document.fonts.ready);
+        await page.getByRole('button', { name: 'Approve', exact: true }).click();
+        await expect(page.getByText('This campaign uses Weapon skills, so Blade oath can’t be picked. Send it back to change it.').first()).toBeVisible();
+        await picture(page, `approve-${end}`);
         expect(await layoutProblems(page)).toEqual([]);
       });
 

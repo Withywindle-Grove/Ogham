@@ -1482,8 +1482,8 @@ function ApprovalRow({
     // A character that somehow arrived without the patron its class needs is not approved (the lead's ruling, 2026-11-11).
     if (patronNeededIn(setting?.all ?? [], character.classRef, character.creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []))) return refuse(patronFirstForGm(character.name, entryByRef(setting?.all, 'class', character.classRef)?.name ?? '', patronSaidFor(setting.all, character.classRef, setting.rulesSets)));
     // Nor one with a talent that an optional rule has switched off since it was picked (#2817; sot-6).
-    const talent = switchedOffPick(setting, fieldDefs, character);
-    if (talent) return refuse(`${talent} Send it back to change it.`);
+    const talent = switchedOffPick(setting, fieldDefs, character, 'Send it back to change it.');
+    if (talent) return refuse(talent);
     const button = tappedButton();
     setBusy(true);
     const result = await runCommand(registry, db, user, reviewCharacter, {

@@ -8,12 +8,12 @@ import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { campaignChoices } from './weaponSetup.ts';
 
-/** Why the character is held, or null. Freeform creation checks no requirement (docs/05), so it is never held. */
-export function switchedOffPick(setting: CampaignSetting | null, fieldDefs: readonly FieldDefinition[], character: { classRef: string | null; raceRef: string | null; fields: unknown; creation: unknown }): string | null {
+/** Why the character is held, and what to do (the player's words, or the GM's `todo`), or null. Freeform creation checks no requirement (docs/05), so it is never held. */
+export function switchedOffPick(setting: CampaignSetting | null, fieldDefs: readonly FieldDefinition[], character: { classRef: string | null; raceRef: string | null; fields: unknown; creation: unknown }, todo?: string): string | null {
   if (!setting || madeFreeform(character.creation)) return null;
   const values = (character.fields ?? {}) as Record<string, unknown>;
   const klass = entryByRef(setting.all, 'class', character.classRef);
   const raceId = character.raceRef ?? (klass ? (classRace(klass.data, setting.all.filter((e) => e.kind === 'race'))?.packEntryId ?? null) : null);
   const steps = traitSteps(fieldDefs, traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', raceId), choices: campaignChoices(setting) });
-  return steps.map((step) => offPickProblem(step.list, traitPicksOf(step, values[step.field.key]))).find((why) => why !== null) ?? null;
+  return steps.map((step) => offPickProblem(step.list, traitPicksOf(step, values[step.field.key]), todo)).find((why) => why !== null) ?? null;
 }

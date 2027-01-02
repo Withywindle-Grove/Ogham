@@ -766,13 +766,13 @@ export const picksStillOn = (list: TraitList, picks: readonly TraitPick[]): Trai
 
 /**
  * What holds a character not yet approved whose pick was switched off since (sot-6), as a patron no longer open does:
- * why, and what to do. Null when every pick may still be made.
+ * why, and what to do: for the player, or the GM's own `todo`. Null when every pick may still be made.
  */
-export function offPickProblem(list: TraitList, picks: readonly TraitPick[]): string | null {
+export function offPickProblem(list: TraitList, picks: readonly TraitPick[], todo?: string): string | null {
   const still = picksStillOn(list, picks);
   const gone = picks.find((p) => !still.includes(p));
   const entry = gone && 'entryId' in gone ? list.entries.find((e) => e.id === gone.entryId) : undefined;
-  return entry?.off ? `${offWhy(entry.off, entry.name)} ${picksOwed(list, still) > 0 ? 'Pick another.' : 'Take it off.'}` : null;
+  return entry?.off ? `${offWhy(entry.off, entry.name)} ${todo ?? (picksOwed(list, still) > 0 ? 'Pick another.' : 'Take it off.')}` : null;
 }
 
 /**
