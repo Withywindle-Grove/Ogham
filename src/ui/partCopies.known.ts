@@ -36,7 +36,6 @@ export const KNOWN_COPIES: ListedCopy[] = [
   { file: '/src/ui/BookRows.css', kind: 'line', selector: '.book-rows__table td' },
   { file: '/src/ui/MagicBlock.css', kind: 'line', selector: '.magic__per-day' },
   { file: '/src/ui/SortableList.css', kind: 'line', selector: '.sortable__row' },
-  { file: '/src/ui/parts.css', kind: 'line', selector: '.breakdown__row' },
   // The section heading and the small name (#2324): an older page takes them at its own redraw (prt-4).
   { file: '/src/app/App.css', kind: 'heading', selector: '.setup-notice__title' },
   { file: '/src/app/App.css', kind: 'heading', selector: '.label, .label.scene-card__title' },
