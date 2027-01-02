@@ -215,6 +215,16 @@ for (const size of [
         await expect(page.getByRole('dialog').getByText(/Reed/)).toBeVisible();
         await shot(page, 'watch-light');
         await clean(page);
+        await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+        // A hold on a circle says whose order it is.
+        const circle = await box(page.locator('.party-circle').first());
+        await page.mouse.move(circle.x + circle.width / 2, circle.y + circle.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(circle.x + circle.width / 2 + 12, circle.y + circle.height / 2, { steps: 4 });
+        await expect(page.getByRole('dialog', { name: "Can't move them now" }).getByText('You watch this group: its players set the order.')).toBeVisible();
+        await page.mouse.up();
+        await shot(page, 'watch-order');
+        await clean(page);
       });
 
       // Purpose (#2685; ssc-3, ssc-4): one whose only character died reads the camp, each step and who is on each watch,
@@ -236,9 +246,13 @@ for (const size of [
         await page.evaluate(() => document.fonts.ready);
         await shot(page, 'watch-camp-top');
         await camp.scrollIntoViewIfNeeded();
-        await camp.getByText('Moss', { exact: true }).scrollIntoViewIfNeeded();
         await shot(page, 'watch-camp');
         await clean(page);
+        // Its foot: both watches, the prowlers and Sleep, above the tab bar.
+        await camp.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+        await page.mouse.wheel(0, 200);
+        await expect(camp.getByText('Sleep', { exact: true })).toBeInViewport();
+        await shot(page, 'watch-camp-foot');
       });
 
       // Purpose (hard rule 5; a ballot is secret from the GM too): the GM in a player's view sees the tile with no answer

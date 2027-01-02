@@ -11,11 +11,15 @@
 --      the death. Never an older result, and never a ballot.
 --   3. What a watcher does: nothing. Each function and rule by which a player acts for the group asks
 --      private.plays_in_group now, which is the old private.in_my_group word for word: an activity, the roll to find the
---      way, a forced march and its Undo, a camp, its steps and their Undo. A ballot that waited for the one who died is
---      refused, and no longer holds the vote open.
+--      way, a forced march and its Undo, a camp, its steps and their Undo. What any member may do for the group asks
+--      private.only_watches: the marching order and its saved orders, and the weather's roll and its Undo. A trigger on three
+--      tables refuses the rest, by a tap or by an Undo of what they did while their character lived: to move anyone to
+--      another group or join groups up (so nobody chooses which group they watch), to take back an activity, and to end or
+--      take back a vote. A ballot that waited for the one who died is refused, and no longer holds the vote open.
 --   4. The page is told which group its reader watches: in the small and the whole read of the Scene (`my_member`), and for
 --      the GM who looks as that player in public.watched_group.
--- It replaces fourteen functions (same signatures, settings and rights) and three rules of access, and adds six functions.
+-- It replaces fourteen functions (same signatures, settings and rights) and seven rules of access, and adds eight functions and
+-- three triggers.
 -- It drops no data and changes no stored row.
 -- no-canary: public.watched_group gives a group's number alone, which every member reads (party_group_members).
 
@@ -222,6 +226,45 @@ end;
 $$;
 
 -- 3. What a watcher never does ---------------------------------------------------------------------------------------------------
+
+-- Whether the reader only watches a group of the campaign.
+create function private.only_watches(campaign uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select (select w.group_no from private.watch_of(only_watches.campaign, (select auth.uid())) w) is not null;
+$$;
+revoke execute on function private.only_watches(uuid) from public, anon;
+grant execute on function private.only_watches(uuid) to authenticated, service_role;
+
+-- A change that the reader's own request makes, in whatever function or Undo. The GM's changes, and those of a player who
+-- plays, pass.
+create function private.refuse_a_watcher() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.only_watches(new.campaign_id) then
+    raise exception 'You don''t have permission to do that.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function private.refuse_a_watcher() from public, anon, authenticated;
+create trigger a_watcher_moves_nobody before update on public.party_group_members
+  for each row when (old.group_number is distinct from new.group_number) execute function private.refuse_a_watcher();
+create trigger a_watcher_takes_back_no_activity before update on public.activity_runs
+  for each row execute function private.refuse_a_watcher();
+create trigger a_watcher_ends_no_vote before update on public.scene_votes
+  for each row execute function private.refuse_a_watcher();
+
+alter policy "marching orders: members change it, as the rules allow" on public.marching_orders
+  using (private.is_member(campaign_id) and not private.only_watches(campaign_id))
+  with check (private.is_member(campaign_id) and not private.only_watches(campaign_id));
+alter policy "weather rolls: a member enters one" on public.weather_rolls
+  with check (private.is_member(campaign_id) and not private.only_watches(campaign_id));
+alter policy "weather rolls: the GM changes one, the entrant undoes it" on public.weather_rolls
+  using (private.is_gm(campaign_id) or (private.is_member(campaign_id) and entered_by = (select auth.uid()) and not private.only_watches(campaign_id)))
+  with check (private.is_gm(campaign_id) or (private.is_member(campaign_id) and entered_by = (select auth.uid()) and not private.only_watches(campaign_id)));
+alter policy "scene votes: an undo by the caller" on public.scene_votes
+  using (called_by = (select auth.uid()) and private.is_member(campaign_id) and not private.only_watches(campaign_id))
+  with check (called_by = (select auth.uid()) and private.is_member(campaign_id) and not private.only_watches(campaign_id));
 
 -- builds on: public.apply_activity from 20270102000900_db_2487_repeated_request_check.sql
 create or replace function public.apply_activity(

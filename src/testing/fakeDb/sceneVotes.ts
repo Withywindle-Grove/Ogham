@@ -128,6 +128,7 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
       if (!vote || !mayEnd(vote)) return denied();
       if (vote.undone || vote.state === 'ended') return answer(vote);
       if (!timeOver(vote)) return raised("The vote isn't over yet.");
+      if (watchOf(tables, vote.campaign_id, parts.me())) return denied();
       finish(vote, tag);
       return answer(vote);
     },

@@ -10,12 +10,13 @@
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
 // Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
+import { TOWN_PINS } from '../../src/testing/layoutTownMap.ts';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
-async function openTown(page: Page, extra = 'town', as = 'player') {
-  await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
+async function openTown(page: Page, extra = 'town', as = 'player', picture = 'src/gallery/invented-harbour-map.svg') {
+  await page.route('https://files.example/**', (route) => route.fulfill({ path: picture, contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?as=${as}&townPage=${extra}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await openTab(page, as === 'player' ? 'Scene' : 'Players');
@@ -63,7 +64,7 @@ for (const width of [1180, 820, 375] as const) {
       // Purpose (TWN14, #2751): one who stays while the party is away keeps the town's map in its place, and it opens with
       // the town's places on it.
       test('the town of one who stays', async ({ page }) => {
-        await openTown(page, 'town&trip=stays');
+        await openTown(page, 'town&trip=stays&places=many&key=open', 'player', 'src/gallery/invented-town-map.svg');
         const map = page.locator('.town-page__map .map-tile');
         await expect(map.locator('img')).toBeVisible();
         await expect(words(page)).toHaveText(['Shops', 'Services']);
@@ -72,6 +73,13 @@ for (const width of [1180, 820, 375] as const) {
         await page.locator('.town-page__map').getByRole('button').first().click();
         await expect(page.getByRole('dialog')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Move on' })).toBeVisible();
+        // A tap on a number of the map picks that place in the key: the spots came too.
+        const picture = page.locator('.map-picture__img[data-ready]');
+        await expect(picture).toBeVisible();
+        const [at, pin] = [(await picture.boundingBox())!, TOWN_PINS.find((p) => p.locationId === 'lake-place-1')!];
+        await page.mouse.click(at.x + (pin.x / 100) * at.width, at.y + (pin.y / 100) * at.height);
+        await expect(page.locator('.place-row--picked')).toContainText('Lantern Square');
+        await expect(page.locator('.town-ring')).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/town-player-stays-map-${width}-${scheme}.png` });
         await clean(page);
       });

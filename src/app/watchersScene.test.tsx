@@ -6,7 +6,7 @@
 //      Vote, no ⋯; Light opens the group's lights to read; the GM's view of this player is the same page;
 //   2. the open vote is its title, its time and its runes: no buttons, no red edge; this device never ends it;
 //   3. who plays a character, or is not known to watch yet, is no watcher.
-import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -121,6 +121,20 @@ describe('the page of one who watches (1)', () => {
     expect(within(under).getAllByRole('button').map((b) => b.textContent)).toEqual(['Notes']);
     expect(under.querySelector('.raised-tile--wide')).not.toBeNull();
     menuPlace.remove();
+  });
+
+  // Purpose (ssc-4; review, finding 2): a hold on a circle, which starts a move for a player, says why it does not for one
+  // who watches, and the order stays.
+  it('a hold on a circle says whose order it is, and nothing moves', async () => {
+    const t = await table();
+    const { container } = open(t);
+    await screen.findByRole('heading', { name: 'The Moth Gallery' });
+    const ash = await within(area(container, 'marching')).findByRole('button', { name: /^Ash/ });
+    fireEvent.pointerDown(ash, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'touch' });
+    const popUp = await screen.findByRole('dialog', { name: "Can't move them now" }, { timeout: 2000 });
+    expect(within(popUp).getByText('You watch this group: its players set the order.')).toBeTruthy();
+    fireEvent.pointerUp(ash, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'touch' });
+    expect(world.tables.events.filter((e) => String(e.type).startsWith('marching'))).toEqual([]);
   });
 
   // Purpose (ssc-1): the group they watch is the one the character was in, not the party's first, and it stays theirs to

@@ -1065,6 +1065,31 @@ describe('the trail and reading ahead (SB5)', () => {
     expect(reads()).toBe(1);
   });
 
+  // Purpose (review of #2751, finding 3): the first open eye ahead inside a town that cannot make the place says so, goes
+  // back to shut, and leaves nothing waiting; the next tap tries again.
+  it('reading ahead inside a town, an eye whose place cannot be made says why and stays shut', async () => {
+    const town = { id: 'reed-town', name: 'Reed Town', type: 'location', parentId: 'saltwick', settlement: { size: 'Village' } };
+    const inn = { id: 'eel-inn', key: '4', name: 'The Eel Inn', type: 'location', parentId: 'reed-town', gm: { text: { blocks: [{ p: 'A low room with a wet floor.', id: 'floor' }] } } };
+    for (const data of [town, inn]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt({ ...ANCHORAGE, id: 'anchorage' });
+    page(trip, row);
+    const areas = await openSheet(user, 'Saltwick Island', 'Areas');
+    await user.click(within(areas).getByRole('button', { name: /Reed Town/ }));
+    await user.click(await screen.findByRole('button', { name: /The Eel Inn/ }));
+    const card = await screen.findByRole('region', { name: 'Reading ahead: 4. The Eel Inn' });
+    const eye = () => within(card).findByRole('switch', { name: /A low room/ });
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    const made = vi.spyOn(world.db as unknown as { rpc: typeof rpc }, 'rpc').mockImplementation((name, args) => (name === 'make_place_from_pack' ? Promise.resolve({ data: null, error: { message: 'That place could not be made.', code: 'P0001' } }) : rpc(name, args)));
+    await user.click(await eye());
+    expect(await screen.findByText(/That place could not be made\./)).toBeTruthy();
+    await waitFor(async () => expect((await eye()).getAttribute('aria-checked')).toBe('false'));
+    expect(world.tables.place_rows_ahead).toEqual([]);
+    made.mockRestore();
+    await user.click(await eye());
+    await waitFor(() => expect(world.tables.place_rows_ahead.map((r) => [r.row_id, r.waiting])).toEqual([['floor', true]]));
+  });
+
   // Purpose (#2751, point 4): the first eye opened ahead at a place inside a town makes that place in the campaign, once,
   // so that the arrival in the town can open the line; the eye stands open on that page after it, and the line no longer
   // waits. At a place that is in no town nothing is made (the test above reads the places' count).

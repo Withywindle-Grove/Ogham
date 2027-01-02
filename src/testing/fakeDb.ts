@@ -1473,6 +1473,10 @@ export function createFakeDb(): FakeWorld {
       const refusal = sceneVoteUndoRefusal(rowOf(change), user);
       if (refusal) return { data: null, error: refusal };
     }
+    // Like private.refuse_a_watcher, and the rules of weather_rolls and marching_orders (#2685): one who watches takes back nothing of the group's.
+    if (changes.some((e) => ['party_group_members', 'activity_runs', 'scene_votes', 'weather_rolls', 'marching_orders'].includes(String(e.target_table))) && watchOf(tables, picked.campaign_id, user) !== null) {
+      return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
+    }
     // Like private.guard_member_update and private.character_switch_rules (PM4 of the Player tab, #1827).
     for (const change of changes) {
       const row = rowOf(change);
@@ -2675,6 +2679,8 @@ export function createFakeDb(): FakeWorld {
   // Who acts for a group (`playsInGroup`), and who reads what it reads (#2685): one who watches it only reads.
   // mirrors: private.in_my_group from 20270102002220_scene_2685_watchers.sql
   const playsInGroup = (campaign: unknown, group: number) => isMemberOf(campaign) && playsIn(tables, campaign, group, me());
+  // mirrors: private.only_watches from 20270102002220_scene_2685_watchers.sql
+  const onlyWatches = (campaign: unknown) => watchOf(tables, campaign, me()) !== null;
   const inMyGroup = (campaign: unknown, group: number) => isMemberOf(campaign) && (playsIn(tables, campaign, group, me()) || watchOf(tables, campaign, me())?.group === group);
   // Like the DM-C helpers (…_dm_c_955_dungeon_maps.sql): the reader's groups (the GM: group 1, or the one named), a
   // level a group visited (shown its place, or a live move on it), a level known (visited, or anything revealed).
@@ -3491,6 +3497,7 @@ export function createFakeDb(): FakeWorld {
         }
       } else if (!tables.party_groups.some((g) => g.campaign_id === who.campaign_id && g.number === target)) return plain("That group isn't there any more.");
       if (target === from) return copy(found);
+      if (onlyWatches(who.campaign_id)) return refused("You don't have permission to do that.");
       changeRow('party_group_members', found, { group_number: target }, tag);
       if (who.kind === 'pc' && who.owner_user_id) {
         for (const m of tables.party_group_members) {
@@ -3509,6 +3516,7 @@ export function createFakeDb(): FakeWorld {
       if (from === into) return plain('Which groups join up?');
       const found = tables.party_groups.find((g) => g.campaign_id === args.campaign && g.number === into);
       if (!found || !tables.party_groups.some((g) => g.campaign_id === args.campaign && g.number === from)) return plain("That group isn't there any more.");
+      if (onlyWatches(args.campaign)) return refused("You don't have permission to do that.");
       for (const m of tables.party_group_members) if (m.campaign_id === args.campaign && m.group_number === from) changeRow('party_group_members', m, { group_number: into }, tag);
       tidyGroups(args.campaign, tag);
       return copy(found);
@@ -5142,7 +5150,7 @@ export function createFakeDb(): FakeWorld {
     withMarchingRows();
     const number = group === null || group === undefined ? 1 : Number(group);
     const order = tables.marching_orders.find((m) => m.campaign_id === campaign && (m.group_number ?? 1) === number);
-    if (!isMemberOf(campaign)) return refused("You don't have permission to do that.");
+    if (!isMemberOf(campaign) || onlyWatches(campaign)) return refused("You don't have permission to do that.");
     if (!order) return plain("That group isn't there any more.");
     if (repeated(tag, order.id)) return copy(order);
     if (isStale(order, seen)) return staleResult;
@@ -6138,7 +6146,7 @@ export function createFakeDb(): FakeWorld {
     enter_weather: (args, tag) => {
       const made = madeBy('weather_rolls', tag);
       if (made) return copy(tables.weather_rolls.find((w) => w.id === made.target_id));
-      if (!isMemberOf(args.campaign)) return refused("You don't have permission to do that.");
+      if (!isMemberOf(args.campaign) || onlyWatches(args.campaign)) return refused("You don't have permission to do that.");
       // In a town (#2421): the GM, or a player with a character of their own in one.
       const trip = args.expedition ?? null;
       const mayHere = trip === null
@@ -7876,7 +7884,7 @@ export function createFakeDb(): FakeWorld {
     // activity.undo: the yield out (while untouched), the points back, the run marked undone; each linked to its change.
     undo_activity: ({ run_id }, tag) => {
       const run = tables.activity_runs.find((r) => r.id === run_id);
-      if (!run || !(isGmOf(run.campaign_id) || (isMemberOf(run.campaign_id) && run.created_by === me()))) return forbidden();
+      if (!run || !(isGmOf(run.campaign_id) || (isMemberOf(run.campaign_id) && run.created_by === me() && !onlyWatches(run.campaign_id)))) return forbidden();
       if (run.undone) return plain('That was already undone.');
       const madeEvent = tables.events.filter((e) => e.target_table === 'activity_runs' && e.target_id === run.id && e.before === null).sort((x, y) => Number(x.seq) - Number(y.seq))[0];
       const request = madeEvent?.request_id ?? null;

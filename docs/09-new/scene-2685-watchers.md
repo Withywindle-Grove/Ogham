@@ -6,3 +6,4 @@
 - 2027-01-01 — [ui] For a watcher the day's travel has no Force march, and the camp's steps have no button (ours, no drawing shows them) — Why: ssc-3 and ssc-4 take away each thing they cannot do — Claude — #2685
 - 2027-01-01 — [ui] The "!" holds nothing of the dead character's light, nor "No light", for a watcher (ours) — Why: ssc-5; nobody is left to light it — Claude — #2685
 - 2027-01-02 — [ui] A watcher is not asked to roll the weather, on the Scene or behind the "!"; they read it once a player has rolled it (ours) — Why: ssc-5; the card asks a player to act — Claude — #2685
+- 2027-01-02 — [perm] The database refuses a watcher who moves anyone to another group or joins groups up, sets or saves a marching order, rolls the weather, or takes back an activity, a weather roll, a split or a vote from before the death (ours) — Why: ssc-1 and ssc-3; by a move of the dead character its player chose which group they read — Claude — #2685
