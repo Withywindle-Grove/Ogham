@@ -86,6 +86,18 @@ describe('the item fields reader', () => {
     for (const raw of RAW) expect(labels(f)).not.toContain(raw);
   });
 
+  // Purpose (#2448): "none" says what a suit carries as, so the sheet shows the type it is worn as, never "None".
+  it.fails('reads a suit that carries as no armour by the type it is worn as', () => {
+    const coat = { name: 'Gossamer coat', data: { category: 'armour', slot: 'armour', armourType: 'reed', armour: { aac: 13, type: 'none' } } };
+    expect(itemFields(coat, { rulesSets }).lines[0]).toEqual({ label: 'Armour', value: 'Reed' });
+  });
+
+  // Purpose (#2448): a suit that is not identified shows the type it is worn as: a lighter word would tell that it is magic.
+  it.fails('reads a suit that is not identified by the type it is worn as', () => {
+    const coat = { name: 'Gossamer coat', data: { category: 'armour', slot: 'armour', armourType: 'reed', armour: { aac: 13, type: 'light' } } };
+    expect(itemFields(coat, { rulesSets, unidentified: true }).lines[0]).toEqual({ label: 'Armour', value: 'Reed' });
+  });
+
   // Purpose: armour reads its type and its armour class, and its qualities in full; a quality no rules set names shows its name alone.
   it('reads armour: Armour (its type), Armour class, its qualities, a quality with no words by name alone', () => {
     const coat = { name: 'Reed-plate coat', data: { category: 'armour', slot: 'armour', armourType: 'reed', armour: { aac: 13, ac: 6, type: 'light' }, qualities: ['Floats', 'Rustles'], value: { heron: 30 }, weightCoin: 150 } };

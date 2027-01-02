@@ -290,6 +290,16 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
     expect(lead).toEqual(['Carrying treasure: 60 paces.']);
   });
 
+  // Purpose 4 (al-1, #2448): a worn suit that counts in another row than it is worn in is named, with what it carries as.
+  it.fails('says which suit carries as another category', () => {
+    const load = { ...armour(false, '90 paces'), carriesAs: [{ name: 'Gleamwoven mail', as: 'light' }, { name: 'Gossamer coat', as: 'none' }] };
+    expect(burdenParts(load, armourRules).lines.slice(0, 2)).toEqual([
+      { label: 'Armour', words: 'Gleamwoven mail, carries as light.' },
+      { label: 'Armour', words: 'Gossamer coat, carries as no armour.' },
+    ]);
+    expect(burdenParts(armour(false, '90 paces'), armourRules).lines.map((l) => l.label)).not.toContain('Armour');
+  });
+
   // Purpose 3a, over the most with no speed column: no level's effect is listed under the table, and the pack's words
   // for being over are the first line's, said once.
   it('lists no level’s effect under the table, over the most with no speed column', () => {

@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { carriesAsList, carryBonusBandNotes } from './pack-carry-as.mjs';
+import { formatNotes } from './pack-format.mjs';
 
 const armour = (id, armourType, type) => ({ id, name: id, slot: 'armour', armourType, armour: { base: 3, ...(type === undefined ? {} : { type }) } });
 const rules = (encumbrance) => ({ rulesSets: [{ id: 'gleam-rules', name: 'Gleam rules', encumbrance }] });
@@ -41,6 +42,16 @@ describe('armour that carries as another category (al-1)', () => {
   it('lists chosen-base armour that names its own category', () => {
     const file = { items: [armour('Found gleam coat', 'chosen', 'light'), armour('Found coat', 'chosen')] };
     expect(carriesAsList([file])).toEqual(['"Found gleam coat" (Found gleam coat): the base is chosen when found, but it carries as light whatever base is picked']);
+  });
+
+  // Purpose (#2448): "none" is a word of the format, listed as no armour; an unknown word is still refused.
+  it.fails('takes the word none, lists the suit, and still refuses an unknown word', () => {
+    expect(carriesAsList([{ ...mapped, items: [armour('Gossamer coat', 'reed-weave', 'none')] }])).toEqual([
+      '"Gossamer coat" (Gossamer coat): worn as reed-weave (light), carries as no armour ("none")',
+    ]);
+    const typeNotes = (type) => formatNotes({ items: [armour('Gossamer coat', 'reed-weave', type)] }).filter((note) => note.includes('armour.type'));
+    expect(typeNotes('none')).toEqual([]);
+    expect(typeNotes('feathery')).toEqual([expect.stringContaining('armour.type "feathery" isn\'t one of')]);
   });
 
   // Purpose: odd input (no items, an armour block that's a number, no armourType) never throws and lists nothing.
